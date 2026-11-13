@@ -6,6 +6,7 @@ import ffmpegStatic from 'ffmpeg-static'
 import {DownloadManager, REMOTE_CONSENT_BYTES} from './manager.js'
 import {QueueJobPort} from './remoteJobs.js'
 import {guardUrl} from './net/guard.js'
+import {guardRequestLinks} from './net/request-links.js'
 import {StudioEngine} from './engine/index.js'
 import {ToolManager, unpackedPath} from './engine/tools.js'
 import {InfoCache} from './engine/ytdlp.js'
@@ -325,6 +326,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
 
     async function handle(request: Request, _caller: Caller): Promise<unknown> {
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new Error('Invalid request.')
+      if (platform.guardLinks) await guardRequestLinks(request)
       if (request.op.startsWith('copies')) {
         if (folderBoot) return folderBoot.handleCopies(request.op, request.copies ?? {})
         if (request.op === 'copiesState') return {available: false, places: [], rows: [], review: [], reviewMore: 0, syncing: false}

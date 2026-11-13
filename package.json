@@ -23,6 +23,7 @@
     "core:test": "node scripts/test/test-core.mjs",
     "server:build": "npm run core:build && vite build --config gui/vite.config.ts && tsup --config gui/tsup.config.ts",
     "server": "node build/server/server.js",
+    "server:test": "node scripts/test/smoke-server.mjs",
     "gui:build": "npm run core:build && npm run icons:build && vite build --config gui/vite.config.ts && tsup --config gui/tsup.config.ts",
     "gui:typecheck": "npm run core:build && tsc --noEmit -p gui/tsconfig.json",
     "gui:test": "npm run core:build && node scripts/test/run-tests.mjs",

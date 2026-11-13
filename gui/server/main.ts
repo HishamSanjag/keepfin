@@ -10,6 +10,7 @@ import {runCommand} from './cli.js'
 import {createServer} from './http.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
 import {Sessions} from './sessions.js'
+import {setupCodeFor} from './setup-code.js'
 import {Throttle} from './throttle.js'
 
 const version: string = pkg.version
@@ -68,6 +69,8 @@ async function run() {
   host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event) => web?.push(event))
   const port = Number(process.env.PORT) || 8420
   const trustProxy = (process.env.KEEPFIN_TRUST_PROXY ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  const setupCode = setupCodeFor(accounts.needsSetup())
+  if (setupCode) stamp(`First run: open the page and enter the setup code ${setupCode}`)
   web = createServer({
     host,
     accounts,
@@ -77,6 +80,8 @@ async function run() {
     webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),
     trustProxy,
     version,
+    mediaRoot: media,
+    setupCode,
     log: stamp,
   })
   await new Promise<void>((resolve, reject) => {

@@ -56,6 +56,8 @@ export type Platform = {
   firewall?: FirewallPort
   /** Whether the connection is metered (a large download from another device asks first). */
   metered: () => Promise<boolean>
+  /** Links in requests are checked against private addresses (a server taking requests from browsers). */
+  guardLinks?: boolean
   relaunch: () => void
   quit: () => void
   windowScale?: (scale: number) => void

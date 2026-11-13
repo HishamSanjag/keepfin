@@ -34,7 +34,7 @@ docker run -d --name keepfin --user 1000:1000 -p 8420:8420 \
 
 ## First start
 
-The first page asks you to create the **owner** account. The owner can do everything: add people, change settings and storage, and sign in to sites. Keep the password somewhere safe.
+The first page asks you to create the **owner** account. It also asks for a **setup code**, so that nobody else on your network can claim the server first. Keepfin prints the code in its log when it starts: run `docker logs keepfin` and look for the line that starts with "First run". (You can choose the code yourself with `KEEPFIN_SETUP_CODE`.) The owner can do everything: add people, change settings and storage, and sign in to sites. Keep the password somewhere safe.
 
 ## People in your home
 
@@ -86,6 +86,8 @@ It prints a new password and signs that account out everywhere.
 | `PORT` | `8420` | The port inside the container |
 | `TZ` | `Etc/UTC` | Time zone for dates and times |
 | `KEEPFIN_TRUST_PROXY` | (empty) | Comma-separated addresses of your reverse proxies |
+| `KEEPFIN_SETUP_CODE` | (made at start) | The code the first-run page asks for; used only until the owner exists |
+| `KEEPFIN_ALLOW_LOCAL_LINKS` | (off) | Set to `1` to let links point at addresses on your own network (they are refused by default) |
 
 ## Building the image yourself
 

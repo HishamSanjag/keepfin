@@ -5,7 +5,10 @@ import {Readable} from 'node:stream'
 import {pipeline} from 'node:stream/promises'
 import type {Duplex} from 'node:stream'
 import {WebSocket, WebSocketServer} from 'ws'
-import type {Accounts, PublicPerson} from './accounts.js'
+import {createHash, timingSafeEqual} from 'node:crypto'
+import {AccountError, type Accounts, type PublicPerson} from './accounts.js'
+import {Limiter} from './limiter.js'
+import {checkBrowserRequest} from './request-rules.js'
 import {authorize} from './permissions.js'
 import {BROWSER_LIFETIME_MS, clearCookie, readCookie, sessionCookie, type Sessions} from './sessions.js'
 import {Throttle} from './throttle.js'
@@ -32,6 +35,10 @@ export type ServerOptions = {
   /** Proxy addresses whose X-Forwarded-For, -Proto and -Host headers are believed. */
   trustProxy?: string[]
   version: string
+  /** The media folder; spaces a browser sets must live inside it. */
+  mediaRoot?: string
+  /** The code shown in the server's log that the first-run setup asks for. */
+  setupCode?: string
   log?: (line: string) => void
 }
 
@@ -56,6 +63,8 @@ const TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 }
 const MEDIA_KIND = /^[a-z]{1,16}$/
+const MAX_SOCKETS_PER_SESSION = 8
+const digest = (text: string) => createHash('sha256').update(text).digest()
 const SERVER_META = '<meta name="keepfin-server" content="1" />'
 
 export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown): void; close(): Promise<void>} {
@@ -65,7 +74,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   const log = options.log ?? (() => {})
   const root = path.resolve(webRoot)
   const sockets = new Map<WebSocket, string>() // socket -> session token
-  const wss = new WebSocketServer({noServer: true})
+  const wss = new WebSocketServer({noServer: true, maxPayload: 1024})
+  const verifies = new Limiter(4, 32)
   let indexHtml: {mtime: number; text: string} | undefined
 
   const socketAddress = (req: http.IncomingMessage) => (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
@@ -75,8 +85,9 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   function clientAddress(req: http.IncomingMessage): string {
     const direct = socketAddress(req)
     if (!viaProxy(req)) return direct
-    const forwarded = first(req.headers['x-forwarded-for'])?.split(',')[0]?.trim()
-    return forwarded || direct
+    // the right-most entry that is not one of our proxies is the address the first proxy saw
+    const chain = (first(req.headers['x-forwarded-for']) ?? '').split(',').map((s) => s.trim().replace(/^::ffff:/, '')).filter(Boolean)
+    return [...chain].reverse().find((address) => !trusted.has(address)) ?? chain[0] ?? direct
   }
 
   function isSecure(req: http.IncomingMessage): boolean {
@@ -173,6 +184,15 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     if (method === 'POST' && pathname === '/api/v1/setup') {
       if (!accounts.needsSetup()) throw new HttpError(409, 'Keepfin Server is already set up.')
       const body = await readBody(req)
+      const key = `setup:${clientAddress(req)}`
+      const wait = throttle.retryAfterMs(key)
+      if (wait > 0) return json(res, 429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))})
+      const code = typeof body.code === 'string' ? body.code.trim() : ''
+      if (!options.setupCode || !timingSafeEqual(digest(code), digest(options.setupCode))) {
+        throttle.fail(key)
+        throw new HttpError(403, 'The setup code is not right.')
+      }
+      throttle.succeed(key)
       const owner = await accounts.createOwner(String(body.name ?? ''), String(body.password ?? ''))
       const {passwordHash: _hash, ...person} = owner
       return startSession(req, res, owner.id, person)
@@ -181,17 +201,18 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       const body = await readBody(req)
       const name = typeof body.name === 'string' ? body.name : ''
       const password = typeof body.password === 'string' ? body.password : ''
-      const keys = [`name:${name.trim().toLowerCase()}`, `addr:${clientAddress(req)}`]
+      const address = clientAddress(req)
+      const keys = [`addr:${address}`, `name:${name.trim().toLowerCase()}|${address}`]
       const wait = Math.max(...keys.map((key) => throttle.retryAfterMs(key)))
       if (wait > 0) {
         return json(res, 429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))})
       }
-      const person = await accounts.verify(name, password)
-      if (!person) {
-        for (const key of keys) throttle.fail(key)
-        return json(res, 401, {error: 'The name or password is not right.'})
-      }
-      throttle.succeed(keys[0])
+      // The attempt counts before the slow check, so a burst of parallel tries cannot get past the cap; a right answer takes it back.
+      for (const key of keys) throttle.fail(key)
+      const person = await verifies.run(() => accounts.verify(name, password))
+      if (!person) return json(res, 401, {error: 'The name or password is not right.'})
+      throttle.forgive(keys[0])
+      throttle.succeed(keys[1])
       return startSession(req, res, person.id, accounts.get(person.id)!)
     }
 
@@ -221,7 +242,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       const body = await readBody(req)
       const request = body.request as ({op?: unknown} & Record<string, unknown>) | undefined
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
-      if (request.op === 'importCookies' && 'path' in request) throw new HttpError(400, 'The request is not valid.')
+      checkBrowserRequest(request as {op: string} & Record<string, unknown>, options.mediaRoot)
       // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
       if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
       if (!authorize(auth.person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
@@ -250,7 +271,10 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     })
     const headers: Record<string, string> = {}
     response.headers.forEach((value, key) => {
-      if (key.toLowerCase() !== 'content-length' || response.status !== 204) headers[key] = value
+      const name = key.toLowerCase()
+      // The desktop protocol allows other origins; a server page is same-origin only.
+      if (name === 'access-control-allow-origin' || name === 'cross-origin-resource-policy') return
+      if (name !== 'content-length' || response.status !== 204) headers[key] = value
     })
     if (new URLSearchParams(search).get('download') === '1' && (response.status === 200 || response.status === 206)) {
       const name = await host.mediaName(kind, rest.slice(slash + 1).split('/')[0]).catch(() => undefined)
@@ -342,7 +366,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   const server = http.createServer((req, res) => {
     secureHeaders(res)
     route(req, res).catch((error) => {
-      const status = error instanceof HttpError ? error.status : error instanceof Error && /\b(password|name)\b/i.test(error.message) ? 400 : 500
+      const status = error instanceof HttpError ? error.status : error instanceof AccountError ? 400 : 500
       if (status === 500) log(`error ${req.method} ${req.url}: ${error instanceof Error ? error.message : String(error)}`)
       if (res.headersSent) return void res.destroy()
       const message = status === 500 ? 'Something went wrong.' : error.message
@@ -362,6 +386,11 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     const auth = authenticate(req)
     if (!auth) return reject(socket, 401, 'Unauthorized')
     wss.handleUpgrade(req, socket, head, (ws) => {
+      const mine = [...sockets].filter(([, token]) => token === auth.token).map(([old]) => old)
+      for (const old of mine.slice(0, Math.max(0, mine.length - (MAX_SOCKETS_PER_SESSION - 1)))) {
+        sockets.delete(old)
+        old.close(1008, 'too many pages')
+      }
       sockets.set(ws, auth.token)
       ws.on('close', () => sockets.delete(ws))
       ws.on('error', () => sockets.delete(ws))

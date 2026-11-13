@@ -1,0 +1,56 @@
+name: Build Keepfin Server
+
+# Builds the server container and runs the smoke test against it. Publishing to the GitHub container registry
+# happens only when the release workflow asks for it (publish: true), for 64-bit Intel/AMD and ARM.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+      version:
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # only used when publishing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Build the image
+        run: docker build -t keepfin:test .
+      - name: Smoke test the container
+        run: |
+          docker run -d --name keepfin -e KEEPFIN_SETUP_CODE=smoke-setup-code -p 8420:8420 --read-only --tmpfs /tmp:exec keepfin:test
+          node scripts/test/smoke-server.mjs http://127.0.0.1:8420
+      - name: Container log
+        if: always()
+        run: docker logs keepfin || true
+      - name: Publish for Intel/AMD and ARM
+        if: inputs.publish
+        env:
+          VERSION: ${{ inputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker run --privileged --rm tonistiigi/binfmt --install arm64
+          docker buildx create --use --name keepfin
+          tags="-t $image:$VERSION"
+          # Pre-releases do not move the latest tag.
+          case "$VERSION" in *-*) ;; *) tags="$tags -t $image:latest" ;; esac
+          docker buildx build --platform linux/amd64,linux/arm64 --push $tags \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=$VERSION" .

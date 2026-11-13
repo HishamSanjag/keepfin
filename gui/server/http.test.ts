@@ -43,7 +43,7 @@ before(async () => {
   writeFileSync(path.join(web, 'index.html'), '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="x"></head><body>app</body></html>')
   writeFileSync(path.join(web, 'assets', 'a.js'), 'console.log(1)')
   accounts = new Accounts({dir})
-  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '9.9.9'})
+  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '9.9.9', setupCode: 'abc12345'})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   const {port} = app.server.address() as AddressInfo
   base = `http://127.0.0.1:${port}`
@@ -76,14 +76,14 @@ test('hello and healthz need no sign-in; setup is open at first', async () => {
 })
 
 test('setup creates the owner and signs in, once', async () => {
-  const short = await post('/api/v1/setup', {name: 'Owner', password: 'short'})
+  const short = await post('/api/v1/setup', {name: 'Owner', password: 'short', code: 'abc12345'})
   assert.equal(short.status, 400)
-  const res = await post('/api/v1/setup', {name: 'Owner', password: 'correct horse battery'})
+  const res = await post('/api/v1/setup', {name: 'Owner', password: 'correct horse battery', code: 'abc12345'})
   assert.equal(res.status, 200)
   assert.equal((await res.json()).person.role, 'owner')
   ownerCookie = cookieOf(res)
   assert.match(res.headers.get('set-cookie') ?? '', /HttpOnly/)
-  assert.equal((await post('/api/v1/setup', {name: 'X', password: 'another long one'})).status, 409)
+  assert.equal((await post('/api/v1/setup', {name: 'X', password: 'another long one', code: 'abc12345'})).status, 409)
   assert.equal((await fetch(base + '/setup', {redirect: 'manual'})).status, 303)
   const me = await fetch(base + '/api/v1/me', {headers: {Cookie: ownerCookie}})
   assert.equal((await me.json()).person.name, 'Owner')

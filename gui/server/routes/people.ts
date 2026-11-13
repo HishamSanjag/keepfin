@@ -44,7 +44,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
 
   if (pathname === '/api/v1/me/password' && method === 'POST') {
     const body = await ctx.readJson()
-    const key = `name:${auth.person.name.trim().toLowerCase()}`
+    const key = `name:${auth.person.name.trim().toLowerCase()}|${ctx.clientAddress()}`
     const wait = throttle.retryAfterMs(key)
     if (wait > 0) return json(429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))}), true
     const current = typeof body.current === 'string' ? body.current : ''

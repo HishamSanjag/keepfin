@@ -35,6 +35,7 @@ export function serverPlatform(env: ServerEnv): Platform {
     notifications: {supported: false, show: () => {}, progress: () => {}},
     focused: () => false,
     metered: async () => false,
+    guardLinks: process.env.KEEPFIN_ALLOW_LOCAL_LINKS !== '1',
     relaunch: exit,
     quit: exit,
   }

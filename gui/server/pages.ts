@@ -37,6 +37,8 @@ export const setupPage = () =>
 <form id="auth" data-mode="setup" data-min="${MIN_PASSWORD}" novalidate>
 <label for="name">Name</label><input id="name" name="name" autocomplete="username" required autofocus>
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
+<label for="code">Setup code</label><input id="code" name="code" autocomplete="off" autocapitalize="none" required>
+<p style="margin:4px 0 0;font-size:12px">Shown in the server's log: docker logs keepfin</p>
 <div class="error" id="error" role="alert"></div>
 <button type="submit">Create owner</button></form>`,
   )
@@ -55,7 +57,7 @@ error.textContent='';
 if(!name.trim()){error.textContent='Enter a name.';return}
 if(setup&&password.length<min){error.textContent='The password needs at least '+min+' characters.';return}
 button.disabled=true;
-fetch(setup?'/api/v1/setup':'/api/v1/signin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({name:name,password:password})})
+fetch(setup?'/api/v1/setup':'/api/v1/signin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(setup?{name:name,password:password,code:document.getElementById('code').value}:{name:name,password:password})})
 .then(function(response){return response.json().catch(function(){return {}}).then(function(body){return {ok:response.ok,body:body}})})
 .then(function(result){
 if(result.ok){location.href='/';return}

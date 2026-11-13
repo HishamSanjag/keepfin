@@ -67,3 +67,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --console=plain
+
+  # The server container builds and passes its smoke test (nothing is published from here).
+  server:
+    uses: ./.github/workflows/build-server.yml
+    permissions:
+      contents: read
+      packages: write # required by the shared workflow; publish is false, so nothing is pushed
+    with:
+      publish: false

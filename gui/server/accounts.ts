@@ -7,6 +7,9 @@ export type Role = 'owner' | 'person'
 export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; passwordHash: string}
 export type PublicPerson = Omit<Person, 'passwordHash'>
 
+/** A problem with a name or password that is written for the person who caused it. */
+export class AccountError extends Error {}
+
 export const MIN_PASSWORD = 10
 export const MAX_PASSWORD = 256
 const N = 2 ** 15
@@ -42,13 +45,13 @@ async function checkPassword(password: string, stored: string): Promise<boolean>
 }
 
 function checkNewPassword(password: unknown): asserts password is string {
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD) throw new Error(`The password needs at least ${MIN_PASSWORD} characters.`)
-  if (password.length > MAX_PASSWORD) throw new Error(`The password can be at most ${MAX_PASSWORD} characters.`)
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) throw new AccountError(`The password needs at least ${MIN_PASSWORD} characters.`)
+  if (password.length > MAX_PASSWORD) throw new AccountError(`The password can be at most ${MAX_PASSWORD} characters.`)
 }
 
 function cleanName(name: unknown): string {
   const text = typeof name === 'string' ? name.trim() : ''
-  if (text.length < 1 || text.length > 64) throw new Error('The name needs 1 to 64 characters.')
+  if (text.length < 1 || text.length > 64) throw new AccountError('The name needs 1 to 64 characters.')
   return text
 }
 
@@ -77,11 +80,11 @@ export class Accounts {
   }
 
   async createOwner(name: string, password: string): Promise<Person> {
-    if (!this.needsSetup()) throw new Error('Keepfin Server is already set up.')
+    if (!this.needsSetup()) throw new AccountError('Keepfin Server is already set up.')
     const clean = cleanName(name)
     checkNewPassword(password)
     const hash = await hashPassword(password)
-    if (!this.needsSetup()) throw new Error('Keepfin Server is already set up.')
+    if (!this.needsSetup()) throw new AccountError('Keepfin Server is already set up.')
     return this.insert({name: clean, role: 'owner', permissions: allPermissions(), passwordHash: hash})
   }
 
@@ -106,8 +109,8 @@ export class Accounts {
       this.requireFreeName(next.name, id)
     }
     if (changes.role !== undefined) {
-      if (changes.role !== 'owner' && changes.role !== 'person') throw new Error('That role is not known.')
-      if (person.role === 'owner' && changes.role !== 'owner' && this.owners() === 1) throw new Error('There must always be an owner.')
+      if (changes.role !== 'owner' && changes.role !== 'person') throw new AccountError('That role is not known.')
+      if (person.role === 'owner' && changes.role !== 'owner' && this.owners() === 1) throw new AccountError('There must always be an owner.')
       next.role = changes.role
     }
     next.permissions = next.role === 'owner' ? allPermissions() : cleanPermissions(changes.permissions, person.permissions)
@@ -118,7 +121,7 @@ export class Accounts {
 
   async setPassword(by: string, id: string, password: string): Promise<void> {
     const actor = this.require(by)
-    if (actor.role !== 'owner' && actor.id !== id) throw new Error('Only the owner can change someone else’s password.')
+    if (actor.role !== 'owner' && actor.id !== id) throw new AccountError('Only the owner can change someone else’s password.')
     const person = this.require(id)
     checkNewPassword(password)
     const hash = await hashPassword(password)
@@ -129,7 +132,7 @@ export class Accounts {
   remove(by: string, id: string): void {
     this.requireOwner(by)
     const person = this.require(id)
-    if (person.role === 'owner' && this.owners() === 1) throw new Error('The last owner cannot be removed.')
+    if (person.role === 'owner' && this.owners() === 1) throw new AccountError('The last owner cannot be removed.')
     this.people = this.people.filter((p) => p.id !== id)
     this.save()
   }
@@ -159,17 +162,17 @@ export class Accounts {
 
   private require(id: string): Person {
     const person = this.people.find((p) => p.id === id)
-    if (!person) throw new Error('That person was not found.')
+    if (!person) throw new AccountError('That person was not found.')
     return person
   }
 
   private requireOwner(by: string) {
-    if (this.people.find((p) => p.id === by)?.role !== 'owner') throw new Error('Only the owner can do this.')
+    if (this.people.find((p) => p.id === by)?.role !== 'owner') throw new AccountError('Only the owner can do this.')
   }
 
   private requireFreeName(name: string, except?: string) {
     const lower = name.toLowerCase()
-    if (this.people.some((p) => p.id !== except && p.name.toLowerCase() === lower)) throw new Error('Someone already has that name.')
+    if (this.people.some((p) => p.id !== except && p.name.toLowerCase() === lower)) throw new AccountError('Someone already has that name.')
   }
 
   private insert(fields: Omit<Person, 'id' | 'created'>): Person {

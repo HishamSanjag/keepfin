@@ -38,6 +38,11 @@ export class Throttle {
     while (this.entries.size > MAX_KEYS) this.entries.delete(this.entries.keys().next().value as string)
   }
 
+  /** Takes back the latest failure (an attempt counted before its check turned out fine). */
+  forgive(key: string): void {
+    this.entries.get(key)?.failures.pop()
+  }
+
   succeed(key: string): void {
     this.entries.delete(key)
   }

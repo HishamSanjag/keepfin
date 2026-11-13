@@ -23,6 +23,8 @@ export type EditInfo = {
 const coverContainers = new Set(['mp3', 'm4a', 'flac'])
 const imageExtensions = new Set(['jpg', 'jpeg', 'png', 'webp'])
 const MAX_COVER = 8_000_000
+// A cover added in a browser arrives inline.
+const DATA_COVER = /^data:image\/(jpeg|png|webp);base64,/i
 
 const text = (value: unknown, name: string): string | undefined => {
   if (value === undefined) return
@@ -48,7 +50,7 @@ export function validateInfo(input: unknown): EditInfo {
     disc: count(raw.disc, 'disc number', 99),
     year: count(raw.year, 'year', 3000),
     genre: text(raw.genre, 'genre'),
-    cover: text(raw.cover, 'cover'),
+    cover: typeof raw.cover === 'string' && DATA_COVER.test(raw.cover) && raw.cover.length <= MAX_COVER * 2 ? raw.cover : text(raw.cover, 'cover'),
   }
   if (info.title === '') throw new Error('A title cannot be empty.')
   for (const key of Object.keys(info) as (keyof EditInfo)[]) if (info[key] === undefined) delete info[key]
@@ -57,6 +59,11 @@ export function validateInfo(input: unknown): EditInfo {
 }
 
 async function loadCover(source: string, signal?: AbortSignal): Promise<Buffer> {
+  if (DATA_COVER.test(source)) {
+    const bytes = Buffer.from(source.slice(source.indexOf(',') + 1), 'base64')
+    if (!bytes.length || bytes.length > MAX_COVER) throw new Error('That cover image is too large.')
+    return bytes
+  }
   if (/^https:\/\//i.test(source)) {
     const bytes = await fetchCover(source, undefined, signal)
     if (!bytes) throw new Error('That cover could not be downloaded.')

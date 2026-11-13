@@ -48,10 +48,10 @@ before(async () => {
   mkdirSync(web)
   writeFileSync(path.join(web, 'index.html'), '<html><head></head></html>')
   const accounts = new Accounts({dir})
-  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '1'})
+  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '1', setupCode: 'abc12345'})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
-  const setup = await fetch(base + '/api/v1/setup', {method: 'POST', headers: {Origin: base, 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Boss', password: 'boss-password-1'})})
+  const setup = await fetch(base + '/api/v1/setup', {method: 'POST', headers: {Origin: base, 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Boss', password: 'boss-password-1', code: 'abc12345'})})
   owner = cookieOf(setup)
   ownerId = (await setup.json()).person.id
 })
