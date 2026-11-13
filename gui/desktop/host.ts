@@ -1,0 +1,586 @@
+// The Keepfin host: the engine, queue, library and everything that answers a request, with no Electron in it.
+// A shell (main.ts for the desktop app) hands in a Platform and a push function, and sends every request through `handle`.
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import ffmpegStatic from 'ffmpeg-static'
+import {DownloadManager, REMOTE_CONSENT_BYTES} from './manager.js'
+import {QueueJobPort} from './remoteJobs.js'
+import {guardUrl} from './net/guard.js'
+import {StudioEngine} from './engine/index.js'
+import {ToolManager, unpackedPath} from './engine/tools.js'
+import {InfoCache} from './engine/ytdlp.js'
+import {ActivityRecorder, ActivityStore} from './activity.js'
+import {DesktopNotifications} from './notifications.js'
+import {ThumbnailStore} from './thumbnails.js'
+import {thumbnailFrame} from './thumbnail-frame.js'
+import {emptyCombineState} from '../shared/combine.js'
+import {isActive} from '../shared/contracts.js'
+import {LibraryIndex} from './library/index.js'
+import {PlayCache} from './library/prepare.js'
+import {handleLibraryRequest, libraryOperations, type LibraryDeps} from './library/ops.js'
+import {purgeKeepfinTrash} from './library/files.js'
+import {FollowEngine} from './library/follow.js'
+import {ArtistFollowing, artistHost} from './library/artists.js'
+import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
+import {prefersAudio} from '../shared/providers.js'
+import {UndoShelf} from './library/undo.js'
+import {respondToMedia, type MediaRequest} from './library/protocol.js'
+import {supportLink} from '../shared/support.js'
+import {loadProfiles} from './store/profiles.js'
+import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
+import {bootKeepfinFolder, flagOffState, type KeepfinBoot} from './keepfinBoot.js'
+import {findSignIns} from './signin/auto.js'
+import {SignInStore} from './signin/store.js'
+import {handleSignIn} from './signin/ops.js'
+import {unavailableState} from './net/ops.js'
+import type {Platform} from './platform.js'
+import type {PushEvent, Request, Snapshot} from '../shared/contracts.js'
+import type {StorageArgs} from '../shared/storage.js'
+
+/** Who is asking: the desktop app is always its owner. */
+export type Caller = {personId: string; role: 'owner' | 'person'}
+
+export type Host = {
+  handle(request: Request, caller: Caller): Promise<unknown>
+  media(request: MediaRequest): Promise<Response>
+  snapshot(): Snapshot
+  /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
+  start(): void
+  close(): Promise<void>
+}
+
+export type {MediaRequest}
+
+const unavailable = () => new Error('This is not available on the server.')
+const need = <T>(member: T | undefined): T => {
+  if (member === undefined) throw unavailable()
+  return member
+}
+const noShortcuts = {
+  writeShortcutLink: () => false,
+  readShortcutLink: (): never => {
+    throw new Error('No shortcuts here.')
+  },
+}
+
+export async function startHost(platform: Platform, push: (event: PushEvent) => void): Promise<Host> {
+  let manager: DownloadManager | undefined
+  let library: LibraryIndex | undefined
+  let playCache: PlayCache | undefined
+  let followEngine: FollowEngine | undefined
+  /** A system notification that opens Settings › Storage; set once the notification preferences are read. */
+  let notifyCopies: ((note: {title: string; body: string}) => void) | undefined
+  let activityStore: ActivityStore | undefined
+  let folderBoot: KeepfinBoot | undefined
+  let startingOver = false
+  const close = async () => {
+    followEngine?.stop()
+    await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => folderBoot?.close()), activityStore?.close()]).finally(() => {
+      playCache?.close()
+    })
+  }
+  try {
+    return await build()
+  } catch (error) {
+    await close().catch(() => {})
+    throw error
+  }
+
+  async function build(): Promise<Host> {
+    const userData = platform.paths.userData
+    const tools = new ToolManager({
+      dir: path.join(userData, 'tools'),
+      resources: platform.tools.resources,
+      execPath: platform.tools.execPath,
+      electron: platform.tools.electron,
+      nodeVersion: process.versions.node,
+      ffmpegStatic,
+      channel: () => manager?.getSettings().engine.channel ?? 'stable',
+    })
+    const engine = new StudioEngine(
+      tools,
+      new InfoCache(path.join(userData, 'cache', 'info')),
+      {ytDlpCacheDir: path.join(userData, 'cache', 'yt-dlp'), choicesFile: path.join(userData, 'music-choices.json'), userAgent: `Keepfin/${platform.appVersion} (https://github.com/HishamSanjag/keepfin)`},
+    )
+    const ffmpegPath = () => tools.ffmpeg() ?? (ffmpegStatic ? unpackedPath(ffmpegStatic) : undefined)
+    const thumbnails = new ThumbnailStore(path.join(userData, 'thumbnails-v1'), {frame: thumbnailFrame, resize: platform.resizeImage})
+    // Downloads other devices ask for ("Download on…") reach the queue through this port; it is attached once the queue exists.
+    const jobPort = new QueueJobPort()
+    // The Keepfin folder is on from 1.0.0; KEEPFIN_FOLDER=0 starts the app without it (the earlier, folder-less behaviour, kept for tests).
+    if (process.env.KEEPFIN_FOLDER !== '0') {
+      folderBoot = await bootKeepfinFolder({
+        deviceDir: userData,
+        userMusicDir: platform.paths.music,
+        ffmpeg: ffmpegPath,
+        appVersion: platform.appVersion,
+        pickFolder: (defaultPath) => need(platform.pickFolder)(defaultPath),
+        openPath: async (target) => {
+          const failure = await need(platform.openPath)(target)
+          if (failure) throw new Error(failure)
+        },
+        shortcuts: platform.shortcuts ?? noShortcuts,
+        // cloud sign-in: the system browser, and tokens encrypted with the platform's secure storage
+        cloud: platform.openExternal ? {box: platform.secretBox, openExternal: platform.openExternal} : undefined,
+        devices: {box: platform.secretBox, jobs: jobPort, firewall: platform.firewall},
+        trash: platform.trash,
+        notify: (note) => notifyCopies?.(note),
+        saveReportDialog: (text) => need(platform.saveReportDialog)(text),
+        push,
+        // Writers are fenced while the migration runs: follow checks stop, active downloads pause.
+        pause: async () => {
+          followEngine?.stop()
+          for (const job of manager?.snapshot().jobs ?? []) if (isActive(job.status)) await manager?.pause(job.id).catch(() => {})
+        },
+        resume: () => {
+          if (folderBoot?.live) followEngine?.start()
+        },
+        relaunch: platform.relaunch,
+        // Change location: downloads and the index let go of the folder; the window then shows the move and Keepfin restarts once, at the end
+        closeLibrary: async () => {
+          followEngine?.stop()
+          await manager?.close()
+          await library?.close()
+          manager = undefined
+          library = undefined
+        },
+      })
+    }
+    const index = new LibraryIndex({
+      // Behind the first-start and setup screens the old library.json is only read (by the setup window), never written.
+      file: folderBoot && !folderBoot.live ? path.join(userData, 'cache', 'library-gate.json') : path.join(userData, 'library.json'),
+      persistence: folderBoot?.persistence,
+      // Music on this PC: the person's Music folder to begin with; files in the Keepfin folder are never listed there.
+      device: {file: path.join(userData, 'device-music.json'), folders: () => [platform.paths.music], keepfinRoot: () => folderBoot?.root},
+      artDir: path.join(userData, 'library-art'),
+      ffmpeg: ffmpegPath,
+      jobs: () => manager?.completedJobs() ?? [],
+      songPending: (id) => manager?.isPending(id) ?? false,
+      // A finished job's saved thumbnail becomes durable library artwork.
+      jobArt: async (job) => {
+        if (!job.thumbnail || !manager) return
+        const url = await thumbnails.get({url: job.thumbnail}, job.id)
+        const match = url && /^data:(image\/[a-z]+);base64,(.+)$/.exec(url)
+        return match ? {bytes: Buffer.from(match[2], 'base64'), mime: match[1]} : undefined
+      },
+    })
+    library = index
+    playCache = new PlayCache(path.join(userData, 'play-cache'), ffmpegPath)
+    const cache = playCache
+    await index.init()
+    // Keepfin's own sign-ins: encrypted with the OS, decrypted into a private temp file only for the length of one engine run.
+    const signInStore = new SignInStore({dir: path.join(userData, 'signin'), vault: platform.signInVault})
+    void signInStore.sweepTemp()
+    const signInWindow = platform.signInWindow?.(signInStore)
+    const queue = new DownloadManager({
+      signIns: signInStore.finder(findSignIns),
+      store: path.join(userData, 'queue.json'),
+      defaultOutDir: path.join(platform.paths.downloads, 'Keepfin'),
+      engine,
+      library: index,
+      libraryFolders: {
+        music: path.join(platform.paths.music, 'Keepfin'),
+        videos: path.join(platform.paths.videos, 'Keepfin'),
+      },
+      // A link another device sends is checked (every redirect hop, every address) before anything is opened for it, and the
+      // person here is asked first when the download is large or the connection is metered.
+      remote: folderBoot?.live
+        ? {
+            guard: async (url, signal) => void (await guardUrl(url, {}, signal)),
+            consentBytes: REMOTE_CONSENT_BYTES,
+            metered: () => platform.metered(),
+            originOf: (id) => folderBoot?.jobOrigin(id),
+          }
+        : undefined,
+    })
+    manager = queue
+    jobPort.attach(queue)
+    await queue.init()
+    await queue.followMovedFiles(userData).catch((error) => console.error('Download history could not follow the moved files:', error))
+    // Seeds from the bundled copy (or downloads on first run) in the background.
+    void tools.ytDlp().catch(() => {})
+    const retain = (ids: string[]) => void thumbnails.retain(ids).catch(() => {})
+    let retainedIds = queue
+      .snapshot()
+      .jobs.map((job) => job.id)
+      .join('|')
+    retain(queue.snapshot().jobs.map((job) => job.id))
+    // Activity centre: recorded here from real events, independent of system notification settings.
+    const activity = new ActivityStore({
+      file: path.join(userData, 'activity.json'),
+      onChange: (list) => push({type: 'activity', activity: list}),
+    })
+    activityStore = activity
+    await activity.init()
+    const recorder = new ActivityRecorder({store: activity, focused: platform.focused})
+    recorder.seed(queue.snapshot())
+    recorder.appStarted(platform.appVersion)
+    const notifications = new DesktopNotifications({
+      store: path.join(userData, 'notifications.json'),
+      initial: queue.snapshot(),
+      supported: platform.notifications.supported,
+      batchMs: 5000,
+      show: platform.notifications.show,
+      progress: platform.notifications.progress,
+    })
+    await notifications.init()
+    index.subscribePush((event) => push(event))
+    const follow = new FollowEngine({
+      index,
+      host: queue,
+      onFound: (found) => push({type: 'follow', found}),
+      onQueued: (queued) => recorder.syncFound(queued, queue.snapshot()),
+      onHeld: (held) => recorder.syncHeld(held, queue.snapshot()),
+      notify: ({title, body}) => {
+        const preferences = notifications.snapshot()
+        if (!platform.notify || !platform.notifications.supported || !preferences.preferences.enabled) return
+        platform.notify({title, body, silent: !preferences.preferences.sound, kind: 'collections'})
+      },
+    })
+    followEngine = follow
+    const artists = new ArtistFollowing(
+      path.join(userData, 'following.json'),
+      artistHost(queue, (name, key) => findArtistChannel(name, key), (channelId) => fetchArtistReleases(channelId), (url) => prefersAudio(url)),
+      (state) => push({type: 'following', state}),
+    )
+    // followed artists are looked at a little after launch and then every 15 minutes; each artist is read at most twice a day
+    setTimeout(() => void artists.check(undefined, false).catch(() => {}), 45_000).unref()
+    setInterval(() => void artists.check(undefined, false).catch(() => {}), 15 * 60_000).unref()
+    notifyCopies = ({title, body}) => {
+      const preferences = notifications.snapshot()
+      if (!platform.notify || !platform.notifications.supported || !preferences.preferences.enabled) return
+      platform.notify({title, body, silent: !preferences.preferences.sound, kind: 'copies'})
+    }
+    // how Undo is remembered, for the library and for download history
+    const undoShelf = new UndoShelf()
+    // Deleted files wait in the Keepfin trash for Undo and for a month; once, a little after the library opens, the old ones go
+    if (folderBoot?.root) {
+      const root = folderBoot.root
+      setTimeout(() => void purgeKeepfinTrash(root, Date.now(), undoShelf.held()).catch((error) => console.error('Keepfin trash purge failed:', error)), 30_000).unref()
+    }
+    const libraryDeps: LibraryDeps = {
+      index,
+      follow,
+      artists,
+      manager: queue,
+      cache,
+      ffmpeg: ffmpegPath,
+      trash: platform.trash,
+      keepfinRoot: () => folderBoot?.root,
+      undo: undoShelf,
+      playFrom: (itemId, fileName) => folderBoot?.playFromItem(itemId, fileName) ?? Promise.resolve(undefined),
+      pickFiles: (kind) => need(platform.pickFiles)(kind),
+      savePlaylist: (name) => need(platform.savePlaylistFile)(name),
+      openPath: (file) => need(platform.openPath)(file),
+      showInFolder: (file) => need(platform.showInFolder)(file),
+      startDrag: (file, art) => need(platform.startDrag)(file, art),
+    }
+    queue.subscribe((event) => {
+      push(event)
+      if (event.type === 'snapshot') {
+        notifications.consume(event.snapshot)
+        recorder.consume(event.snapshot)
+        const ids = event.snapshot.jobs.map((job) => job.id)
+        const signature = ids.join('|')
+        if (signature !== retainedIds) {
+          retainedIds = signature
+          retain(ids)
+        }
+      } else if (event.type === 'progress') notifications.consumeProgress(event.progress)
+    })
+    const updates = platform.updates?.({
+      channel: queue.snapshot().settings.updateChannel,
+      hasDownloads: () => queue.snapshot().jobs.some((job) => isActive(job.status)),
+      onReady: (version) => recorder.updateReady(version),
+    })
+    const ids = () => queue.snapshot().jobs.map((job) => job.id)
+    const dropThumbnails = async (
+      before: string[],
+      work: Promise<Snapshot>,
+      /** "Remove from history" sent with an undoId: how long the artwork waits, and how the entries come back. */
+      undoId?: unknown,
+    ) => {
+      // the entries as they are now, so Undo can bring them back whole (only finished ones: a paused or waiting download is not brought back)
+      const saved = undoId ? queue.storedJobs() : []
+      const snapshot = await work
+      const kept = new Set(snapshot.jobs.map((job) => job.id))
+      const gone = before.filter((id) => !kept.has(id))
+      const back = saved.filter((job) => !kept.has(job.id))
+      if (undoId && back.length && back.every((job) => job.status === 'completed' || job.status === 'failed' || job.status === 'cancelled')) {
+        // the artwork stays for a minute, the time the notice is on screen
+        thumbnails.defer(gone, 60_000)
+        undoShelf.record(undoId, async () => {
+          thumbnails.keep(gone)
+          const count = await queue.restoreJobs(back, before)
+          return {done: count, failed: back.length - count}
+        })
+        return snapshot
+      }
+      await Promise.all(gone.map((id) => thumbnails.remove(id).catch(() => {})))
+      return snapshot
+    }
+
+    async function handle(request: Request, _caller: Caller): Promise<unknown> {
+      if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new Error('Invalid request.')
+      if (request.op.startsWith('copies')) {
+        if (folderBoot) return folderBoot.handleCopies(request.op, request.copies ?? {})
+        if (request.op === 'copiesState') return {available: false, places: [], rows: [], review: [], reviewMore: 0, syncing: false}
+        throw new Error('Unknown operation.')
+      }
+      if (request.op.startsWith('devices')) {
+        if (folderBoot) return folderBoot.handleDevices(request.op, request.devices ?? {})
+        return unavailableState('Devices need the Keepfin folder.')
+      }
+      if (request.op === 'whereState' || request.op === 'whereItem') {
+        if (folderBoot) return folderBoot.handleWhere(request.op, request.id)
+        return request.op === 'whereItem' ? {places: []} : {available: false, places: [], singles: []}
+      }
+      if (request.op.startsWith('combine')) {
+        if (folderBoot) return folderBoot.handleCombine(request.op, request.combine ?? {})
+        return emptyCombineState('Combining libraries needs the Keepfin folder.')
+      }
+      if (request.op.startsWith('storage') || request.op.startsWith('setup')) {
+        // The renderer nests the arguments in `storage`; the desktop smoke sends them flat. Both reach the service.
+        if (folderBoot) return folderBoot.handle(request.op, {...(request as unknown as StorageArgs), ...(request.storage ?? {})})
+        if (request.op === 'storageState') return flagOffState
+        throw new Error('Unknown operation.')
+      }
+      switch (request.op) {
+        case 'thumbnail':
+          return thumbnails.get(queue.thumbnailSource(request.id, request.url), request.id)
+        case 'activityList':
+          return activity.list()
+        case 'activityRead': {
+          const read = request.read
+          if (read !== 'all' && !(Array.isArray(read) && read.length <= 500 && read.every((id) => typeof id === 'string' && id.length <= 200)))
+            throw new Error('Invalid request.')
+          activity.markRead(read)
+          return activity.snapshot()
+        }
+        case 'activityRemove':
+          if (typeof request.id !== 'string' || !request.id || request.id.length > 200) throw new Error('Invalid request.')
+          activity.remove(request.id)
+          return activity.snapshot()
+        case 'notificationState':
+          return notifications.snapshot()
+        case 'notificationConfigure':
+          return notifications.configure(request.notifications)
+        case 'notificationTest':
+          return notifications.test()
+        case 'notificationSettings':
+          if (process.platform !== 'win32') throw new Error('Open notification settings in your operating system.')
+          await need(platform.openExternal)('ms-settings:notifications')
+          return notifications.snapshot()
+        case 'openReleaseLink': {
+          const url = new URL(request.url!)
+          if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 4096)
+            throw new Error('Only public HTTPS links are allowed in release notes.')
+          await need(platform.openExternal)(url.href)
+          return null
+        }
+        case 'openSupportLink': {
+          const target = supportLink(request.id)
+          if (!target) throw new Error('Unknown support link.')
+          await need(platform.openExternal)(target)
+          return null
+        }
+        case 'windowScale': {
+          const scale = Number(request.scale)
+          if (!Number.isFinite(scale) || scale < 80 || scale > 140) throw new Error('Unknown scale.')
+          platform.windowScale?.(scale)
+          return null
+        }
+        case 'signInState':
+        case 'signInOpen':
+        case 'signInRemove':
+          return handleSignIn(request.op, request, {
+            store: signInStore,
+            open: need(signInWindow).open,
+            clear: need(signInWindow).clear,
+          })
+        case 'startOverResult':
+          return takeStartOverResult()
+        case 'startOver': {
+          const starter = need(platform.startOver)
+          if (startingOver) throw new Error('Keepfin is already starting over.')
+          const profiles = await loadProfiles(userData).catch(() => undefined)
+          const profileFolder = profiles?.profiles.find((profile) => profile.id === profiles.current)?.folder
+          // Refuses (nothing touched) when a folder deletion is asked for and the folder is not safely a Keepfin folder.
+          const plan = await planStartOver({userData, deleteFolder: request.deleteFolder === true, profileFolder, home: platform.paths.home})
+          startingOver = true
+          try {
+            followEngine?.stop()
+            for (const job of queue.snapshot().jobs) if (isActive(job.status)) await queue.pause(job.id).catch(() => {})
+            await launchHelper({plan, pid: starter.pid, execPath: starter.execPath, relaunch: starter.relaunch})
+          } catch (error) {
+            startingOver = false
+            if (folderBoot?.live) followEngine?.start()
+            throw error
+          }
+          // Let the answer reach the window, then close; before-quit flushes and closes everything, the helper waits for the exit.
+          setTimeout(() => platform.quit(), 300)
+          return null
+        }
+        case 'updateState':
+        case 'updateCheck':
+        case 'updateDownload':
+        case 'updateCancel':
+        case 'updateInstall':
+        case 'updateReleases':
+        case 'updateNotes':
+          return need(updates).action(request.op)
+        case 'state':
+          return queue.snapshot()
+        case 'inspect':
+          return queue.inspect(request.url, request.inspectionId)
+        case 'cancelInspection':
+          return queue.cancelInspection(String(request.inspectionId))
+        case 'enqueue':
+          return queue.enqueue(request.url, request.format, request.options, request.space, request.videoId, request.joinPlaylist)
+        case 'findMusicVideo':
+          return queue.findMusicVideoOf(request.url)
+        case 'cancel':
+          return queue.cancel(request.id)
+        case 'pause':
+          return queue.pause(request.id)
+        case 'resume':
+          return queue.resume(request.id)
+        case 'retry':
+          return queue.retry(request.id)
+        case 'saveAgain':
+          return queue.saveAgain(request.id)
+        case 'moveUp':
+          return queue.moveUp(request.id)
+        case 'remoteJobAllow':
+          return queue.allowRemote(request.id)
+        case 'remoteJobDecline':
+          return queue.declineRemote(request.id)
+        case 'startDiscovery':
+          return queue.startDiscovery(request.url, request.inspectionId)
+        case 'discoveryState':
+          return queue.discoveryState(request.inspectionId)
+        case 'discoveryMore':
+          return queue.discoveryMore(request.inspectionId)
+        case 'cancelDiscovery':
+          return queue.cancelDiscovery(request.inspectionId)
+        case 'enqueueDiscovered':
+          return queue.enqueueDiscovered(
+            request.inspectionId,
+            request.urls,
+            request.preset,
+            request.options,
+            request.grouped,
+            request.space,
+            request.keepInSync,
+            request.findVideo,
+            request.joinPlaylist,
+          )
+        case 'pauseGroup':
+          return queue.pauseGroup(request.id)
+        case 'resumeGroup':
+          return queue.resumeGroup(request.id)
+        case 'cancelGroup':
+          return queue.cancelGroup(request.id)
+        case 'retryGroup':
+          return queue.retryGroup(request.id)
+        case 'openGroupLink': {
+          const url = new URL(queue.groupLink(request.id))
+          if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Only web links can be opened.')
+          await need(platform.openExternal)(url.href)
+          return null
+        }
+        case 'setMusicChoice':
+          return queue.setMusicChoice(request.url, request.musicChoice)
+        case 'musicAlternates':
+          return queue.musicAlternates(request.url, request.urls)
+        case 'removeFailed':
+          return dropThumbnails(ids(), queue.removeFailed(request.id), request.undoId)
+        case 'removeGroup':
+          return dropThumbnails(ids(), queue.removeGroup(request.id), request.undoId)
+        case 'clear':
+          return dropThumbnails(ids(), queue.clear(), request.undoId)
+        case 'remove':
+          return dropThumbnails(ids(), queue.remove(request.id), request.undoId)
+        case 'deleteFile':
+          return dropThumbnails(ids(), queue.deleteFile(request.id))
+        case 'updateSettings': {
+          const snapshot = await queue.updateSettings(request.settings)
+          void updates?.setChannel(snapshot.settings.updateChannel).catch(() => {})
+          return snapshot
+        }
+        case 'importCookies': {
+          const file = await need(platform.pickCookiesFile)()
+          return file === undefined ? queue.snapshot() : queue.importCookies(file)
+        }
+        case 'clearCookies':
+          return queue.clearCookies()
+        case 'chooseFolder': {
+          if (request.space !== undefined) {
+            // Space editor: only pick a folder; the space is saved through spaceSave.
+            const current = typeof request.text === 'string' && path.isAbsolute(request.text) ? request.text : undefined
+            const picked = await need(platform.pickFolder)(current ?? queue.getSettings().outDir)
+            return picked === undefined ? null : {path: picked}
+          }
+          const folder = await need(platform.pickFolder)(queue.getSettings().outDir)
+          return folder === undefined ? queue.snapshot() : queue.updateSettings({outDir: folder})
+        }
+        case 'engineState':
+          return queue.engineState()
+        case 'engineUpdate':
+          return queue.engineUpdate()
+        case 'open':
+        case 'reveal': {
+          // A history entry saved before file names were read as UTF-8 may point at a damaged name; relink it first.
+          if (request.id) await queue.repairJobFile(request.id)
+          const job = queue.job(request.id)
+          if (job.status !== 'completed' || !job.file) throw new Error('This file is not ready yet.')
+          await fs.access(job.file).catch(() => {
+            throw new Error('The file is no longer at its saved location.')
+          })
+          if (request.op === 'reveal') need(platform.showInFolder)(job.file)
+          else {
+            const failure = await need(platform.openPath)(job.file)
+            if (failure) throw new Error(failure)
+          }
+          return null
+        }
+        default:
+          if (libraryOperations.has(request.op)) return handleLibraryRequest(request, libraryDeps)
+          throw new Error('Unknown operation.')
+      }
+    }
+
+    return {
+      handle,
+      media: (request) =>
+        respondToMedia(request, {
+          item: (id) => index.lookup(id)?.path,
+          art: (id) => (index.lookup(id) ? index.artPath(id) : undefined),
+          sub: (id, n) => index.lookup(id)?.subPaths?.[n],
+          job: (id) => {
+            const job = queue.snapshot().jobs.find((item) => item.id === id)
+            return job?.status === 'completed' && job.file ? job.file : undefined
+          },
+          prepared: (id) => (index.lookup(id) ? cache.path(id) : undefined),
+          video: (id) => index.videoFile(id),
+          peer: (id) => folderBoot?.peerSource(id),
+        }),
+      snapshot: () => queue.snapshot(),
+      start: () => {
+        // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.
+        const earlierIcon = queue.snapshot().settings.appIcon
+        const changed = earlierIcon !== ''
+        const applied = platform.applyIcon?.(changed)
+        if (applied && (changed || applied.shortcutsFailed)) push({type: 'appIcon', shortcutsFailed: applied.shortcutsFailed})
+        if (changed) void queue.updateSettings({appIcon: ''}).catch(() => {})
+        // Behind the first-start and setup screens nothing scans or writes the old library.
+        if (!folderBoot || folderBoot.live) {
+          // music video looks that never ran before Keepfin closed run once the library knows its songs
+          void index.scan().then(() => queue.resumeVideoLooks(), () => queue.resumeVideoLooks())
+          follow.start()
+        }
+        notifications.consume(queue.snapshot())
+      },
+      close,
+    }
+  }
+}
