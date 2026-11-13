@@ -54,7 +54,7 @@ const screens = [
       await person(page)
       await page.getByRole('dialog', {name: 'Account'}).getByRole('button', {name: 'Settings'}).click()
       await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Appearance'}).click()
-      await page.getByRole('button', {name: 'Settings', exact: true}).waitFor()
+      await page.getByRole('button', {name: 'Back', exact: true}).waitFor()
     },
   },
   {
@@ -182,8 +182,71 @@ await run('settings flow', {width: 390, height: 844}, async (page) => {
   await page.getByRole('dialog', {name: 'Account'}).getByRole('button', {name: 'Settings'}).click()
   await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Appearance'}).click()
   assert.equal(await page.locator('.settings-rail').isVisible(), false, 'a section page hides the list')
-  await page.getByRole('button', {name: 'Settings', exact: true}).click()
+  await page.getByRole('button', {name: 'Back', exact: true}).click()
   assert.equal(await page.locator('.settings-panel').isVisible(), false, 'the back control returns to the list')
+})
+
+const visibleHeadings = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('h1, .phone-title')].filter((el) => {
+      const rect = el.getBoundingClientRect()
+      return rect.width > 2 && rect.height > 2 && getComputedStyle(el).display !== 'none'
+    }).map((el) => el.textContent.trim()),
+  )
+
+// A detail page shows one title: the top bar's, with a back arrow; no breadcrumb and no second big heading.
+await run('detail pages have one title', {width: 390, height: 844}, async (page) => {
+  await tab(page, 'Library')
+  await page.getByRole('button', {name: /^Music/}).first().click()
+  await page.getByRole('list', {name: 'Songs'}).waitFor()
+  assert.deepEqual(await visibleHeadings(page), ['Music'])
+  assert.equal(await page.locator('.phone-top').getByRole('button', {name: 'Back'}).count(), 1)
+  assert.equal(await page.locator('.page-crumbs').isVisible(), false)
+  await page.locator('.phone-top').getByRole('button', {name: 'Back'}).click()
+  assert.deepEqual(await visibleHeadings(page), ['Library'], 'a tab root keeps its large title')
+  await person(page)
+  await page.getByRole('dialog', {name: 'Account'}).getByRole('button', {name: 'Account', exact: true}).click()
+  assert.deepEqual(await visibleHeadings(page), ['Account'])
+})
+
+// The space's tools: icon buttons in the top bar and a sheet with Sort, View, Density, Select.
+await run('space tools sheet', {width: 390, height: 844}, async (page) => {
+  await tab(page, 'Library')
+  await page.getByRole('button', {name: /^Music/}).first().click()
+  await page.getByRole('list', {name: 'Songs'}).waitFor()
+  assert.equal(await page.getByRole('searchbox').count(), 0, 'the filter field waits behind its button')
+  await page.locator('.phone-top').getByRole('button', {name: 'Search and filter'}).click()
+  assert.equal(await page.getByRole('searchbox').isVisible(), true)
+  await page.locator('.phone-top').getByRole('button', {name: 'Sort, view and more'}).click()
+  const sheet = page.getByRole('dialog', {name: 'Sort, view and more'})
+  await sheet.waitFor()
+  for (const group of ['Sort', 'Density']) assert.equal(await sheet.getByRole('group', {name: group}).count(), 1, `${group} in the sheet`)
+  assert.equal(await sheet.getByRole('button', {name: 'Select'}).count(), 1)
+  await page.waitForTimeout(500) // the sheet's opening animation
+  const small = await smallTargets(page)
+  assert.deepEqual(small, [], `targets under 44 px: ${small.join('; ')}`)
+})
+
+// The link box: nothing sticks out of it, and the overlay buttons of cards have a 44 px hit area.
+await run('link box and overlay buttons', {width: 360, height: 740}, async (page) => {
+  const box = await page.locator('.capture-field').boundingBox()
+  const inside = await page.evaluate(() => {
+    const field = document.querySelector('.capture-field').getBoundingClientRect()
+    return [...document.querySelectorAll('.capture-field *')].filter((el) => {
+      const r = el.getBoundingClientRect()
+      return r.width && (r.left < field.left - 0.5 || r.right > field.right + 0.5 || r.top < field.top - 0.5 || r.bottom > field.bottom + 0.5)
+    }).map((el) => el.className || el.tagName)
+  })
+  assert.deepEqual(inside, [], `sticking out of the link box ${JSON.stringify(box)}`)
+  await tab(page, 'Library')
+  await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Playlists', exact: true}).click()
+  const sizes = await page.evaluate(() =>
+    [...document.querySelectorAll('.card-actions .icon-btn')].map((el) => {
+      const r = el.getBoundingClientRect()
+      return [Math.round(r.width), Math.round(r.height), Math.round(parseFloat(getComputedStyle(el, '::before').width))]
+    }),
+  )
+  for (const [w, h, disc] of sizes) assert.ok(w >= 44 && h >= 44 && disc === 36, `overlay button ${w}x${h}, disc ${disc}`)
 })
 
 // The browser's back button steps back through the pages shown.

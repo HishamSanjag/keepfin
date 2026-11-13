@@ -3,6 +3,7 @@ import {native, serverMode} from '../bridge'
 import {isOwner, useMe} from '../server'
 import {navigate, openSettingsList, useNav} from '../nav'
 import {usePhone} from '../shell/phone'
+import {PhoneBarTitle} from '../shell/phoneBar'
 import {Button, InlineAlert} from '../ui/controls'
 import {PageHeader} from '../shell/PageHeader'
 import {Icon} from '../ui/Icon'
@@ -87,12 +88,7 @@ export function SettingsScreen() {
       <div className="screen settings" data-phone-view={view}>
         <SettingsRail current={current.id} onSelect={() => panel.current?.scrollTo?.({top: 0})} />
         <div className="settings-panel" ref={panel}>
-          {view === 'page' && (
-            <button type="button" className="phone-back" onClick={openSettingsList}>
-              <Icon name="arrowLeft" size={18} />
-              <span>Settings</span>
-            </button>
-          )}
+          {view === 'page' && <PhoneBarTitle title={current.label} onBack={openSettingsList} />}
           <h2 className="settings-title">{current.label}</h2>
           <PreviewNote />
           {attention.length > 0 && (

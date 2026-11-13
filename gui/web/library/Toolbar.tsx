@@ -1,6 +1,9 @@
-import type {ReactNode} from 'react'
+import {useState, type ReactNode} from 'react'
 import {plural} from '../format'
 import {PageToolbar} from '../shell/PageToolbar'
+import {usePhone} from '../shell/phone'
+import {PhoneBarActions} from '../shell/phoneBar'
+import {PhoneSheet} from '../shell/PhoneShell'
 import {Button, Segmented, Select} from '../ui/controls'
 import {Menu} from '../ui/Menu'
 import {Icon} from '../ui/Icon'
@@ -38,7 +41,7 @@ export function DensityMenu({value, onChange}: {value: Density; onChange: (value
   )
 }
 
-export function SearchBox({value, onChange, placeholder, label, busy}: {value: string; onChange: (value: string) => void; placeholder: string; label: string; busy?: boolean}) {
+export function SearchBox({value, onChange, placeholder, label, busy, autoFocus}: {value: string; onChange: (value: string) => void; placeholder: string; label: string; busy?: boolean; autoFocus?: boolean}) {
   return (
     <div className="search lib-search">
       <Icon name="search" size={15} />
@@ -57,6 +60,22 @@ export function SearchBox({value, onChange, placeholder, label, busy}: {value: s
         }}
       />
       {busy && <span className="search-busy" aria-hidden="true" />}
+    </div>
+  )
+}
+
+/** One group of choices in the phone's sheet (the current one is pressed). */
+function Choices<T extends string>({label, value, onChange, options}: {label: string; value: T; onChange: (value: T) => void; options: {value: T; label: string}[]}) {
+  return (
+    <div className="phone-choices" role="group" aria-label={label}>
+      <span className="phone-choices-label">{label}</span>
+      <div className="phone-choices-row">
+        {options.map((option) => (
+          <button key={option.value} type="button" className={'chip' + (option.value === value ? ' on' : '')} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
+            {option.label}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -80,6 +99,63 @@ export function Toolbar({
   /** Space id that Add files imports into. */
   addTo?: string
 }) {
+  const phone = usePhone()
+  const [filtering, setFiltering] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  if (phone) {
+    const showSearch = filtering || !!search.value
+    // A choice in the sheet applies and closes it.
+    const pick = <T,>(apply: (value: T) => void) => (value: T) => {
+      setSheet(false)
+      apply(value)
+    }
+    return (
+      <>
+        <PhoneBarActions>
+          <button type="button" className="icon-btn phone-bar-btn" aria-label="Search and filter" aria-pressed={showSearch} onClick={() => setFiltering(!showSearch)}>
+            <Icon name="search" size={22} />
+          </button>
+          <button type="button" className="icon-btn phone-bar-btn" aria-label="Sort, view and more" aria-haspopup="dialog" onClick={() => setSheet(true)}>
+            <Icon name="more" size={22} />
+          </button>
+        </PhoneBarActions>
+        <PageToolbar
+          label="Library toolbar"
+          left={left}
+          right={showSearch ? <SearchBox autoFocus={!search.value} value={search.value} onChange={search.onChange} placeholder={search.placeholder} label={search.placeholder} busy={search.busy} /> : undefined}
+        />
+        <PhoneSheet open={sheet} onClose={() => setSheet(false)} label="Sort, view and more">
+          <div className="phone-sheet-body">
+            {sort && <Choices label="Sort" value={sort.value} onChange={pick(sort.onChange)} options={sort.options.map((value) => ({value, label: sortLabels[value]}))} />}
+            {view && (
+              <Choices<ViewMode>
+                label="View"
+                value={view.value}
+                onChange={pick(view.onChange)}
+                options={[
+                  {value: 'list', label: 'List'},
+                  {value: 'grid', label: 'Grid'},
+                ]}
+              />
+            )}
+            {density && <Choices<Density> label="Density" value={density.value} onChange={pick(density.onChange)} options={densities.map((value) => ({value, label: densityLabels[value]}))} />}
+          </div>
+          {selection && (
+            <button type="button" className="phone-sheet-row" onClick={() => (setSheet(false), selection.setSelecting(!selection.selecting))}>
+              <Icon name="check" size={20} />
+              <span>{selection.selecting ? 'Done selecting' : 'Select'}</span>
+            </button>
+          )}
+          {addTo && (
+            <button type="button" className="phone-sheet-row" onClick={() => (setSheet(false), openDialog({type: 'addFrom', space: addTo}))}>
+              <Icon name="plus" size={20} />
+              <span>Add files</span>
+            </button>
+          )}
+        </PhoneSheet>
+      </>
+    )
+  }
   return (
     <PageToolbar
       label="Library toolbar"

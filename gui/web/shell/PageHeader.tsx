@@ -5,6 +5,7 @@
 import type {CSSProperties, ReactNode} from 'react'
 import {canGoBack, goBack} from '../history'
 import {Icon} from '../ui/Icon'
+import {PhoneBarTitle} from './phoneBar'
 
 export type Crumb = {label: string; onSelect?: () => void}
 
@@ -12,9 +13,15 @@ export type Crumb = {label: string; onSelect?: () => void}
  * "‹ Music › Albums": every parent is a link back; the page itself is the h1 below. The arrow goes back like the mouse's back button
  * (to where the page was scrolled); with nothing to go back to, it opens the nearest parent.
  */
+/** One step back: the history, or the nearest parent when there is none. */
+function stepBack(items: Crumb[], onBack?: () => void) {
+  if (onBack) return onBack()
+  if (canGoBack()) return goBack()
+  ;[...items].reverse().find((item) => item.onSelect)?.onSelect?.()
+}
+
 export function PageCrumbs({items, onBack}: {items: Crumb[]; onBack?: () => void}) {
   if (!items.length) return null
-  const parent = [...items].reverse().find((item) => item.onSelect)
   return (
     <nav className="page-crumbs" aria-label="Breadcrumb">
       <button
@@ -22,7 +29,7 @@ export function PageCrumbs({items, onBack}: {items: Crumb[]; onBack?: () => void
         className="crumb-back"
         aria-label="Back"
         title="Back (Alt+Left)"
-        onClick={() => (onBack ? onBack() : canGoBack() ? goBack() : parent?.onSelect?.())}
+        onClick={() => stepBack(items, onBack)}
       >
         <Icon name="arrowLeft" size={15} />
       </button>
@@ -78,6 +85,7 @@ export function PageHeader({
   return (
     <section className={`page-header${art ? ' has-art' : ''}${band ? ' has-art-band' : ''}`} style={style} aria-label={label}>
       {crumbs && <PageCrumbs items={crumbs} onBack={onBack} />}
+      {crumbs && <PhoneBarTitle title={title} onBack={() => stepBack(crumbs, onBack)} />}
       <div className="page-header-main">
         <div className="page-titles">
           <h1 className="page-title">{title}</h1>

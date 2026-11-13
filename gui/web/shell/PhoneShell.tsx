@@ -1,5 +1,5 @@
 // The phone layout of the web page (like the Android app): large title with the bell and the person's initial on top, tabs below.
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, type ReactNode} from 'react'
 import {signOut, useMe} from '../server'
 import {getLibFilter, getLibView, onLibFilter, onLibView, setLibView} from '../library/libNav'
 import {canGoBack, goBack} from '../history'
@@ -7,6 +7,7 @@ import {getNav, navigate, onNav, openSettingsList, useNav, type Tab} from '../na
 import {useAggregate} from '../store'
 import {Icon} from '../ui/Icon'
 import {Activity} from './Activity'
+import {actionsSlot, pageSlot} from './phoneBar'
 import {closeSheet, openSheet, useSheet} from './sheetState'
 
 const tabs: {tab: Tab; icon: string}[] = [
@@ -90,10 +91,12 @@ function PersonButton() {
 export function PhoneTopBar({title}: {title: string}) {
   return (
     <div className="phone-top">
+      <span className="phone-top-page" ref={pageSlot} />
       <span className="phone-title" aria-hidden="true">
         {title}
       </span>
       <div className="phone-top-end">
+        <span className="phone-top-actions" ref={actionsSlot} />
         <Activity />
         <PersonButton />
       </div>
@@ -101,10 +104,8 @@ export function PhoneTopBar({title}: {title: string}) {
   )
 }
 
-/** The person's sheet: who is signed in, Settings, Account, Sign out. */
-export function PersonSheet() {
-  const open = useSheet() === 'person'
-  const me = useMe()
+/** A sheet from the bottom edge; a tap beside it closes it. */
+export function PhoneSheet({open, onClose, label, children}: {open: boolean; onClose: () => void; label: string; children: ReactNode}) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const node = dialog.current
@@ -112,13 +113,24 @@ export function PersonSheet() {
     if (open && !node.open) node.showModal()
     if (!open && node.open) node.close()
   }, [open])
+  return (
+    <dialog ref={dialog} className="dialog phone-sheet" aria-label={label} onClose={onClose} onClick={(event) => event.target === dialog.current && onClose()}>
+      <div className="phone-sheet-grip" aria-hidden="true" />
+      {children}
+    </dialog>
+  )
+}
+
+/** The person's sheet: who is signed in, Settings, Account, Sign out. */
+export function PersonSheet() {
+  const open = useSheet() === 'person'
+  const me = useMe()
   const go = (action: () => void) => () => {
     closeSheet()
     action()
   }
   return (
-    <dialog ref={dialog} className="dialog phone-sheet" aria-label="Account" onClose={closeSheet} onClick={(event) => event.target === dialog.current && closeSheet()}>
-      <div className="phone-sheet-grip" aria-hidden="true" />
+    <PhoneSheet open={open} onClose={closeSheet} label="Account">
       <div className="phone-sheet-who">
         <span className="phone-person" aria-hidden="true">
           {(me?.name.trim()[0] || '?').toUpperCase()}
@@ -140,6 +152,6 @@ export function PersonSheet() {
         <Icon name="close" size={20} />
         <span>Sign out</span>
       </button>
-    </dialog>
+    </PhoneSheet>
   )
 }

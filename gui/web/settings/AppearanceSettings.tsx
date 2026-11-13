@@ -1,9 +1,10 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {setScale, setTheme, useAppearance} from '../appearance'
-import {native} from '../bridge'
+import {native, serverMode} from '../bridge'
 import {CardSizeSlider, CardTextChoice} from '../media/CardControls'
 import {useKeepfinMode} from '../mode'
 import {layoutById, layouts, usePlayerLayout} from '../player/full/layouts'
+import {usePhone} from '../shell/phone'
 import {setSidebarStyle, useSidebarPrefs, type SidebarStyle} from '../shell/sidebarPrefs'
 import {updateSettings, useMeta} from '../store'
 import {Button, Segmented} from '../ui/controls'
@@ -117,6 +118,7 @@ export function AppearanceSettings() {
   const {settings} = useMeta()
   const mode = useKeepfinMode()
   const sidebar = useSidebarPrefs()
+  const phone = usePhone()
   return (
     <>
       <Group cards title="When Keepfin opens">
@@ -144,7 +146,7 @@ export function AppearanceSettings() {
           anchor="theme"
           icon="sun"
           title="Theme"
-          description="Dark suits long sessions; light matches bright rooms. System follows Windows."
+          description={`Dark suits long sessions; light matches bright rooms. System follows ${serverMode ? 'this device' : 'Windows'}.`}
           control={
             <Segmented
               label="Theme"
@@ -158,7 +160,7 @@ export function AppearanceSettings() {
             />
           }
         />
-        <SettingCard
+        {!phone && <SettingCard
           anchor="sidebar-style"
           icon="sidebar"
           title="Sidebar"
@@ -174,7 +176,7 @@ export function AppearanceSettings() {
               ]}
             />
           }
-        />
+        />}
         {mode === 'full' && <PlayerStyleSetting />}
         <SettingCard anchor="size" icon="zoomIn" title="Interface size" description="Scales text and controls from 80% to 140%." control={<ScaleControl scale={appearance.scale} />} />
         {mode === 'full' && (
