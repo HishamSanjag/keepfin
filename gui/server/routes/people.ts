@@ -4,6 +4,7 @@ import {randomBytes} from 'node:crypto'
 import type {Accounts, PersonChanges} from '../accounts.js'
 import {clearCookie, type Sessions} from '../sessions.js'
 import type {Throttle} from '../throttle.js'
+import type {Primary} from '../primary.js'
 import {HttpError, type RouteContext} from './context.js'
 
 export type PeopleDeps = {
@@ -13,6 +14,10 @@ export type PeopleDeps = {
   /** `<config>/server`; private temp files for cookie imports live in its `tmp` folder. */
   dataDir: string
   importCookiesFile(file: string): Promise<unknown>
+  /** The first owner, who cannot be removed. */
+  primary?: Primary
+  /** A removed person's own stored data goes with them. */
+  people?: {remove(personId: string): void}
 }
 
 const NOT_OWNER = 'You do not have permission for this.'
@@ -124,7 +129,9 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       return json(200, {person: accounts.get(updated.id)}), true
     }
     if (extra === undefined && method === 'DELETE') {
+      if (id === deps.primary?.get()) throw new HttpError(400, 'The first owner cannot be removed.')
       await guarded(() => accounts.remove(by, id))
+      deps.people?.remove(id)
       sessions.revokePerson(id)
       return noContent(), true
     }

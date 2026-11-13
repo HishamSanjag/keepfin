@@ -8,6 +8,8 @@ import {QueueJobPort} from './remoteJobs.js'
 import {asPerson} from './manager/actor.js'
 import {assertMayAct} from './ownership.js'
 import {mayActOn, stampFor} from '../shared/jobsFor.js'
+import {splitPatch} from '../shared/personalSettings.js'
+import {createPersonalizer, type PeopleLike} from './personalize.js'
 import {guardUrl} from './net/guard.js'
 import {guardRequestLinks} from './net/request-links.js'
 import {StudioEngine} from './engine/index.js'
@@ -39,6 +41,7 @@ import {handleSignIn} from './signin/ops.js'
 import {unavailableState} from './net/ops.js'
 import type {Platform} from './platform.js'
 import type {PushEvent, Request, Snapshot} from '../shared/contracts.js'
+import type {LibrarySnapshot} from '../shared/library.js'
 import type {StorageArgs} from '../shared/storage.js'
 
 /** Who is asking: the desktop app is always its owner. */
@@ -52,6 +55,8 @@ export type Host = {
   /** Imports a cookies file the server itself wrote (never a path a browser chose). */
   importCookiesFile(file: string): Promise<Snapshot>
   snapshot(): Snapshot
+  /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
+  personalize<T>(value: T, caller: Caller): T | undefined
   /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
   start(): void
   close(): Promise<void>
@@ -73,11 +78,16 @@ const noShortcuts = {
 
 export type HostOptions = {
   /** The person whose downloads carry no owner stamp (the desktop's own person; the server sets its first owner). */
-  primaryPersonId?: string
+  primaryPersonId?: string | (() => string)
+  /** Each person's own stores (a Keepfin Server); the desktop has none and only ever has its primary person. */
+  people?: PeopleLike
 }
 
-export async function startHost(platform: Platform, push: (event: PushEvent) => void, options: HostOptions = {}): Promise<Host> {
-  const primaryPersonId = options.primaryPersonId ?? 'local'
+export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
+  const primaryOption = options.primaryPersonId ?? 'local'
+  // the server learns its first owner only at setup, so the id is asked for each time
+  const primaryPersonId = () => (typeof primaryOption === 'function' ? primaryOption() : primaryOption)
+  let librarySeq = 0
   let manager: DownloadManager | undefined
   let library: LibraryIndex | undefined
   let playCache: PlayCache | undefined
@@ -237,7 +247,10 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       progress: platform.notifications.progress,
     })
     await notifications.init()
-    index.subscribePush((event) => push(event))
+    index.subscribePush((event) => {
+      librarySeq = event.type === 'library' ? (event.library.seq ?? librarySeq) : event.seq
+      push(event)
+    })
     const follow = new FollowEngine({
       index,
       host: queue,
@@ -271,6 +284,10 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       const root = folderBoot.root
       setTimeout(() => void purgeKeepfinTrash(root, Date.now(), undoShelf.held()).catch((error) => console.error('Keepfin trash purge failed:', error)), 30_000).unref()
     }
+    const personalizer = createPersonalizer({index, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id)})
+    const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
+    /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
+    const defaultsOf = (caller: Caller) => (isPrimary(caller) ? undefined : personalizer.prefs(caller).get().settings)
     const libraryDeps: LibraryDeps = {
       index,
       follow,
@@ -333,15 +350,51 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       return snapshot
     }
 
-    /** Runs a request as its caller, so the downloads it creates carry the right owner. */
-    function handle(request: Request, caller: Caller): Promise<unknown> {
-      return asPerson(stampFor(caller.personId, primaryPersonId), () => handleAs(request, caller))
+    /** Runs a request as its caller, so the downloads it creates carry the right owner, and answers with what the caller may see. */
+    async function handle(request: Request, caller: Caller): Promise<unknown> {
+      const answer = await asPerson(stampFor(caller.personId, primaryPersonId()), () => handleAs(request, caller))
+      return personalizer.personalize(answer, caller) ?? null
+    }
+
+    async function libraryRequest(request: Request, caller: Caller): Promise<unknown> {
+      const view = personalizer.view(caller)
+      const answer = await handleLibraryRequest(request, libraryDeps, view)
+      if (request.op === 'libraryState' || request.op === 'libraryResync' || request.op === 'libraryScan') librarySeq = (answer as LibrarySnapshot).seq ?? librarySeq
+      if (view.personal) tellPerson(request, answer, caller)
+      return answer
+    }
+
+    /** A person's own favorite, play or playlist change reaches that person only (the shared library did not change). */
+    function tellPerson(request: Request, answer: unknown, caller: Caller) {
+      if (request.op === 'libraryUndo') {
+        const library = personalizer.personalize({...index.snapshot(), seq: librarySeq}, caller)
+        if (library) push({type: 'library', library}, caller.personId)
+        return
+      }
+      const change = personalizer.changeOf(request, answer)
+      if (change) push(personalizer.personalDelta(caller, change, librarySeq), caller.personId)
+    }
+
+    async function serverSettings(patch: unknown): Promise<Snapshot> {
+      const snapshot = await queue.updateSettings(patch)
+      void updates?.setChannel(snapshot.settings.updateChannel).catch(() => {})
+      return snapshot
+    }
+
+    /** The primary person changes the server's settings; anyone else keeps the personal ones, and only an owner may change the rest. */
+    async function updateSettings(patch: unknown, caller: Caller): Promise<Snapshot> {
+      if (isPrimary(caller)) return serverSettings(patch)
+      const {personal, server} = splitPatch(patch)
+      const serverKeys = Object.keys(server).length > 0
+      if (serverKeys && caller.role !== 'owner') throw new Error('Only an owner can change this.')
+      personalizer.prefs(caller).apply(personal)
+      return serverKeys ? serverSettings(server) : queue.snapshot()
     }
 
     async function handleAs(request: Request, caller: Caller): Promise<unknown> {
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new Error('Invalid request.')
       if (platform.guardLinks) await guardRequestLinks(request)
-      assertMayAct(request, caller, primaryPersonId, queue)
+      assertMayAct(request, caller, primaryPersonId(), queue)
       if (request.op.startsWith('copies')) {
         if (folderBoot) return folderBoot.handleCopies(request.op, request.copies ?? {})
         if (request.op === 'copiesState') return {available: false, places: [], rows: [], review: [], reviewMore: 0, syncing: false}
@@ -456,7 +509,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
         case 'cancelInspection':
           return queue.cancelInspection(String(request.inspectionId))
         case 'enqueue':
-          return queue.enqueue(request.url, request.format, request.options, request.space, request.videoId, request.joinPlaylist)
+          return queue.enqueue(request.url, request.format, request.options ?? defaultsOf(caller)?.options, request.space, request.videoId, request.joinPlaylist)
         case 'findMusicVideo':
           return queue.findMusicVideoOf(request.url)
         case 'cancel':
@@ -487,8 +540,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
           return queue.enqueueDiscovered(
             request.inspectionId,
             request.urls,
-            request.preset,
-            request.options,
+            request.preset ?? defaultsOf(caller)?.defaultPreset,
+            request.options ?? defaultsOf(caller)?.options,
             request.grouped,
             request.space,
             request.keepInSync,
@@ -518,16 +571,14 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
         case 'removeGroup':
           return dropThumbnails(ids(), queue.removeGroup(request.id), request.undoId)
         case 'clear':
-          return dropThumbnails(ids(), queue.clear((job) => mayActOn(job, caller, primaryPersonId)), request.undoId)
+          return dropThumbnails(ids(), queue.clear((job) => mayActOn(job, caller, primaryPersonId())), request.undoId)
         case 'remove':
           return dropThumbnails(ids(), queue.remove(request.id), request.undoId)
         case 'deleteFile':
           return dropThumbnails(ids(), queue.deleteFile(request.id))
-        case 'updateSettings': {
-          const snapshot = await queue.updateSettings(request.settings)
-          void updates?.setChannel(snapshot.settings.updateChannel).catch(() => {})
-          return snapshot
-        }
+        case 'updateSettings':
+          return updateSettings(request.settings, caller)
+
         case 'importCookies': {
           const file = await need(platform.pickCookiesFile)()
           return file === undefined ? queue.snapshot() : queue.importCookies(file)
@@ -565,7 +616,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
           return null
         }
         default:
-          if (libraryOperations.has(request.op)) return handleLibraryRequest(request, libraryDeps)
+          if (libraryOperations.has(request.op)) return libraryRequest(request, caller)
           throw new Error('Unknown operation.')
       }
     }
@@ -593,6 +644,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       },
       importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
+      personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {
         // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.
         const earlierIcon = queue.snapshot().settings.appIcon

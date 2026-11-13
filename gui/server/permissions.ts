@@ -13,6 +13,8 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
   // playlists and following (reading and own lists)
   ...group('everyone', `collectionSave collectionDelete collectionExport collectionAdd collectionRemove collectionReorder collectionOpened
     playlistSave playlistDelete playlistExport followingState followingSeen`),
+  // settings: a person changes their own; the host refuses the server's keys unless they are an owner
+  ...group('everyone', 'updateSettings'),
   // downloads: starting, steering and finding things to download
   ...group('download', `inspect cancelInspection enqueue findMusicVideo cancel pause resume retry saveAgain remove clear moveUp
     pauseGroup resumeGroup cancelGroup retryGroup removeGroup removeFailed setMusicChoice musicAlternates
@@ -27,7 +29,7 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
     libraryTrashErase libraryTrashEmpty libraryHide`),
   // the server's own machine and settings
   ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
-    updateSettings chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
+    chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
     startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide`),
 ])

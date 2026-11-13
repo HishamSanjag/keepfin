@@ -2,7 +2,7 @@
 import path from 'node:path'
 import {readJson, writeJsonAtomic} from '../files.js'
 import {downloadPresets, type Settings} from '../../shared/contracts.js'
-import {isPersonalSetting, PERSONAL_SETTINGS, type PersonalSettingPath} from '../../shared/personalSettings.js'
+import {isPlain, PERSONAL_SETTINGS, setAt, splitPatch, type PersonalSettingPath} from '../../shared/personalSettings.js'
 
 export const MAX_UI_KEYS = 200
 export const MAX_UI_VALUE = 4096
@@ -12,12 +12,13 @@ const WRITE_DELAY = 500
 
 type Plain = Record<string, unknown>
 
+export {splitPatch}
+
 /** A settings-shaped patch plus the personal extras. */
 export type PrefsPatch = Plain & {pins?: unknown; ui?: unknown}
 
 export type Prefs = {settings: Plain; pins: string[]; ui: Record<string, string>}
 
-const isPlain = (value: unknown): value is Plain => !!value && typeof value === 'object' && !Array.isArray(value)
 const oneOf = (...values: string[]) => (value: unknown) => typeof value === 'string' && values.includes(value)
 const isBoolean = (value: unknown) => typeof value === 'boolean'
 
@@ -34,29 +35,6 @@ const validators: Record<PersonalSettingPath, (value: unknown) => boolean> = {
 }
 
 const valueAt = (source: Plain, dotted: string): unknown => dotted.split('.').reduce<unknown>((node, key) => (isPlain(node) ? node[key] : undefined), source)
-
-function setAt(target: Plain, dotted: string, value: unknown) {
-  const keys = dotted.split('.')
-  let node = target
-  for (const key of keys.slice(0, -1)) {
-    if (!isPlain(node[key])) node[key] = {}
-    node = node[key] as Plain
-  }
-  node[keys[keys.length - 1]] = value
-}
-
-/** Splits a settings patch into the part a person keeps and the part that belongs to the server. */
-export function splitPatch(patch: unknown): {personal: Plain; server: Plain} {
-  const personal: Plain = {}
-  const server: Plain = {}
-  if (!isPlain(patch)) return {personal, server}
-  for (const [key, value] of Object.entries(patch)) {
-    if (isPlain(value) && key === 'library') {
-      for (const [sub, inner] of Object.entries(value)) setAt(isPersonalSetting(`library.${sub}`) ? personal : server, `library.${sub}`, inner)
-    } else setAt(isPersonalSetting(key) ? personal : server, key, value)
-  }
-  return {personal, server}
-}
 
 export class PersonPrefs {
   private data: Prefs = {settings: {}, pins: [], ui: {}}

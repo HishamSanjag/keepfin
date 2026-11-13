@@ -105,7 +105,7 @@ test('sign-in works, fails, and is throttled', async () => {
 test('requests need a session and permission, and reach the host with the caller', async () => {
   const anon = await post('/api/v1/request', {request: {op: 'state'}})
   assert.equal(anon.status, 401)
-  const denied = await post('/api/v1/request', {request: {op: 'updateSettings'}}, {Cookie: personCookie})
+  const denied = await post('/api/v1/request', {request: {op: 'engineUpdate'}}, {Cookie: personCookie})
   assert.equal(denied.status, 403)
   assert.deepEqual(await denied.json(), {error: 'You do not have permission for this.'})
   const res = await post('/api/v1/request', {request: {op: 'state'}}, {Cookie: ownerCookie})

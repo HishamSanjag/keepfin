@@ -15,18 +15,25 @@ import {Throttle} from './throttle.js'
 import {authScript, setupPage, signinPage} from './pages.js'
 import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
+import type {Primary} from './primary.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
   media(request: {url: string; method: string; headers: {get(name: string): string | null}}): Promise<Response>
   mediaName(kind: string, id: string): Promise<string | undefined>
   importCookiesFile(file: string): Promise<unknown>
+  /** The value as the caller may see it; undefined means send them nothing. Absent: everyone sees the same. */
+  personalize?(value: unknown, caller: {personId: string; role: 'owner' | 'person'}): unknown
 }
 
 export type ServerOptions = {
   host: HostLike
   accounts: Accounts
   sessions: Sessions
+  /** The first owner is recorded here when setup creates them. */
+  primary?: Primary
+  /** Each person's own stored data, deleted with the person. */
+  people?: {remove(personId: string): void}
   throttle?: Throttle
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
   dataDir: string
@@ -67,7 +74,7 @@ const MAX_SOCKETS_PER_SESSION = 8
 const digest = (text: string) => createHash('sha256').update(text).digest()
 const SERVER_META = '<meta name="keepfin-server" content="1" />'
 
-export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown): void; close(): Promise<void>} {
+export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown, to?: string): void; close(): Promise<void>} {
   const {host, accounts, sessions, webRoot, version} = options
   const throttle = options.throttle ?? new Throttle()
   const trusted = new Set(options.trustProxy ?? [])
@@ -194,6 +201,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       }
       throttle.succeed(key)
       const owner = await accounts.createOwner(String(body.name ?? ''), String(body.password ?? ''))
+      options.primary?.record(owner.id)
       const {passwordHash: _hash, ...person} = owner
       return startSession(req, res, owner.id, person)
     }
@@ -236,7 +244,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         clientAddress: () => clientAddress(req),
         secure: () => isSecure(req),
       }
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file)})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, primary: options.primary})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') {
       const body = await readBody(req)
@@ -397,15 +405,26 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     })
   })
 
-  function push(event: unknown) {
-    const text = JSON.stringify(event)
+  /** To everyone, each person's own version of it (made once per person), or as it is to the sockets of one person. */
+  function push(event: unknown, to?: string) {
+    const own = new Map<string, string | undefined>()
+    const textFor = (person: PublicPerson) => {
+      const key = `${person.id}|${person.role}`
+      if (!own.has(key)) {
+        const mine = to || !host.personalize ? event : host.personalize(event, {personId: person.id, role: person.role})
+        own.set(key, mine === undefined ? undefined : JSON.stringify(mine))
+      }
+      return own.get(key)
+    }
     for (const [ws, token] of sockets) {
       const found = sessions.lookup(token)
-      if (!found || !accounts.get(found.personId)) {
+      const person = found && accounts.get(found.personId)
+      if (!person) {
         sockets.delete(ws)
         ws.close(1008, 'signed out')
-      } else if (ws.readyState === WebSocket.OPEN) {
-        ws.send(text)
+      } else if (ws.readyState === WebSocket.OPEN && (!to || person.id === to)) {
+        const text = textFor(person)
+        if (text !== undefined) ws.send(text)
       }
     }
   }

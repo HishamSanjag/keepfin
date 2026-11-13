@@ -5,10 +5,12 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import pkg from '../../package.json' with {type: 'json'}
 import {startHost, type Host} from '../desktop/host.js'
+import {People} from './people/registry.js'
 import {Accounts} from './accounts.js'
 import {runCommand} from './cli.js'
 import {createServer} from './http.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
+import {Primary} from './primary.js'
 import {Sessions} from './sessions.js'
 import {setupCodeFor} from './setup-code.js'
 import {Throttle} from './throttle.js'
@@ -35,6 +37,9 @@ async function run() {
   ensureWritable(dataDir, 'config')
   const accounts = new Accounts({dir: dataDir})
   const sessions = new Sessions({dir: dataDir})
+  const primary = new Primary(dataDir)
+  primary.resolve(accounts)
+  const people = new People({dir: path.join(config, 'people')})
 
   const command = await runCommand(process.argv.slice(2), accounts, sessions)
   if (command) {
@@ -55,6 +60,7 @@ async function run() {
     try {
       await web?.close()
       await host?.close()
+      people.closeAll()
     } catch (error) {
       console.error('Keepfin did not stop cleanly:', error instanceof Error ? error.message : error)
     }
@@ -66,7 +72,11 @@ async function run() {
   process.on('uncaughtException', (error) => console.error('Unexpected error:', error.stack ?? error.message))
 
   // Events before the web layer exists are dropped.
-  host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event) => web?.push(event))
+  host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event, to) => web?.push(event, to), {
+    // before setup nobody can ask for anything, so the placeholder is never used
+    primaryPersonId: () => primary.get() ?? 'local',
+    people,
+  })
   const port = Number(process.env.PORT) || 8420
   const trustProxy = (process.env.KEEPFIN_TRUST_PROXY ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const setupCode = setupCodeFor(accounts.needsSetup())
@@ -75,6 +85,8 @@ async function run() {
     host,
     accounts,
     sessions,
+    primary,
+    people,
     throttle: new Throttle(),
     dataDir,
     webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),

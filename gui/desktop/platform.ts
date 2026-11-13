@@ -67,4 +67,4 @@ export type Platform = {
   applyIcon?: (changed: boolean) => {shortcutsFailed: boolean} | undefined
 }
 
-export type PushFn = (event: PushEvent) => void
+export type PushFn = (event: PushEvent, to?: string) => void

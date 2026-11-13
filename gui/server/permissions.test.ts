@@ -52,6 +52,6 @@ test('people get what their permissions allow', () => {
   assert.equal(authorize(person({delete: true}), 'libraryDeleteFile'), true)
   assert.equal(authorize(person({addFiles: true}), 'libraryImport'), true)
   assert.equal(authorize(person({manageSpaces: true}), 'spaceSave'), true)
-  assert.equal(authorize(person({manageSpaces: true}), 'updateSettings'), false)
+  assert.equal(authorize(person({manageSpaces: true}), 'updateSettings'), true)
   assert.equal(authorize(undefined, 'state'), false)
 })
