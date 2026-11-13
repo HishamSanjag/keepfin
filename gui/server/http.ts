@@ -15,6 +15,7 @@ import {Throttle} from './throttle.js'
 import {authScript, setupPage, signinPage} from './pages.js'
 import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
+import {prefsRoutes, type PrefsDeps} from './routes/prefs.js'
 import type {Primary} from './primary.js'
 
 export type HostLike = {
@@ -33,7 +34,7 @@ export type ServerOptions = {
   /** The first owner is recorded here when setup creates them. */
   primary?: Primary
   /** Each person's own stored data, deleted with the person. */
-  people?: {remove(personId: string): void}
+  people?: {remove(personId: string): void} & PrefsDeps['people']
   throttle?: Throttle
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
   dataDir: string
@@ -245,6 +246,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         secure: () => isSecure(req),
       }
       if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, primary: options.primary})) return
+      if (await prefsRoutes(ctx, {people: options.people})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') {
       const body = await readBody(req)

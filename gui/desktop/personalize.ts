@@ -19,10 +19,12 @@ export interface PersonPrefsLike {
 /** Where a person's own stores come from (a Keepfin Server supplies it; the desktop has none). */
 export interface PeopleLike {
   forPerson(personId: string): {state: PersonStateLike; prefs: PersonPrefsLike}
+  /** The folder a person's own files (activity, followed artists) live in. */
+  folder(personId: string): string
 }
 
-/** Events about the owner's own device and data that a person is never sent. */
-const OWNER_ONLY_EVENTS = new Set(['activity', 'following', 'follow', 'storage', 'setup', 'storageMove', 'copies', 'devices', 'combine', 'where'])
+/** Events about the owner's own device and data that a person is never sent (activity and artists are targeted at their person). */
+const OWNER_ONLY_EVENTS = new Set(['storage', 'setup', 'storageMove', 'copies', 'devices', 'combine', 'where'])
 
 /** What one personal library action changed: the items whose favorite or plays differ, and the person's own playlists. */
 export type PersonalChange = {itemIds?: string[]; collectionIds?: string[]; removedCollections?: string[]}

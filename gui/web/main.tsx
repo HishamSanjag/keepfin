@@ -1,9 +1,7 @@
 import './webBridge'
 import {createRoot} from 'react-dom/client'
-import {App} from './App'
-import {initAppearance} from './appearance'
 import {installSpringVars} from './motion/cssVars'
-import {startStore} from './store'
+import {loadUiPrefs} from './uiPrefs'
 import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles/base.css'
@@ -25,7 +23,11 @@ import './styles/media.css'
 import './styles/atelier.css'
 import './styles/player.css'
 
-initAppearance()
 installSpringVars()
-startStore()
-createRoot(document.getElementById('root')!).render(<App />)
+// The screens read their saved layout when they load, so a server's per-person choices come first.
+void loadUiPrefs().then(async () => {
+  const [{App}, {initAppearance}, {startStore}] = await Promise.all([import('./App'), import('./appearance'), import('./store')])
+  initAppearance()
+  startStore()
+  createRoot(document.getElementById('root')!).render(<App />)
+})

@@ -1,8 +1,9 @@
 import {useEffect, useState} from 'react'
+import {getUiItem, setUiItem} from './uiPrefs'
 
 export function readPreference<T>(key: string, fallback: T, valid?: (value: unknown) => boolean): T {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = getUiItem(key)
     if (raw === null) return fallback
     const value = JSON.parse(raw)
     return !valid || valid(value) ? value : fallback
@@ -12,7 +13,7 @@ export function readPreference<T>(key: string, fallback: T, valid?: (value: unkn
 }
 export function savePreference(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    setUiItem(key, JSON.stringify(value))
   } catch {
     /* Storage can be blocked; the session keeps working without persistence. */
   }
@@ -28,7 +29,7 @@ export type ThemeChoice = 'dark' | 'light' | 'system'
 export function readTheme(): ThemeChoice {
   try {
     // Nothing saved yet (a new install) follows the system; a saved choice, including an explicit Dark, is kept as it is.
-    const value = localStorage.getItem('keepfin-theme')
+    const value = getUiItem('keepfin-theme')
     return value === 'light' || value === 'dark' || value === 'system' ? value : 'system'
   } catch {
     return 'system'
@@ -36,7 +37,7 @@ export function readTheme(): ThemeChoice {
 }
 export function readScale(): number {
   try {
-    const value = Number(localStorage.getItem('keepfin-scale') || 100)
+    const value = Number(getUiItem('keepfin-scale') || 100)
     return Number.isFinite(value) && value >= 80 && value <= 140 ? value : 100
   } catch {
     return 100

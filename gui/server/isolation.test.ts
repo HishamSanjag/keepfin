@@ -28,6 +28,12 @@ const pushed: {event: PushEvent; to?: string}[] = []
 let host: Host
 let people: People
 let songs: string[] = []
+/** Counts what the network stand-in is asked, so the shared cache can be checked. */
+const asked = {channels: 0, releases: 0}
+const artists = {
+  resolveChannel: async () => (asked.channels++, 'UCabcdefghijklmnopqrstuv'),
+  listReleases: async () => (asked.releases++, [{link: 'https://music.youtube.com/playlist?list=OLAK-1', title: 'First album', kind: 'album'}]),
+}
 
 /** A one-second silent 8 kHz WAV; the byte value makes each file different. */
 function wav(fill: number): Buffer {
@@ -74,7 +80,7 @@ before(async () => {
     }),
   )
   people = new People({dir: path.join(config, 'people')})
-  host = await startHost(serverPlatform({config, media, version: '1.0.0'}), (event, to) => void pushed.push({event, to}), {primaryPersonId: 'alice', people})
+  host = await startHost(serverPlatform({config, media, version: '1.0.0'}), (event, to) => void pushed.push({event, to}), {primaryPersonId: 'alice', people, artistFetch: artists})
   const source = path.join(root, 'source')
   fs.mkdirSync(source)
   const files = ['one', 'two', 'three'].map((name, n) => {
@@ -183,6 +189,38 @@ test('server paths are hidden from people, not from owners', async () => {
   assert.ok(path.isAbsolute((await state(dora)).settings.outDir))
 })
 
+test('activity lists are separate files per person', async () => {
+  const entries = async (caller: Caller) => ((await host.handle({op: 'activityList'}, caller)) as {entries: {id: string}[]}).entries
+  const mineBefore = (await entries(alice)).length
+  await host.handle({op: 'activityRead', read: 'all'}, bob)
+  await assert.rejects(host.handle({op: 'activityRemove', id: ''}, bob), /Invalid request/)
+  assert.deepEqual(await entries(bob), [])
+  assert.equal((await entries(alice)).length, mineBefore)
+  assert.ok(fs.existsSync(path.join(config, 'people', 'bob')))
+})
+test('followed artists are each person\'s own, and a shared artist is read once', async () => {
+  const following = async (caller: Caller) => (await host.handle({op: 'followingState'}, caller)) as {artists: {name: string; checkedOnce: boolean}[]}
+  const settled = async (caller: Caller) => {
+    const deadline = Date.now() + 10_000
+    while (!(await following(caller)).artists.every((one) => one.checkedOnce) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  pushed.length = 0
+  await host.handle({op: 'followArtist', text: 'Shared Artist'}, bob)
+  await settled(bob)
+  assert.deepEqual((await following(bob)).artists.map((one) => one.name), ['Shared Artist'])
+  assert.deepEqual((await following(alice)).artists, [])
+  assert.deepEqual((await following(carol)).artists, [])
+  await host.handle({op: 'followArtist', text: 'shared artist'}, carol)
+  await settled(carol)
+  assert.equal((await following(carol)).artists.length, 1)
+  assert.deepEqual((await following(alice)).artists, [])
+  // the second person's follow reused the first person's answer
+  assert.deepEqual(asked, {channels: 1, releases: 1})
+  const news = pushed.filter((entry) => entry.event.type === 'following')
+  assert.ok(news.length > 0)
+  assert.ok(news.every((entry) => entry.to === 'bob' || entry.to === 'carol'))
+})
+
 test('the primary person gets exactly what the host holds', async () => {
   assert.deepEqual(await state(alice), host.snapshot())
   const event: PushEvent = {type: 'snapshot', snapshot: host.snapshot()}
@@ -203,7 +241,7 @@ test('events: progress and owner-only news are filtered per person', () => {
   assert.deepEqual(forBob.progress.map((one) => one.id), ['b1'])
   assert.equal(host.personalize(progress, carol), undefined)
   assert.equal(host.personalize(progress, dora), progress)
-  assert.equal(host.personalize({type: 'activity', activity: {entries: [], unread: 0}} as unknown as PushEvent, bob), undefined)
+  assert.equal(host.personalize({type: 'storage'} as unknown as PushEvent, bob), undefined)
   const snapshot = host.personalize({type: 'snapshot', snapshot: host.snapshot()}, bob) as Extract<PushEvent, {type: 'snapshot'}>
   assert.deepEqual(snapshot.snapshot.jobs.map((one) => one.id), ['b1', 'b2'])
 })

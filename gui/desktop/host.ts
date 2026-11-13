@@ -7,7 +7,7 @@ import {DownloadManager, REMOTE_CONSENT_BYTES} from './manager.js'
 import {QueueJobPort} from './remoteJobs.js'
 import {asPerson} from './manager/actor.js'
 import {assertMayAct} from './ownership.js'
-import {mayActOn, stampFor} from '../shared/jobsFor.js'
+import {mayActOn, ownerOf, stampFor} from '../shared/jobsFor.js'
 import {splitPatch} from '../shared/personalSettings.js'
 import {createPersonalizer, type PeopleLike} from './personalize.js'
 import {guardUrl} from './net/guard.js'
@@ -26,7 +26,8 @@ import {PlayCache} from './library/prepare.js'
 import {handleLibraryRequest, libraryOperations, type LibraryDeps} from './library/ops.js'
 import {purgeKeepfinTrash} from './library/files.js'
 import {FollowEngine} from './library/follow.js'
-import {ArtistFollowing, artistHost} from './library/artists.js'
+import {ArtistFollowing, artistHost, type ArtistHost} from './library/artists.js'
+import {Personal, sharedFetchers} from './personal.js'
 import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
 import {prefersAudio} from '../shared/providers.js'
 import {UndoShelf} from './library/undo.js'
@@ -81,6 +82,8 @@ export type HostOptions = {
   primaryPersonId?: string | (() => string)
   /** Each person's own stores (a Keepfin Server); the desktop has none and only ever has its primary person. */
   people?: PeopleLike
+  /** How an artist's channel and releases are found (tests supply stubs; the engine's own by default). */
+  artistFetch?: Pick<ArtistHost, 'resolveChannel' | 'listReleases'>
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -95,11 +98,12 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
   /** A system notification that opens Settings › Storage; set once the notification preferences are read. */
   let notifyCopies: ((note: {title: string; body: string}) => void) | undefined
   let activityStore: ActivityStore | undefined
+  let personal: Personal | undefined
   let folderBoot: KeepfinBoot | undefined
   let startingOver = false
   const close = async () => {
     followEngine?.stop()
-    await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => folderBoot?.close()), activityStore?.close()]).finally(() => {
+    await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => folderBoot?.close()), activityStore?.close(), personal?.close()]).finally(() => {
       playCache?.close()
     })
   }
@@ -231,12 +235,14 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     // Activity centre: recorded here from real events, independent of system notification settings.
     const activity = new ActivityStore({
       file: path.join(userData, 'activity.json'),
-      onChange: (list) => push({type: 'activity', activity: list}),
+      onChange: (list) => push({type: 'activity', activity: list}, primaryPersonId()),
     })
     activityStore = activity
     await activity.init()
     const recorder = new ActivityRecorder({store: activity, focused: platform.focused})
-    recorder.seed(queue.snapshot())
+    // the primary person's list holds their own downloads (unstamped ones); everyone else's go to their own list
+    const ownJobs = (snapshot: Snapshot): Snapshot => ({...snapshot, jobs: snapshot.jobs.filter((job) => ownerOf(job, primaryPersonId()) === primaryPersonId())})
+    recorder.seed(ownJobs(queue.snapshot()))
     recorder.appStarted(platform.appVersion)
     const notifications = new DesktopNotifications({
       store: path.join(userData, 'notifications.json'),
@@ -254,7 +260,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const follow = new FollowEngine({
       index,
       host: queue,
-      onFound: (found) => push({type: 'follow', found}),
+      onFound: (found) => push({type: 'follow', found}, primaryPersonId()),
       onQueued: (queued) => recorder.syncFound(queued, queue.snapshot()),
       onHeld: (held) => recorder.syncHeld(held, queue.snapshot()),
       notify: ({title, body}) => {
@@ -264,14 +270,21 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
     })
     followEngine = follow
-    const artists = new ArtistFollowing(
-      path.join(userData, 'following.json'),
-      artistHost(queue, (name, key) => findArtistChannel(name, key), (channelId) => fetchArtistReleases(channelId), (url) => prefersAudio(url)),
-      (state) => push({type: 'following', state}),
-    )
+    // one shared answer per artist for everyone's follow checks
+    const fetchers = sharedFetchers(options.artistFetch ?? {resolveChannel: (name, key) => findArtistChannel(name, key), listReleases: (channelId) => fetchArtistReleases(channelId)})
+    const releaseHost = () => artistHost(queue, fetchers.resolveChannel, fetchers.listReleases, (url) => prefersAudio(url))
+    const artists = new ArtistFollowing(path.join(userData, 'following.json'), releaseHost(), (state) => push({type: 'following', state}, primaryPersonId()))
+    const people = options.people
+    if (people) {
+      personal = new Personal({folder: (id) => people.folder(id), primaryPersonId, push, snapshot: () => queue.snapshot(), artistHost: releaseHost})
+    }
     // followed artists are looked at a little after launch and then every 15 minutes; each artist is read at most twice a day
-    setTimeout(() => void artists.check(undefined, false).catch(() => {}), 45_000).unref()
-    setInterval(() => void artists.check(undefined, false).catch(() => {}), 15 * 60_000).unref()
+    const checkArtists = () => {
+      void artists.check(undefined, false).catch(() => {})
+      void personal?.checkArtists()
+    }
+    setTimeout(checkArtists, 45_000).unref()
+    setInterval(checkArtists, 15 * 60_000).unref()
     notifyCopies = ({title, body}) => {
       const preferences = notifications.snapshot()
       if (!platform.notify || !platform.notifications.supported || !preferences.preferences.enabled) return
@@ -309,7 +322,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       push(event)
       if (event.type === 'snapshot') {
         notifications.consume(event.snapshot)
-        recorder.consume(event.snapshot)
+        recorder.consume(ownJobs(event.snapshot))
+        personal?.consume(event.snapshot)
         const ids = event.snapshot.jobs.map((job) => job.id)
         const signature = ids.join('|')
         if (signature !== retainedIds) {
@@ -358,10 +372,18 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     async function libraryRequest(request: Request, caller: Caller): Promise<unknown> {
       const view = personalizer.view(caller)
-      const answer = await handleLibraryRequest(request, libraryDeps, view)
+      const deps = isPrimary(caller) ? libraryDeps : {...libraryDeps, artists: (await mine(caller)).artists}
+      const answer = await handleLibraryRequest(request, deps, view)
       if (request.op === 'libraryState' || request.op === 'libraryResync' || request.op === 'libraryScan') librarySeq = (answer as LibrarySnapshot).seq ?? librarySeq
       if (view.personal) tellPerson(request, answer, caller)
       return answer
+    }
+
+    /** The caller's own activity list and followed artists: the host's for the primary person, opened on demand for anyone else. */
+    const mine = async (caller: Caller): Promise<{activity: ActivityStore; artists: ArtistFollowing}> => {
+      if (isPrimary(caller)) return {activity, artists}
+      if (!personal) throw new Error('This is not available here.')
+      return personal.forPerson(caller.personId)
     }
 
     /** A person's own favorite, play or playlist change reaches that person only (the shared library did not change). */
@@ -422,18 +444,21 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'thumbnail':
           return thumbnails.get(queue.thumbnailSource(request.id, request.url), request.id)
         case 'activityList':
-          return activity.list()
+          return (await mine(caller)).activity.list()
         case 'activityRead': {
           const read = request.read
           if (read !== 'all' && !(Array.isArray(read) && read.length <= 500 && read.every((id) => typeof id === 'string' && id.length <= 200)))
             throw new Error('Invalid request.')
-          activity.markRead(read)
-          return activity.snapshot()
+          const store = (await mine(caller)).activity
+          store.markRead(read)
+          return store.snapshot()
         }
-        case 'activityRemove':
+        case 'activityRemove': {
           if (typeof request.id !== 'string' || !request.id || request.id.length > 200) throw new Error('Invalid request.')
-          activity.remove(request.id)
-          return activity.snapshot()
+          const store = (await mine(caller)).activity
+          store.remove(request.id)
+          return store.snapshot()
+        }
         case 'notificationState':
           return notifications.snapshot()
         case 'notificationConfigure':

@@ -5,6 +5,7 @@ import {fileName, formatBytes, formatDuration, plural, providerFromUrl, relative
 import {useJobGone} from '../library/libStore'
 import {navigate} from '../nav'
 import {usePreference} from '../prefs'
+import {useStartedBy} from './startedBy'
 import {act, getJob, liveGroupIds, useIndex, useJob} from '../store'
 import {removedFromHistory, removeFromHistory} from './removal'
 import {Badge, Button, ConfirmInline, EmptyState, IconButton, Segmented, Select} from '../ui/controls'
@@ -74,6 +75,7 @@ function StatusTag({job, gone}: {job: Job; gone?: boolean}) {
 
 const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
   const job = useJob(id)
+  const startedBy = useStartedBy(job)
   const [deleting, setDeleting] = useState(false)
   const [showError, setShowError] = useState(false)
   const gone = useJobGone(id)
@@ -93,7 +95,7 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
         <span className="lib-meta">
           <StatusTag job={job} gone={gone} />
           <span className="sep-list">
-            {[provider, job.label, formatDuration(job.duration), job.signedIn].filter(Boolean).map((part, index) => (
+            {[provider, job.label, formatDuration(job.duration), job.signedIn, startedBy].filter(Boolean).map((part, index) => (
               <span key={index}>{part}</span>
             ))}
           </span>

@@ -3,6 +3,7 @@ import type {Job} from '../../shared/contracts'
 import {optionsSummary} from '../preview/extrasModel'
 import {MatchLine} from '../capture/MatchLine'
 import {etaLabel, fileName, formatBytes, providerFromUrl, relativeTime, speedLabel} from '../format'
+import {useStartedBy} from './startedBy'
 import {act, useJob, usePending} from '../store'
 import {removedFromHistory, removeFromHistory} from './removal'
 import {Button, IconButton, ProgressBar, Spinner} from '../ui/controls'
@@ -138,6 +139,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   const busy = pendingCancel || pendingPause || pendingResume || pendingRetry
   const libraryOn = useLibraryEnabled()
   const gone = useJobGone(id)
+  const startedBy = useStartedBy(job)
   const playable = usePlayableItem(id)
   const tests = window.__keepfinTest
   if (tests) tests.rowRenders[id] = (tests.rowRenders[id] || 0) + 1
@@ -199,7 +201,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
           </span>
         </div>
         <div className="job-meta sep-list">
-          {[job.remote ? `From ${job.remote.device}` : '', provider, job.label, job.uploader, job.signedIn].filter(Boolean).map((part, index) => (
+          {[job.remote ? `From ${job.remote.device}` : '', provider, job.label, job.uploader, job.signedIn, startedBy].filter(Boolean).map((part, index) => (
             <span key={index}>{part}</span>
           ))}
         </div>

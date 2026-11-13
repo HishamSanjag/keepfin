@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react'
+import {getUiItem, setUiItem} from './uiPrefs'
 import {resolveSection, type SettingsCategory, type SettingsGroup} from './settings/sections'
 
 export type {SettingsCategory, SettingsGroup}
@@ -46,7 +47,7 @@ const LAST_TAB = 'keepfin-last-tab'
 export function rememberTab(tab: Tab) {
   if (tab === 'Settings') return
   try {
-    localStorage.setItem(LAST_TAB, tab)
+    setUiItem(LAST_TAB, tab)
   } catch {
     /* Storage can be blocked; the start page then falls back to Downloads. */
   }
@@ -60,7 +61,7 @@ export function applyStartPage(page: 'downloads' | 'library' | 'last', fullMode 
     if (page === 'library') tab = 'Home'
     else if (page === 'last') {
       try {
-        const last = localStorage.getItem(LAST_TAB)
+        const last = getUiItem(LAST_TAB)
         if (last === 'Library' || last === 'Home' || last === 'Search') tab = last
       } catch {
         /* Falls back to Downloads. */

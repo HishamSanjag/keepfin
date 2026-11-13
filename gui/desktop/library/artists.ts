@@ -14,7 +14,7 @@ export type ArtistHost = {
   /** The artist's channel id (UC...), or undefined when no result is surely this artist. Throws when the search fails. */
   resolveChannel(name: string, key: string): Promise<string | undefined>
   /** The artist's latest releases, newest first: one request to the artist's YouTube Music page by channel id. */
-  listReleases(channelId: string): Promise<ArtistReleaseHit[]>
+  listReleases(channelId: string, fresh?: boolean): Promise<ArtistReleaseHit[]>
   /** Queues every track of the release through the normal download path with the person's defaults; returns how many were queued. */
   keep(url: string): Promise<number>
 }
@@ -81,7 +81,7 @@ export class ArtistFollowing {
     if (!this.state.artists.some((artist) => artist.key === key)) {
       const artist: FollowedArtist = {id: randomUUID(), name: clean, key, seen: [], checkedOnce: false}
       await this.commit({...this.state, artists: [...this.state.artists, artist]})
-      void this.check(artist.id, true).catch(() => {})
+      void this.check(artist.id, true, false).catch(() => {})
     }
     return this.snapshot()
   }
@@ -94,20 +94,21 @@ export class ArtistFollowing {
   }
 
   /** Checks one artist now, every artist (`id` undefined, manual) or only those due. One check at a time. */
-  check(id: string | undefined, manual: boolean): Promise<FollowingState> {
-    const job = this.chain.then(() => this.run(id, manual))
+  check(id: string | undefined, manual: boolean, fresh = manual): Promise<FollowingState> {
+    const job = this.chain.then(() => this.run(id, manual, fresh))
     this.chain = job.catch(() => {})
     return job
   }
 
-  private async run(id: string | undefined, manual: boolean): Promise<FollowingState> {
+  /** `fresh` asks the host to read the artist's page again rather than reuse a shared recent answer. */
+  private async run(id: string | undefined, manual: boolean, fresh: boolean): Promise<FollowingState> {
     await this.load()
     const at = this.now()
     const wanted = this.state.artists.filter((artist) => (id ? artist.id === id : manual || artist.checkedAt === undefined || at - artist.checkedAt >= ARTIST_CHECK_EVERY_MS))
     if (!wanted.length) return this.snapshot()
     await this.commit({...this.state, checking: true})
     try {
-      for (const artist of wanted) await this.checkOne(artist.id)
+      for (const artist of wanted) await this.checkOne(artist.id, fresh)
     } finally {
       await this.commit({...this.state, checking: false})
     }
@@ -124,7 +125,7 @@ export class ArtistFollowing {
     }
   }
 
-  private async checkOne(id: string) {
+  private async checkOne(id: string, reread: boolean) {
     const artist = this.state.artists.find((item) => item.id === id)
     if (!artist) return
     const at = this.now()
@@ -140,7 +141,7 @@ export class ArtistFollowing {
     const url = artistChannelUrl(channel)
     let hits: ArtistReleaseHit[]
     try {
-      hits = (await this.host.listReleases(channel)).slice(0, CAP)
+      hits = (await this.host.listReleases(channel, reread)).slice(0, CAP)
     } catch (error) {
       console.warn('artist release check failed', error)
       return this.commit(this.patch(id, {checkedAt: at, error: CHECK_FAILED, url}))

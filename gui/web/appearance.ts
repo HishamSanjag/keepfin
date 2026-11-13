@@ -1,5 +1,6 @@
 import {useSyncExternalStore} from 'react'
 import {native, request} from './bridge'
+import {setUiItem} from './uiPrefs'
 import {readScale, readTheme, type ThemeChoice} from './prefs'
 
 let state = {theme: readTheme(), scale: readScale()}
@@ -30,8 +31,8 @@ export function initAppearance() {
 function set(next: Partial<typeof state>) {
   state = {...state, ...next}
   try {
-    localStorage.setItem('keepfin-theme', state.theme)
-    localStorage.setItem('keepfin-scale', String(state.scale))
+    setUiItem('keepfin-theme', state.theme)
+    setUiItem('keepfin-scale', String(state.scale))
   } catch {}
   apply()
   listeners.forEach((listener) => listener())

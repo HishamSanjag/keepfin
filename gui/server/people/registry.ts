@@ -54,7 +54,9 @@ export class People {
     stores?.prefs.close()
   }
 
-  private folder(personId: string) {
+  /** Where the person's files live (their activity and followed artists are kept there by the host). */
+  folder(personId: string) {
+    this.check(personId)
     return path.join(this.options.dir, personId)
   }
 
