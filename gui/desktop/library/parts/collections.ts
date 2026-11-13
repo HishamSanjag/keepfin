@@ -14,6 +14,20 @@ import {
 import {providerName} from '../../../shared/providers.js'
 import type {LibraryCore} from './core.js'
 
+/** A collection name as typed, tidied; throws when it is empty or too long. */
+export function cleanCollectionName(raw: unknown): string {
+  const name = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : ''
+  if (!name) throw new Error('Give the collection a name.')
+  if (name.length > 100) throw new Error('Collection names can be up to 100 characters.')
+  return name
+}
+
+/** The ids of a list that are real library items; songs of Music on this PC never belong to a collection. */
+export function knownCollectionIds(input: unknown, has: (id: string) => boolean): string[] {
+  if (!Array.isArray(input) || input.length > 20_000) throw new Error('Invalid collection.')
+  return [...new Set(input)].filter((id): id is string => typeof id === 'string' && !isDeviceId(id) && has(id))
+}
+
 export class LibraryCollections {
   constructor(private readonly core: LibraryCore) {}
 
@@ -34,9 +48,8 @@ export class LibraryCollections {
   }
 
   private knownIds(input: unknown): string[] {
-    if (!Array.isArray(input) || input.length > 20_000) throw new Error('Invalid collection.')
     // songs of Music on this PC are kept on this device only (see DeviceMusic), never in a synced collection
-    return [...new Set(input)].filter((id): id is string => typeof id === 'string' && !isDeviceId(id) && this.core.entries().has(id))
+    return knownCollectionIds(input, (id) => this.core.entries().has(id))
   }
 
   private defaultCollectionSpace() {
@@ -46,9 +59,7 @@ export class LibraryCollections {
 
   /** Creates the user's own collection, or renames / re-lists an existing one. Downloaded collections can only be renamed here. */
   saveCollection(input: {id?: string; name: string; itemIds?: string[]; space?: string}): Collection {
-    const name = typeof input.name === 'string' ? input.name.replace(/\s+/g, ' ').trim() : ''
-    if (!name) throw new Error('Give the collection a name.')
-    if (name.length > 100) throw new Error('Collection names can be up to 100 characters.')
+    const name = cleanCollectionName(input.name)
     const now = this.core.now()
     const existing = input.id ? this.core.collections().get(input.id) : undefined
     if (input.id && !existing) throw new Error('That collection no longer exists.')

@@ -36,6 +36,7 @@ import {
   type Lyrics,
   type Space,
 } from '../../shared/library.js'
+import {applyPlayback} from '../../shared/playbackRules.js'
 import type {LibraryBatchPush, LibraryDeltaPush, LibraryMeta} from '../../shared/contracts.js'
 import {providerName} from '../../shared/providers.js'
 import {ArtStore, posterFrame} from './art.js'
@@ -1252,24 +1253,8 @@ export class LibraryIndex {
 
   recordPlayback(id: unknown, position: unknown, finished: unknown) {
     const entry = this.item(id)
-    const at = typeof position === 'number' && Number.isFinite(position) ? Math.max(0, position) : 0
-    const done = finished === true
-    const duration = entry.duration
-    let counted = this.counted.get(entry.id) ?? false
-    if (at < 5 && !done) counted = false
-    if ((done || at >= 30) && !counted) {
-      entry.plays = (entry.plays ?? 0) + 1
-      counted = true
-    }
-    this.counted.set(entry.id, done ? false : counted)
-    entry.lastPlayedAt = this.now()
-    if (done) {
-      entry.position = undefined
-      if (entry.kind === 'video') entry.watched = true
-    } else {
-      entry.position = Math.round(at * 10) / 10
-      if (entry.kind === 'video' && duration && at / duration >= 0.92) entry.watched = true
-    }
+    const report = {position, finished, at: this.now(), kind: entry.kind, duration: entry.duration}
+    this.counted.set(entry.id, applyPlayback(entry, report, this.counted.get(entry.id) ?? false))
     if (this.device.owns(entry)) this.device.keep(entry)
     else this.changed(true, [entry.id], false)
   }

@@ -27,6 +27,7 @@ import {
 import type {FollowEngine} from './follow.js'
 import type {ArtistFollowing} from './artists.js'
 import type {LibraryIndex} from './index.js'
+import {primaryView, type PersonView} from './personView.js'
 import type {PlayCache} from './prepare.js'
 import type {UndoShelf} from './undo.js'
 
@@ -128,7 +129,8 @@ async function moveWithUndo(index: LibraryIndex, input: {ids: unknown; space: un
   return result
 }
 
-export async function handleLibraryRequest(request: Request, deps: LibraryDeps): Promise<unknown> {
+/** iew is whose favorites, plays and playlists these operations change: the owner's (the default) or a person's own on a server. */
+export async function handleLibraryRequest(request: Request, deps: LibraryDeps, view: PersonView = primaryView(deps.index)): Promise<unknown> {
   const {index, manager} = deps
   const files: FileDeps = {
     trash: deps.trash,
@@ -303,20 +305,20 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps):
       return null
     }
     case 'libraryPlayback':
-      index.recordPlayback(request.id, request.position, request.finished)
+      view.recordPlayback(request.id, request.position, request.finished)
       return null
     case 'libraryFavorite': {
       const list = idsOf(request)
       // the items this action really changes (some already were as asked)
       const changed =
         typeof request.favorite === 'boolean'
-          ? list.filter((id): id is string => typeof id === 'string' && !!index.lookup(id) && (index.lookup(id)!.favorite ?? false) !== request.favorite)
+          ? list.filter((id): id is string => typeof id === 'string' && view.itemOverlay(id)?.favorite === !request.favorite)
           : []
-      index.setFavorite(list, request.favorite)
+      view.setFavorite(list, request.favorite)
       if (changed.length)
         deps.undo.record(request.undoId, async () => {
-          const present = changed.filter((id) => index.lookup(id))
-          if (present.length) index.setFavorite(present, !request.favorite)
+          const present = changed.filter((id) => view.itemOverlay(id))
+          if (present.length) view.setFavorite(present, !request.favorite)
           return done(present.length)
         })
       return null
@@ -372,56 +374,49 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps):
     case 'playlistSave': {
       const input = request.collection ?? request.playlist
       if (!input || typeof input !== 'object') throw new Error('Invalid collection.')
-      const renaming = input.id ? index.collection(input.id) : undefined
+      const renaming = input.id ? view.collection(input.id) : undefined
       const oldName = renaming?.name
-      const saved = index.saveCollection(input)
-      if (Array.isArray(input.itemIds)) index.device.replacePlaylist(saved.id, input.itemIds.filter(isDeviceId))
+      const saved = view.saveCollection(input)
       if (!renaming)
         // Undo of "Made the collection": it goes again
         deps.undo.record(request.undoId, async () => {
-          index.deleteCollection(saved.id)
+          view.deleteCollection(saved.id)
           return done(1)
         })
       else if (oldName !== undefined && oldName !== saved.name)
         deps.undo.record(request.undoId, async () => {
-          index.saveCollection({id: saved.id, name: oldName})
+          view.saveCollection({id: saved.id, name: oldName})
           return done(1)
         })
-      return index.withDevice(saved)
+      return saved
     }
     case 'collectionDelete':
     case 'playlistDelete': {
       // the collection as it is now: Undo brings it back whole, with the same id
-      const saved = structuredClone(index.collection(request.id))
-      index.deleteCollection(request.id)
+      const saved = structuredClone(view.collection(request.id))
+      view.deleteCollection(request.id)
       deps.undo.record(request.undoId, async () => {
-        index.restoreCollection(saved)
+        view.restoreCollection(saved)
         return done(1)
       })
       return null
     }
     case 'collectionAdd': {
-      index.collection(request.id)
-      index.device.addToPlaylist(request.id, request.ids)
-      const before = new Set(index.collection(request.id).itemIds)
-      const collection = index.addToCollection(request.id, request.ids)
-      const added = collection.itemIds.filter((id) => !before.has(id))
+      const before = new Set(view.collection(request.id).itemIds)
+      const shown = view.addToCollection(request.id, request.ids)
+      const added = view.collection(request.id).itemIds.filter((id) => !before.has(id))
       // Undo takes out only the songs this action added, not ones that were there already
       if (added.length)
         deps.undo.record(request.undoId, async () => {
-          index.removeFromCollection(request.id, added)
+          view.removeFromCollection(request.id, added)
           return done(added.length)
         })
-      return index.withDevice(collection)
+      return shown
     }
     case 'collectionRemove':
-      index.collection(request.id)
-      index.device.removeFromPlaylist(request.id, request.ids)
-      return index.withDevice(index.removeFromCollection(request.id, request.ids))
+      return view.removeFromCollection(request.id, request.ids)
     case 'collectionReorder':
-      index.collection(request.id)
-      index.device.reorderPlaylist(request.id, request.ids)
-      return index.withDevice(index.reorderCollection(request.id, request.ids))
+      return view.reorderCollection(request.id, request.ids)
     case 'collectionFollow':
       return index.setFollow(request.id, request.follow)
     case 'collectionCheck':
@@ -443,11 +438,11 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps):
     case 'keepRelease':
       return deps.artists.keep(String(request.id))
     case 'collectionOpened':
-      index.markOpened(request.id)
+      view.markOpened(request.id)
       return null
     case 'collectionExport':
     case 'playlistExport': {
-      const playlist = index.withDevice(index.collection(request.id))
+      const playlist = view.shown(request.id)
       const defaultName = (() => {
         try {
           return validateStem(playlist.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/[. ]+$/, ''))
