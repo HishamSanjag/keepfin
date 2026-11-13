@@ -5,8 +5,9 @@ import {resolveSection, type SettingsCategory, type SettingsGroup} from './setti
 export type {SettingsCategory, SettingsGroup}
 export type Tab = 'Home' | 'Search' | 'Library' | 'Downloads' | 'Settings'
 
-/** [anchor] is the setting to scroll to and highlight; [focus] counts navigations that carry one, so the same anchor can be asked for again. */
-let state: {tab: Tab; group: SettingsCategory; anchor?: string; focus: number} = {tab: 'Downloads', group: 'downloads', focus: 0}
+/** [anchor] is the setting to scroll to and highlight; [focus] counts navigations that carry one, so the same anchor can be asked for again.
+ *  [listing] is the phone's list of Settings sections: choosing one (any navigate with a group) opens its page. */
+let state: {tab: Tab; group: SettingsCategory; anchor?: string; focus: number; listing: boolean} = {tab: 'Downloads', group: 'downloads', focus: 0, listing: false}
 const listeners = new Set<() => void>()
 
 /** Opens a page. For Settings, [group] may be a category or an id an earlier version used: it is redirected to its category (and group). */
@@ -18,8 +19,14 @@ export function navigate(tab: Tab, group?: SettingsGroup, anchor?: string) {
     next = target.category
     nextAnchor = target.anchor
   }
-  if (tab === state.tab && next === state.group && !nextAnchor && !state.anchor) return
-  state = {tab, group: next, anchor: nextAnchor, focus: nextAnchor ? state.focus + 1 : state.focus}
+  const listing = !group && tab === 'Settings' && state.listing
+  if (tab === state.tab && next === state.group && !nextAnchor && !state.anchor && listing === state.listing) return
+  state = {tab, group: next, anchor: nextAnchor, focus: nextAnchor ? state.focus + 1 : state.focus, listing}
+  listeners.forEach((listener) => listener())
+}
+/** The phone's way into Settings: the list of sections. */
+export function openSettingsList() {
+  state = {...state, tab: 'Settings', anchor: undefined, listing: true}
   listeners.forEach((listener) => listener())
 }
 export const getNav = () => state

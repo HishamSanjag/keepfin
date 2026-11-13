@@ -35,12 +35,13 @@ export async function launch() {
  * Opens the app. `fake` options go to the synthetic bridge (scenario, simulate, latency, engine);
  * pass fake:false for the honest browser preview with no bridge.
  */
-export async function openApp(browser, url, {fake = {}, width = 1280, height = 820, theme = 'dark', scale = 100, reducedMotion = false, intro = false, deviceScaleFactor = 1} = {}) {
+export async function openApp(browser, url, {fake = {}, width = 1280, height = 820, theme = 'dark', scale = 100, reducedMotion = false, intro = false, deviceScaleFactor = 1, server = false, touch = false} = {}) {
   const context = await browser.newContext({
     viewport: {width, height},
     deviceScaleFactor,
     reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
     colorScheme: theme === 'light' ? 'light' : 'dark',
+    ...(touch ? {hasTouch: true, isMobile: true} : {}),
   })
   await context.addInitScript(
     ({theme, scale, intro}) => {
@@ -61,6 +62,17 @@ export async function openApp(browser, url, {fake = {}, width = 1280, height = 8
       {options: fake, base: new URL(url).origin + '/__media'},
     )
     await context.addInitScript({path: bridgePath})
+  }
+  // Keepfin Server mode: the web page's bridge flag and the account answers of a signed-in owner.
+  if (server) {
+    await context.addInitScript(() => {
+      if (window.keepfin) window.keepfin.server = true
+    })
+    const owner = {id: 'p1', name: 'Hisham', role: 'owner', permissions: {download: true, addFiles: true, delete: true, manageSpaces: true}, created: 0, primary: true}
+    await context.route('**/api/v1/me', (route) => route.fulfill({json: {person: owner}}))
+    await context.route('**/api/v1/people', (route) => route.fulfill({json: {people: [owner]}}))
+    await context.route('**/api/v1/sessions*', (route) => route.fulfill({json: {sessions: []}}))
+    await context.route('**/api/v1/playback', (route) => route.fulfill({json: {simultaneous: 1, cacheGb: 5}}))
   }
   const page = await context.newPage()
   page.setDefaultTimeout(8000)

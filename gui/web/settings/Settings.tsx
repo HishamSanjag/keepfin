@@ -1,7 +1,8 @@
 import {useEffect, useRef, type ComponentType} from 'react'
 import {native, serverMode} from '../bridge'
 import {isOwner, useMe} from '../server'
-import {navigate, useNav} from '../nav'
+import {navigate, openSettingsList, useNav} from '../nav'
+import {usePhone} from '../shell/phone'
 import {Button, InlineAlert} from '../ui/controls'
 import {PageHeader} from '../shell/PageHeader'
 import {Icon} from '../ui/Icon'
@@ -77,12 +78,21 @@ export function SettingsScreen() {
   const attention = useAttention(current.id).filter((item) => item.category !== current.id)
   const Page = pages[current.id]
   useAnchorFocus()
+  const phone = usePhone()
+  // A phone shows the list of sections first, then one section as its own page with a back control.
+  const view = phone ? (nav.listing ? 'list' : 'page') : undefined
   return (
     <>
       <PageHeader title="Settings" caption="Everything that changes how Keepfin works. Search finds a setting by name." />
-      <div className="screen settings">
+      <div className="screen settings" data-phone-view={view}>
         <SettingsRail current={current.id} onSelect={() => panel.current?.scrollTo?.({top: 0})} />
         <div className="settings-panel" ref={panel}>
+          {view === 'page' && (
+            <button type="button" className="phone-back" onClick={openSettingsList}>
+              <Icon name="arrowLeft" size={18} />
+              <span>Settings</span>
+            </button>
+          )}
           <h2 className="settings-title">{current.label}</h2>
           <PreviewNote />
           {attention.length > 0 && (

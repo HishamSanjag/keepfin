@@ -1,0 +1,399 @@
+/* The phone layout of the web page (Keepfin Server below 700 px wide; shell/phone.ts). Android's bottom bar is the model: tabs with a soft
+   pill, the player bar above them, a large title with the bell and the person's initial on top. Every rule starts with :root[data-phone]
+   so the desktop app never sees it. */
+
+:root[data-phone] {
+  --gutter: 16px;
+  --tabs-h: 68px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+:root[data-phone] body {
+  overscroll-behavior: none;
+}
+
+/* ---------- Frame: page, player bar, tabs, from top to bottom ---------- */
+:root[data-phone] .app {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  height: 100dvh;
+}
+:root[data-phone] .app > .main {
+  grid-column: 1;
+  grid-row: 1;
+  scrollbar-gutter: auto;
+  padding-bottom: 24px;
+  -webkit-overflow-scrolling: touch;
+}
+:root[data-phone] .app > .now-bar {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 6px 8px 8px;
+}
+:root[data-phone] .phone-tabs {
+  grid-column: 1;
+  grid-row: 3;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 6px 8px calc(6px + var(--safe-b));
+  background: var(--rail);
+  border-top: 1px solid var(--line);
+}
+.phone-tab {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 56px;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.phone-tab-pill {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 32px;
+  border-radius: 16px;
+  transition: background-color var(--t-fast) var(--ease);
+}
+.phone-tab.selected {
+  color: var(--text);
+}
+.phone-tab.selected .phone-tab-pill {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.phone-tab .nav-count {
+  top: -2px;
+  right: 6px;
+  transform: none;
+  min-width: 18px;
+  height: 18px;
+  font-size: 10.5px;
+}
+
+/* ---------- Top bar: large title, bell, person ---------- */
+:root[data-phone] .phone-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 64px;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: env(safe-area-inset-top, 0px) var(--gutter) 0;
+  background: var(--canvas);
+}
+.phone-title {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-top-end {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+:root[data-phone] .phone-top .act-bell {
+  width: 44px;
+  height: 44px;
+}
+.phone-person {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 17px;
+  font-weight: 700;
+}
+:root[data-phone] .phone-search {
+  position: sticky;
+  top: 64px;
+  z-index: 9;
+  padding-bottom: 8px;
+  background: var(--canvas);
+}
+:root[data-phone] .phone-search .app-search {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 48px;
+}
+/* The big title in the top bar names the page; the page's own heading stays for screen readers (pages with a back arrow keep theirs). */
+:root[data-phone] .page-header:not(.has-art):not(:has(.page-crumbs)) .page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:root[data-phone] .page-header:not(.has-art):not(:has(.page-crumbs)) .page-header-main {
+  min-height: 0;
+}
+
+/* ---------- The person's sheet and every dialog: a sheet from the bottom ---------- */
+:root[data-phone] dialog.dialog {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto;
+  max-height: 92dvh !important;
+  margin: auto 0 0 !important;
+  inset: auto 0 0 0 !important;
+  border-radius: 20px 20px 0 0;
+  padding-bottom: var(--safe-b);
+}
+:root[data-phone] dialog.dialog.preview,
+:root[data-phone] dialog.dialog.collection-window {
+  height: 92dvh;
+}
+:root[data-phone] .dialog-head,
+:root[data-phone] .dialog-body {
+  padding-inline: 16px;
+}
+:root[data-phone] .dialog-foot {
+  padding-inline: 16px;
+  flex-wrap: wrap;
+}
+.phone-sheet-grip {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 4px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+.phone-sheet-who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 20px 12px;
+}
+.phone-sheet-name {
+  display: grid;
+  min-width: 0;
+}
+.phone-sheet-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 0 20px;
+  font-size: 16px;
+  text-align: left;
+}
+.phone-sheet-row:active {
+  background: var(--press);
+}
+.phone-sheet-row.danger {
+  color: var(--danger);
+}
+.phone-sheet:not([open]) {
+  display: none;
+}
+
+/* Menus open as a sheet too, with rows you can hit. */
+:root[data-phone] .menu {
+  inset: auto 0 0 0 !important;
+  width: auto;
+  width: auto !important;
+  max-height: 80dvh !important;
+  transform: none !important;
+  padding: 8px 8px calc(8px + var(--safe-b));
+  border-radius: 20px 20px 0 0;
+  animation: none;
+}
+:root[data-phone] .menu button {
+  height: 52px;
+  padding: 0 14px;
+  font-size: 15.5px;
+}
+:root[data-phone] .menu .menu-choices button {
+  height: 44px;
+}
+:root[data-phone] .act-panel {
+  position: fixed;
+  inset: 64px 8px auto 8px;
+  width: auto;
+  max-height: calc(100dvh - 160px);
+}
+:root[data-phone] .toasts,
+:root[data-phone] .toasts[popover] {
+  inset: auto 8px calc(var(--tabs-h) + 88px + var(--safe-b)) 8px;
+  width: auto;
+}
+:root[data-phone] .upload-panel {
+  inset: auto 8px calc(var(--tabs-h) + 88px + var(--safe-b)) 8px;
+  width: auto;
+}
+
+/* ---------- The player bar: a floating mini player ---------- */
+:root[data-phone] .now-bar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding: 8px 8px 8px 10px;
+  border-radius: 16px;
+}
+:root[data-phone] .now-left {
+  grid-column: 1;
+}
+:root[data-phone] .now-left .heart,
+:root[data-phone] .now-left .sleep-chip,
+:root[data-phone] .now-chevron,
+:root[data-phone] .now-right {
+  display: none;
+}
+:root[data-phone] .now-center {
+  grid-column: 2;
+  grid-row: 1;
+  width: auto;
+}
+:root[data-phone] .now-center .seek {
+  display: none;
+}
+:root[data-phone] .now-center .transport > :not(.play-btn):not([aria-label='Next']) {
+  display: none;
+}
+:root[data-phone] .now-bar .play-btn {
+  width: 48px;
+  height: 48px;
+}
+:root[data-phone] .now-info {
+  min-height: 48px;
+}
+
+/* ---------- Full-screen player ---------- */
+:root[data-phone] .full-player {
+  inset: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: var(--safe-b);
+}
+
+/* ---------- Settings: a list of sections, then one section as a page ---------- */
+.phone-back {
+  display: none;
+}
+:root[data-phone] .phone-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+:root[data-phone] .settings[data-phone-view='list'] .settings-panel,
+:root[data-phone] .settings[data-phone-view='page'] .settings-rail {
+  display: none;
+}
+:root[data-phone] .settings[data-phone-view='list'] .settings-nav {
+  display: grid;
+  overflow: visible;
+  gap: 2px;
+}
+:root[data-phone] .settings[data-phone-view='list'] .settings-nav button {
+  height: 56px;
+  padding: 0 14px;
+  font-size: 16px;
+  box-shadow: none;
+}
+
+/* ---------- Touch: 44 px targets, nothing that shows only on hover ---------- */
+:root[data-phone] :is(button, [role='button'], select, summary, [role='tab'], [role='radio'], [role='switch'], input:not([type='checkbox'], [type='radio'], [type='range']), textarea) {
+  min-height: 44px;
+}
+:root[data-phone] :is(button, [role='button'], [role='tab'], [role='radio'], [role='switch']) {
+  min-width: 44px;
+}:root[data-phone] .card-actions,
+:root[data-phone] .card-actions .icon-btn {
+  opacity: 1;
+}
+:root[data-phone] .card-actions .icon-btn {
+  width: 44px;
+  height: 44px;
+}
+:root[data-phone] .act-remove {
+  opacity: 1;
+}
+
+/* ---------- Page headers: the caption gets the full width, the actions wrap below it ---------- */
+:root[data-phone] .page-header:not(:has(.page-crumbs)) {
+  padding-top: 0;
+}
+:root[data-phone] .page-header:not(.has-art) .page-header-main {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+:root[data-phone] .page-header:not(.has-art) .page-titles {
+  flex: 1 1 100%;
+}
+:root[data-phone] .page-caption {
+  white-space: normal;
+}
+:root[data-phone] .page-header:not(.has-art) .page-actions {
+  margin-left: -8px;
+}
+
+/* ---------- Cards: one tile per row; the buttons that show on hover on a desktop are always there ---------- */
+:root[data-phone] .section-body[data-kind='tile'] {
+  --card-w: 100%;
+}
+:root[data-phone] .card[data-kind='tile'] .card-main {
+  padding-right: 96px;
+}
+:root[data-phone] .card[data-kind='tile'] .card-actions {
+  top: 50%;
+  right: 2px;
+  translate: 0 -50%;
+}
+:root[data-phone] .card:not([data-kind='tile']) :is(.card-title, .card-sub) {
+  padding-right: 48px;
+}
+:root[data-phone] .settings[data-phone-view='list'] .settings-nav button.selected {
+  background: none;
+  color: var(--text-2);
+}
+:root[data-phone] .settings[data-phone-view='list'] .settings-nav button.selected .icon {
+  color: inherit;
+}
+/* The phone has hardware volume keys; the swipe-down that closes the player must reach the header. */
+:root[data-phone] .full-controls .volume {
+  display: none;
+}
+:root[data-phone] .full-head {
+  touch-action: none;
+}:root[data-phone] .hub .space-cards:not(.space-cards-edit) .space-card {
+  min-height: 44px;
+}
+/* ---------- Toolbars: everything starts at the left edge, the filter field takes a full row ---------- */
+:root[data-phone] .page-toolbar-right {
+  margin-left: 0;
+  justify-content: flex-start;
+}
+:root[data-phone] .page-toolbar .lib-search,
+:root[data-phone] .page-toolbar .search {
+  flex: 1 1 100%;
+}
+/* ---------- Video: the control bar keeps what a phone needs (volume keys, picture in picture and the autoplay switch are left out) ---------- */
+:root[data-phone] .video-controls :is(.vc-volume, media-pip-button, .vc-switch, .vc-chapter) {
+  display: none;
+}
+:root[data-phone] .video-controls {
+  max-width: 100%;
+  overflow: hidden;
+}

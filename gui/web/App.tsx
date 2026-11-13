@@ -41,7 +41,9 @@ import {PairingHost} from './settings/devices/PairingHost'
 import {Sidebar} from './shell/Sidebar'
 import {Toasts} from './shell/Toasts'
 import {UploadPanel} from './upload/UploadPanel'
-import {AppBar, focusSearch} from './shell/AppBar'
+import {AppBar, focusSearch, GlobalSearch} from './shell/AppBar'
+import {PersonSheet, PhoneTabBar, PhoneTopBar, usePhoneHistory} from './shell/PhoneShell'
+import {usePhone} from './shell/phone'
 import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
 import {onFollowFound, onReveal, requestGroupFocus, useMeta} from './store'
@@ -216,9 +218,11 @@ export function App() {
   const dragging = useGlobalCapture()
   useCardSizeKeys()
   const railMode = useRailMode()
+  const phone = usePhone()
+  usePhoneHistory()
   const panels = usePanels()
   const hasSong = usePlayer((s) => !!s.currentId)
-  const nowPanel = libraryOn && hasSong && panels.nowPlaying
+  const nowPanel = !phone && libraryOn && hasSong && panels.nowPlaying
   useMe() // who is signed in, loaded once on the server
   useEffect(() => startUpdates(), [])
   useEffect(() => startActivity(), [])
@@ -265,15 +269,20 @@ export function App() {
       </div>
     )
   return (
-    <div className="app" data-native={native || undefined} data-np={nowPanel || undefined} data-rail={railMode === 'full' ? undefined : railMode}>
+    <div className="app" data-native={native || undefined} data-np={nowPanel || undefined} data-phone={phone || undefined} data-rail={phone || railMode === 'full' ? undefined : railMode}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <Sidebar />
+      {!phone && <Sidebar />}
       {/* The drawer of a narrow window: a click beside it closes it (so do Esc and choosing a page, in the Sidebar). */}
-      {railMode === 'drawer' && <div className="rail-scrim" aria-hidden="true" onClick={closeDrawer} />}
+      {!phone && railMode === 'drawer' && <div className="rail-scrim" aria-hidden="true" onClick={closeDrawer} />}
       <main id="main" className="main" tabIndex={-1}>
-        <AppBar search={libraryOn} />
+        {phone ? <PhoneTopBar title={tab} /> : <AppBar search={libraryOn} />}
+        {phone && libraryOn && tab === 'Search' && (
+          <div className="phone-search">
+            <GlobalSearch />
+          </div>
+        )}
         <DownloadsScreen hidden={tab !== 'Downloads'} />
         {libraryOn && tab === 'Home' && <Home />}
         {libraryOn && tab === 'Search' && <SearchScreen />}
@@ -292,6 +301,8 @@ export function App() {
       {nowPanel && <NowPlayingPanel />}
       {libraryOn && hasSong && <LyricsOverlay />}
       {libraryOn && <NowPlayingBar />}
+      {phone && <PhoneTabBar library={libraryOn} />}
+      {phone && <PersonSheet />}
       {libraryOn && <FullPlayer />}
       {libraryOn && <VideoHost />}
       {libraryOn && <ImageViewer />}

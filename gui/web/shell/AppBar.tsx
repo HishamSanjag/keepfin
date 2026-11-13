@@ -22,7 +22,7 @@ export function focusSearch() {
 }
 
 /** The global search: text opens Search as you type, a link goes to the download picker. */
-function GlobalSearch() {
+export function GlobalSearch() {
   const query = useSearchQuery()
   const {tab} = useNav()
   const input = useRef<HTMLInputElement>(null)
