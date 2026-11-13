@@ -37,6 +37,7 @@ if (served && !window.keepfin) {
 
   window.__KEEPFIN_MEDIA_BASE = '/media/v1'
   window.keepfin = {
+    server: true,
     async request(request: Request) {
       const response = await fetch('/api/v1/request', {
         method: 'POST',

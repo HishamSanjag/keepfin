@@ -5,10 +5,11 @@
 // player moves the active element into the cover's place (player/full/parts.tsx), so the picture never reloads.
 import {useSyncExternalStore} from 'react'
 import {switchStart, type LibraryItem, type PrepareResult} from '../../shared/library'
-import {messageOf, native, request} from '../bridge'
+import {messageOf, native, request, serverMode} from '../bridge'
+import {saveItemFile} from '../server'
 import {getLibItem, getLibrary, isVideoSong, libraryAct, libraryRequest, librarySettings, notePlayback} from '../library/libStore'
 import {playableKind} from '../library/model'
-import {artworkSrc, itemUrl, musicVideoUrl} from '../media'
+import {artworkSrc, itemUrl, musicVideoUrl, playbackUrl} from '../media'
 import {relativeTime} from '../format'
 import {readPreference, savePreference} from '../prefs'
 import {toast} from '../toasts'
@@ -132,7 +133,7 @@ export async function prepareItem(item: LibraryItem): Promise<Prepared> {
       const raw = await libraryRequest<PrepareResult>('libraryPrepare', item.id)
       if (raw && 'unsupported' in raw) result = {url: result.url, playable: false, message: raw.reason}
       else if (raw && 'unreachable' in raw) return {url: result.url, playable: false, message: unreachableMessage(raw.unreachable)}
-      else if (raw && typeof raw.url === 'string' && raw.url) result = {url: raw.url, playable: true, from: raw.from}
+      else if (raw && typeof raw.url === 'string' && raw.url) result = {url: playbackUrl(raw.url), playable: true, from: raw.from}
     } catch (error) {
       result = {url: result.url, playable: false, message: messageOf(error)}
     }
@@ -794,7 +795,9 @@ export function canPickOutput() {
 /** "Open in another app" for the song that cannot play. */
 export function openCurrentExternally() {
   const id = state.error?.id || state.currentId
-  if (id) void libraryAct('libraryOpen', id)
+  if (!id) return
+  if (serverMode) saveItemFile(id)
+  else void libraryAct('libraryOpen', id)
 }
 
 // ---- OS media session ---------------------------------------------------------------------------------

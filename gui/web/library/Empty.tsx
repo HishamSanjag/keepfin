@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react'
 import {focusCapture} from '../capture/useCapture'
+import {serverMode} from '../bridge'
 import {navigate} from '../nav'
 import {builtinSpaceIds, type Space} from '../../shared/library'
 import {Button, EmptyState} from '../ui/controls'
@@ -29,7 +30,8 @@ export function EmptySpace({space}: {space: Space}) {
       </EmptyState>
     )
   const custom = !(builtinSpaceIds as readonly string[]).includes(space.id)
-  const add = (
+  // Uploads from the browser come later: on the server there is nothing to pick files from.
+  const add = serverMode ? null : (
     <Button icon="plus" onClick={() => openDialog({type: 'import', space: space.id})}>
       Add files
     </Button>

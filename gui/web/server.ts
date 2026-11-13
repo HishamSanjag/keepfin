@@ -1,0 +1,117 @@
+// The client for Keepfin Server's own API (accounts, sessions, people, cookies, file downloads). Only used when serverMode is on.
+import {useSyncExternalStore} from 'react'
+import {serverMode} from './bridge'
+
+export type Role = 'owner' | 'person'
+export type Permissions = {download: boolean; addFiles: boolean; delete: boolean; manageSpaces: boolean}
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number}
+export type ServerSession = {id: string; kind: 'browser' | 'device'; label: string; address: string; created: number; lastUsed: number; current: boolean; personId?: string}
+
+export const permissionLabels: {key: keyof Permissions; label: string}[] = [
+  {key: 'download', label: 'Download'},
+  {key: 'addFiles', label: 'Add files'},
+  {key: 'delete', label: 'Delete files'},
+  {key: 'manageSpaces', label: 'Manage spaces'},
+]
+
+export const minPasswordLength = 10
+
+/** A message for the person to read; empty and body-less failures get a plain fallback. */
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {credentials: 'same-origin', ...init})
+  if (response.status === 204) return undefined as T
+  const text = await response.text()
+  let body: any = {}
+  try {
+    body = text ? JSON.parse(text) : {}
+  } catch {
+    /* not JSON */
+  }
+  if (!response.ok) throw new Error(typeof body.error === 'string' && body.error ? body.error : 'The server could not do that.')
+  return body as T
+}
+
+const json = (method: string, data: unknown): RequestInit => ({method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)})
+
+export const api = {
+  hello: () => call<{version?: string}>('/api/v1/hello'),
+  me: () => call<{person: Person}>('/api/v1/me'),
+  changePassword: (current: string, password: string) => call<void>('/api/v1/me/password', json('POST', {current, password})),
+  sessions: (all = false) => call<{sessions: ServerSession[]}>(`/api/v1/sessions${all ? '?all=1' : ''}`),
+  endSession: (id: string) => call<void>(`/api/v1/sessions/${encodeURIComponent(id)}`, {method: 'DELETE'}),
+  people: () => call<{people: Person[]}>('/api/v1/people'),
+  addPerson: (data: {name: string; password: string; role: Role; permissions: Permissions}) => call<{person: Person}>('/api/v1/people', json('POST', data)),
+  editPerson: (id: string, data: {name?: string; role?: Role; permissions?: Permissions}) => call<unknown>(`/api/v1/people/${encodeURIComponent(id)}`, json('PATCH', data)),
+  resetPassword: (id: string, password: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}/password`, json('POST', {password})),
+  removePerson: (id: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}`, {method: 'DELETE'}),
+  cookies: (text: string) => call<{result: unknown}>('/api/v1/cookies', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text}),
+}
+
+export async function signOut() {
+  try {
+    await call<void>('/api/v1/signout', {method: 'POST'})
+  } finally {
+    location.assign('/signin')
+  }
+}
+
+/** Saves a file to this device by following a download link (the server answers with a download header). */
+export function saveToDevice(url: string) {
+  const link = document.createElement('a')
+  link.href = url
+  link.download = ''
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+}
+export const saveJobFile = (jobId: string) => saveToDevice(`/media/v1/job/${encodeURIComponent(jobId)}?download=1`)
+export const saveItemFile = (itemId: string) => saveToDevice(`/media/v1/item/${encodeURIComponent(itemId)}?download=1`)
+
+// Who is signed in: loaded once at start in server mode, so screens can check role and permissions.
+let me: Person | undefined
+let meError = ''
+let started = false
+const listeners = new Set<() => void>()
+const emit = () => listeners.forEach((listener) => listener())
+
+export function loadMe() {
+  if (!serverMode || started) return
+  started = true
+  void api
+    .me()
+    .then((result) => {
+      me = result.person
+    })
+    .catch((error) => {
+      meError = error instanceof Error ? error.message : String(error)
+    })
+    .finally(emit)
+}
+export const refreshMe = () => {
+  started = false
+  loadMe()
+}
+export const getMe = () => me
+export const meLoadError = () => meError
+export const useMe = () => {
+  loadMe()
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    () => me,
+  )
+}
+
+/** What the signed-in person may do. On the desktop (no server) everything is allowed. Until `me` loads, nothing needing a permission shows. */
+export function can(person: Person | undefined, permission: keyof Permissions): boolean {
+  if (!serverMode) return true
+  if (!person) return false
+  return person.role === 'owner' || person.permissions[permission]
+}
+export const isOwner = (person: Person | undefined) => !serverMode || person?.role === 'owner'
+export const useCan = (permission: keyof Permissions) => can(useMe(), permission)

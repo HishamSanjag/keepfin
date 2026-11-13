@@ -16,7 +16,9 @@ import {ErrorDetailsDialog} from './ErrorDetailsDialog'
 import {retryText} from './JobRow'
 import {GroupCard, GroupRow} from './GroupRow'
 import {PlayThumb, usePlayableItem} from './PlayJob'
-import {playItem} from '../player/play'
+import {playItem, openElsewhereLabel} from '../player/play'
+import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
+import {useCan} from '../server'
 import type {LibraryItem} from '../../shared/library'
 
 const terminal: JobStatus[] = ['completed', 'failed', 'cancelled']
@@ -27,13 +29,13 @@ type View = 'list' | 'grid'
 
 const when = (job?: Job) => job?.completedAt || job?.createdAt || 0
 
-function menuFor(job: Job, onDelete: () => void, onDetails?: () => void, gone = false, playable?: LibraryItem): MenuItem[] {
+function menuFor(job: Job, onDelete: () => void, onDetails?: () => void, gone = false, playable?: LibraryItem, mayDelete = true): MenuItem[] {
   const items: MenuItem[] = []
   if (playable && job.status === 'completed' && !gone)
     items.push({
-      label: 'Open in another app',
+      label: openElsewhereLabel,
       icon: 'external',
-      onSelect: () => void act('open', {id: job.id}),
+      onSelect: () => openJobFile(job.id),
     })
   items.push({
     label: 'Copy source link',
@@ -52,7 +54,7 @@ function menuFor(job: Job, onDelete: () => void, onDetails?: () => void, gone = 
     icon: 'close',
     onSelect: () => void removeFromHistory('remove', {id: job.id}, removedFromHistory()),
   })
-  if (job.status === 'completed' && job.file && !gone)
+  if (mayDelete && job.status === 'completed' && job.file && !gone)
     items.push({
       label: 'Delete file…',
       icon: 'trash',
@@ -76,6 +78,7 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
   const [showError, setShowError] = useState(false)
   const gone = useJobGone(id)
   const playable = usePlayableItem(id)
+  const mayDelete = useCan('delete')
   if (!job) return null
   const provider = job.provider || providerFromUrl(job.url)
   return (
@@ -112,9 +115,9 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
             {playable && !gone ? (
               <IconButton icon="play" label={`Play ${job.title}`} onClick={() => playItem(playable)} />
             ) : (
-              <IconButton icon="open" label={`Open ${fileName(job.file) || job.title}`} disabled={!job.file || gone} onClick={() => void act('open', {id})} />
+              <IconButton icon="open" label={`Open ${fileName(job.file) || job.title}`} disabled={!job.file || gone} onClick={() => openJobFile(id)} />
             )}
-            <IconButton icon="folder" label="Show in folder" disabled={!job.file || gone} onClick={() => void act('reveal', {id})} />
+            {canReveal && <IconButton icon="folder" label="Show in folder" disabled={!job.file || gone} onClick={() => revealJobFile(id)} />}
           </>
         ) : job.status === 'queued' ? null : (
           <>
@@ -136,6 +139,7 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
             () => setShowError(true),
             gone,
             playable,
+            mayDelete,
           )}
         />
       </div>
@@ -150,6 +154,7 @@ const LibraryCard = memo(function LibraryCard({id}: {id: string}) {
   const [deleting, setDeleting] = useState(false)
   const gone = useJobGone(id)
   const playable = usePlayableItem(id)
+  const mayDelete = useCan('delete')
   if (!job) return null
   const provider = job.provider || providerFromUrl(job.url)
   return (
@@ -158,7 +163,7 @@ const LibraryCard = memo(function LibraryCard({id}: {id: string}) {
         type="button"
         className="lib-card-media"
         aria-label={job.status === 'completed' ? (playable && !gone ? `Play ${job.title}` : `Open ${job.title}`) : `Retry ${job.title}`}
-        onClick={() => (job.status === 'completed' && playable && !gone ? playItem(playable) : void act(job.status === 'completed' ? 'open' : 'retry', {id}))}
+        onClick={() => (job.status === 'completed' && playable && !gone ? playItem(playable) : job.status === 'completed' ? openJobFile(id) : void act('retry', {id}))}
         disabled={job.status === 'completed' && (!job.file || gone)}
       >
         <Thumbnail jobId={id} ready={job.status === 'completed'} kind={job.kind} duration={job.duration} lazy label={job.title} />
@@ -194,10 +199,10 @@ const LibraryCard = memo(function LibraryCard({id}: {id: string}) {
         </span>
       </div>
       <div className="lib-card-actions">
-        {job.status === 'completed' && (
-          <IconButton icon="folder" size="sm" label="Show in folder" disabled={!job.file || gone} onClick={() => void act('reveal', {id})} />
+        {canReveal && job.status === 'completed' && (
+          <IconButton icon="folder" size="sm" label="Show in folder" disabled={!job.file || gone} onClick={() => revealJobFile(id)} />
         )}
-        <Menu label={`More actions for ${job.title}`} items={menuFor(job, () => setDeleting(true), undefined, gone, playable)} />
+        <Menu label={`More actions for ${job.title}`} items={menuFor(job, () => setDeleting(true), undefined, gone, playable, mayDelete)} />
       </div>
       {deleting && <DeleteFileDialog job={job} onClose={() => setDeleting(false)} />}
     </li>

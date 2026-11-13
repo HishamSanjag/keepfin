@@ -6,6 +6,7 @@ import {toggleFavorite, useLibItem} from '../../library/libStore'
 import {IconButton, Segmented, Tabs} from '../../ui/controls'
 import {Icon} from '../../ui/Icon'
 import {Menu, type MenuItem} from '../../ui/Menu'
+import {openElsewhereLabel} from '../play'
 import {openCurrentExternally, hostMedia, itemHasPicture, parkMedia, usePlayer, useActiveMedia} from '../playerStore'
 import {PlayerOptions, SeekBar, Transport, VolumeControl} from '../NowPlaying'
 import {setVideoOn} from '../musicVideo'
@@ -60,7 +61,7 @@ export function PlayError({item}: {item: LibraryItem}) {
     <div className="now-error" role="alert">
       <span>{error.message}</span>
       <button type="button" className="link-btn" onClick={openCurrentExternally}>
-        Open in another app
+        {openElsewhereLabel}
       </button>
     </div>
   )

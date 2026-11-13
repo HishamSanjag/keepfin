@@ -5,6 +5,7 @@ import {Button, Segmented, Select} from '../ui/controls'
 import {Menu} from '../ui/Menu'
 import {Icon} from '../ui/Icon'
 import {openDialog} from './dialogState'
+import {useCan} from '../server'
 import type {Selection} from './controller'
 import {isDeviceItem} from './deviceMenu'
 import {getLibItem, useLibrary} from './libStore'
@@ -132,6 +133,8 @@ export type TileBar = {
 export function SelectionBar({selection, total, onRemoveFromPlaylist, tiles}: {selection: Selection; total: number; onRemoveFromPlaylist?: (ids: string[]) => void; tiles?: TileBar}) {
   // A long file operation (delete, move, import) owns the files: the actions wait until it ends.
   const working = !!useLibrary().snapshot.operation
+  const mayDelete = useCan('delete')
+  const mayMove = useCan('manageSpaces')
   if (!selection.selecting) return null
   const ids = tiles ? tiles.ids : [...selection.selected]
   const count = tiles ? tiles.count : ids.length
@@ -164,7 +167,7 @@ export function SelectionBar({selection, total, onRemoveFromPlaylist, tiles}: {s
         <Button size="sm" icon="tag" disabled={!items.length || working || onDevice} onClick={() => openDialog({type: 'tags', ids: items.map((item) => item.id)})}>
           Tags…
         </Button>
-        {!tiles?.safe && (
+        {!tiles?.safe && mayMove && (
           <Button size="sm" icon="move" disabled={none || onDevice} onClick={() => openDialog({type: 'move', ids})}>
             Move to…
           </Button>
@@ -174,7 +177,7 @@ export function SelectionBar({selection, total, onRemoveFromPlaylist, tiles}: {s
             Remove from playlist
           </Button>
         )}
-        {!tiles?.safe && (
+        {!tiles?.safe && mayDelete && (
           <Button size="sm" variant="danger" icon="trash" disabled={none} onClick={() => openDialog({type: 'deleteFiles', ids})}>
             Delete file…
           </Button>

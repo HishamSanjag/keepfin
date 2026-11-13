@@ -4,6 +4,7 @@ import {useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent} from 'r
 import {extractLinks} from '../format'
 import {routeLinks} from '../library/OmniBox'
 import {setSearchQuery, useSearchQuery} from '../library/searchStore'
+import {serverMode} from '../bridge'
 import {navigate, useNav} from '../nav'
 import {Icon} from '../ui/Icon'
 import {Activity} from './Activity'
@@ -81,7 +82,7 @@ export function AppBar({search}: {search: boolean}) {
     <div className="app-bar">
       {search ? <GlobalSearch /> : <span className="app-bar-fill" />}
       <div className="app-bar-end">
-        <UpdateIndicator />
+        {!serverMode && <UpdateIndicator />}
         <Activity />
       </div>
     </div>

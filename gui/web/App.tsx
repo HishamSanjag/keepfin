@@ -12,7 +12,8 @@
  */
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {useOverlay} from './player/play'
-import {native} from './bridge'
+import {native, serverMode} from './bridge'
+import {useMe} from './server'
 import {captureText, focusCapture} from './capture/useCapture'
 import {DownloadsScreen} from './DownloadsScreen'
 import {extractLinks} from './format'
@@ -217,6 +218,7 @@ export function App() {
   const panels = usePanels()
   const hasSong = usePlayer((s) => !!s.currentId)
   const nowPanel = libraryOn && hasSong && panels.nowPlaying
+  useMe() // who is signed in, loaded once on the server
   useEffect(() => startUpdates(), [])
   useEffect(() => startActivity(), [])
   // Mouse back/forward side buttons and Alt+Left/Right step through the pages visited.
@@ -294,7 +296,7 @@ export function App() {
       {libraryOn && <ImageViewer />}
       {libraryOn && <LibraryDialogs />}
       <UpdatePrompt />
-      <PairingHost />
+      {!serverMode && <PairingHost />}
       <Toasts />
     </div>
   )

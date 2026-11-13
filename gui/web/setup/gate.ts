@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import type {StorageState} from '../../shared/storage'
-import {onPush, request} from '../bridge'
+import {onPush, request, serverMode} from '../bridge'
 
 /**
  * Which storage screen the app shows first: first start, the setup window, or the app itself.
@@ -11,7 +11,9 @@ export function useStorageGate(): {state: StorageState | undefined; done: () => 
   const [state, setState] = useState<StorageState | undefined>()
   useEffect(() => {
     let live = true
-    request<StorageState>({op: 'storageState'})
+    // The server's folder is set when the container starts; there is no setup window to show.
+    if (serverMode) setState({phase: 'ready', defaultPath: ''})
+    else request<StorageState>({op: 'storageState'})
       .then((next) => live && setState(next))
       .catch(() => live && setState({phase: 'ready', defaultPath: ''}))
     const off = onPush((event) => {

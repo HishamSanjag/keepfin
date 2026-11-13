@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import type {DevicesState} from '../../../shared/devices'
-import {messageOf, onPush} from '../../bridge'
+import {messageOf, onPush, serverMode} from '../../bridge'
 import {getDevices} from './devicesApi'
 
 /** Every mounted user of the devices state (the page, the pairing dialog, the sidebar…): an answer one of them gets reaches all of them. */
@@ -13,6 +13,8 @@ export function useDevices() {
   const [error, setError] = useState('')
   const live = useRef(true)
   const load = useCallback(() => {
+    // devices are hidden on a server: nothing to ask
+    if (serverMode) return
     setError('')
     getDevices()
       .then((next) => live.current && broadcast(next))

@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react'
 import type {LibrarySettings as LibrarySettingsModel} from '../../shared/library'
 import {folderSpaces, isKeptSpace} from '../../shared/library'
-import {native} from '../bridge'
+import {native, serverMode} from '../bridge'
 import {plural} from '../format'
 import {openDialog} from '../library/dialogState'
 import {useLibrary} from '../library/libStore'
@@ -47,25 +47,27 @@ export function LibrarySettings() {
             />
           }
         />
-        <SettingCard
-          anchor="open-with"
-          icon="play"
-          title="Open media with"
-          description="Play opens files in Keepfin’s player or in your computer’s default app. Open in another app stays in every menu."
-          disabled={!library.enabled}
-          control={
-            <Segmented<'keepfin' | 'system'>
-              label="Open media with"
-              value={library.openWith}
-              disabled={disabled || !library.enabled}
-              onChange={(openWith) => save({openWith})}
-              options={[
-                {value: 'keepfin', label: 'Keepfin player'},
-                {value: 'system', label: 'Default app'},
-              ]}
-            />
-          }
-        />
+        {!serverMode && (
+          <SettingCard
+            anchor="open-with"
+            icon="play"
+            title="Open media with"
+            description="Play opens files in Keepfin’s player or in your computer’s default app. Open in another app stays in every menu."
+            disabled={!library.enabled}
+            control={
+              <Segmented<'keepfin' | 'system'>
+                label="Open media with"
+                value={library.openWith}
+                disabled={disabled || !library.enabled}
+                onChange={(openWith) => save({openWith})}
+                options={[
+                  {value: 'keepfin', label: 'Keepfin player'},
+                  {value: 'system', label: 'Default app'},
+                ]}
+              />
+            }
+          />
+        )}
         <SettingCard
           anchor="home-releases"
           icon="user"

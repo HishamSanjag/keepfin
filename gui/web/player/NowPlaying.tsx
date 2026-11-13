@@ -10,6 +10,7 @@ import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 import {EqualizerDialog} from './EqualizerDialog'
 import {useEqualizer} from './equalizer'
+import {openElsewhereLabel} from './play'
 import {PlayPauseIcon} from './PlayPauseIcon'
 import {
   canPickOutput,
@@ -379,7 +380,7 @@ export const NowPlayingBar = memo(function NowPlayingBar() {
         <div className="now-error" role="alert">
           <span>{error.message}</span>
           <button type="button" className="link-btn" onClick={openCurrentExternally}>
-            Open in another app
+            {openElsewhereLabel}
           </button>
         </div>
       )}

@@ -1070,20 +1070,35 @@ export class StoreLibrary implements LibraryPort {
   async create(folder: KeepfinFolder, actorId: string): Promise<void> {
     const session = await LibrarySession.open(folder, actorId, this.deps)
     try {
-      const model = defaultModel(folder.root)
-      const after = snapshot(model, {root: folder.root})
-      const drafts = diffSnaps(emptySnapshot(), after, {
-        actor: session.store.actorId,
-        replicaId: folder.replicaId,
-        newId: this.deps.newId,
-        ownPlays: () => 0,
-        songs: () => [],
-        observed: answerObserved({items: {}, playlists: {}, spaces: {}, setElements: {}}),
-      })
-      await session.store.apply(drafts)
+      await this.seedDefaults(session, folder)
     } finally {
       await session.close()
     }
+  }
+
+  /** Gives a library that has no spaces the default ones (a library made before they were seeded). Returns whether it did. */
+  async repairDefaults(folder: KeepfinFolder, actorId: string): Promise<boolean> {
+    const session = await LibrarySession.open(folder, actorId, this.deps)
+    try {
+      if ((await session.store.views()).spaces.length) return false
+      await this.seedDefaults(session, folder)
+      return true
+    } finally {
+      await session.close()
+    }
+  }
+
+  private async seedDefaults(session: LibrarySession, folder: KeepfinFolder): Promise<void> {
+    const after = snapshot(defaultModel(folder.root), {root: folder.root})
+    const drafts = diffSnaps(emptySnapshot(), after, {
+      actor: session.store.actorId,
+      replicaId: folder.replicaId,
+      newId: this.deps.newId,
+      ownPlays: () => 0,
+      songs: () => [],
+      observed: answerObserved({items: {}, playlists: {}, spaces: {}, setElements: {}}),
+    })
+    await session.store.apply(drafts)
   }
 
   async open(folder: KeepfinFolder, actorId: string): Promise<void> {

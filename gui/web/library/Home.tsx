@@ -11,6 +11,7 @@ import {navigate} from '../nav'
 import {usePreference} from '../prefs'
 import {isLiveEntry, useIndex, useJob} from '../store'
 import {Button, EmptyState, InlineAlert, ProgressBar} from '../ui/controls'
+import {serverMode} from '../bridge'
 import {openDialog} from './dialogState'
 import {setLibView} from './libNav'
 import {loadLibrary, useLibrary, useLibrarySettings} from './libStore'
@@ -298,9 +299,11 @@ export function Home() {
           actions={
             <>
               <PasteLinkButton />
-              <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
-                Add files
-              </Button>
+              {!serverMode && (
+                <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
+                  Add files
+                </Button>
+              )}
             </>
           }
         >

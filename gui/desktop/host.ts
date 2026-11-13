@@ -24,7 +24,7 @@ import {ArtistFollowing, artistHost} from './library/artists.js'
 import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
 import {prefersAudio} from '../shared/providers.js'
 import {UndoShelf} from './library/undo.js'
-import {respondToMedia, type MediaRequest} from './library/protocol.js'
+import {respondToMedia, type MediaRequest, type MediaResolver} from './library/protocol.js'
 import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
 import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
@@ -43,6 +43,10 @@ export type Caller = {personId: string; role: 'owner' | 'person'}
 export type Host = {
   handle(request: Request, caller: Caller): Promise<unknown>
   media(request: MediaRequest): Promise<Response>
+  /** The real file name behind a media id, for a download's Content-Disposition. */
+  mediaName(kind: string, id: string): Promise<string | undefined>
+  /** Imports a cookies file the server itself wrote (never a path a browser chose). */
+  importCookiesFile(file: string): Promise<Snapshot>
   snapshot(): Snapshot
   /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
   start(): void
@@ -549,21 +553,28 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       }
     }
 
+    const resolver: MediaResolver = {
+      item: (id) => index.lookup(id)?.path,
+      art: (id) => (index.lookup(id) ? index.artPath(id) : undefined),
+      sub: (id, n) => index.lookup(id)?.subPaths?.[n],
+      job: (id) => {
+        const job = queue.snapshot().jobs.find((item) => item.id === id)
+        return job?.status === 'completed' && job.file ? job.file : undefined
+      },
+      prepared: (id) => (index.lookup(id) ? cache.path(id) : undefined),
+      video: (id) => index.videoFile(id),
+      peer: (id) => folderBoot?.peerSource(id),
+    }
+
     return {
       handle,
-      media: (request) =>
-        respondToMedia(request, {
-          item: (id) => index.lookup(id)?.path,
-          art: (id) => (index.lookup(id) ? index.artPath(id) : undefined),
-          sub: (id, n) => index.lookup(id)?.subPaths?.[n],
-          job: (id) => {
-            const job = queue.snapshot().jobs.find((item) => item.id === id)
-            return job?.status === 'completed' && job.file ? job.file : undefined
-          },
-          prepared: (id) => (index.lookup(id) ? cache.path(id) : undefined),
-          video: (id) => index.videoFile(id),
-          peer: (id) => folderBoot?.peerSource(id),
-        }),
+      media: (request) => respondToMedia(request, resolver),
+      mediaName: async (kind, id) => {
+        if (kind === 'peer') return resolver.peer?.(id)?.name
+        const file = kind === 'item' || kind === 'job' ? await resolver[kind](id) : undefined
+        return file ? path.basename(file) : undefined
+      },
+      importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
       start: () => {
         // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.

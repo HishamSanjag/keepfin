@@ -2,7 +2,8 @@
 import {musicVideoWords, type MusicVideoRow} from '../../../shared/library'
 import {navigate} from '../../nav'
 import {libraryAct, getLibItem} from '../libStore'
-import {openMusicVideo} from '../../player/play'
+import {canShowInFolder, openMusicVideo} from '../../player/play'
+import {can, getMe} from '../../server'
 import type {MenuItem} from '../../ui/Menu'
 import {openDialog} from '../dialogState'
 import {setLibView} from '../libNav'
@@ -23,7 +24,8 @@ export function goToSong(itemId: string) {
 export const musicVideoMenu = (row: MusicVideoRow): MenuItem[] => [
   {label: 'Play', icon: 'play', onSelect: () => openMusicVideo(row.itemId)},
   {label: musicVideoWords.goToSong, icon: 'music', onSelect: () => goToSong(row.itemId)},
-  {label: musicVideoWords.delete, icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'removeMusicVideo', id: row.itemId})},
-  'separator',
-  {label: 'Show in folder', icon: 'folder', onSelect: () => void libraryAct('libraryReveal', row.itemId, {video: true})},
+  ...(can(getMe(), 'delete') ? [{label: musicVideoWords.delete, icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'removeMusicVideo', id: row.itemId})} as MenuItem] : []),
+  ...(canShowInFolder
+    ? (['separator', {label: 'Show in folder', icon: 'folder', onSelect: () => void libraryAct('libraryReveal', row.itemId, {video: true})}] as MenuItem[])
+    : []),
 ]

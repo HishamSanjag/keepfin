@@ -1,6 +1,7 @@
 // A static index of every setting for the Settings search: title, a few keywords, category, and the anchor the card carries
 // (`id="setting-<anchor>"`). Choosing a result opens the category, scrolls to the anchor and highlights it. Pure.
-import {categoryLabel, type SettingsCategory} from './sections'
+import {serverMode} from '../bridge'
+import {categoryLabel, desktopOnlyAnchors, visibleCategories, type SettingsCategory} from './sections'
 
 export type SettingEntry = {
   anchor: string
@@ -82,14 +83,29 @@ export const settingsIndex: SettingEntry[] = [
   e('about', 'start-over', 'Start over', 'reset delete everything erase wipe clean fresh factory', 'Start over'),
 ]
 
+/** The settings of the two pages only Keepfin Server has. */
+export const serverIndex: SettingEntry[] = [
+  e('account', 'account', 'Account', 'name role who am i profile signed in', 'Account'),
+  e('account', 'password', 'Change password', 'passphrase new password secret login', 'Account'),
+  e('account', 'sessions', 'Signed-in devices', 'sessions browsers devices sign out log out revoke', 'Account'),
+  e('people', 'people', 'People', 'users members accounts add person invite remove owner permissions download delete add files manage spaces reset password', 'People'),
+]
+
+/** The entries the signed-in person can reach: on the server, only their pages (and the server's own), never the desktop-only ones. */
+export function searchableEntries(owner: boolean): SettingEntry[] {
+  if (!serverMode) return settingsIndex
+  const pages = new Set(visibleCategories(true, owner).map((item) => item.id))
+  return [...settingsIndex.filter((entry) => !desktopOnlyAnchors.has(entry.anchor)), ...serverIndex].filter((entry) => pages.has(entry.category))
+}
+
 const norm = (text: string) => text.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim()
 
 /** The entries matching [query], best first: a title that starts with the first word, then any title match, then keywords and category. */
-export function searchSettings(query: string, limit = 8): SettingEntry[] {
+export function searchSettings(query: string, limit = 8, entries: SettingEntry[] = settingsIndex): SettingEntry[] {
   const words = norm(query).split(' ').filter(Boolean)
   if (!words.length) return []
   const scored: {entry: SettingEntry; score: number; order: number}[] = []
-  settingsIndex.forEach((entry, order) => {
+  entries.forEach((entry, order) => {
     const title = norm(entry.title)
     const rest = norm(`${entry.keywords} ${entry.group ?? ''} ${categoryLabel(entry.category)}`)
     let score = 0

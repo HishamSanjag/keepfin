@@ -1,8 +1,10 @@
 import {useEffect, useId, useMemo, useRef, useState, type KeyboardEvent} from 'react'
 import {navigate} from '../nav'
 import {Icon} from '../ui/Icon'
-import {categories, type SettingsCategory} from './sections'
-import {entryPath, searchSettings, type SettingEntry} from './searchIndex'
+import {serverMode} from '../bridge'
+import {isOwner, useMe} from '../server'
+import {visibleCategories, type SettingsCategory} from './sections'
+import {entryPath, searchableEntries, searchSettings, type SettingEntry} from './searchIndex'
 
 /** The left rail: a search field over a static index of every setting, then the categories. */
 export function SettingsRail({current, onSelect}: {current: SettingsCategory; onSelect: () => void}) {
@@ -10,7 +12,9 @@ export function SettingsRail({current, onSelect}: {current: SettingsCategory; on
   const [active, setActive] = useState(0)
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
-  const results = useMemo(() => searchSettings(query), [query])
+  const owner = isOwner(useMe())
+  const shown = useMemo(() => visibleCategories(serverMode, owner), [owner])
+  const results = useMemo(() => searchSettings(query, 8, searchableEntries(owner)), [query, owner])
   const searching = query.trim().length > 0
   const nav = useRef<HTMLElement>(null)
   // In a narrow window the categories are one sideways-scrolling row: keep the current one in view.
@@ -108,7 +112,7 @@ export function SettingsRail({current, onSelect}: {current: SettingsCategory; on
         )}
       </div>
       <nav ref={nav} className="settings-nav" aria-label="Settings sections">
-        {categories.map((item) => (
+        {shown.map((item) => (
           <button
             key={item.id}
             type="button"

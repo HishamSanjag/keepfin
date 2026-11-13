@@ -2,7 +2,7 @@
 import {useSyncExternalStore} from 'react'
 import type {Operation} from '../shared/contracts'
 import {compareReleases, type UpdateChannel, type UpdateState} from '../shared/updates'
-import {messageOf, native, request} from './bridge'
+import {messageOf, native, request, serverMode} from './bridge'
 import {readPreference, savePreference} from './prefs'
 import {whatsNewToShow} from './whatsNew'
 
@@ -76,6 +76,7 @@ export const setIntroOpen = (introOpen: boolean) => {
 }
 
 export async function runUpdate(op: Operation) {
+  if (serverMode) return undefined // the server updates by pulling a new image, never through the app
   set({pending: true, error: undefined})
   try {
     const next = await request<UpdateState>({op})
@@ -131,7 +132,7 @@ async function checkWhatsNew(state: UpdateState) {
 
 let started = false
 export function startUpdates() {
-  if (started || !native) return
+  if (started || !native || serverMode) return
   started = true
   let timer: ReturnType<typeof setTimeout>
   const poll = async () => {

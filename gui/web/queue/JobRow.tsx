@@ -11,7 +11,10 @@ import {Menu, type MenuItem} from '../ui/Menu'
 import {Thumbnail} from '../ui/Thumbnail'
 import {DeleteFileDialog} from './DeleteFileDialog'
 import {getLibrary, spaceName, useJobGone, useLibraryEnabled} from '../library/libStore'
-import {openExternally, playItem} from '../player/play'
+import {openElsewhereLabel, playItem} from '../player/play'
+import {serverMode} from '../bridge'
+import {useCan} from '../server'
+import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
 import {PlayThumb, usePlayableItem} from './PlayJob'
 import {ErrorDetailsDialog} from './ErrorDetailsDialog'
 
@@ -123,6 +126,7 @@ function Details({job}: {job: Job}) {
 
 export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string; canMoveUp?: boolean}) {
   const job = useJob(id)
+  const mayDelete = useCan('delete')
   const [expanded, setExpanded] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showError, setShowError] = useState(false)
@@ -159,11 +163,11 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   )
   if (playable && job.status === 'completed' && !gone)
     items.push({
-      label: 'Open in another app',
+      label: openElsewhereLabel,
       icon: 'external',
-      onSelect: () => void act('open', {id}),
+      onSelect: () => openJobFile(id),
     })
-  if (job.status === 'completed' && job.file && !gone)
+  if (mayDelete && job.status === 'completed' && job.file && !gone)
     items.push('separator', {
       label: 'Delete file…',
       icon: 'trash',
@@ -282,16 +286,16 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
             ) : (
               <Button
                 size="sm"
-                icon="open"
+                icon={serverMode ? 'download' : 'open'}
                 disabled={!job.file || gone}
-                title="Opens in your default app"
-                aria-label={libraryOn ? 'Open in another app' : undefined}
-                onClick={() => void act('open', {id})}
+                title={serverMode ? 'Saves the file to this device' : 'Opens in your default app'}
+                aria-label={libraryOn ? openElsewhereLabel : undefined}
+                onClick={() => openJobFile(id)}
               >
-                Open
+                {openFileLabel}
               </Button>
             )}
-            <IconButton icon="folder" label="Show in folder" disabled={!job.file || gone} onClick={() => void act('reveal', {id})} />
+            {canReveal && <IconButton icon="folder" label="Show in folder" disabled={!job.file || gone} onClick={() => revealJobFile(id)} />}
           </>
         )}
         <Menu label={`More actions for ${job.title}`} items={items} />

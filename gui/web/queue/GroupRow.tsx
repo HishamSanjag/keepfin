@@ -9,6 +9,7 @@ import {Badge, Button, IconButton, ProgressBar} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 import {Thumbnail} from '../ui/Thumbnail'
+import {canReveal, openGroupSource, revealJobFile} from '../fileActions'
 import {playableItems, playCollection} from './PlayJob'
 import {useLibraryEnabled} from '../library/libStore'
 
@@ -142,7 +143,7 @@ export const GroupRow = memo(function GroupRow({
     {
       label: 'Open source page',
       icon: 'external',
-      onSelect: () => void act('openGroupLink', {id}),
+      onSelect: () => openGroupSource(id, group.url),
     },
   ]
   if (detail) items.shift()
@@ -210,7 +211,7 @@ export const GroupRow = memo(function GroupRow({
                 className="link-btn group-source"
                 title={group.url}
                 aria-label={`Open ${group.title} on ${source}`}
-                onClick={() => void act('openGroupLink', {id})}
+                onClick={() => openGroupSource(id, group.url)}
               >
                 {source}
                 <Icon name="external" size={12} />
@@ -281,8 +282,8 @@ export const GroupRow = memo(function GroupRow({
           {libraryOn && !stats.live && stats.saved.length > 0 && playableItems(stats.saved).length > 0 && (
             <IconButton icon="play" label={`Play ${group.title}`} onClick={() => playCollection(stats.saved)} />
           )}
-          {stats.openId && gone < stats.completed && (
-            <IconButton icon="folder" label={`Show ${group.title} in folder`} onClick={() => void act('reveal', {id: stats.openId})} />
+          {canReveal && stats.openId && gone < stats.completed && (
+            <IconButton icon="folder" label={`Show ${group.title} in folder`} onClick={() => revealJobFile(stats.openId!)} />
           )}
           <Menu label={`More actions for ${group.title}`} items={items} />
         </div>
@@ -354,7 +355,7 @@ export const GroupCard = memo(function GroupCard({id, ids}: {id: string; ids?: s
     {
       label: 'Open source page',
       icon: 'external',
-      onSelect: () => void act('openGroupLink', {id}),
+      onSelect: () => openGroupSource(id, group.url),
     },
   ]
   if (stats.failed > 0)
@@ -415,8 +416,8 @@ export const GroupCard = memo(function GroupCard({id, ids}: {id: string; ids?: s
         {libraryOn && !stats.live && playableItems(stats.saved).length > 0 && (
           <IconButton icon="play" size="sm" label={`Play ${group.title}`} onClick={() => playCollection(stats.saved)} />
         )}
-        {stats.openId && gone < stats.completed && (
-          <IconButton icon="folder" size="sm" label={`Show ${group.title} in folder`} onClick={() => void act('reveal', {id: stats.openId})} />
+        {canReveal && stats.openId && gone < stats.completed && (
+          <IconButton icon="folder" size="sm" label={`Show ${group.title} in folder`} onClick={() => revealJobFile(stats.openId!)} />
         )}
         <Menu label={`More actions for ${group.title}`} items={items} />
       </div>

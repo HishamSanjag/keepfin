@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {native} from './bridge'
+import {useCan} from './server'
 import {CaptureBar} from './capture/CaptureBar'
 import {useCapture} from './capture/useCapture'
 import {QueueList, type DownloadFilter} from './queue/QueueList'
@@ -50,6 +51,7 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
     return () => window.removeEventListener('keepfin-downloads-filter', show)
   }, [setFilter])
   const c = useCapture()
+  const mayDownload = useCan('download')
   // The preview opens when a link is added. Close and Esc only put it away (the link stays in the field and the review is kept);
   // Clear in the field discards it.
   const [shown, setShown] = useState(false)
@@ -64,7 +66,11 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
       <PageHeader title="Downloads" />
       <Filters value={filter} onChange={setFilter} />
       <UpdateBanner />
-      <CaptureBar capture={c} review={{open: () => setShown(true)}} />
+      {mayDownload ? (
+        <CaptureBar capture={c} review={{open: () => setShown(true)}} />
+      ) : (
+        <InlineAlert tone="info">You can watch and listen here, but you don’t have permission to download. Ask the owner if you need it.</InlineAlert>
+      )}
       {!native && (
         <InlineAlert tone="info" title="Browser preview">
           The download engine runs only in the Keepfin desktop app, so links are not inspected or saved here.

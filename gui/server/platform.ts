@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type {Platform} from '../desktop/platform.js'
 import {createKeepfinFolder, openKeepfinFolder} from '../desktop/store/keepfinFolder.js'
+import {StoreLibrary} from '../desktop/store/persistence.js'
 import {createFirstProfile, defaultProfileName, ensureProfileDir, loadProfiles, pickColor, profileDir} from '../desktop/store/profiles.js'
 import {boundedThumbnail} from '../desktop/thumbnail-image.js'
 import {fileSecretBox} from './secrets.js'
@@ -44,8 +45,16 @@ export function serverPlatform(env: ServerEnv): Platform {
  * It does what the setup window's commit does for a fresh install (no old library to bring in): create the folder,
  * then write profiles.json last. Safe to call on every start.
  */
-export async function ensureMediaFolder(env: {config: string; media: string}): Promise<void> {
-  if (await loadProfiles(env.config)) return
+export async function ensureMediaFolder(env: {config: string; media: string; version?: string}): Promise<void> {
+  const library = new StoreLibrary({deviceDir: env.config, newId: randomUUID, now: Date.now, appVersion: env.version})
+  const existing = await loadProfiles(env.config)
+  if (existing) {
+    // A data folder made before the default spaces were seeded gets them now.
+    const profile = existing.profiles.find((entry) => entry.id === existing.current)
+    const opened = profile && (await openKeepfinFolder(profile.folder))
+    if (profile && opened && opened.ok) await library.repairDefaults(opened.folder, profile.actorId)
+    return
+  }
   let opened = await openKeepfinFolder(env.media)
   if (!opened.ok) {
     if (opened.reason !== 'missing' && opened.reason !== 'not-a-keepfin-folder') throw new Error(`The media folder cannot be used (${opened.reason}).`)
@@ -54,6 +63,9 @@ export async function ensureMediaFolder(env: {config: string; media: string}): P
     if (!opened.ok) throw new Error('The Keepfin folder could not be created in the media folder.')
   }
   const id = randomUUID()
+  const actorId = randomUUID()
+  // Same as the setup window's fresh start: the library gets Downloads, Music and Videos under the folder, then the profile is written last.
+  await library.create(opened.folder, actorId)
   await ensureProfileDir(env.config, id)
   await fs.writeFile(path.join(profileDir(env.config, id), 'storage.json'), JSON.stringify({musicShortcut: false}))
   await createFirstProfile(env.config, {
@@ -62,7 +74,7 @@ export async function ensureMediaFolder(env: {config: string; media: string}): P
     color: pickColor(0),
     folder: opened.folder.root,
     libraryId: opened.folder.libraryId,
-    actorId: randomUUID(),
+    actorId,
     now: new Date().toISOString(),
   })
 }

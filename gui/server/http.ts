@@ -10,10 +10,14 @@ import {authorize} from './permissions.js'
 import {BROWSER_LIFETIME_MS, clearCookie, readCookie, sessionCookie, type Sessions} from './sessions.js'
 import {Throttle} from './throttle.js'
 import {authScript, setupPage, signinPage} from './pages.js'
+import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
+import {peopleRoutes} from './routes/people.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
   media(request: {url: string; method: string; headers: {get(name: string): string | null}}): Promise<Response>
+  mediaName(kind: string, id: string): Promise<string | undefined>
+  importCookiesFile(file: string): Promise<unknown>
 }
 
 export type ServerOptions = {
@@ -21,6 +25,8 @@ export type ServerOptions = {
   accounts: Accounts
   sessions: Sessions
   throttle?: Throttle
+  /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
+  dataDir: string
   /** The built renderer (build/web). */
   webRoot: string
   /** Proxy addresses whose X-Forwarded-For, -Proto and -Host headers are believed. */
@@ -29,7 +35,6 @@ export type ServerOptions = {
   log?: (line: string) => void
 }
 
-const BODY_LIMIT = 1024 * 1024
 const CSP =
   "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 const TYPES: Record<string, string> = {
@@ -52,15 +57,6 @@ const TYPES: Record<string, string> = {
 }
 const MEDIA_KIND = /^[a-z]{1,16}$/
 const SERVER_META = '<meta name="keepfin-server" content="1" />'
-
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message)
-  }
-}
 
 export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown): void; close(): Promise<void>} {
   const {host, accounts, sessions, webRoot, version} = options
@@ -120,6 +116,10 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   }
 
   function send(res: http.ServerResponse, status: number, body: string, type: string, extra: Record<string, string | string[]> = {}) {
+    if (status === 204) {
+      res.writeHead(204, {'Cache-Control': 'no-store', ...extra})
+      return void res.end()
+    }
     res.writeHead(status, {'Content-Type': type, 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store', ...extra})
     res.end(body)
   }
@@ -127,23 +127,33 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     send(res, status, JSON.stringify(value), 'application/json; charset=utf-8', extra)
   const redirect = (res: http.ServerResponse, to: string) => send(res, 303, '', 'text/plain', {Location: to})
 
-  async function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
-    const type = first(req.headers['content-type']) ?? ''
-    if (!/^application\/json\b/i.test(type)) throw new HttpError(415, 'The request must be JSON.')
+  async function readRaw(req: http.IncomingMessage, limit = BODY_LIMIT): Promise<Buffer> {
     const chunks: Buffer[] = []
     let size = 0
     for await (const chunk of req) {
       size += (chunk as Buffer).length
-      if (size > BODY_LIMIT) throw new HttpError(413, 'The request is too large.')
+      if (size > limit) throw new HttpError(413, 'The request is too large.')
       chunks.push(chunk as Buffer)
     }
+    return Buffer.concat(chunks)
+  }
+
+  async function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+    const type = first(req.headers['content-type']) ?? ''
+    if (!/^application\/json\b/i.test(type)) throw new HttpError(415, 'The request must be JSON.')
     try {
-      const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      const value = JSON.parse((await readRaw(req)).toString('utf8'))
       if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
-    } catch {
-      /* falls through */
+    } catch (error) {
+      if (error instanceof HttpError) throw error
     }
     throw new HttpError(400, 'The request is not valid JSON.')
+  }
+
+  async function readText(req: http.IncomingMessage): Promise<string> {
+    const type = first(req.headers['content-type']) ?? ''
+    if (!/^text\/plain\b/i.test(type)) throw new HttpError(415, 'The request must be plain text.')
+    return (await readRaw(req)).toString('utf8')
   }
 
   function startSession(req: http.IncomingMessage, res: http.ServerResponse, personId: string, person: PublicPerson) {
@@ -192,12 +202,29 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     }
     if (!auth) throw new HttpError(401, 'Sign in first.')
     if (method === 'GET' && pathname === '/api/v1/me') return json(res, 200, {person: auth.person})
+    if (pathname !== '/api/v1/request') {
+      const ctx: RouteContext = {
+        req,
+        res,
+        auth,
+        pathname,
+        method,
+        json: (status, value, extra) => json(res, status, value, extra),
+        readJson: () => readBody(req),
+        readText: () => readText(req),
+        clientAddress: () => clientAddress(req),
+        secure: () => isSecure(req),
+      }
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file)})) return
+    }
     if (method === 'POST' && pathname === '/api/v1/request') {
       const body = await readBody(req)
       const request = body.request as ({op?: unknown} & Record<string, unknown>) | undefined
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
+      if (request.op === 'importCookies' && 'path' in request) throw new HttpError(400, 'The request is not valid.')
+      // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
+      if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
       if (!authorize(auth.person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
-      if (request.op === 'windowScale') return json(res, 200, {result: null})
       try {
         const result = await host.handle(request as {op: string}, {personId: auth.person.id, role: auth.person.role})
         return json(res, 200, {result: result ?? null})
@@ -225,6 +252,13 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     response.headers.forEach((value, key) => {
       if (key.toLowerCase() !== 'content-length' || response.status !== 204) headers[key] = value
     })
+    if (new URLSearchParams(search).get('download') === '1' && (response.status === 200 || response.status === 206)) {
+      const name = await host.mediaName(kind, rest.slice(slash + 1).split('/')[0]).catch(() => undefined)
+      if (name) {
+        const encoded = encodeURIComponent(name).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
+        headers['content-disposition'] = `attachment; filename*=UTF-8''${encoded}`
+      }
+    }
     res.writeHead(response.status, headers)
     if (!response.body || method === 'HEAD') return void res.end()
     try {

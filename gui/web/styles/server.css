@@ -1,0 +1,36 @@
+.server-form {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  padding: 4px 2px;
+}
+.server-form .input {
+  width: 100%;
+}
+.perm-grid {
+  display: grid;
+  gap: 8px;
+}
+.perm-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.copy-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.copy-line code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  overflow-wrap: anywhere;
+}
+.server-note {
+  margin: 0;
+}

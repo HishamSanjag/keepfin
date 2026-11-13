@@ -1,7 +1,8 @@
 // Entry points every "Play" button uses. They respect Settings › Library › Open media with.
 import {useSyncExternalStore} from 'react'
 import {notOnThisPc, type LibraryItem} from '../../shared/library'
-import {native, request} from '../bridge'
+import {native, request, serverMode} from '../bridge'
+import {saveItemFile} from '../server'
 import {getLibItem, isSong, libraryAct, librarySettings, setResumePosition} from '../library/libStore'
 import {playableKind} from '../library/model'
 import {toast} from '../toasts'
@@ -9,10 +10,19 @@ import {setVideoOn} from './musicVideo'
 import {pause, playQueue, getPlayer, setExpanded} from './playerStore'
 
 /** [video]: the song's music video file instead of the song. */
+/** Menu label for [openExternally]: on the server the file is saved to this device instead. */
+export const openElsewhereLabel = serverMode ? 'Download' : 'Open in another app'
+/** The server has no folder to show; menus leave Show in folder out there. */
+export const canShowInFolder = !serverMode
+
 export function openExternally(ids: string[], video = false) {
-  if (ids.length) void libraryAct('libraryOpen', ids, video ? {video} : {})
+  if (!ids.length) return
+  if (serverMode) return ids.forEach((id, index) => setTimeout(() => saveItemFile(id), index * 400))
+  void libraryAct('libraryOpen', ids, video ? {video} : {})
 }
-export const revealInFolder = (id: string) => void libraryAct('libraryReveal', id)
+export const revealInFolder = (id: string) => {
+  if (!serverMode) void libraryAct('libraryReveal', id)
+}
 
 type Overlay = {video?: {id: string; context: string[]; start?: number; musicVideo?: boolean}; image?: {id: string; context: string[]}}
 let overlay: Overlay = {}
@@ -53,7 +63,7 @@ export const setImageId = (id: string) => overlay.image && setOverlay({...overla
 export function playItem(item: LibraryItem, context: LibraryItem[] = [item]) {
   // an item of a shared library that is not on this PC plays from the device that has it (the engine says when that is not possible)
   if (item.missing && !notOnThisPc(item)) return toast({tone: 'error', message: `“${item.title}” is no longer at its saved location. Remove it from the library or restore the file.`})
-  if (librarySettings()?.openWith === 'system' || item.kind === 'other') return openExternally([item.id])
+  if ((!serverMode && librarySettings()?.openWith === 'system') || item.kind === 'other') return openExternally([item.id])
   // a song, or a video kept in a music space: the music player, with the songs around it as the queue
   if (isSong(item)) {
     const songs = context.filter(isSong).map((entry) => entry.id)
@@ -69,7 +79,7 @@ export function playById(id: string, context?: LibraryItem[]) {
 /** Play all (in order) or shuffle a list: songs and videos play in the music player (a video as its sound). */
 export function playAll(items: LibraryItem[], shuffle = false) {
   const songs = items.filter(playableKind)
-  if (librarySettings()?.openWith === 'system') return openExternally(songs.slice(0, 1).map((item) => item.id))
+  if (!serverMode && librarySettings()?.openWith === 'system') return openExternally(songs.slice(0, 1).map((item) => item.id))
   if (songs.length > 1 || isSong(songs[0])) playQueue(songs.map((item) => item.id), undefined, {shuffle})
   else if (items[0]) playItem(items[0], items)
 }

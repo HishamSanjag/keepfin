@@ -1,5 +1,5 @@
-import type {SupportLinkId} from '../../shared/support'
-import {messageOf, native, request} from '../bridge'
+import {supportLink, type SupportLinkId} from '../../shared/support'
+import {messageOf, native, request, serverMode} from '../bridge'
 import {toast} from '../toasts'
 import {Icon} from '../ui/Icon'
 import avatar from '../assets/avatar.jpg'
@@ -12,6 +12,7 @@ const options: {id: Exclude<SupportLinkId, 'github'>; name: string; note: string
 
 export function Support() {
   async function open(id: SupportLinkId) {
+    if (serverMode) return void window.open(supportLink(id), '_blank', 'noopener,noreferrer')
     try {
       await request({op: 'openSupportLink', id})
     } catch (error) {

@@ -6,7 +6,7 @@ import type {DevicesState, PairedDevice} from '../../shared/devices'
 import {playHint, type PlayHolder} from '../../shared/core/playFrom'
 import {notOnThisPc, type LibraryItem} from '../../shared/library'
 import type {WhereItemView} from '../../shared/where'
-import {native, onPush, request} from '../bridge'
+import {native, onPush, request, serverMode} from '../bridge'
 import {getWhereItem} from '../settings/where/whereApi'
 
 let devices: readonly PairedDevice[] = []
@@ -35,7 +35,8 @@ function ensure(id: string) {
 }
 
 function start() {
-  if (started || !native) return
+  // devices are hidden on a server: no paired devices to ask
+  if (started || !native || serverMode) return
   started = true
   onPush((event) => {
     if (event.type === 'devices') {

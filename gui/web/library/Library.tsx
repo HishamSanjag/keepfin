@@ -1,6 +1,6 @@
 import {useEffect, useState, type DragEvent} from 'react'
 import {toast} from '../toasts'
-import {native} from '../bridge'
+import {native, serverMode} from '../bridge'
 import {pruneQueue, restorePlayer} from '../player/playerStore'
 import {Button, EmptyState, ProgressBar} from '../ui/controls'
 import {Icon} from '../ui/Icon'
@@ -92,14 +92,14 @@ function LibraryTab() {
         className={`lib-main${dropping ? ' is-dropping' : ''}`}
         role="region"
         aria-label="Library content"
-        onDragEnter={(event) => dropFolder && hasFiles(event) && (event.preventDefault(), setDropping(true))}
-        onDragOver={(event) => dropFolder && hasFiles(event) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'))}
+        onDragEnter={(event) => dropFolder && !serverMode && hasFiles(event) && (event.preventDefault(), setDropping(true))}
+        onDragOver={(event) => dropFolder && !serverMode && hasFiles(event) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'))}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropping(false)
         }}
         onDrop={(event) => {
           setDropping(false)
-          if (!dropFolder || !hasFiles(event)) return
+          if (!dropFolder || serverMode || !hasFiles(event)) return
           event.preventDefault()
           const paths = pathsOf(event)
           if (paths.length) openDialog({type: 'import', space: dropFolder.id, paths})

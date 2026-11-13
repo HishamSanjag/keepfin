@@ -21,7 +21,7 @@ import {toast} from '../toasts'
 import {Button, IconButton, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
-import {closeVideo, openExternally, setVideoId, useOverlay} from './play'
+import {closeVideo, openElsewhereLabel, openExternally, setVideoId, useOverlay} from './play'
 import {bindSession, clearSession} from './mediaSession'
 import {prepareItem} from './playerStore'
 import {useWheelVolume} from './NowPlaying'
@@ -577,7 +577,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
         ],
       },
     )
-    items.push('separator', {label: 'Keyboard shortcuts', icon: 'help', onSelect: () => setShortcuts(true)}, {label: 'Take screenshot', icon: 'camera', onSelect: () => void screenshot()}, {label: 'Open in another app', icon: 'external', onSelect: () => item && openExternally([item.id])})
+    items.push('separator', {label: 'Keyboard shortcuts', icon: 'help', onSelect: () => setShortcuts(true)}, {label: 'Take screenshot', icon: 'camera', onSelect: () => void screenshot()}, {label: openElsewhereLabel, icon: 'external', onSelect: () => item && openExternally([item.id])})
     return items
   }, [rate, aspect, loop, panel, sleep, item?.id])
 
@@ -633,7 +633,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
           <strong>Keepfin can’t play this video here</strong>
           <p>{source.message || mediaError || 'Its video format isn’t supported by the built-in player.'}</p>
           <div className="empty-actions">
-            <Button variant="primary" icon="external" onClick={() => openExternally([item.id], musicVideo)}>Open in another app</Button>
+            <Button variant="primary" icon="external" onClick={() => openExternally([item.id], musicVideo)}>{openElsewhereLabel}</Button>
             <Button variant="ghost" onClick={close}>Close</Button>
           </div>
         </div>

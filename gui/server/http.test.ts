@@ -17,6 +17,12 @@ const host: HostLike = {
     if (request.op === 'boom') throw new Error('It broke.')
     return {ok: true}
   },
+  async mediaName() {
+    return undefined
+  },
+  async importCookiesFile() {
+    return {}
+  },
   async media(request) {
     mediaUrls.push(request.url)
     return new Response('abc', {status: 206, headers: {'Content-Range': 'bytes 0-2/10', 'Content-Type': 'audio/mpeg'}})
@@ -37,7 +43,7 @@ before(async () => {
   writeFileSync(path.join(web, 'index.html'), '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="x"></head><body>app</body></html>')
   writeFileSync(path.join(web, 'assets', 'a.js'), 'console.log(1)')
   accounts = new Accounts({dir})
-  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, version: '9.9.9'})
+  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '9.9.9'})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   const {port} = app.server.address() as AddressInfo
   base = `http://127.0.0.1:${port}`

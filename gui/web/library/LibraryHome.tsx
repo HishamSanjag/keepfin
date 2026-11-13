@@ -8,6 +8,7 @@ import {PageSections, type PageEdit, type SectionView} from '../media/PageEdit'
 import {plural} from '../format'
 import {Button, EmptyState} from '../ui/controls'
 import {albumSub, artistSub, OpenCard, sectionCell} from './cells'
+import {serverMode} from '../bridge'
 import {openDialog} from './dialogState'
 import {PasteLinkButton} from './Empty'
 import {setLibFilter, setLibView} from './libNav'
@@ -178,9 +179,11 @@ export function LibraryHome({edit}: {edit: PageEdit}) {
           actions={
             <>
               <PasteLinkButton />
-              <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
-                Add files
-              </Button>
+              {!serverMode && (
+                <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
+                  Add files
+                </Button>
+              )}
             </>
           }
         >

@@ -42,7 +42,7 @@ async function run() {
   }
 
   ensureWritable(media, 'media')
-  await ensureMediaFolder({config, media})
+  await ensureMediaFolder({config, media, version})
 
   let web: ReturnType<typeof createServer> | undefined
   let host: Host | undefined
@@ -73,6 +73,7 @@ async function run() {
     accounts,
     sessions,
     throttle: new Throttle(),
+    dataDir,
     webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),
     trustProxy,
     version,

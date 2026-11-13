@@ -1,0 +1,151 @@
+import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
+import path from 'node:path'
+import {randomBytes} from 'node:crypto'
+import type {Accounts, PersonChanges} from '../accounts.js'
+import {clearCookie, type Sessions} from '../sessions.js'
+import type {Throttle} from '../throttle.js'
+import {HttpError, type RouteContext} from './context.js'
+
+export type PeopleDeps = {
+  accounts: Accounts
+  sessions: Sessions
+  throttle: Throttle
+  /** `<config>/server`; private temp files for cookie imports live in its `tmp` folder. */
+  dataDir: string
+  importCookiesFile(file: string): Promise<unknown>
+}
+
+const NOT_OWNER = 'You do not have permission for this.'
+
+/** Runs an accounts call; its plain-language errors become 400s (404 when the person is unknown). */
+async function guarded<T>(work: () => Promise<T> | T): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'That did not work.'
+    throw new HttpError(/not found/i.test(message) ? 404 : 400, message)
+  }
+}
+
+const lastSegment = (pathname: string, prefix: string) => {
+  const rest = pathname.slice(prefix.length)
+  return rest && !rest.includes('/') ? decodeURIComponent(rest) : undefined
+}
+
+/** Returns true when it handled the request. */
+export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise<boolean> {
+  const {pathname, method, auth, json} = ctx
+  const {accounts, sessions, throttle} = deps
+  const owner = auth.person.role === 'owner'
+  const requireOwner = () => {
+    if (!owner) throw new HttpError(403, NOT_OWNER)
+  }
+  const noContent = () => json(204, undefined)
+
+  if (pathname === '/api/v1/me/password' && method === 'POST') {
+    const body = await ctx.readJson()
+    const key = `name:${auth.person.name.trim().toLowerCase()}`
+    const wait = throttle.retryAfterMs(key)
+    if (wait > 0) return json(429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))}), true
+    const current = typeof body.current === 'string' ? body.current : ''
+    if (!(await accounts.verify(auth.person.name, current))) {
+      throttle.fail(key)
+      throw new HttpError(400, 'The current password is not right.')
+    }
+    throttle.succeed(key)
+    await guarded(() => accounts.setPassword(auth.person.id, auth.person.id, String(body.password ?? '')))
+    sessions.revokeOthers(auth.person.id, auth.sessionId)
+    return noContent(), true
+  }
+
+  if (pathname === '/api/v1/sessions' && method === 'GET') {
+    const all = owner && new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('all') === '1'
+    const ids = all ? accounts.list().map((p) => p.id) : [auth.person.id]
+    const list = ids.flatMap((id) =>
+      sessions.list(id).map((s) => ({
+        id: s.id,
+        ...(all ? {personId: s.personId} : {}),
+        kind: s.kind,
+        label: s.label,
+        address: s.address,
+        created: s.created,
+        lastUsed: s.lastSeen,
+        current: s.id === auth.sessionId,
+      })),
+    )
+    return json(200, {sessions: list}), true
+  }
+
+  if (pathname.startsWith('/api/v1/sessions/') && method === 'DELETE') {
+    const id = lastSegment(pathname, '/api/v1/sessions/')
+    const target = id ? sessions.list(auth.person.id).find((s) => s.id === id) ?? (owner ? accounts.list().flatMap((p) => sessions.list(p.id)).find((s) => s.id === id) : undefined) : undefined
+    if (!target) throw new HttpError(404, 'Not found.')
+    sessions.revoke(target.id)
+    if (target.id === auth.sessionId) return json(204, undefined, {'Set-Cookie': clearCookie(ctx.secure())}), true
+    return noContent(), true
+  }
+
+  if (pathname === '/api/v1/people' || pathname.startsWith('/api/v1/people/')) {
+    requireOwner()
+    const by = auth.person.id
+    if (pathname === '/api/v1/people') {
+      if (method === 'GET') return json(200, {people: accounts.list()}), true
+      if (method === 'POST') {
+        const body = await ctx.readJson()
+        const created = await guarded(() =>
+          accounts.add(by, {
+            name: body.name as string,
+            password: body.password as string,
+            role: body.role as 'owner' | 'person',
+            permissions: body.permissions as PersonChanges['permissions'],
+          }),
+        )
+        return json(201, {person: accounts.get(created.id)}), true
+      }
+      throw new HttpError(405, 'Not allowed.')
+    }
+    const rest = pathname.slice('/api/v1/people/'.length)
+    const [rawId, extra, ...more] = rest.split('/')
+    const id = decodeURIComponent(rawId)
+    if (!id || more.length) throw new HttpError(404, 'Not found.')
+    if (extra === 'password' && method === 'POST') {
+      const body = await ctx.readJson()
+      await guarded(() => accounts.setPassword(by, id, String(body.password ?? '')))
+      sessions.revokePerson(id)
+      return noContent(), true
+    }
+    if (extra === undefined && method === 'PATCH') {
+      const body = await ctx.readJson()
+      const changes: PersonChanges = {}
+      if (body.name !== undefined) changes.name = body.name as string
+      if (body.role !== undefined) changes.role = body.role as 'owner' | 'person'
+      if (body.permissions !== undefined) changes.permissions = body.permissions as PersonChanges['permissions']
+      const updated = await guarded(() => accounts.update(by, id, changes))
+      return json(200, {person: accounts.get(updated.id)}), true
+    }
+    if (extra === undefined && method === 'DELETE') {
+      await guarded(() => accounts.remove(by, id))
+      sessions.revokePerson(id)
+      return noContent(), true
+    }
+    throw new HttpError(405, 'Not allowed.')
+  }
+
+  if (pathname === '/api/v1/cookies' && method === 'POST') {
+    requireOwner()
+    const text = await ctx.readText()
+    const dir = path.join(deps.dataDir, 'tmp')
+    mkdirSync(dir, {recursive: true, mode: 0o700})
+    const file = path.join(dir, `cookies-${randomBytes(8).toString('hex')}.txt`)
+    writeFileSync(file, text, {mode: 0o600})
+    try {
+      const result = await deps.importCookiesFile(file)
+      return json(200, {result}), true
+    } catch (error) {
+      throw new HttpError(400, error instanceof Error ? error.message : 'The cookies could not be imported.')
+    } finally {
+      rmSync(file, {force: true})
+    }
+  }
+  return false
+}

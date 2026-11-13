@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
 import {formatBytes} from '../../shared/contracts'
 import type {StorageOverview} from '../../shared/storage'
-import {messageOf, onPush} from '../bridge'
+import {messageOf, onPush, serverMode} from '../bridge'
 import {plural} from '../format'
 import {setLibView} from '../library/libNav'
 import {useLibrarySettings} from '../library/libStore'
@@ -147,12 +147,16 @@ function MainStorage({cloud}: {cloud: ReactNode}) {
           }
           control={
             <>
-              <Button icon="open" loading={busy === 'open'} disabled={!!busy} onClick={() => void act('open', async () => (await openFolder(), null))}>
-                Open folder
-              </Button>
-              <Button icon="move" disabled={!!busy} onClick={() => setMoving(true)}>
-                Change location…
-              </Button>
+              {!serverMode && (
+                <>
+                  <Button icon="open" loading={busy === 'open'} disabled={!!busy} onClick={() => void act('open', async () => (await openFolder(), null))}>
+                    Open folder
+                  </Button>
+                  <Button icon="move" disabled={!!busy} onClick={() => setMoving(true)}>
+                    Change location…
+                  </Button>
+                </>
+              )}
             </>
           }
         >
@@ -230,13 +234,15 @@ function MainStorage({cloud}: {cloud: ReactNode}) {
       </Group>
       {cloud}
       <Group cards title="Windows">
-        <SettingCard
-          anchor="windows-music"
-          icon="music"
-          title="Show in Windows Music"
-          description="Adds a Keepfin shortcut to your Music folder. The songs stay in the Keepfin folder."
-          control={<Switch label="Show in Windows Music" checked={overview.musicShortcut} disabled={!!busy} onChange={(enabled) => void act('music', () => setMusicShortcut(enabled))} />}
-        />
+        {!serverMode && (
+          <SettingCard
+            anchor="windows-music"
+            icon="music"
+            title="Show in Windows Music"
+            description="Adds a Keepfin shortcut to your Music folder. The songs stay in the Keepfin folder."
+            control={<Switch label="Show in Windows Music" checked={overview.musicShortcut} disabled={!!busy} onChange={(enabled) => void act('music', () => setMusicShortcut(enabled))} />}
+          />
+        )}
       </Group>
       {moving && <MoveFolderDialog current={overview.path} onClose={() => setMoving(false)} />}
       {bringing && <BringInDialog spaces={outside} root={overview.path} onClose={() => setBringing(false)} />}

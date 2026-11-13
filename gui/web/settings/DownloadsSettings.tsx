@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {downloadPresets, type CookieBrowser, type DownloadOptions, type DownloadPreset, type FilenameStyle} from '../../shared/contracts'
-import {native} from '../bridge'
+import {native, serverMode} from '../bridge'
+import {ServerSignIn} from './server/ServerSignIn'
 import {ExtrasGroups} from '../preview/Extras'
 import {validateOptions} from '../preview/extrasModel'
 import {act, updateSettings, useMeta} from '../store'
@@ -114,6 +115,7 @@ function KeepfinSignIns({disabled}: {disabled: boolean}) {
 
 function WebsiteSignIn() {
   const {settings, hasCookieFile} = useMeta()
+  if (serverMode) return <ServerSignIn />
   const disabled = !native
   const mode = settings.cookies.mode
   const chromium = mode === 'browser' && settings.cookies.browser && settings.cookies.browser !== 'firefox'
@@ -388,9 +390,11 @@ export function DownloadsSettings() {
           title="Save to"
           description={<span className="path">{settings.outDir}</span>}
           control={
-            <Button icon="folder" disabled={disabled} onClick={() => void act('chooseFolder')}>
-              Change folder…
-            </Button>
+            serverMode ? undefined : (
+              <Button icon="folder" disabled={disabled} onClick={() => void act('chooseFolder')}>
+                Change folder…
+              </Button>
+            )
           }
         />
         <SettingCard

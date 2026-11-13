@@ -34,6 +34,12 @@ export function jobUrl(id: string) {
   const root = base()
   return root ? `${root}/job/${encodeURIComponent(id)}` : mediaUrl('job', id)
 }
+/** A media address the engine handed back (the play cache, for one): on a server it is fetched over http instead. */
+export function playbackUrl(url: string) {
+  const root = base()
+  const scheme = 'keepfin-media://'
+  return root && url.startsWith(scheme) ? `${root}/${url.slice(scheme.length)}` : url
+}
 /** Absolute URL for the OS media session artwork (it cannot resolve relative or custom-scheme ids on its own). */
 export function artworkSrc(id: string) {
   const url = artUrl(id)

@@ -1,5 +1,5 @@
 import {createContext, memo, useContext, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode} from 'react'
-import {request} from '../bridge'
+import {request, serverMode} from '../bridge'
 import type {CardKind} from '../../shared/core/layout'
 import {timeLeft} from '../../shared/core/playback'
 import {formatBytes, formatDuration, relativeTime} from '../format'
@@ -34,6 +34,7 @@ export const useCollectionApi = () => useContext(CollectionContext)!
 function dragOut(event: DragEvent, ids: string[]) {
   // Native drag to Explorer is started by the main process (webContents.startDrag) with a real file path.
   event.preventDefault()
+  if (serverMode) return // no folder on the server to drag files out to
   void request({op: 'libraryDrag', id: ids[0], ids} as never).catch(() => {})
 }
 

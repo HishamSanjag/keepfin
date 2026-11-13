@@ -12,6 +12,7 @@ Keepfin downloads video and music from the web and keeps them in one library you
 | [Downloading](downloading.md) | Links, quality and formats, playlists, music services, private videos |
 | [Library and player](library-and-player.md) | Spaces, collections, tags, favorites, the music and video players |
 | [Your folder, copies and devices](folder-copies-devices.md) | The Keepfin folder, backups, cloud copies, connecting your phone and PC |
+| [Keepfin Server](server.md) | Run Keepfin on a home server with Docker and use it from any browser |
 | [Questions and answers](faq.md) | Privacy, updates, and what to do when something goes wrong |
 | [What's new](release-notes/) | What changed in each version |
 

@@ -1,6 +1,6 @@
 // The Settings categories, and the redirect map from the section ids earlier versions used. Pure: nav.ts and the search index import it.
 
-export type SettingsCategory = 'downloads' | 'library' | 'storage' | 'devices' | 'appearance' | 'notifications' | 'help' | 'support' | 'about'
+export type SettingsCategory = 'downloads' | 'library' | 'storage' | 'devices' | 'appearance' | 'notifications' | 'help' | 'support' | 'about' | 'account' | 'people'
 
 /** Section ids that existed before the categories were reorganised. They still work as navigation targets. */
 export type LegacySection = 'general' | 'performance' | 'accounts' | 'network' | 'updates' | 'guide'
@@ -19,6 +19,25 @@ export const categories: {id: SettingsCategory; label: string; icon: string}[] =
   {id: 'about', label: 'About Keepfin', icon: 'info'},
 ]
 
+/** The two pages only Keepfin Server has. They are not part of the desktop rail. */
+export const serverCategories: {id: SettingsCategory; label: string; icon: string}[] = [
+  {id: 'account', label: 'Account', icon: 'user'},
+  {id: 'people', label: 'People', icon: 'people'},
+]
+
+/** What a signed-in server person can see. The desktop (not [server]) sees the nine categories as always. */
+export function visibleCategories(server: boolean, owner: boolean): {id: SettingsCategory; label: string; icon: string}[] {
+  if (!server) return categories
+  const shown: SettingsCategory[] = owner
+    ? ['downloads', 'library', 'storage', 'appearance', 'account', 'people', 'help', 'support', 'about']
+    : ['appearance', 'account', 'help', 'support', 'about']
+  const all = [...categories, ...serverCategories]
+  return shown.map((id) => all.find((item) => item.id === id)!)
+}
+
+/** Settings that exist only on the desktop: their search results are left out on the server. */
+export const desktopOnlyAnchors: ReadonlySet<string> = new Set(['open-with', 'windows-music', 'start-over', 'start-over-storage', 'whats-new'])
+
 export type SettingsTarget = {category: SettingsCategory; /** The setting or group to scroll to and highlight. */ anchor?: string}
 
 const redirects: Record<LegacySection | SettingsCategory, SettingsTarget> = {
@@ -32,6 +51,8 @@ const redirects: Record<LegacySection | SettingsCategory, SettingsTarget> = {
   help: {category: 'help'},
   support: {category: 'support'},
   about: {category: 'about'},
+  account: {category: 'account'},
+  people: {category: 'people'},
   // old ids
   general: {category: 'appearance'},
   performance: {category: 'downloads', anchor: 'speed'},
@@ -47,4 +68,4 @@ export function resolveSection(id: string, anchor?: string): SettingsTarget {
   return {category: found.category, anchor: anchor ?? found.anchor}
 }
 
-export const categoryLabel = (id: SettingsCategory) => categories.find((item) => item.id === id)?.label ?? id
+export const categoryLabel = (id: SettingsCategory) => [...categories, ...serverCategories].find((item) => item.id === id)?.label ?? id

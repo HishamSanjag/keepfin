@@ -2,6 +2,9 @@
 // Settings can all ask for the same dialogs.
 import {useSyncExternalStore} from 'react'
 import type {Space} from '../../shared/library'
+import {serverMode} from '../bridge'
+import {can, getMe} from '../server'
+import {toast} from '../toasts'
 
 export type LibraryDialog =
   /** `mode: 'copy'` keeps the originals; `collection` acts on every item of that collection instead of `ids`. */
@@ -26,6 +29,9 @@ export type LibraryDialog =
 let current: LibraryDialog | undefined
 const listeners = new Set<() => void>()
 export function openDialog(dialog: LibraryDialog) {
+    if (serverMode && dialog.type === 'import') return // uploads from the browser come later
+    if (serverMode && dialog.type === 'space' && !can(getMe(), 'manageSpaces')) return toast({tone: 'info', message: 'You don’t have permission to change spaces.'})
+    if (serverMode && dialog.type === 'deleteFiles' && !can(getMe(), 'delete')) return toast({tone: 'info', message: 'You don’t have permission to delete files.'})
   current = dialog
   listeners.forEach((listener) => listener())
 }

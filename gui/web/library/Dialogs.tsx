@@ -4,6 +4,7 @@ import {cleanRules, SmartRulesEditor} from './SmartRulesEditor'
 import {colorNames, iconNames} from './spacesModel'
 import {AddFromDialog, AddLinkDialog, FollowDialog, TagsDialog} from './SpaceDialogs'
 import {fileName, formatBytes, plural} from '../format'
+import {serverMode} from '../bridge'
 import {toast} from '../toasts'
 import {newUndoId, undoToast} from './undo'
 import {Button, InlineAlert, ProgressBar, Segmented, Select, Switch} from '../ui/controls'
@@ -826,7 +827,7 @@ export function SpaceEditorDialog({space, draft: seed, section}: {space?: Space;
             value={draft.folder}
             onChange={(event) => setDraft({...draft, folder: event.target.value})}
           />
-          <Button
+          {!serverMode && <Button
             size="sm"
             icon="folder"
             onClick={async () => {
@@ -835,7 +836,7 @@ export function SpaceEditorDialog({space, draft: seed, section}: {space?: Space;
             }}
           >
             Choose…
-          </Button>
+          </Button>}
           {homeFolder && space && !(isInFolder(homeFolder, space.folder) && isInFolder(space.folder, homeFolder)) && (
             <Button size="sm" onClick={() => setBringing(true)}>
               Use the default folder

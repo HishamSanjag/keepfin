@@ -10,6 +10,8 @@ declare global {
       onReveal?: (callback: (tab: string) => void) => () => void
       /** Absolute path of a dropped File (webUtils.getPathForFile in the preload); needed for dropping files onto a space. */
       pathForFile?: (file: File) => string
+      /** Set by the web bridge when the page is served by Keepfin Server. */
+      server?: boolean
     }
     /** Optional instrumentation used by the UI smoke tests only. */
     __keepfinTest?: {rowRenders: Record<string, number>; audio?: () => {active: HTMLMediaElement; idle: HTMLMediaElement}}
@@ -18,6 +20,9 @@ declare global {
 
 /** True inside the desktop app (preload bridge present). The browser preview has no engine. */
 export const native = typeof window !== 'undefined' && !!window.keepfin
+
+/** True in a browser served by Keepfin Server: window-only things (open, show in folder, updates, sign-in windows) have server forms. */
+export const serverMode = native && window.keepfin?.server === true
 
 export const previewMessage =
   'This is the browser preview. Inspecting and downloading run only in the Keepfin desktop app.'

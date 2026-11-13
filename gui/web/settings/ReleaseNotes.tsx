@@ -1,7 +1,7 @@
 import Markdown from 'react-markdown'
 import rehypeRaw from 'rehype-raw'
 import rehypeSanitize from 'rehype-sanitize'
-import {native, request} from '../bridge'
+import {native, request, serverMode} from '../bridge'
 import {navigate} from '../nav'
 import {Button} from '../ui/controls'
 import {Dialog} from '../ui/Dialog'
@@ -57,7 +57,7 @@ export function ReleaseMarkdown({notes, onError, compact}: {notes: string; onErr
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={
-                      native
+                      native && !serverMode
                         ? (event) => {
                             event.preventDefault()
                             void request({

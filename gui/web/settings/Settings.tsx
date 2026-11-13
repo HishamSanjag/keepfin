@@ -1,5 +1,6 @@
 import {useEffect, useRef, type ComponentType} from 'react'
-import {native} from '../bridge'
+import {native, serverMode} from '../bridge'
+import {isOwner, useMe} from '../server'
 import {navigate, useNav} from '../nav'
 import {Button, InlineAlert} from '../ui/controls'
 import {PageHeader} from '../shell/PageHeader'
@@ -12,7 +13,9 @@ import {Notifications} from './Notifications'
 import {SettingsRail} from './SettingsRail'
 import {StorageSettings} from './StorageSettings'
 import {DevicesSettings} from './devices/Devices'
-import {categories, type SettingsCategory} from './sections'
+import {visibleCategories, type SettingsCategory} from './sections'
+import {AccountSettings} from './server/Account'
+import {PeopleSettings} from './server/People'
 import {useAttention} from './useAttention'
 
 function PreviewNote() {
@@ -30,6 +33,8 @@ const pages: Record<SettingsCategory, ComponentType> = {
   help: HelpSettings,
   support: SupportSettings,
   about: AboutSettings,
+  account: AccountSettings,
+  people: PeopleSettings,
 }
 
 /** Scrolls to the setting a search result or a link asked for and highlights it for a moment. Waits for lazy pages to draw it. */
@@ -66,7 +71,8 @@ function useAnchorFocus() {
 
 export function SettingsScreen() {
   const nav = useNav()
-  const current = categories.find((item) => item.id === nav.group) || categories[0]
+  const shown = visibleCategories(serverMode, isOwner(useMe()))
+  const current = shown.find((item) => item.id === nav.group) || shown[0]
   const panel = useRef<HTMLDivElement>(null)
   const attention = useAttention(current.id).filter((item) => item.category !== current.id)
   const Page = pages[current.id]

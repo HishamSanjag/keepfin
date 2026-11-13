@@ -72,6 +72,11 @@ export class Sessions {
     return this.drop((s) => s.personId === personId)
   }
 
+  /** Signs a person out everywhere except one session (after a password change). */
+  revokeOthers(personId: string, keepId: string): boolean {
+    return this.drop((s) => s.personId === personId && s.id !== keepId)
+  }
+
   /** Signs a removed person out everywhere. */
   revokePerson(personId: string): boolean {
     return this.revokeAll(personId)

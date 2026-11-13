@@ -1,5 +1,7 @@
 import {lazy, Suspense} from 'react'
+import {serverMode} from '../bridge'
 import {Group, SettingExpander} from '../ui/SettingCard'
+import {ServerAbout} from './server/ServerAbout'
 import {EngineSettings} from './Engine'
 import {Guide} from './Guide'
 import {ShortcutList} from './Shortcuts'
@@ -31,6 +33,13 @@ export function SupportSettings() {
 
 /** About Keepfin: the app and its updates (version, What's new), the download engine, and last Start over. */
 export function AboutSettings() {
+  if (serverMode)
+    return (
+      <>
+        <ServerAbout />
+        <EngineSettings />
+      </>
+    )
   return (
     <>
       <Suspense fallback={<p className="muted">Loading…</p>}>

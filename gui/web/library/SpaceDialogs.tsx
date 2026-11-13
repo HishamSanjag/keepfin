@@ -9,6 +9,7 @@ import {toast} from '../toasts'
 import {Button, IconButton, ProgressBar, Segmented, Select, Stepper, Switch, Tabs} from '../ui/controls'
 import {Dialog} from '../ui/Dialog'
 import {Icon} from '../ui/Icon'
+import {serverMode} from '../bridge'
 import {closeDialog, openDialog} from './dialogState'
 import {Field} from './Field'
 import {getLibItem, libraryAct, useLibrary, useLibrarySettings} from './libStore'
@@ -103,18 +104,20 @@ export function AddFromDialog({space}: {space: string}) {
       onClose={closeDialog}
       footer={
         <>
-          <Button
-            variant="ghost"
-            icon="folder"
-            className="addfrom-device"
-            disabled={busy}
-            onClick={() => {
-              closeDialog()
-              openDialog({type: 'import', space})
-            }}
-          >
-            Choose files on this computer…
-          </Button>
+          {!serverMode && (
+            <Button
+              variant="ghost"
+              icon="folder"
+              className="addfrom-device"
+              disabled={busy}
+              onClick={() => {
+                closeDialog()
+                openDialog({type: 'import', space})
+              }}
+            >
+              Choose files on this computer…
+            </Button>
+          )}
           <Button
             variant="ghost"
             icon="link"

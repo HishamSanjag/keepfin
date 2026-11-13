@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {deriveAttention} from './attention'
-import {categories, resolveSection} from './sections'
+import {categories, resolveSection, visibleCategories} from './sections'
 import {entryPath, searchSettings, settingsIndex} from './searchIndex'
 
 test('the rail has the nine categories in the planned order, with the same icons as the phone', () => {
@@ -102,4 +102,12 @@ test('devices that are off or not blocked show nothing', () => {
   const [item] = deriveAttention({devices: {available: true, enabled: true, firewall: {blocked: true, category: 'Public'}} as never})
   assert.match(item.text, /Windows Firewall/)
   assert.ok(!/private/i.test(item.text), 'no private-network advice any more')
+})
+
+test('the desktop rail is unchanged; the server shows Account and People to owners and fewer pages to people', () => {
+  assert.equal(visibleCategories(false, false), categories)
+  const owner = visibleCategories(true, true).map((item) => item.id)
+  assert.ok(owner.includes('account') && owner.includes('people'))
+  assert.ok(!owner.includes('devices') && !owner.includes('notifications'))
+  assert.deepEqual(visibleCategories(true, false).map((item) => item.id), ['appearance', 'account', 'help', 'support', 'about'])
 })

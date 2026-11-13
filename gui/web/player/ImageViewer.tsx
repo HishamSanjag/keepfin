@@ -3,7 +3,7 @@ import {fileName} from '../format'
 import {getLibItem, useLibItem} from '../library/libStore'
 import {itemUrl} from '../media'
 import {IconButton, InlineAlert} from '../ui/controls'
-import {closeImage, openExternally, setImageId, useOverlay} from './play'
+import {closeImage, openElsewhereLabel, openExternally, setImageId, useOverlay} from './play'
 
 export function ImageViewer() {
   const {image} = useOverlay()
@@ -78,7 +78,7 @@ function Viewer({id, context}: {id: string; context: string[]}) {
         <span className="tabular zoom-read" aria-live="polite">{Math.round(zoom * 100)}%</span>
         <IconButton icon="zoomIn" label="Zoom in (+)" disabled={zoom >= 8} onClick={() => zoomTo(zoom * 1.25)} />
         <IconButton icon="maximize" label="Fit to window (0)" disabled={zoom === 1 && !pan.x && !pan.y} onClick={reset} />
-        <IconButton icon="external" label="Open in another app" onClick={() => openExternally([item.id])} />
+        <IconButton icon="external" label={openElsewhereLabel} onClick={() => openExternally([item.id])} />
       </header>
       <div className={`image-stage${zoom > 1 ? ' zoomed' : ''}`} onWheel={onWheel} onPointerDown={down} onPointerMove={move} onPointerUp={() => (drag.current = null)} onDoubleClick={() => (zoom > 1 ? reset() : zoomTo(2.5))}>
         {failed ? (

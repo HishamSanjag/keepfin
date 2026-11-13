@@ -1,6 +1,8 @@
 import {extensionOf, notOnThisPc, songWords, taggable, type LibraryItem} from '../../shared/library'
 import type {MenuItem} from '../ui/Menu'
-import {openExternally, watchVideoSong, playAll, playAsAudio, playItem, removeFromContinue, revealInFolder} from '../player/play'
+import {canShowInFolder, openElsewhereLabel, openExternally, watchVideoSong, playAll, playAsAudio, playItem, removeFromContinue, revealInFolder} from '../player/play'
+import {serverMode} from '../bridge'
+import {can, getMe} from '../server'
 import {addToQueue, playNext} from '../player/playerStore'
 import {openDialog} from './dialogState'
 import {navigate} from '../nav'
@@ -14,6 +16,7 @@ import {deviceItemMenu, isDeviceItem} from './deviceMenu'
 /** The item context menu. The words and order are the same for one item and for a selection. */
 export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]; onRemoveFromPlaylist?: () => void} = {}): MenuItem[] {
   if (!items.length) return []
+  const me = getMe()
   const ids = items.map((item) => item.id)
   // Items that live on another device: only Play is offered (removing one would remove it from the shared library)
   if (items.every((item) => notOnThisPc(item))) return [{label: 'Play', icon: 'play', onSelect: () => playItem(items[0], options.context || items)}]
@@ -31,9 +34,9 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
       )
     }
     menu.push({label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids})})
-    menu.push('separator', {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids})}, {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids, mode: 'copy'})})
+    if (can(me, 'manageSpaces')) menu.push('separator', {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids})}, {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids, mode: 'copy'})})
     if (options.onRemoveFromPlaylist) menu.push({label: 'Remove from playlist', icon: 'close', onSelect: options.onRemoveFromPlaylist})
-    menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids})})
+    if (can(me, 'delete')) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids})})
     return menu
   }
   const item = items[0]
@@ -81,13 +84,17 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
   menu.push(
     {label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids: [item.id]})},
     {label: 'Rename…', icon: 'edit', onSelect: () => openDialog({type: 'rename', id: item.id})},
-    {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids: [item.id]})},
-    {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids: [item.id], mode: 'copy'})},
-    'separator',
-    {label: 'Open in another app', icon: 'external', onSelect: () => openExternally([item.id])},
-    {label: 'Show in folder', icon: 'folder', onSelect: () => revealInFolder(item.id)},
-    'separator',
-    {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})},
   )
+  if (can(me, 'manageSpaces'))
+    menu.push(
+      {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids: [item.id]})},
+      {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids: [item.id], mode: 'copy'})},
+    )
+  menu.push(
+    'separator',
+    {label: openElsewhereLabel, icon: serverMode ? 'download' : 'external', onSelect: () => openExternally([item.id])},
+  )
+  if (canShowInFolder) menu.push({label: 'Show in folder', icon: 'folder', onSelect: () => revealInFolder(item.id)})
+  if (can(me, 'delete')) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})})
   return menu
 }
