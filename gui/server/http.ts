@@ -16,6 +16,10 @@ import {authScript, setupPage, signinPage} from './pages.js'
 import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
 import {prefsRoutes, type PrefsDeps} from './routes/prefs.js'
+import {playbackRoutes} from './routes/playback.js'
+import type {PlaybackStore} from './stream/settings.js'
+import {uploadRoutes} from './routes/uploads.js'
+import type {Uploads} from './uploads.js'
 import type {Primary} from './primary.js'
 
 export type HostLike = {
@@ -38,6 +42,10 @@ export type ServerOptions = {
   /** Each person's own stored data, deleted with the person. */
   people?: {remove(personId: string): void} & PrefsDeps['people']
   throttle?: Throttle
+  /** The owner's conversion limits. */
+  playback?: PlaybackStore
+  /** Resumable uploads into the library (Add files in the browser). */
+  uploads?: Uploads
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
   dataDir: string
   /** The built renderer (build/web). */
@@ -249,6 +257,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       }
       if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
+      if (await playbackRoutes(ctx, {playback: options.playback})) return
+      if (await uploadRoutes(ctx, {uploads: options.uploads})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') {
       const body = await readBody(req)

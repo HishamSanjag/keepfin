@@ -40,6 +40,7 @@ import {SettingsScreen} from './settings/Settings'
 import {PairingHost} from './settings/devices/PairingHost'
 import {Sidebar} from './shell/Sidebar'
 import {Toasts} from './shell/Toasts'
+import {UploadPanel} from './upload/UploadPanel'
 import {AppBar, focusSearch} from './shell/AppBar'
 import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
@@ -297,6 +298,7 @@ export function App() {
       {libraryOn && <LibraryDialogs />}
       <UpdatePrompt />
       {!serverMode && <PairingHost />}
+      {serverMode && <UploadPanel />}
       <Toasts />
     </div>
   )

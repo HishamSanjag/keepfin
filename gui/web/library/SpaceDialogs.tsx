@@ -9,7 +9,7 @@ import {toast} from '../toasts'
 import {Button, IconButton, ProgressBar, Segmented, Select, Stepper, Switch, Tabs} from '../ui/controls'
 import {Dialog} from '../ui/Dialog'
 import {Icon} from '../ui/Icon'
-import {serverMode} from '../bridge'
+import {useCan} from '../server'
 import {closeDialog, openDialog} from './dialogState'
 import {Field} from './Field'
 import {getLibItem, libraryAct, useLibrary, useLibrarySettings} from './libStore'
@@ -26,6 +26,7 @@ type Row = {key: string; title: string; sub: string}
 export function AddFromDialog({space}: {space: string}) {
   const settings = useLibrarySettings()
   const lib = useLibrary()
+  const mayAdd = useCan('addFiles')
   const target = settings?.spaces.find((entry) => entry.id === space)
   const [tab, setTab] = useState<PickTab>('songs')
   const [query, setQuery] = useState('')
@@ -104,7 +105,7 @@ export function AddFromDialog({space}: {space: string}) {
       onClose={closeDialog}
       footer={
         <>
-          {!serverMode && (
+          {mayAdd && (
             <Button
               variant="ghost"
               icon="folder"

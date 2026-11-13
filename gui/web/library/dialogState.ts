@@ -29,7 +29,7 @@ export type LibraryDialog =
 let current: LibraryDialog | undefined
 const listeners = new Set<() => void>()
 export function openDialog(dialog: LibraryDialog) {
-    if (serverMode && dialog.type === 'import') return // uploads from the browser come later
+    if (serverMode && dialog.type === 'import' && !can(getMe(), 'addFiles')) return toast({tone: 'info', message: 'You don’t have permission to add files.'})
     if (serverMode && dialog.type === 'space' && !can(getMe(), 'manageSpaces')) return toast({tone: 'info', message: 'You don’t have permission to change spaces.'})
     if (serverMode && dialog.type === 'deleteFiles' && !can(getMe(), 'delete')) return toast({tone: 'info', message: 'You don’t have permission to delete files.'})
   current = dialog

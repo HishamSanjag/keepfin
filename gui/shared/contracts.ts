@@ -10,6 +10,7 @@ import type {DevicesArgs, DevicesState} from './devices.js'
 import type {WhereState} from './where.js'
 import type {MoveProgress, SetupProgress, StorageArgs, StorageState} from './storage.js'
 import type {FollowingState} from './following.js'
+import type {BrowserCaps} from './playbackPlan.js'
 import type {CollectionFollow, CollectionKind, ExistingMatch, LibrarySettings, LibrarySnapshot, Space} from './library.js'
 export type * from './library.js'
 
@@ -800,6 +801,8 @@ export type Request = {
   videoId?: string
   /** libraryOpen, libraryReveal: the song's music video file instead of the song. */
   video?: boolean
+  /** libraryPrepare on a server: what the browser can play (the desktop app never sends it). */
+  caps?: BrowserCaps
   /** libraryEditInfo: new tags (cover as a local path or https URL). */
   /** activityRead: the entries to mark read, or 'all'. activityRemove uses `id`. */
   read?: string[] | 'all'

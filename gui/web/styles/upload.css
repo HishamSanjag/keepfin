@@ -1,0 +1,58 @@
+.upload-panel {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 79;
+  width: min(360px, calc(100vw / var(--zoom) - 32px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--overlay);
+  box-shadow:
+    var(--shadow-lg),
+    inset 0 0 0 1px var(--line-strong);
+  font-size: 13px;
+}
+.upload-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.upload-panel ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.upload-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+}
+.upload-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.upload-status {
+  grid-column: 1;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.upload-failed .upload-status {
+  color: var(--danger);
+}
+.upload-bar {
+  grid-column: 1;
+  width: 100%;
+  height: 4px;
+  accent-color: var(--accent);
+}
+.upload-row .link-btn {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}

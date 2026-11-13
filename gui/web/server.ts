@@ -16,6 +16,9 @@ export const permissionLabels: {key: keyof Permissions; label: string}[] = [
 
 export const minPasswordLength = 10
 
+/** The owner's conversion limits: how many at once, and the cache's size in gigabytes. */
+export type PlaybackLimits = {simultaneous: number; cacheGb: number}
+
 /** A message for the person to read; empty and body-less failures get a plain fallback. */
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {credentials: 'same-origin', ...init})
@@ -44,6 +47,8 @@ export const api = {
   editPerson: (id: string, data: {name?: string; role?: Role; permissions?: Permissions}) => call<unknown>(`/api/v1/people/${encodeURIComponent(id)}`, json('PATCH', data)),
   resetPassword: (id: string, password: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}/password`, json('POST', {password})),
   removePerson: (id: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}`, {method: 'DELETE'}),
+  playback: () => call<PlaybackLimits>('/api/v1/playback'),
+  setPlayback: (patch: Partial<PlaybackLimits>) => call<PlaybackLimits>('/api/v1/playback', json('PATCH', patch)),
   cookies: (text: string) => call<{result: unknown}>('/api/v1/cookies', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text}),
 }
 

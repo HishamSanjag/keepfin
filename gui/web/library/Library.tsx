@@ -1,5 +1,7 @@
 import {useEffect, useState, type DragEvent} from 'react'
 import {toast} from '../toasts'
+import {useCan} from '../server'
+import {filesFromDrop, uploadFiles} from '../upload/store'
 import {native, serverMode} from '../bridge'
 import {pruneQueue, restorePlayer} from '../player/playerStore'
 import {Button, EmptyState, ProgressBar} from '../ui/controls'
@@ -85,6 +87,9 @@ function LibraryTab() {
     if (view.type === 'space' && !selectedSpace) setLibView({type: 'home'})
   }, [view, selectedSpace])
   const [dropping, setDropping] = useState(false)
+  const mayAdd = useCan('addFiles')
+  // on a server a drop is uploaded, so only a person who may add files gets the drop target
+  const mayDrop = !!dropFolder && (!serverMode || mayAdd)
 
   return (
     <div className="screen library lib-shell">
@@ -92,15 +97,16 @@ function LibraryTab() {
         className={`lib-main${dropping ? ' is-dropping' : ''}`}
         role="region"
         aria-label="Library content"
-        onDragEnter={(event) => dropFolder && !serverMode && hasFiles(event) && (event.preventDefault(), setDropping(true))}
-        onDragOver={(event) => dropFolder && !serverMode && hasFiles(event) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'))}
+        onDragEnter={(event) => mayDrop && hasFiles(event) && (event.preventDefault(), setDropping(true))}
+        onDragOver={(event) => mayDrop && hasFiles(event) && (event.preventDefault(), (event.dataTransfer.dropEffect = 'copy'))}
         onDragLeave={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node)) setDropping(false)
         }}
         onDrop={(event) => {
           setDropping(false)
-          if (!dropFolder || serverMode || !hasFiles(event)) return
+          if (!dropFolder || !mayDrop || !hasFiles(event)) return
           event.preventDefault()
+          if (serverMode) return void filesFromDrop(event.dataTransfer).then((files) => uploadFiles(dropFolder.id, files))
           const paths = pathsOf(event)
           if (paths.length) openDialog({type: 'import', space: dropFolder.id, paths})
           else toast({tone: 'info', message: 'Keepfin couldn’t read the dropped files. Use Add files instead.'})

@@ -5,6 +5,7 @@ import {colorNames, iconNames} from './spacesModel'
 import {AddFromDialog, AddLinkDialog, FollowDialog, TagsDialog} from './SpaceDialogs'
 import {fileName, formatBytes, plural} from '../format'
 import {serverMode} from '../bridge'
+import {UploadDialog} from '../upload/UploadDialog'
 import {toast} from '../toasts'
 import {newUndoId, undoToast} from './undo'
 import {Button, InlineAlert, ProgressBar, Segmented, Select, Switch} from '../ui/controls'
@@ -959,7 +960,7 @@ function DialogSwitch({dialog}: {dialog: LibraryDialog}) {
     case 'deleteFiles':
       return <DeleteFilesDialog ids={dialog.ids} />
     case 'import':
-      return <ImportDialog space={dialog.space} paths={dialog.paths} />
+      return serverMode ? <UploadDialog space={dialog.space} /> : <ImportDialog space={dialog.space} paths={dialog.paths} />
     case 'space':
       return <SpaceEditorDialog space={dialog.space} draft={dialog.draft} section={dialog.section} />
     case 'addFrom':

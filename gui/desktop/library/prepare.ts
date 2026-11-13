@@ -1,5 +1,6 @@
 // Playability: files whose codecs Chromium decodes but whose container it does not (MKV, AVI, FLV, TS)
 // are remuxed once, losslessly, into a cached MP4/WebM. Everything else plays from the original file.
+import type {Stats} from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {extensionOf, mediaUrl, type PrepareResult} from '../../shared/library.js'
@@ -59,6 +60,9 @@ export function planPlayback(ext: string, probe: Probe | undefined): PlayPlan {
   return {kind: 'remux', target: 'mp4', video, audio}
 }
 
+/** What the cache can make: a lossless repackage, or sound converted to AAC (ac). */
+export type ConvertPlan = Extract<PlayPlan, {kind: 'remux'}> | {kind: 'aac'; video?: undefined; audio?: string}
+
 export class PlayCache {
   private readonly inflight = new Map<string, Promise<PrepareResult>>()
   private readonly controller = new AbortController()
@@ -75,7 +79,7 @@ export class PlayCache {
 
   /** The newest cached file for an item id (what keepfin-media://prepared/<id> serves). */
   async path(id: string): Promise<string | undefined> {
-    if (!/^[a-f0-9]{8,64}$/.test(id)) return
+    if (!/^[A-Za-z0-9_-]{8,100}$/.test(id)) return
     const names = await fs.readdir(this.directory).catch(() => [] as string[])
     let best: {file: string; at: number} | undefined
     for (const name of names) {
@@ -108,7 +112,26 @@ export class PlayCache {
     if (plan.kind === 'unsupported') return {unsupported: true, reason: plan.reason}
     if (plan.kind === 'direct') return {url: mediaUrl('item', entry.id), remuxed: false, video: plan.video, audio: plan.audio}
     if (!ffmpeg) return {unsupported: true, reason: 'The media processor is not available, so this file cannot be prepared for playback.'}
-    const output = path.join(this.directory, `${entry.id}-${stat.size}-${Math.round(stat.mtimeMs)}.${plan.target}`)
+    return this.convert(entry, stat, ffmpeg, plan)
+  }
+
+  /** Repackages (or, for sound, converts to AAC) one file the way a server's browser needs; the result is cached like any other. */
+  async prepareFor(entry: LibraryEntry, plan: ConvertPlan): Promise<PrepareResult> {
+    const ffmpeg = this.ffmpeg()
+    const stat = await fs.stat(entry.path).catch(() => undefined)
+    if (!stat?.isFile()) return {unsupported: true, reason: 'The file is no longer at its saved location.'}
+    if (!ffmpeg) return {unsupported: true, reason: 'The media processor is not available, so this file cannot be prepared for playback.'}
+    const key = `${entry.id}:${plan.kind === 'remux' ? plan.target : 'm4a'}`
+    const running = this.inflight.get(key)
+    if (running) return running
+    const work = this.convert(entry, stat, ffmpeg, plan).finally(() => this.inflight.delete(key))
+    this.inflight.set(key, work)
+    return work
+  }
+
+  private async convert(entry: LibraryEntry, stat: Stats, ffmpeg: string, plan: ConvertPlan): Promise<PrepareResult> {
+    const extension = plan.kind === 'remux' ? plan.target : 'm4a'
+    const output = path.join(this.directory, `${entry.id}-${stat.size}-${Math.round(stat.mtimeMs)}.${extension}`)
     const cached = await fs.stat(output).catch(() => undefined)
     if (cached?.isFile() && cached.size > 0) {
       const now = new Date()
@@ -122,10 +145,13 @@ export class PlayCache {
         ffmpeg,
         [
           '-hide_banner', '-nostdin', '-loglevel', 'error', '-y', '-protocol_whitelist', 'file', '-i', entry.path,
-          ...(plan.video ? ['-map', '0:v:0'] : []), '-map', audioMap, '-sn', '-dn', '-map_chapters', '-1',
-          '-c', 'copy', ...(plan.video === 'hevc' ? ['-tag:v', 'hvc1'] : []),
-          ...(plan.target === 'mp4' ? ['-movflags', '+faststart'] : []),
-          '-f', plan.target === 'mp4' ? 'mp4' : 'webm', temporary,
+          ...(plan.kind === 'aac' ? ['-vn', '-map', audioMap, '-sn', '-dn', '-map_chapters', '-1', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-f', 'mp4'] : [
+            ...(plan.video ? ['-map', '0:v:0'] : []), '-map', audioMap, '-sn', '-dn', '-map_chapters', '-1',
+            '-c', 'copy', ...(plan.video === 'hevc' ? ['-tag:v', 'hvc1'] : []),
+            ...(plan.target === 'mp4' ? ['-movflags', '+faststart'] : []),
+            '-f', plan.target === 'mp4' ? 'mp4' : 'webm',
+          ]),
+          temporary,
         ],
         {signal: this.controller.signal, timeoutMs: 15 * 60_000, lowPriority: true},
       )
@@ -147,7 +173,6 @@ export class PlayCache {
     await this.prune(output).catch(() => {})
     return {url: mediaUrl('prepared', entry.id), remuxed: true, video: plan.video, audio: plan.audio}
   }
-
   /** Least recently used files go first until the cache fits its budget. */
   async prune(keep?: string) {
     const names = await fs.readdir(this.directory).catch(() => [] as string[])

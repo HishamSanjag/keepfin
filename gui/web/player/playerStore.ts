@@ -4,7 +4,7 @@
 // attenuation through element.volume, so Windows media controls keep tracking the element. For a song that has a picture the full
 // player moves the active element into the cover's place (player/full/parts.tsx), so the picture never reloads.
 import {useSyncExternalStore} from 'react'
-import {switchStart, type LibraryItem, type PrepareResult} from '../../shared/library'
+import {switchStart, type LibraryItem, type PlayQuality, type PlaySub, type PrepareResult} from '../../shared/library'
 import {messageOf, native, request, serverMode} from '../bridge'
 import {saveItemFile} from '../server'
 import {getLibItem, getLibrary, isVideoSong, libraryAct, libraryRequest, librarySettings, notePlayback} from '../library/libStore'
@@ -15,6 +15,7 @@ import {readPreference, savePreference} from '../prefs'
 import {toast} from '../toasts'
 import {attachEqualizer, resumeEqualizer, setGraphSink} from './equalizer'
 import {bindSession, clearSession} from './mediaSession'
+import {browserCaps} from './browserCaps'
 import {isVideoOn, onVideoChoice} from './musicVideo'
 
 export type Repeat = 'off' | 'all' | 'one'
@@ -119,7 +120,7 @@ if (typeof window !== 'undefined') window.addEventListener('beforeunload', saveN
 
 // ---- engine -------------------------------------------------------------------------------------------
 
-type Prepared = {url: string; playable: boolean; message?: string; from?: string}
+type Prepared = {url: string; playable: boolean; message?: string; from?: string; qualities?: PlayQuality[]; subs?: PlaySub[]; skippedSubs?: number}
 const prepared = new Map<string, Prepared>()
 /** The other device has the file but cannot be reached: plain words, with when it was last seen. Not remembered, so playing again tries again. */
 export const unreachableMessage = (gone: {device: string; lastSeen: number | null}) => `${gone.device} is not reachable.${gone.lastSeen ? ` It was last seen ${relativeTime(gone.lastSeen)}.` : ''}`
@@ -130,10 +131,10 @@ export async function prepareItem(item: LibraryItem): Promise<Prepared> {
   let result: Prepared = {url: itemUrl(item.id), playable: true}
   if (native) {
     try {
-      const raw = await libraryRequest<PrepareResult>('libraryPrepare', item.id)
+      const raw = await libraryRequest<PrepareResult>('libraryPrepare', item.id, serverMode ? {caps: browserCaps()} : {})
       if (raw && 'unsupported' in raw) result = {url: result.url, playable: false, message: raw.reason}
       else if (raw && 'unreachable' in raw) return {url: result.url, playable: false, message: unreachableMessage(raw.unreachable)}
-      else if (raw && typeof raw.url === 'string' && raw.url) result = {url: playbackUrl(raw.url), playable: true, from: raw.from}
+      else if (raw && typeof raw.url === 'string' && raw.url) result = {url: playbackUrl(raw.url), playable: true, from: raw.from, qualities: raw.qualities?.map((quality) => ({...quality, url: playbackUrl(quality.url)})), subs: raw.subs?.map((sub) => ({...sub, url: playbackUrl(sub.url)})), skippedSubs: raw.skippedSubs}
     } catch (error) {
       result = {url: result.url, playable: false, message: messageOf(error)}
     }

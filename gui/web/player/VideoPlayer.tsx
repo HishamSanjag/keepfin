@@ -18,12 +18,14 @@ import {getLibItem, getLibrary, notePlayback, useLibItem} from '../library/libSt
 import {itemUrl, musicVideoUrl, subtitleUrl, artworkSrc, artUrl} from '../media'
 import {readPreference, savePreference} from '../prefs'
 import {toast} from '../toasts'
+import type {PlayQuality, PlaySub} from '../../shared/library'
 import {Button, IconButton, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 import {closeVideo, openElsewhereLabel, openExternally, setVideoId, useOverlay} from './play'
 import {bindSession, clearSession} from './mediaSession'
 import {prepareItem} from './playerStore'
+import {attachHls} from './hlsPlayback'
 import {useWheelVolume} from './NowPlaying'
 import {VideoHud, type HudHandle} from './VideoHud'
 import {VideoShortcuts} from './VideoShortcuts'
@@ -127,7 +129,10 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     },
   )
   const root = useRef<HTMLDivElement>(null)
-  const [source, setSource] = useState<{url: string; playable: boolean; message?: string}>()
+  const [source, setSource] = useState<{url: string; playable: boolean; message?: string; qualities?: PlayQuality[]; subs?: PlaySub[]; skippedSubs?: number}>()
+  // the picture size chosen on a server (undefined: the first, Original); switching keeps the place and whether it was playing
+  const [quality, setQuality] = useState<string>()
+  const switching = useRef<{at: number; play: boolean} | undefined>(undefined)
   const [playing, setPlaying] = useState(false)
   const [time, setTime] = useState({position: 0, duration: (musicVideo ? item?.videoDuration : undefined) || item?.duration || 0})
   const [aspect, setAspect] = useState<Aspect>('fit')
@@ -166,7 +171,12 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     return {nextId: adjacentId(list, id, 1, exists), prevId: adjacentId(list, id, -1, exists)}
   }, [list, id])
   const at = list.indexOf(id)
-  const subtitles = (!musicVideo && item?.subtitles) || []
+  const sidecarSubs = (!musicVideo && item?.subtitles) || []
+  const embeddedSubs = (!musicVideo && source?.subs) || []
+  const subtitles = embeddedSubs.length ? [...sidecarSubs, ...embeddedSubs.map((sub) => sub.label)] : sidecarSubs
+  const chosen = source?.qualities?.find((entry) => entry.id === quality) ?? source?.qualities?.[0]
+  const playUrl = chosen?.url ?? source?.url
+  const viaHls = !!chosen?.hls
   const chapters = (!musicVideo && item?.chapters) || noChapters
 
   // Prepare: the main process decides whether the file plays as is, needs a lossless remux, or cannot play.
@@ -176,7 +186,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     if (musicVideo) return setSource({url: musicVideoUrl(item.id), playable: true})
     void prepareItem(item).then((result) => {
       if (!alive) return
-      setSource({url: result.url || itemUrl(item.id), playable: result.playable, message: result.message})
+      setSource({url: result.url || itemUrl(item.id), playable: result.playable, message: result.message, qualities: result.qualities, subs: result.subs, skippedSubs: result.skippedSubs})
     })
     return () => {
       alive = false
@@ -214,6 +224,23 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
       if (until > chapter.start) track.addCue(new VTTCue(chapter.start, until, chapter.title || clock(chapter.start)))
     })
   }, [source, chapters])
+
+  // Converted video (HLS): the browser's own player or hls.js is attached to the element; any other address is the element's own src.
+  useEffect(() => {
+    const video = ref.current
+    if (!video || !source?.playable || !viaHls || !playUrl) return
+    let stopped = false
+    let detach = () => {}
+    void attachHls(video, playUrl, setMediaError).then((stop) => {
+      if (stopped) return stop()
+      detach = stop
+      if (!switching.current) void video.play().catch(() => {})
+    })
+    return () => {
+      stopped = true
+      detach()
+    }
+  }, [playUrl, viaHls, source?.playable])
 
   // Playback starts as soon as the video is ready; a saved spot is picked up when the length is known.
   useEffect(() => {
@@ -311,6 +338,14 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
       video.preservesPitch = true
     }
     hud.current?.pill(`Speed ${next === 1 ? 'Normal' : `${next}×`}`)
+  }
+  const pickQuality = (id: string) => {
+    const video = ref.current
+    const next = source?.qualities?.find((entry) => entry.id === id)
+    if (!video || !next || next.id === chosen?.id) return
+    switching.current = {at: video.currentTime, play: !video.paused}
+    setQuality(id)
+    hud.current?.pill(`Quality ${next.label}`)
   }
   const chooseAspect = (value: Aspect) => {
     setAspect(value)
@@ -530,7 +565,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     controller.current?.dispatchEvent(new PointerEvent('pointermove', {bubbles: true, pointerType: 'mouse'}))
   }, [keepControls, source?.playable])
   const menuOpen = useCallback((open: boolean) => setOpenMenus((count) => Math.max(0, count + (open ? 1 : -1))), [])
-  const requestFrame = useFrameThumbs(source?.url)
+  const requestFrame = useFrameThumbs(viaHls ? undefined : playUrl)
   const frameRef = useRef(requestFrame)
   frameRef.current = requestFrame
   const stableFrame = useCallback((moment: number, duration: number, deliver: (frame: HTMLCanvasElement | undefined) => void) => frameRef.current(moment, duration, deliver), [])
@@ -553,6 +588,9 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
 
   const more: MenuItem[] = useMemo(() => {
     const items: MenuItem[] = []
+    if (source?.qualities && source.qualities.length > 1) {
+      items.push({heading: 'Quality'}, {group: 'Quality', choices: source.qualities.map((entry) => ({label: entry.label, checked: entry.id === chosen?.id, onSelect: () => pickQuality(entry.id)}))}, 'separator')
+    }
     // speed and picture are rows of chips side by side (YouTube), not one long list
     items.push({heading: 'Speed'}, {group: 'Speed', columns: 4, choices: videoSpeeds.map((value) => ({label: value === 1 ? 'Normal' : `${value}×`, checked: rate === value, onSelect: () => changeRate(value)}))})
     items.push({heading: 'Picture'}, {group: 'Picture', choices: aspects.map((entry) => ({label: entry.label, checked: aspect === entry.value, onSelect: () => chooseAspect(entry.value)}))})
@@ -579,7 +617,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     )
     items.push('separator', {label: 'Keyboard shortcuts', icon: 'help', onSelect: () => setShortcuts(true)}, {label: 'Take screenshot', icon: 'camera', onSelect: () => void screenshot()}, {label: openElsewhereLabel, icon: 'external', onSelect: () => item && openExternally([item.id])})
     return items
-  }, [rate, aspect, loop, panel, sleep, item?.id])
+  }, [rate, aspect, loop, panel, sleep, item?.id, source?.qualities, chosen?.id])
 
   const chapterItems: MenuItem[] = chapters.map((chapter) => ({label: chapter.title || clock(chapter.start), detail: clock(chapter.start), checked: chapterNow === chapter, onSelect: () => ref.current && (ref.current.currentTime = chapter.start)}))
 
@@ -587,6 +625,10 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     {label: 'Off', checked: sub < 0, onSelect: () => pickSub(-1)},
     ...subtitles.map((label, index) => ({label, checked: sub === index, onSelect: () => pickSub(index)})),
   ]
+  if (source?.skippedSubs) {
+    const count = source.skippedSubs
+    captions.push('separator', {label: `${count === 1 ? 'One subtitle track is a picture' : `${count} subtitle tracks are pictures`} and can’t be shown here.`, disabled: true, onSelect: () => {}})
+  }
   if (subtitles.length) captions.push('separator', {heading: 'Subtitle delay'}, {label: `Later (+50 ms)`, icon: 'plus', onSelect: () => setDelay((value) => value + 0.05)}, {label: `Earlier (−50 ms)`, icon: 'minus', onSelect: () => setDelay((value) => value - 0.05)}, {label: delay ? `Reset delay (${delay > 0 ? '+' : ''}${Math.round(delay * 1000)} ms)` : 'No delay', disabled: !delay, onSelect: () => setDelay(0)})
   if (subtitles.length)
     captions.push(
@@ -646,7 +688,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
               ref={ref}
               slot="media"
               className={`video-el aspect-${aspect.replace(':', 'x')}`}
-              src={source.url}
+              src={viaHls ? undefined : playUrl}
               poster={item.hasArt ? artUrl(item.id) : undefined}
               playsInline
               preload="auto"
@@ -708,8 +750,13 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
                 video.muted = saved.muted
                 refreshAudioTracks()
                 applySub(sub, delay)
-                // pick up where we stopped: no question asked (D2)
-                if (!resumeDone.current) {
+                // a new picture size carries on from the same moment; otherwise pick up where we stopped: no question asked (D2)
+                const back = switching.current
+                if (back) {
+                  switching.current = undefined
+                  video.currentTime = back.at
+                  if (back.play) void video.play().catch(() => {})
+                } else if (!resumeDone.current) {
                   resumeDone.current = true
                   const from = resumeFrom(startedWith.current.position, Number.isFinite(video.duration) ? video.duration : item.duration, startedWith.current.watched)
                   if (from !== undefined && (!Number.isFinite(video.duration) || from < video.duration - 1)) {
@@ -726,7 +773,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
               }}
             >
               {subtitles.map((label, index) => (
-                <track key={index} kind="subtitles" label={label} src={subtitleUrl(item.id, index)} />
+                <track key={index} kind="subtitles" label={label} src={index < sidecarSubs.length ? subtitleUrl(item.id, index) : embeddedSubs[index - sidecarSubs.length].url} />
               ))}
             </video>
           <MediaLoadingIndicator slot="centered-chrome" noAutohide />

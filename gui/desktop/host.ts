@@ -23,7 +23,8 @@ import {emptyCombineState} from '../shared/combine.js'
 import {isActive} from '../shared/contracts.js'
 import {LibraryIndex} from './library/index.js'
 import {PlayCache} from './library/prepare.js'
-import {handleLibraryRequest, libraryOperations, type LibraryDeps} from './library/ops.js'
+import {HLS_PREFIX, type BrowserPlayback, type BrowserPlaybackFactory} from './library/browserPlayback.js'
+import {handleLibraryRequest, importUpload, libraryOperations, type LibraryDeps} from './library/ops.js'
 import {purgeKeepfinTrash} from './library/files.js'
 import {FollowEngine} from './library/follow.js'
 import {ArtistFollowing, artistHost, type ArtistHost} from './library/artists.js'
@@ -42,7 +43,7 @@ import {handleSignIn} from './signin/ops.js'
 import {unavailableState} from './net/ops.js'
 import type {Platform} from './platform.js'
 import type {PushEvent, Request, Snapshot} from '../shared/contracts.js'
-import type {LibrarySnapshot} from '../shared/library.js'
+import type {LibraryImportResult, LibrarySnapshot} from '../shared/library.js'
 import type {StorageArgs} from '../shared/storage.js'
 
 /** Who is asking: the desktop app is always its owner. */
@@ -56,6 +57,10 @@ export type Host = {
   /** Imports a cookies file the server itself wrote (never a path a browser chose). */
   importCookiesFile(file: string): Promise<Snapshot>
   snapshot(): Snapshot
+  /** The folder of a space that stores files (undefined for an unknown or smart space); the server checks uploads against it. */
+  spaceFolder(spaceId: string): string | undefined
+  /** Moves a file the server itself received into a space, as [caller]. Never takes a path from a browser. */
+  importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
   /** Closes a removed person's open stores so nothing rewrites their folder once it is deleted. */
   forgetPerson(personId: string): Promise<void>
   /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
@@ -86,6 +91,8 @@ export type HostOptions = {
   people?: PeopleLike
   /** How an artist's channel and releases are found (tests supply stubs; the engine's own by default). */
   artistFetch?: Pick<ArtistHost, 'resolveChannel' | 'listReleases'>
+  /** A server's conversion for browsers that cannot play a file as it is; the desktop app passes none. */
+  playback?: BrowserPlaybackFactory
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -96,6 +103,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
   let manager: DownloadManager | undefined
   let library: LibraryIndex | undefined
   let playCache: PlayCache | undefined
+  let browserPlayback: BrowserPlayback | undefined
   let followEngine: FollowEngine | undefined
   /** A system notification that opens Settings › Storage; set once the notification preferences are read. */
   let notifyCopies: ((note: {title: string; body: string}) => void) | undefined
@@ -107,6 +115,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     followEngine?.stop()
     await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => folderBoot?.close()), activityStore?.close(), personal?.close()]).finally(() => {
       playCache?.close()
+      browserPlayback?.close()
     })
   }
   try {
@@ -196,6 +205,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     library = index
     playCache = new PlayCache(path.join(userData, 'play-cache'), ffmpegPath)
     const cache = playCache
+    browserPlayback = options.playback?.({cache, ffmpeg: ffmpegPath, lookup: (id) => index.lookup(id)})
     await index.init()
     // Keepfin's own sign-ins: encrypted with the OS, decrypted into a private temp file only for the length of one engine run.
     const signInStore = new SignInStore({dir: path.join(userData, 'signin'), vault: platform.signInVault})
@@ -309,6 +319,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       artists,
       manager: queue,
       cache,
+      browserPlayback,
       ffmpeg: ffmpegPath,
       trash: platform.trash,
       keepfinRoot: () => folderBoot?.root,
@@ -663,7 +674,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     return {
       handle,
-      media: (request) => respondToMedia(request, resolver),
+      media: (request) => (browserPlayback && request.url.startsWith(HLS_PREFIX) ? browserPlayback.respond(request) : respondToMedia(request, resolver)),
       mediaName: async (kind, id) => {
         if (kind === 'peer') return resolver.peer?.(id)?.name
         const file = kind === 'item' || kind === 'job' ? await resolver[kind](id) : undefined
@@ -671,6 +682,12 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
       importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
+      spaceFolder: (spaceId) => {
+        const space = index.space(spaceId)
+        return space?.type === 'folder' && space.folder ? space.folder : undefined
+      },
+      importUploaded: (space, file, subfolder, caller) =>
+        asPerson(stampFor(caller.personId, primaryPersonId()), () => importUpload(libraryDeps, {space, file, subfolder})),
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {

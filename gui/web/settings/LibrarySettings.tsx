@@ -10,6 +10,7 @@ import {updateSettings, useMeta} from '../store'
 import {Button, Segmented, Select, Switch} from '../ui/controls'
 import {Group, SettingCard} from '../ui/SettingCard'
 import {SpaceMark} from '../library/SpacesHub'
+import {ConversionSettings} from './ConversionSettings'
 import {DeviceMusicSettings} from './DeviceMusicSettings'
 import {useSpaceCounts} from '../library/spacesModel'
 
@@ -168,6 +169,7 @@ export function LibrarySettings() {
                 </div>
               }
             />
+            <ConversionSettings />
           </Group>
         </>
       )}

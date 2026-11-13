@@ -8,7 +8,7 @@ import {PageSections, type PageEdit, type SectionView} from '../media/PageEdit'
 import {plural} from '../format'
 import {Button, EmptyState} from '../ui/controls'
 import {albumSub, artistSub, OpenCard, sectionCell} from './cells'
-import {serverMode} from '../bridge'
+import {useCan} from '../server'
 import {openDialog} from './dialogState'
 import {PasteLinkButton} from './Empty'
 import {setLibFilter, setLibView} from './libNav'
@@ -32,6 +32,7 @@ function coverOf(collection: Collection, byId: ReturnType<typeof useLibrary>['by
 export function LibraryHome({edit}: {edit: PageEdit}) {
   const lib = useLibrary()
   const settings = useLibrarySettings()!
+  const mayAdd = useCan('addFiles')
   const all = lib.snapshot.items
   const rows = useMemo(() => {
     const playable = sortItems(
@@ -179,7 +180,7 @@ export function LibraryHome({edit}: {edit: PageEdit}) {
           actions={
             <>
               <PasteLinkButton />
-              {!serverMode && (
+              {mayAdd && (
                 <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
                   Add files
                 </Button>

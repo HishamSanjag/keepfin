@@ -301,10 +301,15 @@ export type TrashList = {hasFolder: boolean; entries: TrashEntry[]}
 /** libraryTrashRestore / libraryTrashErase / libraryTrashEmpty: `ids` are the entries that were restored or erased. */
 export type TrashResult = UndoResult & {ids: string[]}
 
+/** A picture size a server offers for one video: `hls` says the address is converted pieces (the player needs hls.js where the browser lacks it). */
+export type PlayQuality = {id: string; label: string; url: string; hls: boolean}
+/** A text subtitle track inside the file, converted to WebVTT by the server. */
+export type PlaySub = {label: string; url: string}
+
 /** Result of libraryPrepare: a URL the media element can play, or why it cannot. */
 export type PrepareResult =
   /** `from` is the name of the paired device the file plays from (it is not on this computer). */
-  | {url: string; remuxed: boolean; video?: string; audio?: string; from?: string}
+  | {url: string; remuxed: boolean; video?: string; audio?: string; from?: string; hls?: string; qualities?: PlayQuality[]; subs?: PlaySub[]; skippedSubs?: number}
   | {unsupported: true; reason: string}
   /** Not on this computer; the paired device that has it cannot be reached now (when it was last seen, if ever). */
   | {unreachable: {device: string; lastSeen: number | null}}

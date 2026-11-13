@@ -85,17 +85,22 @@ export const settingsIndex: SettingEntry[] = [
 
 /** The settings of the two pages only Keepfin Server has. */
 export const serverIndex: SettingEntry[] = [
+  e('library', 'conversions', 'Simultaneous conversions', 'server convert video browser transcode processor', 'Playback'),
+  e('library', 'conversion-cache', 'Conversion cache size', 'server convert video browser transcode disk space', 'Playback'),
   e('account', 'account', 'Account', 'name role who am i profile signed in', 'Account'),
   e('account', 'password', 'Change password', 'passphrase new password secret login', 'Account'),
   e('account', 'sessions', 'Signed-in devices', 'sessions browsers devices sign out log out revoke', 'Account'),
   e('people', 'people', 'People', 'users members accounts add person invite remove owner permissions download delete add files manage spaces reset password', 'People'),
 ]
 
+/** Cards only an owner sees. */
+const ownerOnlyAnchors = new Set(['conversions', 'conversion-cache'])
+
 /** The entries the signed-in person can reach: on the server, only their pages (and the server's own), never the desktop-only ones. */
 export function searchableEntries(owner: boolean): SettingEntry[] {
   if (!serverMode) return settingsIndex
   const pages = new Set(visibleCategories(true, owner).map((item) => item.id))
-  return [...settingsIndex.filter((entry) => !desktopOnlyAnchors.has(entry.anchor)), ...serverIndex].filter((entry) => pages.has(entry.category))
+  return [...settingsIndex.filter((entry) => !desktopOnlyAnchors.has(entry.anchor)), ...serverIndex].filter((entry) => pages.has(entry.category) && (owner || !ownerOnlyAnchors.has(entry.anchor)))
 }
 
 const norm = (text: string) => text.toLowerCase().replace(/[’']/g, '').replace(/\s+/g, ' ').trim()

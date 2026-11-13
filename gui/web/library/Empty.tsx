@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react'
 import {focusCapture} from '../capture/useCapture'
-import {serverMode} from '../bridge'
+import {useCan} from '../server'
 import {navigate} from '../nav'
 import {builtinSpaceIds, type Space} from '../../shared/library'
 import {Button, EmptyState} from '../ui/controls'
@@ -23,6 +23,7 @@ export function PasteLinkButton({primary = true}: {primary?: boolean}) {
 
 /** Teaches the next step for a space with nothing in it yet. */
 export function EmptySpace({space}: {space: Space}) {
+  const mayAdd = useCan('addFiles')
   if (space.deviceOnly)
     return (
       <EmptyState icon="music" title="No music found yet">
@@ -30,8 +31,7 @@ export function EmptySpace({space}: {space: Space}) {
       </EmptyState>
     )
   const custom = !(builtinSpaceIds as readonly string[]).includes(space.id)
-  // Uploads from the browser come later: on the server there is nothing to pick files from.
-  const add = serverMode ? null : (
+  const add = !mayAdd ? null : (
     <Button icon="plus" onClick={() => openDialog({type: 'import', space: space.id})}>
       Add files
     </Button>

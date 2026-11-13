@@ -22,6 +22,7 @@ import './styles/home-follow.css'
 import './styles/media.css'
 import './styles/atelier.css'
 import './styles/player.css'
+import './styles/upload.css'
 
 installSpringVars()
 // The screens read their saved layout when they load, so a server's per-person choices come first.

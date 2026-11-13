@@ -28,7 +28,9 @@ import type {FollowEngine} from './follow.js'
 import type {ArtistFollowing} from './artists.js'
 import type {LibraryIndex} from './index.js'
 import {primaryView, type PersonView} from './personView.js'
+import type {BrowserPlayback} from './browserPlayback.js'
 import type {PlayCache} from './prepare.js'
+import {parseCaps} from '../../shared/playbackPlan.js'
 import type {UndoShelf} from './undo.js'
 
 export type LibraryDeps = {
@@ -37,6 +39,8 @@ export type LibraryDeps = {
   artists: ArtistFollowing
   manager: DownloadManager
   cache: PlayCache
+  /** A server's own answer for browsers that need conversion; with `caps` in the request it replaces the cache's. */
+  browserPlayback?: BrowserPlayback
   ffmpeg: () => string | undefined
   trash: (file: string) => Promise<void>
   /** The open Keepfin folder's root (a file inside it is deleted into its trash, which Undo can bring back), or undefined when there is none. */
@@ -58,6 +62,17 @@ export type LibraryDeps = {
 
 /** What playing from a paired device gives: the media URL and the device's name, or the device that has it but cannot be reached. */
 export type PlayFromOutcome = {url: string; deviceName: string} | {unreachable: {device: string; lastSeen: number | null}}
+
+/** What file operations need from the library's dependencies. */
+const fileDepsOf = (deps: LibraryDeps): FileDeps => ({
+  trash: deps.trash,
+  keepfinRoot: deps.keepfinRoot,
+  history: {fileRefs: (paths) => deps.manager.fileRefs?.(paths) ?? [], restoreFileRefs: (refs) => deps.manager.restoreFileRefs?.(refs)},
+})
+
+/** Moves a file the server received (an upload) into a space, keeping its folder path; a duplicate by content is reported, not added. */
+export const importUpload = (deps: LibraryDeps, input: {space: string; file: string; subfolder: string}) =>
+  importFiles(deps.index, {paths: [input.file], space: input.space, mode: 'move', subfolder: input.subfolder}, fileDepsOf(deps))
 
 export const libraryOperations = new Set<string>([
   'libraryState', 'libraryResync', 'libraryScan', 'libraryImport', 'libraryMove', 'libraryCancel', 'libraryRename', 'libraryEditInfo',
@@ -132,11 +147,7 @@ async function moveWithUndo(index: LibraryIndex, input: {ids: unknown; space: un
 /** iew is whose favorites, plays and playlists these operations change: the owner's (the default) or a person's own on a server. */
 export async function handleLibraryRequest(request: Request, deps: LibraryDeps, view: PersonView = primaryView(deps.index)): Promise<unknown> {
   const {index, manager} = deps
-  const files: FileDeps = {
-    trash: deps.trash,
-    keepfinRoot: deps.keepfinRoot,
-    history: {fileRefs: (paths) => manager.fileRefs?.(paths) ?? [], restoreFileRefs: (refs) => manager.restoreFileRefs?.(refs)},
-  }
+  const files = fileDepsOf(deps)
   if (touchesFiles.has(request.op) && idsOf(request).some(isDeviceId)) throw new Error('Songs from Music on this PC stay where they are.')
   switch (request.op) {
     case 'libraryUndo':
@@ -355,7 +366,9 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps, 
       return index.searchLyrics(request.text)
     case 'libraryPrepare':
       try {
-        return await deps.cache.prepare(await playable(deps, request.id))
+        const entry = await playable(deps, request.id)
+        const caps = parseCaps(request.caps)
+        return await (deps.browserPlayback && caps ? deps.browserPlayback.prepare(entry, caps) : deps.cache.prepare(entry))
       } catch (error) {
         // not on this computer: a paired device that has it can play it (Range works, so seeking does)
         const entry = typeof request.id === 'string' ? index.lookup(request.id) : undefined

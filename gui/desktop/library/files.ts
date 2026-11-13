@@ -90,7 +90,7 @@ function sidecarTarget(sidecar: string, oldStem: string, newDir: string, newStem
 
 const crossVolume = (error: unknown) => (error as NodeJS.ErrnoException).code === 'EXDEV'
 
-async function freeBytes(dir: string): Promise<number | undefined> {
+export async function freeBytes(dir: string): Promise<number | undefined> {
   try {
     const stats = await fs.statfs(dir)
     return Number(stats.bavail) * Number(stats.bsize)
@@ -196,7 +196,8 @@ export async function expandPaths(paths: unknown): Promise<{sources: Source[]; f
 
 export async function importFiles(
   index: LibraryIndex,
-  input: {paths: unknown; space: unknown; mode: unknown},
+  /** [subfolder] puts single files in that folder of the space (an upload's own folder path). */
+  input: {paths: unknown; space: unknown; mode: unknown; subfolder?: string},
   deps: FileDeps,
 ): Promise<LibraryImportResult> {
   const space = index.space(typeof input.space === 'string' ? input.space : undefined)
@@ -228,7 +229,7 @@ export async function importFiles(
         }
         const oldStem = path.basename(source.file, path.extname(source.file))
         const sidecars = await sidecarsBeside(source.file)
-        const target = await uniquePath(path.join(space.folder, source.relative), path.basename(source.file), suffixesOf(sidecars, oldStem))
+        const target = await uniquePath(path.join(space.folder, input.subfolder ?? source.relative), path.basename(source.file), suffixesOf(sidecars, oldStem))
         await fs.mkdir(path.dirname(target), {recursive: true})
         if (mode === 'move') {
           const note = await moveFile(source.file, target, deps)

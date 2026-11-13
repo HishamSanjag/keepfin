@@ -1,5 +1,5 @@
 // The Keepfin Server entry: plain Node in a container. Environment: KEEPFIN_CONFIG (/config), KEEPFIN_MEDIA (/media), PORT (8420),
-// KEEPFIN_TRUST_PROXY (comma list of proxy addresses). `node server.js reset-password <name>` is the owner's way back in.
+// KEEPFIN_TRUST_PROXY (comma list of proxy addresses), KEEPFIN_UPLOAD_LIMIT_GB (biggest browser upload, 20). `node server.js reset-password <name>` is the owner's way back in.
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -14,6 +14,9 @@ import {Primary} from './primary.js'
 import {Sessions} from './sessions.js'
 import {setupCodeFor} from './setup-code.js'
 import {Throttle} from './throttle.js'
+import {PlaybackStore} from './stream/settings.js'
+import {StreamService} from './stream/service.js'
+import {Uploads} from './uploads.js'
 
 const version: string = pkg.version
 const config = path.resolve(process.env.KEEPFIN_CONFIG || '/config')
@@ -53,11 +56,13 @@ async function run() {
   let web: ReturnType<typeof createServer> | undefined
   let host: Host | undefined
   let stopping = false
+  let stopSweeping = () => {}
   const stop = async (code: number) => {
     if (stopping) return
     stopping = true
     setTimeout(() => process.exit(code || 1), 15_000).unref()
     try {
+      stopSweeping()
       await web?.close()
       await host?.close()
       people.closeAll()
@@ -72,11 +77,16 @@ async function run() {
   process.on('uncaughtException', (error) => console.error('Unexpected error:', error.stack ?? error.message))
 
   // Events before the web layer exists are dropped.
+  const playback = new PlaybackStore(dataDir)
   host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event, to) => web?.push(event, to), {
+    playback: (deps) => new StreamService({...deps, dir: path.join(config, 'cache', 'transcode'), limits: playback.limits}),
     // before setup nobody can ask for anything, so the placeholder is never used
     primaryPersonId: () => primary.get() ?? 'local',
     people,
   })
+  const limitGb = Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)
+  const uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, limitBytes: limitGb > 0 ? limitGb * 1024 ** 3 : undefined})
+  stopSweeping = uploads.startSweeping()
   const port = Number(process.env.PORT) || 8420
   const trustProxy = (process.env.KEEPFIN_TRUST_PROXY ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const setupCode = setupCodeFor(accounts.needsSetup())
@@ -88,6 +98,8 @@ async function run() {
     primary,
     people,
     throttle: new Throttle(),
+    playback,
+    uploads,
     dataDir,
     webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),
     trustProxy,

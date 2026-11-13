@@ -47,7 +47,7 @@ function realNearest(target: string): string {
   }
 }
 
-function inside(root: string, folder: unknown): boolean {
+export function inside(root: string, folder: unknown): boolean {
   if (typeof folder !== 'string' || !path.isAbsolute(folder) || folder.includes('\0')) return false
   const base = realNearest(path.resolve(root))
   const target = realNearest(path.resolve(folder))

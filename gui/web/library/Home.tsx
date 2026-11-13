@@ -11,7 +11,7 @@ import {navigate} from '../nav'
 import {usePreference} from '../prefs'
 import {isLiveEntry, useIndex, useJob} from '../store'
 import {Button, EmptyState, InlineAlert, ProgressBar} from '../ui/controls'
-import {serverMode} from '../bridge'
+import {useCan} from '../server'
 import {openDialog} from './dialogState'
 import {setLibView} from './libNav'
 import {loadLibrary, useLibrary, useLibrarySettings} from './libStore'
@@ -92,6 +92,7 @@ const greeting = () => {
 export function Home() {
   const lib = useLibrary()
   const settings = useLibrarySettings()!
+  const mayAdd = useCan('addFiles')
   const edit = usePageEdit('home')
   const cardSizes = useCardSizes()
   const [filter, setFilter] = usePreference<Filter>('keepfin-home-filter', 'all', (value) => filterIds.includes(value as Filter))
@@ -299,7 +300,7 @@ export function Home() {
           actions={
             <>
               <PasteLinkButton />
-              {!serverMode && (
+              {mayAdd && (
                 <Button icon="plus" onClick={() => openDialog({type: 'import', space: settings.routes.music})}>
                   Add files
                 </Button>
