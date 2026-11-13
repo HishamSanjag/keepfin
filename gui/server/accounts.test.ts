@@ -1,0 +1,73 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync, readFileSync} from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {Accounts, publicPerson} from './accounts.js'
+
+const dir = () => mkdtempSync(path.join(os.tmpdir(), 'keepfin-accounts-'))
+const PW = 'correct horse battery'
+
+async function setup() {
+  const d = dir()
+  const accounts = new Accounts({dir: d})
+  const owner = await accounts.createOwner('  Hisham ', PW)
+  return {d, accounts, owner}
+}
+
+test('setup creates the owner once and stores a scrypt hash', async () => {
+  const {d, accounts, owner} = await setup()
+  assert.equal(accounts.needsSetup(), false)
+  assert.equal(owner.name, 'Hisham')
+  assert.match(owner.id, /^[0-9a-f]{32}$/)
+  assert.match(owner.passwordHash, /^scrypt\$32768\$8\$1\$/)
+  assert.ok(!readFileSync(path.join(d, 'accounts.json'), 'utf8').includes(PW))
+  await assert.rejects(accounts.createOwner('Other', PW), /already set up/)
+  assert.equal(new Accounts({dir: d}).list().length, 1)
+})
+
+test('passwords are checked for length and verified in either case of the name', async () => {
+  const {accounts} = await setup()
+  await assert.rejects(new Accounts({dir: dir()}).createOwner('A', 'short'), /at least 10/)
+  assert.equal((await accounts.verify('HISHAM', PW))?.name, 'Hisham')
+  assert.equal(await accounts.verify('Hisham', 'wrong password!'), undefined)
+  assert.equal(await accounts.verify('nobody', PW), undefined)
+})
+
+test('only the owner adds people; names are unique ignoring case', async () => {
+  const {accounts, owner} = await setup()
+  const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {delete: true}})
+  assert.deepEqual(sam.permissions, {download: true, addFiles: false, delete: true, manageSpaces: false})
+  await assert.rejects(accounts.add(owner.id, {name: 'sAm', password: 'sam-password-1'}), /already has that name/)
+  await assert.rejects(accounts.add(sam.id, {name: 'Eve', password: 'eve-password-1'}), /Only the owner/)
+  await assert.rejects(accounts.add(owner.id, {name: ' ', password: 'eve-password-1'}), /1 to 64/)
+})
+
+test('update changes permissions; the last owner cannot be demoted or removed', async () => {
+  const {accounts, owner} = await setup()
+  const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1'})
+  assert.equal(accounts.update(owner.id, sam.id, {permissions: {addFiles: true}}).permissions.addFiles, true)
+  assert.throws(() => accounts.update(sam.id, sam.id, {role: 'owner'}), /Only the owner/)
+  assert.throws(() => accounts.update(owner.id, owner.id, {role: 'person'}), /always be an owner/)
+  assert.throws(() => accounts.remove(owner.id, owner.id), /last owner/)
+  accounts.remove(owner.id, sam.id)
+  assert.equal(accounts.get(sam.id), undefined)
+})
+
+test('a person changes their own password; others cannot', async () => {
+  const {accounts, owner} = await setup()
+  const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1'})
+  const eve = await accounts.add(owner.id, {name: 'Eve', password: 'eve-password-1'})
+  await assert.rejects(accounts.setPassword(sam.id, eve.id, 'new-password-12'), /Only the owner/)
+  await accounts.setPassword(sam.id, sam.id, 'new-password-12')
+  assert.ok(await accounts.verify('Sam', 'new-password-12'))
+  assert.equal(await accounts.verify('Sam', 'sam-password-1'), undefined)
+  await accounts.setPassword(owner.id, eve.id, 'eve-newpass-12')
+  assert.ok(await accounts.verify('Eve', 'eve-newpass-12'))
+})
+
+test('publicPerson and list never carry the hash', async () => {
+  const {accounts, owner} = await setup()
+  assert.equal('passwordHash' in publicPerson(owner), false)
+  assert.equal(JSON.stringify(accounts.list()).includes('scrypt'), false)
+})

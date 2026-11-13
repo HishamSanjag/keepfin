@@ -1,0 +1,50 @@
+import type {Permissions, Role} from './accounts.js'
+
+/** Who may run an operation: everyone signed in, a person with one permission, or the owner only. */
+export type OpClass = 'everyone' | 'download' | 'addFiles' | 'delete' | 'manageSpaces' | 'owner'
+
+const group = (cls: OpClass, ops: string) => ops.split(/\s+/).filter(Boolean).map((op) => [op, cls] as const)
+
+/** Every operation by name; prefixes below and anything not listed are owner only. */
+export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries([
+  // reading and playing
+  ...group('everyone', `state thumbnail libraryState libraryResync libraryDetails libraryPlayback libraryFavorite libraryLyrics
+    libraryFindLyrics librarySearchLyrics songOfLink libraryCancel libraryUndo whereState whereItem activityList activityRead activityRemove`),
+  // playlists and following (reading and own lists)
+  ...group('everyone', `collectionSave collectionDelete collectionExport collectionAdd collectionRemove collectionReorder collectionOpened
+    playlistSave playlistDelete playlistExport followingState followingSeen`),
+  // downloads: starting, steering and finding things to download
+  ...group('download', `inspect cancelInspection enqueue findMusicVideo cancel pause resume retry saveAgain remove clear moveUp
+    pauseGroup resumeGroup cancelGroup retryGroup removeGroup removeFailed setMusicChoice musicAlternates
+    startDiscovery discoveryState discoveryMore cancelDiscovery enqueueDiscovered libraryFindMusicVideo libraryGetMusicVideo
+    libraryPrepare libraryMatch downloadAnyway collectionFollow collectionCheck collectionReview followArtist unfollowArtist followingCheck keepRelease`),
+  // adding files
+  ...group('addFiles', 'libraryImport libraryScan libraryAddFrom'),
+  // changing how the library is laid out
+  ...group('manageSpaces', 'spaceSave spaceDelete spaceReorder libraryMove libraryRename libraryEditInfo libraryTag'),
+  // deleting
+  ...group('delete', `deleteFile libraryDeleteFile libraryRemoveMusicVideo libraryEraseTrashed libraryTrashList libraryTrashRestore
+    libraryTrashErase libraryTrashEmpty`),
+  // the server's own machine and settings
+  ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
+    updateSettings chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
+    notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
+    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline`),
+])
+
+/** Operation names that begin with these belong to the owner. */
+export const OWNER_PREFIXES = ['storage', 'setup', 'devices', 'copies', 'combine'] as const
+
+export function classOf(op: string): OpClass {
+  if (Object.hasOwn(OP_CLASSES, op)) return OP_CLASSES[op]
+  return 'owner'
+}
+
+export function authorize(person: {role: Role; permissions: Permissions} | undefined, op: string): boolean {
+  if (!person) return false
+  if (person.role === 'owner') return true
+  const cls = classOf(op)
+  if (cls === 'everyone') return true
+  if (cls === 'owner') return false
+  return person.permissions[cls] === true
+}

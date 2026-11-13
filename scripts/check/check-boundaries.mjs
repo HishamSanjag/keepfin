@@ -31,6 +31,11 @@ const RULES = [
     forbidden: (spec) => spec === 'electron' || spec.startsWith('electron/'),
   },
   {
+    name: 'the server (gui/server) never imports Electron or the screens (gui/web)',
+    covers: (file) => file.startsWith('gui/server/'),
+    forbidden: (spec, resolved) => spec === 'electron' || spec.startsWith('electron/') || resolved?.startsWith('gui/web/') ? true : false,
+  },
+  {
     name: 'only the adapters in gui/shared/core import the generated core bundle (build/core-js)',
     covers: (file) => file.startsWith('gui/') && !file.startsWith('gui/shared/core/'),
     forbidden: (spec, resolved) => (resolved?.startsWith('build/core-js/') ? true : false),
