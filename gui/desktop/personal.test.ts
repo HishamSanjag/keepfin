@@ -15,6 +15,7 @@ test('each owner\'s finished and failed downloads reach only their own list, and
   let current = snapshot([job('p1', 'downloading', 'bob'), job('c1', 'downloading', 'carol'), job('a1', 'downloading')])
   const personal = new Personal({
     folder: (id) => path.join(dir, id),
+    followers: () => [],
     primaryPersonId: () => 'alice',
     push: (event, to) => void pushed.push({event, to}),
     snapshot: () => current,
@@ -31,6 +32,27 @@ test('each owner\'s finished and failed downloads reach only their own list, and
   assert.ok(pushed.length > 0 && pushed.every((one) => one.event.type === 'activity' && one.to === 'bob'))
   await personal.close()
   assert.ok(fs.existsSync(path.join(dir, 'bob', 'activity.json')))
+})
+
+test('the artist check reaches every follower, opened or not, and a removed person is never reopened', async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kf-follow-'))
+  let followers = ['bob', 'alice']
+  const opened: string[] = []
+  const personal = new Personal({
+    folder: (id) => (opened.push(id), path.join(folder, id)),
+    followers: () => followers,
+    primaryPersonId: () => 'alice',
+    push: () => {},
+    snapshot: () => snapshot([]),
+    artistHost: () => ({resolveChannel: async () => undefined, listReleases: async () => [], keep: async () => 0}),
+  })
+  await personal.checkArtists()
+  assert.deepEqual(opened, ['bob'], 'bob is reached though nobody opened him; the primary person is the host\'s own')
+  await personal.forget('bob')
+  followers = ['bob']
+  await personal.checkArtists()
+  await personal.close()
+  assert.deepEqual(opened, ['bob'], 'a removed person is not reopened')
 })
 
 test('a shared artist is looked up once for everyone, and a manual check reads it again', async () => {

@@ -1,5 +1,5 @@
 // Opens each person's own stores on demand and keeps a bounded number of them open.
-import {mkdirSync, rmSync} from 'node:fs'
+import {existsSync, mkdirSync, readdirSync, rmSync} from 'node:fs'
 import path from 'node:path'
 import {PersonPrefs} from './prefs.js'
 import {PersonState} from './state.js'
@@ -58,6 +58,17 @@ export class People {
   folder(personId: string) {
     this.check(personId)
     return path.join(this.options.dir, personId)
+  }
+
+  /** Everyone with a followed-artists file, opened or not. */
+  followers(): string[] {
+    try {
+      return readdirSync(this.options.dir, {withFileTypes: true})
+        .filter((entry) => entry.isDirectory() && isPersonId(entry.name) && existsSync(path.join(this.options.dir, entry.name, 'following.json')))
+        .map((entry) => entry.name)
+    } catch {
+      return []
+    }
   }
 
   private check(personId: string) {

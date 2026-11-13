@@ -23,6 +23,8 @@ export type HostLike = {
   media(request: {url: string; method: string; headers: {get(name: string): string | null}}): Promise<Response>
   mediaName(kind: string, id: string): Promise<string | undefined>
   importCookiesFile(file: string): Promise<unknown>
+  /** Told before a removed person's folder is deleted, so open stores stop writing to it. */
+  forgetPerson?(personId: string): Promise<void>
   /** The value as the caller may see it; undefined means send them nothing. Absent: everyone sees the same. */
   personalize?(value: unknown, caller: {personId: string; role: 'owner' | 'person'}): unknown
 }
@@ -245,7 +247,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         clientAddress: () => clientAddress(req),
         secure: () => isSecure(req),
       }
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, primary: options.primary})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') {

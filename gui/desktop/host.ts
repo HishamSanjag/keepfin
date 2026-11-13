@@ -56,6 +56,8 @@ export type Host = {
   /** Imports a cookies file the server itself wrote (never a path a browser chose). */
   importCookiesFile(file: string): Promise<Snapshot>
   snapshot(): Snapshot
+  /** Closes a removed person's open stores so nothing rewrites their folder once it is deleted. */
+  forgetPerson(personId: string): Promise<void>
   /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
   personalize<T>(value: T, caller: Caller): T | undefined
   /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
@@ -276,7 +278,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const artists = new ArtistFollowing(path.join(userData, 'following.json'), releaseHost(), (state) => push({type: 'following', state}, primaryPersonId()))
     const people = options.people
     if (people) {
-      personal = new Personal({folder: (id) => people.folder(id), primaryPersonId, push, snapshot: () => queue.snapshot(), artistHost: releaseHost})
+      personal = new Personal({folder: (id) => people.folder(id), followers: () => people.followers(), primaryPersonId, push, snapshot: () => queue.snapshot(), artistHost: releaseHost})
     }
     // followed artists are looked at a little after launch and then every 15 minutes; each artist is read at most twice a day
     const checkArtists = () => {
@@ -669,6 +671,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
       importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
+      forgetPerson: async (personId) => void (await personal?.forget(personId)),
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {
         // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.

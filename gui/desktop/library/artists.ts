@@ -30,6 +30,7 @@ export class ArtistFollowing {
   private state: FollowingState = noFollowing
   private chain: Promise<unknown> = Promise.resolve()
   private loaded = false
+  private closed = false
 
   constructor(
     private readonly file: string,
@@ -52,7 +53,14 @@ export class ArtistFollowing {
     } catch {}
   }
 
+  /** Stops all writing (a removed person's file must not come back) and waits for work in flight. */
+  async close() {
+    this.closed = true
+    await this.chain.catch(() => {})
+  }
+
   private async commit(next: FollowingState) {
+    if (this.closed) return
     this.state = next
     this.onChange(this.snapshot())
     try {

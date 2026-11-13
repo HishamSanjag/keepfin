@@ -42,10 +42,13 @@ export type PersonalStores = {activity: ActivityStore; recorder: ActivityRecorde
 
 export class Personal {
   private readonly open = new Map<string, Promise<PersonalStores>>()
+  private readonly removed = new Set<string>()
 
   constructor(
     private readonly deps: {
       folder(personId: string): string
+      /** Everyone with a followed-artists file on disk. */
+      followers(): string[]
       primaryPersonId(): string
       push(event: PushEvent, to: string): void
       snapshot(): Snapshot
@@ -55,6 +58,7 @@ export class Personal {
 
   /** The person's stores, opened on first use. */
   forPerson(personId: string): Promise<PersonalStores> {
+    if (this.removed.has(personId)) return Promise.reject(new Error('That person was removed.'))
     let known = this.open.get(personId)
     if (!known) {
       known = this.create(personId)
@@ -90,9 +94,23 @@ export class Personal {
     }
   }
 
-  /** Looks at every open person's artists that are due. */
+  /** Looks at the due artists of everyone who follows any, whether or not they have been opened since the start. */
   async checkArtists() {
-    for (const stores of await Promise.all([...this.open.values()].map((one) => one.catch(() => undefined)))) await stores?.artists.check(undefined, false).catch(() => {})
+    const primary = this.deps.primaryPersonId()
+    for (const id of this.deps.followers()) {
+      if (id === primary) continue
+      const stores = await this.forPerson(id).catch(() => undefined)
+      await stores?.artists.check(undefined, false).catch(() => {})
+    }
+  }
+
+  /** Closes a removed person's stores for good, before their folder is deleted, so nothing rewrites it. */
+  async forget(personId: string) {
+    this.removed.add(personId)
+    const known = this.open.get(personId)
+    this.open.delete(personId)
+    const stores = await known?.catch(() => undefined)
+    await Promise.all([stores?.artists.close(), stores?.activity.close()])
   }
 
   async close() {

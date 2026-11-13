@@ -4,7 +4,7 @@ import {serverMode} from './bridge'
 
 export type Role = 'owner' | 'person'
 export type Permissions = {download: boolean; addFiles: boolean; delete: boolean; manageSpaces: boolean}
-export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number}
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean}
 export type ServerSession = {id: string; kind: 'browser' | 'device'; label: string; address: string; created: number; lastUsed: number; current: boolean; personId?: string}
 
 export const permissionLabels: {key: keyof Permissions; label: string}[] = [

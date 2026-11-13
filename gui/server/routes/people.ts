@@ -18,6 +18,8 @@ export type PeopleDeps = {
   primary?: Primary
   /** A removed person's own stored data goes with them. */
   people?: {remove(personId: string): void}
+  /** Closes the host's open stores for a removed person; runs before their folder is deleted. */
+  forgetPerson?(personId: string): Promise<void>
 }
 
 const NOT_OWNER = 'You do not have permission for this.'
@@ -94,7 +96,10 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     requireOwner()
     const by = auth.person.id
     if (pathname === '/api/v1/people') {
-      if (method === 'GET') return json(200, {people: accounts.list()}), true
+      if (method === 'GET') {
+        const first = deps.primary?.get()
+        return json(200, {people: accounts.list().map((person) => (person.id === first ? {...person, primary: true} : person))}), true
+      }
       if (method === 'POST') {
         const body = await ctx.readJson()
         const created = await guarded(() =>
@@ -131,6 +136,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     if (extra === undefined && method === 'DELETE') {
       if (id === deps.primary?.get()) throw new HttpError(400, 'The first owner cannot be removed.')
       await guarded(() => accounts.remove(by, id))
+      await deps.forgetPerson?.(id)
       deps.people?.remove(id)
       sessions.revokePerson(id)
       return noContent(), true

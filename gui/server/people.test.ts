@@ -7,8 +7,10 @@ import type {AddressInfo} from 'node:net'
 import {Accounts} from './accounts.js'
 import {Sessions} from './sessions.js'
 import {createServer, type HostLike} from './http.js'
+import {Primary} from './primary.js'
 
 const imports: {file: string; text: string; mode: number}[] = []
+const forgotten: string[] = []
 const host: HostLike = {
   async handle() {
     return {ok: true}
@@ -18,6 +20,9 @@ const host: HostLike = {
   },
   async mediaName(kind, id) {
     return kind === 'job' && id === 'j1' ? "Don't Stop (live) é.mp3" : undefined
+  },
+  async forgetPerson(personId) {
+    forgotten.push(personId)
   },
   async importCookiesFile(file) {
     imports.push({file, text: readFileSync(file, 'utf8'), mode: statSync(file).mode & 0o777})
@@ -48,7 +53,7 @@ before(async () => {
   mkdirSync(web)
   writeFileSync(path.join(web, 'index.html'), '<html><head></head></html>')
   const accounts = new Accounts({dir})
-  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '1', setupCode: 'abc12345'})
+  app = createServer({host, accounts, sessions: new Sessions({dir}), webRoot: web, dataDir: dir, version: '1', setupCode: 'abc12345', primary: new Primary(dir)})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
   const setup = await fetch(base + '/api/v1/setup', {method: 'POST', headers: {Origin: base, 'Content-Type': 'application/json'}, body: JSON.stringify({name: 'Boss', password: 'boss-password-1', code: 'abc12345'})})
@@ -82,7 +87,7 @@ test('owner adds, lists, edits a person; a person is refused', async () => {
 test('the last owner cannot be removed', async () => {
   const res = await call('DELETE', `/api/v1/people/${ownerId}`, owner)
   assert.equal(res.status, 400)
-  assert.match((await res.json()).error, /last owner/)
+  assert.match((await res.json()).error, /first owner/)
 })
 
 test('password change checks the current one and signs out other sessions', async () => {
@@ -139,6 +144,11 @@ test('cookies upload reaches the host through a private temp file that is remove
   assert.equal(imports.length, 1)
 })
 
+test('the people list marks the first owner as primary', async () => {
+  const {people} = await (await call('GET', '/api/v1/people', owner)).json()
+  assert.deepEqual(people.filter((p: {primary?: boolean}) => p.primary).map((p: {id: string}) => p.id), [ownerId])
+})
+
 test('person removal revokes sessions; download adds a disposition', async () => {
   const dl = await call('GET', '/media/v1/job/j1?download=1', owner)
   assert.equal(dl.headers.get('content-disposition'), "attachment; filename*=UTF-8''Don%27t%20Stop%20%28live%29%20%C3%A9.mp3")
@@ -147,6 +157,7 @@ test('person removal revokes sessions; download adds a disposition', async () =>
   assert.equal((await call('GET', '/media/v1/job/zz?download=1', owner)).headers.get('content-disposition'), null)
   const s = await signin('Samir', 'reset-by-owner-1')
   assert.equal((await call('DELETE', `/api/v1/people/${memberId}`, owner)).status, 204)
+  assert.deepEqual(forgotten, [memberId])
   assert.equal((await call('GET', '/api/v1/me', s)).status, 401)
   assert.equal((await call('POST', '/api/v1/people', owner, {name: 'A', password: 'short'})).status, 400)
 })
