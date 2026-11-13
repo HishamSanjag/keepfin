@@ -4,7 +4,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type {Platform} from '../desktop/platform.js'
-import {createKeepfinFolder, openKeepfinFolder} from '../desktop/store/keepfinFolder.js'
+import {createKeepfinFolder, openKeepfinFolder, type KeepfinFolder} from '../desktop/store/keepfinFolder.js'
 import {StoreLibrary} from '../desktop/store/persistence.js'
 import {createFirstProfile, defaultProfileName, ensureProfileDir, loadProfiles, pickColor, profileDir} from '../desktop/store/profiles.js'
 import {boundedThumbnail} from '../desktop/thumbnail-image.js'
@@ -53,7 +53,10 @@ export async function ensureMediaFolder(env: {config: string; media: string; ver
     // A data folder made before the default spaces were seeded gets them now.
     const profile = existing.profiles.find((entry) => entry.id === existing.current)
     const opened = profile && (await openKeepfinFolder(profile.folder))
-    if (profile && opened && opened.ok) await library.repairDefaults(opened.folder, profile.actorId)
+    if (profile && opened && opened.ok) {
+      await library.repairDefaults(opened.folder, profile.actorId)
+      await listEveryFileOnce(library, env.config, opened.folder, profile.actorId)
+    }
     return
   }
   let opened = await openKeepfinFolder(env.media)
@@ -78,4 +81,14 @@ export async function ensureMediaFolder(env: {config: string; media: string; ver
     actorId,
     now: new Date().toISOString(),
   })
+  await listEveryFileOnce(library, env.config, opened.folder, actorId)
+}
+
+/** A home server is usually pointed at an existing collection, so the default folders list every file in them; done once, so a later "off" stays off. */
+async function listEveryFileOnce(library: StoreLibrary, config: string, folder: KeepfinFolder, actorId: string): Promise<void> {
+  const marker = path.join(config, 'server', 'list-every-file')
+  if (await fs.stat(marker).then(() => true, () => false)) return
+  await library.setScanFolder(folder, actorId, ['downloads', 'music', 'videos'])
+  await fs.mkdir(path.dirname(marker), {recursive: true})
+  await fs.writeFile(marker, '')
 }

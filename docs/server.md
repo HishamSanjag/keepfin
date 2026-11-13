@@ -32,6 +32,10 @@ docker run -d --name keepfin --user 1000:1000 -p 8420:8420 \
 | `/config` | Accounts, settings, the download history and the download engine. Back this folder up. |
 | `/media` | Your Keepfin folder: everything you download and your library. |
 
+## Your existing music and videos
+
+Put your existing music and videos in the media folder's `Music` and `Videos` folders (or point `/media` at your collection) and Keepfin lists them, including files you copy in later over the network. In **Settings › Library & playback**, open a space and turn **Show other files in this folder** off if you only want what Keepfin put there.
+
 ## First start
 
 The first page asks you to create the **owner** account. It also asks for a **setup code**, so that nobody else on your network can claim the server first. Keepfin prints the code in its log when it starts: run `docker logs keepfin` and look for the line that starts with "First run". (You can choose the code yourself with `KEEPFIN_SETUP_CODE`.) The owner can do everything: add people, change settings and storage, and sign in to sites. Keep the password somewhere safe.

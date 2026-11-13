@@ -1088,6 +1088,16 @@ export class StoreLibrary implements LibraryPort {
     }
   }
 
+  async setScanFolder(folder: KeepfinFolder, actorId: string, ids: string[]): Promise<void> {
+    const session = await LibrarySession.open(folder, actorId, this.deps)
+    try {
+      const {spaces, routes} = await session.reload()
+      await session.save({items: [], collections: [], spaces: spaces!.map((space) => (ids.includes(space.id) ? {...space, scanFolder: true} : space)), routes})
+    } finally {
+      await session.close()
+    }
+  }
+
   private async seedDefaults(session: LibrarySession, folder: KeepfinFolder): Promise<void> {
     const after = snapshot(defaultModel(folder.root), {root: folder.root})
     const drafts = diffSnaps(emptySnapshot(), after, {

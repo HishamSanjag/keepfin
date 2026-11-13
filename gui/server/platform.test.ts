@@ -3,6 +3,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {test} from 'node:test'
+import {randomUUID} from 'node:crypto'
+import {openKeepfinFolder} from '../desktop/store/keepfinFolder.js'
+import {StoreLibrary} from '../desktop/store/persistence.js'
 import {loadProfiles} from '../desktop/store/profiles.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
 
@@ -36,6 +39,51 @@ test('trash removes the file', async () => {
   fs.writeFileSync(file, 'x')
   await serverPlatform({config: tmp(), media: dir, version: '1'}).trash(file)
   assert.equal(fs.existsSync(file), false)
+})
+
+const scanning = async (config: string) => {
+  const profiles = await loadProfiles(config)
+  const profile = profiles!.profiles[0]
+  const opened = await openKeepfinFolder(profile.folder)
+  if (!opened.ok) throw new Error('folder')
+  const library = new StoreLibrary({deviceDir: config, newId: randomUUID, now: Date.now})
+  await library.open(opened.folder, profile.actorId)
+  const spaces = (await library.persistence.reload()).spaces!
+  await library.close()
+  return {folder: opened.folder, actorId: profile.actorId, spaces: Object.fromEntries(spaces.map((space) => [space.id, !!space.scanFolder]))}
+}
+
+/** What the owner does in Settings: one space stops listing other files. */
+async function turnOff(config: string, first: Awaited<ReturnType<typeof scanning>>, id: string) {
+  const library = new StoreLibrary({deviceDir: config, newId: randomUUID, now: Date.now})
+  await library.open(first.folder, first.actorId)
+  const loaded = await library.persistence.reload()
+  await library.persistence.save({items: [], collections: [], spaces: loaded.spaces!.map((space) => (space.id === id ? {...space, scanFolder: false} : space)), routes: loaded.routes})
+  await library.close()
+}
+
+test('the default folder spaces list every file, once: a later "off" stays off', async () => {
+  const config = tmp()
+  const media = path.join(tmp(), 'media')
+  await ensureMediaFolder({config, media})
+  const first = await scanning(config)
+  assert.deepEqual(first.spaces, {downloads: true, music: true, videos: true, favorites: false})
+  // the owner turns Music off; the next starts leave it
+  await turnOff(config, first, 'music')
+  await ensureMediaFolder({config, media})
+  assert.equal((await scanning(config)).spaces.music, false)
+})
+
+test('a data folder made before this gets the setting once', async () => {
+  const config = tmp()
+  const media = path.join(tmp(), 'media')
+  await ensureMediaFolder({config, media})
+  const first = await scanning(config)
+  await turnOff(config, first, 'videos')
+  assert.equal((await scanning(config)).spaces.videos, false)
+  fs.rmSync(path.join(config, 'server', 'list-every-file'))
+  await ensureMediaFolder({config, media})
+  assert.equal((await scanning(config)).spaces.videos, true)
 })
 
 test('the first start makes the media root the Keepfin folder, once', async () => {
