@@ -9,7 +9,7 @@ const group = (cls: OpClass, ops: string) => ops.split(/\s+/).filter(Boolean).ma
 export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries([
   // reading and playing
   ...group('everyone', `state thumbnail libraryState libraryResync libraryDetails libraryPlayback libraryFavorite libraryLyrics
-    libraryFindLyrics librarySearchLyrics songOfLink libraryCancel libraryUndo whereState whereItem activityList activityRead activityRemove`),
+    libraryFindLyrics librarySearchLyrics songOfLink libraryCancel libraryUndo whereState whereItem deviceMusicState activityList activityRead activityRemove`),
   // playlists and following (reading and own lists)
   ...group('everyone', `collectionSave collectionDelete collectionExport collectionAdd collectionRemove collectionReorder collectionOpened
     playlistSave playlistDelete playlistExport followingState followingSeen`),
@@ -24,12 +24,12 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
   ...group('manageSpaces', 'spaceSave spaceDelete spaceReorder libraryMove libraryRename libraryEditInfo libraryTag'),
   // deleting
   ...group('delete', `deleteFile libraryDeleteFile libraryRemoveMusicVideo libraryEraseTrashed libraryTrashList libraryTrashRestore
-    libraryTrashErase libraryTrashEmpty`),
+    libraryTrashErase libraryTrashEmpty libraryHide`),
   // the server's own machine and settings
   ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
     updateSettings chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
-    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline`),
+    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide`),
 ])
 
 /** Operation names that begin with these belong to the owner. */
