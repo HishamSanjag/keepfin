@@ -1,0 +1,68 @@
+// The Keepfin Server's Platform: what the host needs, filled from plain Node in a container (no Electron, no windows, no dialogs).
+import {randomUUID} from 'node:crypto'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import type {Platform} from '../desktop/platform.js'
+import {createKeepfinFolder, openKeepfinFolder} from '../desktop/store/keepfinFolder.js'
+import {createFirstProfile, defaultProfileName, ensureProfileDir, loadProfiles, pickColor, profileDir} from '../desktop/store/profiles.js'
+import {boundedThumbnail} from '../desktop/thumbnail-image.js'
+import {fileSecretBox} from './secrets.js'
+
+export type ServerEnv = {
+  config: string
+  media: string
+  version: string
+  /** Called by relaunch and quit; main.ts closes the host and exits, and the container's restart policy starts it again. */
+  exit?: () => void
+}
+
+export function serverPlatform(env: ServerEnv): Platform {
+  const box = fileSecretBox(path.join(env.config, 'server', 'secret.key'))
+  const exit = () => env.exit?.()
+  return {
+    paths: {userData: env.config, music: env.media, videos: env.media, downloads: env.media, home: env.media},
+    appVersion: env.version,
+    packaged: true,
+    tools: {execPath: process.execPath, electron: false},
+    resizeImage: (image) => (boundedThumbnail(image.bytes) ? image : undefined),
+    secretBox: box,
+    signInVault: {available: () => true, encrypt: (text) => box.encrypt(text), decrypt: (data) => box.decrypt(data)},
+    // The first-start folder choice is skipped by ensureMediaFolder; this answers any later ask the same way.
+    pickFolder: async () => env.media,
+    trash: (file) => fs.rm(file, {force: true}),
+    notifications: {supported: false, show: () => {}, progress: () => {}},
+    focused: () => false,
+    metered: async () => false,
+    relaunch: exit,
+    quit: exit,
+  }
+}
+
+/**
+ * Makes the media root the Keepfin folder on the first start, so the setup screen that asks for a folder never shows.
+ * It does what the setup window's commit does for a fresh install (no old library to bring in): create the folder,
+ * then write profiles.json last. Safe to call on every start.
+ */
+export async function ensureMediaFolder(env: {config: string; media: string}): Promise<void> {
+  if (await loadProfiles(env.config)) return
+  let opened = await openKeepfinFolder(env.media)
+  if (!opened.ok) {
+    if (opened.reason !== 'missing' && opened.reason !== 'not-a-keepfin-folder') throw new Error(`The media folder cannot be used (${opened.reason}).`)
+    await createKeepfinFolder(env.media, {libraryId: randomUUID(), replicaId: randomUUID(), now: new Date().toISOString()})
+    opened = await openKeepfinFolder(env.media)
+    if (!opened.ok) throw new Error('The Keepfin folder could not be created in the media folder.')
+  }
+  const id = randomUUID()
+  await ensureProfileDir(env.config, id)
+  await fs.writeFile(path.join(profileDir(env.config, id), 'storage.json'), JSON.stringify({musicShortcut: false}))
+  await createFirstProfile(env.config, {
+    id,
+    name: defaultProfileName({username: () => os.userInfo().username}),
+    color: pickColor(0),
+    folder: opened.folder.root,
+    libraryId: opened.folder.libraryId,
+    actorId: randomUUID(),
+    now: new Date().toISOString(),
+  })
+}

@@ -1,0 +1,361 @@
+import http from 'node:http'
+import {createReadStream, readFileSync, statSync} from 'node:fs'
+import path from 'node:path'
+import {Readable} from 'node:stream'
+import {pipeline} from 'node:stream/promises'
+import type {Duplex} from 'node:stream'
+import {WebSocket, WebSocketServer} from 'ws'
+import type {Accounts, PublicPerson} from './accounts.js'
+import {authorize} from './permissions.js'
+import {BROWSER_LIFETIME_MS, clearCookie, readCookie, sessionCookie, type Sessions} from './sessions.js'
+import {Throttle} from './throttle.js'
+import {authScript, setupPage, signinPage} from './pages.js'
+
+export type HostLike = {
+  handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
+  media(request: {url: string; method: string; headers: {get(name: string): string | null}}): Promise<Response>
+}
+
+export type ServerOptions = {
+  host: HostLike
+  accounts: Accounts
+  sessions: Sessions
+  throttle?: Throttle
+  /** The built renderer (build/web). */
+  webRoot: string
+  /** Proxy addresses whose X-Forwarded-For, -Proto and -Host headers are believed. */
+  trustProxy?: string[]
+  version: string
+  log?: (line: string) => void
+}
+
+const BODY_LIMIT = 1024 * 1024
+const CSP =
+  "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+}
+const MEDIA_KIND = /^[a-z]{1,16}$/
+const SERVER_META = '<meta name="keepfin-server" content="1" />'
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown): void; close(): Promise<void>} {
+  const {host, accounts, sessions, webRoot, version} = options
+  const throttle = options.throttle ?? new Throttle()
+  const trusted = new Set(options.trustProxy ?? [])
+  const log = options.log ?? (() => {})
+  const root = path.resolve(webRoot)
+  const sockets = new Map<WebSocket, string>() // socket -> session token
+  const wss = new WebSocketServer({noServer: true})
+  let indexHtml: {mtime: number; text: string} | undefined
+
+  const socketAddress = (req: http.IncomingMessage) => (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
+  const viaProxy = (req: http.IncomingMessage) => trusted.has(socketAddress(req)) || trusted.has(req.socket.remoteAddress ?? '')
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
+
+  function clientAddress(req: http.IncomingMessage): string {
+    const direct = socketAddress(req)
+    if (!viaProxy(req)) return direct
+    const forwarded = first(req.headers['x-forwarded-for'])?.split(',')[0]?.trim()
+    return forwarded || direct
+  }
+
+  function isSecure(req: http.IncomingMessage): boolean {
+    if ((req.socket as {encrypted?: boolean}).encrypted) return true
+    return viaProxy(req) && first(req.headers['x-forwarded-proto'])?.split(',')[0]?.trim().toLowerCase() === 'https'
+  }
+
+  function ownHost(req: http.IncomingMessage): string | undefined {
+    const forwarded = viaProxy(req) ? first(req.headers['x-forwarded-host'])?.split(',')[0]?.trim() : undefined
+    return (forwarded || req.headers.host)?.toLowerCase()
+  }
+
+  function sameOrigin(req: http.IncomingMessage): boolean {
+    const origin = first(req.headers.origin)
+    if (!origin) return false
+    try {
+      return new URL(origin).host.toLowerCase() === ownHost(req)
+    } catch {
+      return false
+    }
+  }
+
+  function authenticate(req: http.IncomingMessage): {person: PublicPerson; sessionId: string; token: string} | undefined {
+    const token = readCookie(first(req.headers.cookie))
+    if (!token) return undefined
+    const found = sessions.lookup(token)
+    if (!found) return undefined
+    const person = accounts.get(found.personId)
+    return person ? {person, sessionId: found.id, token} : undefined
+  }
+
+  function secureHeaders(res: http.ServerResponse) {
+    res.setHeader('Content-Security-Policy', CSP)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.setHeader('Referrer-Policy', 'no-referrer')
+    res.setHeader('X-Frame-Options', 'DENY')
+  }
+
+  function send(res: http.ServerResponse, status: number, body: string, type: string, extra: Record<string, string | string[]> = {}) {
+    res.writeHead(status, {'Content-Type': type, 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store', ...extra})
+    res.end(body)
+  }
+  const json = (res: http.ServerResponse, status: number, value: unknown, extra: Record<string, string | string[]> = {}) =>
+    send(res, status, JSON.stringify(value), 'application/json; charset=utf-8', extra)
+  const redirect = (res: http.ServerResponse, to: string) => send(res, 303, '', 'text/plain', {Location: to})
+
+  async function readBody(req: http.IncomingMessage): Promise<Record<string, unknown>> {
+    const type = first(req.headers['content-type']) ?? ''
+    if (!/^application\/json\b/i.test(type)) throw new HttpError(415, 'The request must be JSON.')
+    const chunks: Buffer[] = []
+    let size = 0
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length
+      if (size > BODY_LIMIT) throw new HttpError(413, 'The request is too large.')
+      chunks.push(chunk as Buffer)
+    }
+    try {
+      const value = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>
+    } catch {
+      /* falls through */
+    }
+    throw new HttpError(400, 'The request is not valid JSON.')
+  }
+
+  function startSession(req: http.IncomingMessage, res: http.ServerResponse, personId: string, person: PublicPerson) {
+    const label = (first(req.headers['user-agent']) ?? 'Browser').slice(0, 80)
+    const token = sessions.create(personId, {kind: 'browser', label, address: clientAddress(req)})
+    const cookie = sessionCookie(token, {secure: isSecure(req), maxAgeSeconds: BROWSER_LIFETIME_MS / 1000})
+    json(res, 200, {person}, {'Set-Cookie': cookie})
+  }
+
+  async function api(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
+    const method = req.method ?? 'GET'
+    if (method === 'GET' && pathname === '/api/v1/hello') {
+      return json(res, 200, {product: 'Keepfin Server', version, api: 1, setup: accounts.needsSetup()})
+    }
+    if (method !== 'GET' && method !== 'HEAD' && !sameOrigin(req)) throw new HttpError(403, 'This request did not come from this page.')
+
+    if (method === 'POST' && pathname === '/api/v1/setup') {
+      if (!accounts.needsSetup()) throw new HttpError(409, 'Keepfin Server is already set up.')
+      const body = await readBody(req)
+      const owner = await accounts.createOwner(String(body.name ?? ''), String(body.password ?? ''))
+      const {passwordHash: _hash, ...person} = owner
+      return startSession(req, res, owner.id, person)
+    }
+    if (method === 'POST' && pathname === '/api/v1/signin') {
+      const body = await readBody(req)
+      const name = typeof body.name === 'string' ? body.name : ''
+      const password = typeof body.password === 'string' ? body.password : ''
+      const keys = [`name:${name.trim().toLowerCase()}`, `addr:${clientAddress(req)}`]
+      const wait = Math.max(...keys.map((key) => throttle.retryAfterMs(key)))
+      if (wait > 0) {
+        return json(res, 429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))})
+      }
+      const person = await accounts.verify(name, password)
+      if (!person) {
+        for (const key of keys) throttle.fail(key)
+        return json(res, 401, {error: 'The name or password is not right.'})
+      }
+      throttle.succeed(keys[0])
+      return startSession(req, res, person.id, accounts.get(person.id)!)
+    }
+
+    const auth = authenticate(req)
+    if (method === 'POST' && pathname === '/api/v1/signout') {
+      if (auth) sessions.revoke(auth.sessionId)
+      return json(res, 200, {ok: true}, {'Set-Cookie': clearCookie(isSecure(req))})
+    }
+    if (!auth) throw new HttpError(401, 'Sign in first.')
+    if (method === 'GET' && pathname === '/api/v1/me') return json(res, 200, {person: auth.person})
+    if (method === 'POST' && pathname === '/api/v1/request') {
+      const body = await readBody(req)
+      const request = body.request as ({op?: unknown} & Record<string, unknown>) | undefined
+      if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
+      if (!authorize(auth.person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
+      if (request.op === 'windowScale') return json(res, 200, {result: null})
+      try {
+        const result = await host.handle(request as {op: string}, {personId: auth.person.id, role: auth.person.role})
+        return json(res, 200, {result: result ?? null})
+      } catch (error) {
+        return json(res, 400, {error: error instanceof Error ? error.message : String(error)})
+      }
+    }
+    throw new HttpError(404, 'Not found.')
+  }
+
+  async function media(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, search: string) {
+    if (!authenticate(req)) throw new HttpError(401, 'Sign in first.')
+    const method = req.method ?? 'GET'
+    if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Not allowed.')
+    const rest = pathname.slice('/media/v1/'.length)
+    const slash = rest.indexOf('/')
+    const kind = slash < 0 ? rest : rest.slice(0, slash)
+    if (!MEDIA_KIND.test(kind) || slash < 0 || slash === rest.length - 1) throw new HttpError(404, 'Not found.')
+    const response = await host.media({
+      url: `keepfin-media://${kind}/${rest.slice(slash + 1)}${search}`,
+      method,
+      headers: {get: (name: string) => first(req.headers[name.toLowerCase()]) ?? null},
+    })
+    const headers: Record<string, string> = {}
+    response.headers.forEach((value, key) => {
+      if (key.toLowerCase() !== 'content-length' || response.status !== 204) headers[key] = value
+    })
+    res.writeHead(response.status, headers)
+    if (!response.body || method === 'HEAD') return void res.end()
+    try {
+      await pipeline(Readable.fromWeb(response.body as never), res)
+    } catch {
+      res.destroy()
+    }
+  }
+
+  function indexPage(file: string): string {
+    const mtime = statSync(file).mtimeMs
+    if (!indexHtml || indexHtml.mtime !== mtime) {
+      const text = readFileSync(file, 'utf8')
+        // The server sends its own policy as a header; the page's own tag is for the desktop app.
+        .replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/i, '')
+        .replace(/<head>/i, `<head>\n    ${SERVER_META}`)
+      indexHtml = {mtime, text}
+    }
+    return indexHtml.text
+  }
+
+  function staticFile(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
+    const method = req.method ?? 'GET'
+    if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Not allowed.')
+    let decoded: string
+    try {
+      decoded = decodeURIComponent(pathname)
+    } catch {
+      throw new HttpError(400, 'Bad path.')
+    }
+    if (decoded.includes('\0')) throw new HttpError(400, 'Bad path.')
+    const wantsIndex = decoded === '/' || (path.extname(decoded) === '' && !decoded.startsWith('/assets/'))
+    if (wantsIndex && !authenticate(req)) return redirect(res, accounts.needsSetup() ? '/setup' : '/signin')
+    const target = wantsIndex ? path.join(root, 'index.html') : path.resolve(root, `.${decoded}`)
+    if (target !== root && !target.startsWith(root + path.sep)) throw new HttpError(404, 'Not found.')
+    let stat
+    try {
+      stat = statSync(target)
+    } catch {
+      throw new HttpError(404, 'Not found.')
+    }
+    if (!stat.isFile()) throw new HttpError(404, 'Not found.')
+    const ext = path.extname(target).toLowerCase()
+    const type = TYPES[ext] ?? 'application/octet-stream'
+    if (wantsIndex) {
+      const body = indexPage(target)
+      res.writeHead(200, {'Content-Type': type, 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-cache'})
+      return void res.end(method === 'HEAD' ? undefined : body)
+    }
+    const hashed = decoded.startsWith('/assets/')
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Content-Length': stat.size,
+      'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+    })
+    if (method === 'HEAD') return void res.end()
+    const stream = createReadStream(target)
+    stream.on('error', () => res.destroy())
+    stream.pipe(res)
+  }
+
+  async function route(req: http.IncomingMessage, res: http.ServerResponse) {
+    const url = new URL(req.url ?? '/', 'http://local')
+    const pathname = url.pathname
+    const method = req.method ?? 'GET'
+    if (pathname === '/healthz') return send(res, 200, 'ok', 'text/plain; charset=utf-8')
+    if (pathname === '/auth.js') return send(res, 200, authScript, 'text/javascript; charset=utf-8')
+    if (method === 'GET' && pathname === '/signin') {
+      if (authenticate(req)) return redirect(res, '/')
+      return send(res, 200, signinPage(), 'text/html; charset=utf-8')
+    }
+    if (method === 'GET' && pathname === '/setup') {
+      if (!accounts.needsSetup()) return redirect(res, authenticate(req) ? '/' : '/signin')
+      return send(res, 200, setupPage(), 'text/html; charset=utf-8')
+    }
+    if (pathname.startsWith('/api/')) return api(req, res, pathname)
+    if (pathname.startsWith('/media/v1/')) return media(req, res, pathname, url.search)
+    return staticFile(req, res, pathname)
+  }
+
+  const server = http.createServer((req, res) => {
+    secureHeaders(res)
+    route(req, res).catch((error) => {
+      const status = error instanceof HttpError ? error.status : error instanceof Error && /\b(password|name)\b/i.test(error.message) ? 400 : 500
+      if (status === 500) log(`error ${req.method} ${req.url}: ${error instanceof Error ? error.message : String(error)}`)
+      if (res.headersSent) return void res.destroy()
+      const message = status === 500 ? 'Something went wrong.' : error.message
+      json(res, status, {error: message})
+    })
+  })
+
+  function reject(socket: Duplex, status: number, text: string) {
+    socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
+    socket.destroy()
+  }
+
+  server.on('upgrade', (req, socket, head) => {
+    const pathname = new URL(req.url ?? '/', 'http://local').pathname
+    if (pathname !== '/api/v1/events') return reject(socket, 404, 'Not Found')
+    if (!sameOrigin(req)) return reject(socket, 403, 'Forbidden')
+    const auth = authenticate(req)
+    if (!auth) return reject(socket, 401, 'Unauthorized')
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      sockets.set(ws, auth.token)
+      ws.on('close', () => sockets.delete(ws))
+      ws.on('error', () => sockets.delete(ws))
+    })
+  })
+
+  function push(event: unknown) {
+    const text = JSON.stringify(event)
+    for (const [ws, token] of sockets) {
+      const found = sessions.lookup(token)
+      if (!found || !accounts.get(found.personId)) {
+        sockets.delete(ws)
+        ws.close(1008, 'signed out')
+      } else if (ws.readyState === WebSocket.OPEN) {
+        ws.send(text)
+      }
+    }
+  }
+
+  async function close() {
+    for (const ws of sockets.keys()) ws.terminate()
+    sockets.clear()
+    wss.close()
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+      server.closeAllConnections()
+    })
+  }
+
+  return {server, push, close}
+}

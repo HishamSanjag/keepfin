@@ -1,0 +1,92 @@
+// The Keepfin Server entry: plain Node in a container. Environment: KEEPFIN_CONFIG (/config), KEEPFIN_MEDIA (/media), PORT (8420),
+// KEEPFIN_TRUST_PROXY (comma list of proxy addresses). `node server.js reset-password <name>` is the owner's way back in.
+import fs from 'node:fs'
+import path from 'node:path'
+import {fileURLToPath} from 'node:url'
+import pkg from '../../package.json' with {type: 'json'}
+import {startHost, type Host} from '../desktop/host.js'
+import {Accounts} from './accounts.js'
+import {runCommand} from './cli.js'
+import {createServer} from './http.js'
+import {ensureMediaFolder, serverPlatform} from './platform.js'
+import {Sessions} from './sessions.js'
+import {Throttle} from './throttle.js'
+
+const version: string = pkg.version
+const config = path.resolve(process.env.KEEPFIN_CONFIG || '/config')
+const media = path.resolve(process.env.KEEPFIN_MEDIA || '/media')
+const dataDir = path.join(config, 'server')
+const stamp = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
+
+function ensureWritable(dir: string, what: string) {
+  try {
+    fs.mkdirSync(dir, {recursive: true})
+    const probe = path.join(dir, `.write-test-${process.pid}`)
+    fs.writeFileSync(probe, '')
+    fs.rmSync(probe)
+  } catch {
+    throw new Error(`Keepfin cannot write to the ${what} folder (${dir}). Check that the folder is mounted and that its owner is the user Keepfin runs as.`)
+  }
+}
+
+async function run() {
+  ensureWritable(config, 'config')
+  ensureWritable(dataDir, 'config')
+  const accounts = new Accounts({dir: dataDir})
+  const sessions = new Sessions({dir: dataDir})
+
+  const command = await runCommand(process.argv.slice(2), accounts, sessions)
+  if (command) {
+    for (const line of command) console.log(line)
+    return
+  }
+
+  ensureWritable(media, 'media')
+  await ensureMediaFolder({config, media})
+
+  let web: ReturnType<typeof createServer> | undefined
+  let host: Host | undefined
+  let stopping = false
+  const stop = async (code: number) => {
+    if (stopping) return
+    stopping = true
+    setTimeout(() => process.exit(code || 1), 15_000).unref()
+    try {
+      await web?.close()
+      await host?.close()
+    } catch (error) {
+      console.error('Keepfin did not stop cleanly:', error instanceof Error ? error.message : error)
+    }
+    process.exit(code)
+  }
+  process.on('SIGTERM', () => void stop(0))
+  process.on('SIGINT', () => void stop(0))
+  process.on('unhandledRejection', (error) => console.error('Unhandled error:', error instanceof Error ? (error.stack ?? error.message) : String(error)))
+  process.on('uncaughtException', (error) => console.error('Unexpected error:', error.stack ?? error.message))
+
+  // Events before the web layer exists are dropped.
+  host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event) => web?.push(event))
+  const port = Number(process.env.PORT) || 8420
+  const trustProxy = (process.env.KEEPFIN_TRUST_PROXY ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+  web = createServer({
+    host,
+    accounts,
+    sessions,
+    throttle: new Throttle(),
+    webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),
+    trustProxy,
+    version,
+    log: stamp,
+  })
+  await new Promise<void>((resolve, reject) => {
+    web!.server.once('error', reject)
+    web!.server.listen(port, () => resolve())
+  })
+  host.start()
+  stamp(`Keepfin Server ${version} listening on :${port}`)
+}
+
+run().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+})

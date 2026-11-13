@@ -1,0 +1,20 @@
+# Keepfin Server with Docker Compose. Put this file in a folder, adjust the two paths on the left, then run: docker compose up -d
+# Open http://<this machine>:8420 and create the owner account.
+services:
+  keepfin:
+    image: ghcr.io/hishamsanjag/keepfin:latest
+    container_name: keepfin
+    # The user and group that own your media folder (run `id` on the server to see yours).
+    user: "1000:1000"
+    environment:
+      - TZ=Etc/UTC
+    volumes:
+      - ./config:/config
+      - /path/to/your/media:/media
+    ports:
+      - "8420:8420"
+    read_only: true
+    # The download engine unpacks itself into /tmp and runs from there, so /tmp must allow programs.
+    tmpfs:
+      - /tmp:exec
+    restart: unless-stopped

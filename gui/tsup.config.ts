@@ -38,4 +38,15 @@ export default defineConfig([
     external: ['electron'],
     outExtension: () => ({js: '.cjs'}),
   },
+  {
+    // The Keepfin Server: plain Node, no Electron. The two workers sit beside it, where the host looks for them.
+    entry: {server: 'gui/server/main.ts', worker: 'gui/desktop/store/worker.ts', copiesWorker: 'gui/desktop/copiesWorker.ts'},
+    outDir: 'build/server',
+    format: 'esm',
+    target: 'node22',
+    removeNodeProtocol: false,
+    external: ['ffmpeg-static', 'music-metadata', 'electron-updater', 'builder-util-runtime', 'ws'],
+    clean: true,
+    define: cloudDefines,
+  },
 ])
