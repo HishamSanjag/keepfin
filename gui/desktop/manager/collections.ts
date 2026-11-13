@@ -16,9 +16,12 @@ import {prefersAudio, providerName} from '../../shared/providers.js'
 import {sanitizeGroup, type StoredJob} from '../migrate.js'
 import type {SignInSource} from '../../shared/core/signin.js'
 import {errorText, PAGE_SIZE, playlistOf, type QueueCore} from './core.js'
+import {currentOwner} from './actor.js'
 
 type Session = {
   discovery: PlaylistDiscovery
+  /** Who opened the review: the jobs made from it are theirs. */
+  owner?: string
   url: string
   epoch: number
   controller?: AbortController
@@ -123,6 +126,7 @@ export class Collections {
         limit: PAGE_SIZE,
         truncated: false,
       },
+      owner: currentOwner(),
       url,
       epoch: this.core.epoch(),
       seen: new Set(),
@@ -295,6 +299,7 @@ export class Collections {
           findVideo,
           playlist: spaces.get(entry.url) ? playlistOf(playlistInput) : undefined,
           signIn: session.signIn,
+          owner: session.owner,
         }),
       )
     }
@@ -338,9 +343,11 @@ export class Collections {
       findVideo?: boolean
       playlist?: string
       signIn?: SignInSource
+      owner?: string
     },
   ): StoredJob {
     return {
+      owner: input.owner,
       group: input.group,
       id: randomUUID(),
       url: entry.url,

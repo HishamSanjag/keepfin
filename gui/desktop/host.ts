@@ -5,6 +5,9 @@ import path from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import {DownloadManager, REMOTE_CONSENT_BYTES} from './manager.js'
 import {QueueJobPort} from './remoteJobs.js'
+import {asPerson} from './manager/actor.js'
+import {assertMayAct} from './ownership.js'
+import {mayActOn, stampFor} from '../shared/jobsFor.js'
 import {guardUrl} from './net/guard.js'
 import {guardRequestLinks} from './net/request-links.js'
 import {StudioEngine} from './engine/index.js'
@@ -68,7 +71,13 @@ const noShortcuts = {
   },
 }
 
-export async function startHost(platform: Platform, push: (event: PushEvent) => void): Promise<Host> {
+export type HostOptions = {
+  /** The person whose downloads carry no owner stamp (the desktop's own person; the server sets its first owner). */
+  primaryPersonId?: string
+}
+
+export async function startHost(platform: Platform, push: (event: PushEvent) => void, options: HostOptions = {}): Promise<Host> {
+  const primaryPersonId = options.primaryPersonId ?? 'local'
   let manager: DownloadManager | undefined
   let library: LibraryIndex | undefined
   let playCache: PlayCache | undefined
@@ -324,9 +333,15 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
       return snapshot
     }
 
-    async function handle(request: Request, _caller: Caller): Promise<unknown> {
+    /** Runs a request as its caller, so the downloads it creates carry the right owner. */
+    function handle(request: Request, caller: Caller): Promise<unknown> {
+      return asPerson(stampFor(caller.personId, primaryPersonId), () => handleAs(request, caller))
+    }
+
+    async function handleAs(request: Request, caller: Caller): Promise<unknown> {
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new Error('Invalid request.')
       if (platform.guardLinks) await guardRequestLinks(request)
+      assertMayAct(request, caller, primaryPersonId, queue)
       if (request.op.startsWith('copies')) {
         if (folderBoot) return folderBoot.handleCopies(request.op, request.copies ?? {})
         if (request.op === 'copiesState') return {available: false, places: [], rows: [], review: [], reviewMore: 0, syncing: false}
@@ -503,7 +518,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent) => 
         case 'removeGroup':
           return dropThumbnails(ids(), queue.removeGroup(request.id), request.undoId)
         case 'clear':
-          return dropThumbnails(ids(), queue.clear(), request.undoId)
+          return dropThumbnails(ids(), queue.clear((job) => mayActOn(job, caller, primaryPersonId)), request.undoId)
         case 'remove':
           return dropThumbnails(ids(), queue.remove(request.id), request.undoId)
         case 'deleteFile':

@@ -184,6 +184,7 @@ export function migrateJob(raw: unknown): StoredJob | undefined {
     status = 'paused'
   const job: StoredJob = {
     id,
+    owner: str(input.owner, 100),
     url,
     title: str(input.title, 500) || url,
     thumbnail: str(input.thumbnail),

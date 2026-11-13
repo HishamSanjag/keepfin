@@ -304,6 +304,8 @@ export type JobRetry = {
 
 export type Job = {
   id: string
+  /** The person who started it (Keepfin Server); absent means the primary person, so older queues load unchanged. */
+  owner?: string
   url: string
   title: string
   thumbnail?: string

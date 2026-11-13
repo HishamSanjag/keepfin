@@ -26,6 +26,7 @@ import {lookupMusicVideo} from '../engine/music.js'
 import type {StoredJob} from '../migrate.js'
 import type {QueueCore} from './core.js'
 import {earlierPhotos} from './photos.js'
+import {currentOwner} from './actor.js'
 
 /** The id of a YouTube video the find step offered (11 characters), or an error. */
 export const musicVideoId = (input: unknown): string => {
@@ -268,8 +269,11 @@ export class MusicExtras {
     const format: FormatRequest = {type: 'video', maxHeight: 1080, codec: 'h264', container: 'mp4'}
     const options = companionOptions(this.core.resolveOptions(undefined))
     const quote = jobQuote(format, {video: media.video, audio: media.audio, duration: media.duration})
+    // a video made for a download is its owner's; one asked for on a library song is the asker's
+    const owner = attachVideo.jobId ? this.core.jobs().find((job) => job.id === attachVideo.jobId)?.owner : currentOwner()
     this.core.jobs().push({
       id: randomUUID(),
+      owner,
       url,
       title: media.title || url,
       thumbnail: media.thumbnail,

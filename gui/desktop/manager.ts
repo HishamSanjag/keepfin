@@ -56,6 +56,7 @@ import {ManagerSettings} from './manager/settings.js'
 import {QueueAfterDownload} from './manager/afterSteps.js'
 import {MusicExtras, musicVideoId} from './manager/musicExtras.js'
 import {VideoLooks} from './manager/videoLooks.js'
+import {currentOwner} from './manager/actor.js'
 import {RemoteJobs} from './manager/remote.js'
 
 export {PAGE_SIZE}
@@ -623,6 +624,7 @@ export class DownloadManager {
     const joins = this.musicExtras.joinSong(url, media, format, options)
     const song: StoredJob = {
       id: randomUUID(),
+      owner: currentOwner(),
       url,
       title: media.title || url,
       thumbnail: media.thumbnail,
@@ -678,6 +680,16 @@ export class DownloadManager {
   }
 
   // ------------------------------------------------------------------ controls
+
+  jobOwner(id: string): string | undefined {
+    return this.jobs.find((job) => job.id === id)?.owner
+  }
+
+  /** The job [id] names, or every job of the collection it names (progress filtering uses jobOwner: undefined = the primary person). */
+  jobsOf(id: unknown): StoredJob[] {
+    const one = this.jobs.find((job) => job.id === id)
+    return one ? [one] : this.jobs.filter((job) => !!id && job.group?.id === id)
+  }
 
   job(id: unknown): StoredJob {
     const job =
@@ -886,9 +898,11 @@ export class DownloadManager {
     return this.snapshot()
   }
 
-  async clear() {
+  /** [scope]: which finished jobs this caller may clear (a person clears only their own). */
+  async clear(scope: (job: StoredJob) => boolean = () => true) {
     const removable = this.jobs.filter(
       (job) =>
+        scope(job) &&
         !isActive(job.status) &&
         job.status !== 'paused' &&
         !this.runs.has(job.id),
