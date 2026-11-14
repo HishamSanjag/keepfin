@@ -1,6 +1,6 @@
 # after
 
-What happens when a download finishes: the ordered steps and what a failure of each one means, decided once by `app.keepfin.core.after.AfterDownload` (`core/`). Desktop through `packages/shared/core/after.ts` (`gui/desktop/manager/afterDownload.ts`), Android through `AfterDownloadSteps.kt`. Plan: `dev-docs/plans/AFTER-DOWNLOAD.md`.
+What happens when a download finishes: the ordered steps and what a failure of each one means, decided once by `app.keepfin.core.after.AfterDownload` (`core/`). Desktop through `packages/shared/core/after.ts` (`packages/engine/manager/afterDownload.ts`), Android through `AfterDownloadSteps.kt`. Plan: `dev-docs/plans/AFTER-DOWNLOAD.md`.
 
 `input.op` is always `plan`. `input` is the facts of a finished job:
 

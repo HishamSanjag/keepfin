@@ -1,6 +1,6 @@
 // Packages the gallery engine for Android: gallery-dl is pure Python, and the download engine library already ships a Python.
 // Downloads PINNED pure-Python wheels from PyPI (SHA-256 checked against this manifest), drops compiled extension files and
-// writes android/app/src/main/assets/gallery/gdl.zip plus gdl.json ({packages, sha256 of the zip}). The zip is deterministic
+// writes apps/android/app/src/main/assets/gallery/gdl.zip plus gdl.json ({packages, sha256 of the zip}). The zip is deterministic
 // (sorted entries, fixed timestamps), so rebuilds are byte-identical. The app puts the zip on PYTHONPATH (zipimport).
 // `--licenses <dir>` also writes each wheel's license files there (used to refresh the bundled notices).
 import {createHash} from 'node:crypto'
@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url'
 import zlib from 'node:zlib'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const outDir = path.join(root, 'android', 'app', 'src', 'main', 'assets', 'gallery')
+const outDir = path.join(root, 'apps', 'android', 'app', 'src', 'main', 'assets', 'gallery')
 
 const wheels = [
   {name: 'gallery-dl', version: '1.32.19', file: 'gallery_dl-1.32.19-py3-none-any.whl', url: 'https://files.pythonhosted.org/packages/5d/c3/87c38fa0d392455a14b3f32b8a3acf0887ced4689a7b5fc6e0d9f761213f/gallery_dl-1.32.19-py3-none-any.whl', sha256: 'f6b1eb5e9a7409a988b754335d99dbb1873e130d133ed5d164d32e5e645d1c50'},

@@ -6,8 +6,8 @@ dist/
 .DS_Store
 .gradle/
 .kotlin/
-android/local.properties
-android/app/build/
+apps/android/local.properties
+apps/android/app/build/
 test-results/
 playwright-report/
 .codebase-memory/
@@ -26,4 +26,4 @@ cookies*.txt
 CLAUDE.local.md
 dev-docs/
 e3.mjs
-android/app/src/main/assets/gallery/
+apps/android/app/src/main/assets/gallery/

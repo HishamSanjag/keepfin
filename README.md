@@ -136,10 +136,13 @@ What each technology does here, with versions and links to its docs: **[Tech sta
 ## Project structure
 
 ```
-android/    Android app (Kotlin, Jetpack Compose)
-gui/        Windows app
-  desktop/    Electron main process: engine, queue, library, updates
-  web/        React window
+apps/       What people install
+  desktop/    Windows app shell (Electron): the window, tray, updates
+  server/     Keepfin Server: the web server, sign-in, people
+  android/    Android app (Kotlin, Jetpack Compose)
+packages/   TypeScript the Windows app and the server share
+  engine/     Downloads, the queue, the library, copies, devices
+  ui/         The React screens
   shared/     The typed contract and pure logic both sides use
 core/       Shared core (Kotlin Multiplatform)
 fixtures/   Shared test cases both apps must pass

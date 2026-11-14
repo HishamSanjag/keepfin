@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-const root = path.resolve('android')
+const root = path.resolve('apps/android')
 const debug = process.argv.includes('--debug')
 const sdk =
   process.env.ANDROID_HOME ||

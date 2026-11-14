@@ -3,7 +3,7 @@ node_modules
 build
 releases
 dist
-android
+apps/android
 dev-docs
 **/.gradle
 **/.kotlin

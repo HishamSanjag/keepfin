@@ -1,6 +1,6 @@
 // "Where your files are" (dev-docs/plans/WHERE-FILES.md): the places that hold part of this library, what each holds, how much, and in what
 // state; the files only one place holds; and, for one file, the places it is on. Types only: main builds them from the library's
-// placements, the copies and the paired devices, and the renderer turns them into words (gui/web/settings/where/whereText.ts).
+// placements, the copies and the paired devices, and the renderer turns them into words (packages/ui/settings/where/whereText.ts).
 
 /** The icon of a place: this computer, another computer, a phone, a drive or folder, a cloud account. */
 export type WhereKind = 'this' | 'pc' | 'phone' | 'drive' | 'cloud'

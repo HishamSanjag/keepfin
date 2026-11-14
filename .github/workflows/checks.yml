@@ -63,7 +63,7 @@ jobs:
           chmod +x gradlew
           ./gradlew jvmTest jsNodeTest --console=plain
       - name: Android unit tests
-        working-directory: android
+        working-directory: apps/android
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --console=plain

@@ -31,7 +31,7 @@ class AppIconsTest {
     private fun other() = catalog.variants.first { it.id != catalog.mainId }
 
     @Test fun theCatalogueListsEveryVariantAndNothingIsHardCoded() {
-        val ids = org.json.JSONObject(File("../../assets/icons/variants/index.json").readText()).getJSONArray("variants")
+        val ids = org.json.JSONObject(File("../../../assets/icons/variants/index.json").readText()).getJSONArray("variants")
         assertEquals((0 until ids.length()).map { ids.getJSONObject(it).getString("id") }, catalog.variants.map { it.id })
         assertEquals(catalog.defaultAlias, catalog.resolve(catalog.defaultChoice)!!.alias)
     }

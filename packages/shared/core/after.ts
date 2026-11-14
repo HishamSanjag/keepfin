@@ -1,6 +1,6 @@
 // Adapter between the shared core (core/, Kotlin Multiplatform; built to build/core-js by `npm run core:build`) and the desktop queue.
 // This is the only file that imports the core's after-download package. The core decides the steps of a finished job, their order and
-// what a failure of each means (fixtures/engine/after); the queue runs them (gui/desktop/manager/afterDownload.ts).
+// what a failure of each means (fixtures/engine/after); the queue runs them (packages/engine/manager/afterDownload.ts).
 import {afterPlan} from '../../../build/core-js/keepfin-core.mjs'
 
 export type AfterKind = 'lyrics' | 'save' | 'attachVideo' | 'waitForSong' | 'joinPlaylist' | 'cover' | 'notify' | 'notifyExisting' | 'settleVideos'

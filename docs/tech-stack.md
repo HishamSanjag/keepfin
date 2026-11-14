@@ -1,6 +1,6 @@
 # Tech stack
 
-What Keepfin is built with, what each piece does here, and where it lives. Versions are the ones in `package.json`, `android/app/build.gradle.kts` and `core/build.gradle.kts`; those files are the source of truth when this page falls behind.
+What Keepfin is built with, what each piece does here, and where it lives. Versions are the ones in `package.json`, `apps/android/app/build.gradle.kts` and `core/build.gradle.kts`; those files are the source of truth when this page falls behind.
 
 Keepfin is two native apps that share one decision core:
 
@@ -10,13 +10,13 @@ Keepfin is two native apps that share one decision core:
                  └───────────────┬───────────────────────────────────────────────────┬──────────────────┘
                      compiled to JavaScript                                    compiled for the JVM
                                  │                                                   │
-   ┌──────────── Windows app (gui/) ─────────────┐        ┌──────────── Android app (android/) ────────────┐
+   ┌──────────── Windows app (apps/desktop) ─────┐        ┌────────── Android app (apps/android) ──────────┐
    │ React window  ⇄  typed IPC  ⇄  Electron main │        │ Jetpack Compose UI  ⇄  ViewModel  ⇄  engine    │
    │                    download engine (Node)    │        │            youtubedl-android, Media3, WorkManager │
    └──────────────────────────────────────────────┘        └────────────────────────────────────────────────┘
 ```
 
-## Windows app (`gui/`)
+## Windows app (`apps/desktop`, `packages/`)
 
 | Technology | Version | What it does in Keepfin | Docs |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Keepfin is two native apps that share one decision core:
 | [TypeScript](https://www.typescriptlang.org/docs/) | 7 | Everything on Windows, including the contract between window and main process (`packages/shared/contracts.ts`). | |
 | [Vite](https://vite.dev/guide/) | 8 | Builds the window and serves the browser preview (`npm run dev`). Config: `packages/ui/vite.config.ts`. | |
 | [tsup](https://tsup.egoist.dev/) | 8 | Bundles the Electron main process and preload. Config: `apps/desktop/tsup.config.ts`. | |
-| [electron-builder](https://www.electron.build/) | 26 | Packages the NSIS installer, the portable EXE and the MSI. Config: `electron-builder.yml`. | [Windows targets](https://www.electron.build/win) |
+| [electron-builder](https://www.electron.build/) | 26 | Packages the NSIS installer, the portable EXE and the MSI. Config: `apps/desktop/electron-builder.yml`. | [Windows targets](https://www.electron.build/win) |
 | [electron-updater](https://www.electron.build/auto-update) | 6 | Silent in-place updates from the public releases feed. | |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | updated daily | The download engine. Kept in `<userData>/tools`, SHA-256 verified, run with Electron-as-Node for YouTube's JavaScript challenges. | |
 | [gallery-dl](https://github.com/mikf/gallery-dl) | updated daily | The gallery engine for image posts. | |

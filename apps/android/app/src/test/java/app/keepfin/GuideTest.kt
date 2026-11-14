@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** The in-app guide is content/guide.json: it must parse, hide other platforms and search every field. */
 class GuideTest {
-    private val source = listOf("../../content/guide.json", "../content/guide.json", "content/guide.json").map(::File).first { it.isFile }
+    private val source = listOf("../../../content/guide.json", "../../content/guide.json", "content/guide.json").map(::File).first { it.isFile }
     private val guide = GuideLogic.parse(source.readText(Charsets.UTF_8))
 
     @Test fun parsesSectionsAndFeatures() {

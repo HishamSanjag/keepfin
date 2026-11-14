@@ -110,7 +110,7 @@ Each line has the time, a level (`ERROR`, `WARN`, `INFO` or `DEBUG`) and what it
 From a copy of this repository:
 
 ```sh
-docker build -t keepfin .
+docker build -f apps/server/Dockerfile -t keepfin .
 ```
 
 Then use `keepfin` in place of `ghcr.io/hishamsanjag/keepfin:latest`.

@@ -4,7 +4,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const DIRS = ['core/src', 'android/app/src/main']
+const DIRS = ['core/src', 'apps/android/app/src/main']
 
 const BANNED = [
   {

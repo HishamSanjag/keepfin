@@ -1,6 +1,6 @@
 # packages/ui: the React screens
 
-The desktop app's screens (and later the web version's). It moves to `packages/ui` in step 5 of `dev-docs/plans/PROJECT-STRUCTURE.md`. Design rules: the root `DESIGN.md`.
+The screens of the Windows app and of the Keepfin Server web page (`serverMode` in `bridge.ts` marks the differences). The map is in `ARCHITECTURE.md`. Design rules: the root `DESIGN.md`.
 
 - **The engine is reached only through `bridge.ts`** (requests and push events) and `media.ts` (playback addresses). Never import from `packages/engine`, Electron or Node; `npm run check` fails otherwise (`scripts/check/check-boundaries.mjs`).
 - **The browser preview (`npm run dev`) has no download API.** Never fake a successful inspection or transfer.

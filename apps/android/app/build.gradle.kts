@@ -6,7 +6,7 @@ android {
         getByName("test").java.srcDir("src/sharedTest/java")
         getByName("androidTest").java.srcDir("src/sharedTest/java")
         // The engine fixtures travel only inside the test APK; they are never part of the app.
-        getByName("androidTest").assets.srcDir("../../fixtures")
+        getByName("androidTest").assets.srcDir("../../../fixtures")
     }
     namespace = "app.keepfin"
     compileSdk = 36
@@ -32,7 +32,7 @@ android {
     buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
-    // Shared decision logic (music matching), included build ../core; Gradle picks its jvm variant.
+    // Shared decision logic (music matching), included build ../../core; Gradle picks its jvm variant.
     implementation("app.keepfin:keepfin-core:1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250517")
@@ -98,7 +98,7 @@ dependencies {
 // Release notes travel with the installed APK, including when the device is offline.
 // The version and source are task inputs: a version bump cannot keep yesterday's notes.
 val releaseNotesVersion = requireNotNull(android.defaultConfig.versionName)
-val releaseNotesSource = rootProject.file("../docs/release-notes/$releaseNotesVersion.md")
+val releaseNotesSource = rootProject.file("../../docs/release-notes/$releaseNotesVersion.md")
 val releaseNotesAssets = layout.buildDirectory.dir("generated/releaseNotes/assets")
 val generateReleaseNotes by tasks.registering {
     inputs.property("versionName", releaseNotesVersion)
@@ -117,7 +117,7 @@ android.sourceSets.getByName("main").assets.srcDir(releaseNotesAssets)
 tasks.named("preBuild").configure { dependsOn(generateReleaseNotes) }
 
 // The features & how-to guide has one source, content/guide.json. Like the release notes it ships inside the APK; a missing file fails the build.
-val guideSource = rootProject.file("../content/guide.json")
+val guideSource = rootProject.file("../../content/guide.json")
 val guideAssets = layout.buildDirectory.dir("generated/guide/assets")
 val generateGuide by tasks.registering {
     inputs.file(guideSource)
@@ -133,7 +133,7 @@ android.sourceSets.getByName("main").assets.srcDir(guideAssets)
 tasks.named("preBuild").configure { dependsOn(generateGuide) }
 
 // What's new pages for this version (content/whats-new/<version>/): optional; without them What's new shows the notes alone.
-val whatsNewSource = rootProject.file("../content/whats-new/$releaseNotesVersion")
+val whatsNewSource = rootProject.file("../../content/whats-new/$releaseNotesVersion")
 val whatsNewAssets = layout.buildDirectory.dir("generated/whatsNew/assets")
 val generateWhatsNew by tasks.registering(Sync::class) {
     from(whatsNewSource) { include("pages.json", "*-android.png") }

@@ -1,10 +1,10 @@
 # Shared engine fixtures
 
-Language-neutral JSON cases (input, expected) for the logic that exists twice: TypeScript on desktop (`packages/shared/`, `packages/engine/`) and Kotlin on Android (`android/app/src/main/java/app/keepfin/`). Both test suites run the same files, so any drift fails a test. The plan and the reasons are in `dev-docs/architecture/SHARED-FIXTURES.md`.
+Language-neutral JSON cases (input, expected) for the logic that exists twice: TypeScript on desktop (`packages/shared/`, `packages/engine/`) and Kotlin on Android (`apps/android/app/src/main/java/app/keepfin/`). Both test suites run the same files, so any drift fails a test. The plan and the reasons are in `dev-docs/architecture/SHARED-FIXTURES.md`.
 
 - Desktop runner: `packages/shared/fixtures.test.ts`, part of `npm run check` (`gui:test` globs `packages/shared/*.test.ts`).
-- Android runner: `android/app/src/test/java/app/keepfin/SharedFixturesTest.kt`, under `:app:testDebugUnitTest`. Its spec is `KOTLIN-RUNNER.md` in this folder.
-- Fixtures stay at the repo root. TypeScript resolves them from the test file; Kotlin JVM tests resolve `../../fixtures/engine` from `android/app`. There is no copy in the app assets.
+- Android runner: `apps/android/app/src/test/java/app/keepfin/SharedFixturesTest.kt`, under `:app:testDebugUnitTest`. Its spec is `KOTLIN-RUNNER.md` in this folder.
+- Fixtures stay at the repo root. TypeScript resolves them from the test file; Kotlin JVM tests resolve `../../fixtures/engine` from `apps/android/app`. There is no copy in the app assets.
 
 ## Layout
 

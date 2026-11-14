@@ -6,7 +6,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const ROOTS = ['apps/desktop', 'apps/server', 'packages', 'core/src', 'android/app/src/main']
+const ROOTS = ['apps/desktop', 'apps/server', 'packages', 'core/src', 'apps/android/app/src/main']
 const SOURCE = /\.(ts|tsx|cts|kt)$/
 const TEST = /\.test\.tsx?$|[\\/](test|androidTest|commonTest|jvmTest|jsTest)[\\/]/
 const LIMIT = 1000

@@ -193,7 +193,7 @@ test('invalid schemes, credentials, image types and oversized streaming bodies n
 
 test('local video fallback extracts a bounded real JPEG frame without a provider connection', async () => {
   const result = await thumbnailFrame(
-    path.resolve('android/app/src/androidTest/assets/fixture.mp4'),
+    path.resolve('apps/android/app/src/androidTest/assets/fixture.mp4'),
   )
   assert.ok(result, 'Bundled ffmpeg should extract a real local video preview')
   assert.equal(result.mime, 'image/jpeg')
@@ -211,7 +211,7 @@ test('local video fallback extracts a bounded real JPEG frame without a provider
 test('a saved video gives the cover inside its file, not a frame of the video', async () => {
   // green frames throughout, a red cover embedded: a YouTube video's own picture versus a scene from it
   const result = await thumbnailFrame(
-    path.resolve('android/app/src/androidTest/assets/green-video-red-cover.mp4'),
+    path.resolve('apps/android/app/src/androidTest/assets/green-video-red-cover.mp4'),
   )
   assert.ok(result)
   const pixel = spawnSync(

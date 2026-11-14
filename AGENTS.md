@@ -8,6 +8,8 @@ Prefer codebase-memory-mcp for code discovery: `search_graph`, `trace_path`, `ge
 
 ## Architecture and source owners
 
+The folder map, what is shared, and where a change goes: `ARCHITECTURE.md`. `apps/` holds what people install (`desktop`, `server`, `android`); `packages/` holds the TypeScript the Windows app and the server share (`engine`, `ui`, `shared`).
+
 Desktop (`dev-docs/architecture/DESKTOP-ENGINE.md` has the engine design and measurements):
 
 - `packages/shared/contracts.ts`: the v2 contract between main and renderer (MediaInfo with sized video/audio options, FormatRequest, DownloadOptions, PlaylistDiscovery, Job/JobProgress, Settings, EngineStatus, Operation, PushEvent). The renderer sends structured intent only, never raw command-line arguments.
@@ -18,7 +20,7 @@ Desktop (`dev-docs/architecture/DESKTOP-ENGINE.md` has the engine design and mea
 - `packages/shared/library.ts` + `packages/engine/library/`: the library (dev-docs/architecture/LIBRARY.md): spaces, the curated index (`<userData>/library.json`), imports/moves/renames/tag edits, loudness, lyrics, playlists, the play cache (lossless remux) and the `keepfin-media://` protocol (opaque ids → files, real Range/206 responses). The renderer never sends paths except drops via `pathForFile`, which main re-validates.
 - `packages/ui/`: React renderer. `store.ts` is an external store with per-job subscriptions so progress re-renders only the affected row; surfaces live in `shell/`, `capture/`, `collection/`, `queue/`, `library/`, `settings/`, primitives in `ui/`, tokens in `styles/`. The browser preview has no download API; never fabricate successful inspection or transfers.
 
-Android (`android/app/src/main/java/app/keepfin/`) is native Kotlin; it does not run the Node engine or load the React page.
+Android (`apps/android/app/src/main/java/app/keepfin/`) is native Kotlin; it does not run the Node engine or load the React page.
 
 - `EngineApi.kt` + `EngineModels.kt`: typed engine surface (StateFlows of immutable data classes) mirroring the desktop contract. `MediaEngine.kt` implements it with `Inspector`, `Formats`, `ArgsPolicy`, `DownloadRunner`, `ProgressParser`, `JobStore` (v1 migration), `ToolsUpdater` (youtubedl-android `updateYoutubeDL`, at most daily), `MusicResolver`, `CookieExport` (in-app sign-in → Netscape cookies), `ErrorMessages` and `Providers`. youtubedl-android 0.18.1 with ffmpeg and aria2c (aria2c "Turbo" is opt-in).
 - Library (dev-docs/architecture/LIBRARY.md): `LibraryApi`/`LibraryModels` contract, `LibraryStore` (MediaStore-backed curated index, spaces, imports via the document picker, consent flows for files from before a reinstall), `LibraryLogic` (pure layout/naming/dedupe), `PlaybackService` (Media3 MediaLibraryService: background playback, resumption, Auto tree) with `PlaybackControls` (sleep timer, equalizer). UI in `ui/library/` and `ui/player/`.
@@ -78,7 +80,7 @@ Never push release tags or publish a release unless the maintainer explicitly as
 
 ## Design ownership
 
-`PRODUCT.md` records product constraints and the confirmed everyday video/audio workflow. `DESIGN.md` owns the Capture workbench language: ink graphite, cobalt, compact system typography and open media rows. Android has a platform-specific `android/DESIGN.md`. Preserve meaningful light/dark contrast, 80–140% desktop sizing, phone touch targets, reduced motion, and truthful engine states. Keep active downloads separate from Library; settings groups include Updates. Icon geometry is reproducible from `assets/icons/icon.svg`; run `npm run icons:build` instead of hand-editing generated launcher assets. Use real engine tests as well as fixture UI regressions; fixtures never certify provider compatibility.
+`PRODUCT.md` records product constraints and the confirmed everyday video/audio workflow. `DESIGN.md` owns the Capture workbench language: ink graphite, cobalt, compact system typography and open media rows. Android has a platform-specific `apps/android/DESIGN.md`. Preserve meaningful light/dark contrast, 80–140% desktop sizing, phone touch targets, reduced motion, and truthful engine states. Keep active downloads separate from Library; settings groups include Updates. Icon geometry is reproducible from `assets/icons/icon.svg`; run `npm run icons:build` instead of hand-editing generated launcher assets. Use real engine tests as well as fixture UI regressions; fixtures never certify provider compatibility.
 
 ## Docs
 

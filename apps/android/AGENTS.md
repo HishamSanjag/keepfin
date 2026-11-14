@@ -1,6 +1,6 @@
-# android: the phone app (native Kotlin)
+# apps/android: the phone app (native Kotlin)
 
-Jetpack Compose + Material 3, Media3 playback, MediaStore. It does not run the Node engine or load the React screens. Design: `android/DESIGN.md`. It moves to `apps/android` in step 5 of `dev-docs/plans/PROJECT-STRUCTURE.md` (app id `app.keepfin` and Kotlin packages stay).
+Jetpack Compose + Material 3, Media3 playback, MediaStore. It does not run the Node engine or load the React screens. Design: `apps/android/DESIGN.md`. The app id `app.keepfin` and the Kotlin packages never change.
 
 - **Decisions come from the core** (`import app.keepfin.core.*`). A rule Windows also needs goes in `core/`, not here.
 - **Same features as Windows** (feature parity): a change here is checked against the desktop app, and the other way round.

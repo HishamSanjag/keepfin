@@ -65,7 +65,7 @@ jobs:
 
       - name: Read Android version
         run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' apps/android/app/build.gradle.kts)
           test -n "$version"
           echo "ANDROID_VERSION=$version" >> "$GITHUB_ENV"
 
@@ -81,13 +81,13 @@ jobs:
 
       - name: Run unit tests
         if: ${{ !inputs.tested }}
-        working-directory: android
+        working-directory: apps/android
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest --console=plain
 
       - name: Build release APK
-        working-directory: android
+        working-directory: apps/android
         env:
           # Cloud accounts: public OAuth client ids from repository variables (not secrets; empty means "Not available in this build").
           KEEPFIN_GOOGLE_CLIENT_ID: ${{ vars.KEEPFIN_GOOGLE_CLIENT_ID }}
@@ -113,7 +113,7 @@ jobs:
           apk="releases/android/Keepfin-Android-$ANDROID_VERSION.apk"
 
           "$tools/zipalign" -f -p 4 \
-            android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            apps/android/app/build/outputs/apk/release/app-release-unsigned.apk \
             "$RUNNER_TEMP/aligned.apk"
 
           "$tools/apksigner" sign \

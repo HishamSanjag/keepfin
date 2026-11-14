@@ -16,16 +16,16 @@ npm run check          # layer rules, links, file sizes, TypeScript, unit tests,
 npm start              # the Windows app
 ```
 
-Android, from `android/`: `gradlew.bat :app:testDebugUnitTest`, and with an emulator `gradlew.bat :app:connectedDebugAndroidTest`. `package.json` lists every other command.
+Android, from `apps/android/`: `gradlew.bat :app:testDebugUnitTest`, and with an emulator `gradlew.bat :app:connectedDebugAndroidTest`. `package.json` lists every other command.
 
 ## Where things live
 
-- `gui/`: the Windows app (Electron main process in `packages/engine/`, the React window in `packages/ui/`, code both share in `packages/shared/`)
-- `android/`: the Android app (native Kotlin and Jetpack Compose)
+- `apps/`: what people install: the Windows shell (`apps/desktop/`), Keepfin Server (`apps/server/`) and the Android app (`apps/android/`, native Kotlin and Jetpack Compose)
+- `packages/`: TypeScript the Windows app and the server share: the engine (`packages/engine/`), the React screens (`packages/ui/`) and pure shared code (`packages/shared/`)
 - `core/`: decisions both apps need, written once in Kotlin Multiplatform and run on the JVM and as JavaScript; `fixtures/engine/` holds the shared test cases that run on both apps
 - `docs/`: the user guide, release notes and screenshots ([start here](../docs/README.md))
 
-The full map is in [project structure](../ARCHITECTURE.md) and the technologies are in [tech stack](../docs/tech-stack.md). [AGENTS.md](../AGENTS.md) lists the rules the apps follow. [CONTEXT.md](../CONTEXT.md) defines the words used in the code.
+The full map is in [ARCHITECTURE.md](../ARCHITECTURE.md) and the technologies are in [tech stack](../docs/tech-stack.md). [AGENTS.md](../AGENTS.md) lists the rules the apps follow. [CONTEXT.md](../CONTEXT.md) defines the words used in the code.
 
 ## Pull requests
 

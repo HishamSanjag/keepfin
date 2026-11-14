@@ -38,7 +38,7 @@ jobs:
           import fs from 'node:fs';
           const {version} = JSON.parse(fs.readFileSync('package.json', 'utf8'));
           if (!/^\d+\.\d+\.\d+(-beta\.\d+)?$/.test(version)) throw new Error('Expected a version such as 0.3.8 or 0.5.0-beta.1');
-          const android = fs.readFileSync('android/app/build.gradle.kts', 'utf8');
+          const android = fs.readFileSync('apps/android/app/build.gradle.kts', 'utf8');
           const androidVersion = android.match(/versionName\s*=\s*"([^"]+)"/)?.[1];
           if (androidVersion !== version) throw new Error(`Version mismatch: desktop ${version}, Android ${androidVersion}`);
           if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== `v${version}`) {
