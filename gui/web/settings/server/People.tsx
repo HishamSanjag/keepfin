@@ -24,7 +24,7 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return setError('Give them a name.')
-    if (!person && password.length < minPasswordLength) return setError(`Use at least ${minPasswordLength} characters for the temporary password.`)
+    if (!person && password.length < minPasswordLength) return setError('Enter a temporary password.')
     setBusy(true)
     setError('')
     try {
@@ -63,7 +63,7 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
           <input id="person-name" className="input" autoFocus autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
         {!person && (
-          <Field label="Temporary password" htmlFor="person-password" help={`At least ${minPasswordLength} characters. They can change it after signing in.`}>
+          <Field label="Temporary password" htmlFor="person-password" help="They can change it after signing in.">
             <input id="person-password" className="input" type="text" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} />
           </Field>
         )}
@@ -103,7 +103,7 @@ function PasswordDialog({person, onClose}: {person: Person; onClose: () => void}
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (password.length < minPasswordLength) return setError(`Use at least ${minPasswordLength} characters.`)
+    if (password.length < minPasswordLength) return setError('Enter a password.')
     setBusy(true)
     setError('')
     try {
@@ -146,7 +146,7 @@ function PasswordDialog({person, onClose}: {person: Person; onClose: () => void}
           <InlineAlert tone="info">The password is changed. Tell {person.name} the new one; they are signed out everywhere.</InlineAlert>
         ) : (
           <>
-            <Field label="New password" htmlFor="reset-password" help={`At least ${minPasswordLength} characters.`}>
+            <Field label="New password" htmlFor="reset-password">
               <input id="reset-password" className="input" type="text" autoFocus autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} />
             </Field>
             {error && <InlineAlert>{error}</InlineAlert>}

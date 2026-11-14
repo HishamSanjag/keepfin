@@ -14,7 +14,7 @@ export const permissionLabels: {key: keyof Permissions; label: string}[] = [
   {key: 'manageSpaces', label: 'Manage spaces'},
 ]
 
-export const minPasswordLength = 10
+export const minPasswordLength = 1
 
 /** The owner's conversion limits: how many at once, and the cache's size in gigabytes. */
 export type PlaybackLimits = {simultaneous: number; cacheGb: number}

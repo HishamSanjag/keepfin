@@ -55,7 +55,7 @@ var name=document.getElementById('name').value;
 var password=document.getElementById('password').value;
 error.textContent='';
 if(!name.trim()){error.textContent='Enter a name.';return}
-if(setup&&password.length<min){error.textContent='The password needs at least '+min+' characters.';return}
+if(setup&&password.length<min){error.textContent='Enter a password.';return}
 button.disabled=true;
 fetch(setup?'/api/v1/setup':'/api/v1/signin',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(setup?{name:name,password:password,code:document.getElementById('code').value}:{name:name,password:password})})
 .then(function(response){return response.json().catch(function(){return {}}).then(function(body){return {ok:response.ok,body:body}})})

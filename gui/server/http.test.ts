@@ -76,7 +76,7 @@ test('hello and healthz need no sign-in; setup is open at first', async () => {
 })
 
 test('setup creates the owner and signs in, once', async () => {
-  const short = await post('/api/v1/setup', {name: 'Owner', password: 'short', code: 'abc12345'})
+  const short = await post('/api/v1/setup', {name: 'Owner', password: '', code: 'abc12345'})
   assert.equal(short.status, 400)
   const res = await post('/api/v1/setup', {name: 'Owner', password: 'correct horse battery', code: 'abc12345'})
   assert.equal(res.status, 200)

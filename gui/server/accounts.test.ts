@@ -28,7 +28,7 @@ test('setup creates the owner once and stores a scrypt hash', async () => {
 
 test('passwords are checked for length and verified in either case of the name', async () => {
   const {accounts} = await setup()
-  await assert.rejects(new Accounts({dir: dir()}).createOwner('A', 'short'), /at least 10/)
+  await assert.rejects(new Accounts({dir: dir()}).createOwner('A', ''), /Enter a password/)
   assert.equal((await accounts.verify('HISHAM', PW))?.name, 'Hisham')
   assert.equal(await accounts.verify('Hisham', 'wrong password!'), undefined)
   assert.equal(await accounts.verify('nobody', PW), undefined)

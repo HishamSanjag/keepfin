@@ -10,7 +10,7 @@ export type PublicPerson = Omit<Person, 'passwordHash'>
 /** A problem with a name or password that is written for the person who caused it. */
 export class AccountError extends Error {}
 
-export const MIN_PASSWORD = 10
+export const MIN_PASSWORD = 1
 export const MAX_PASSWORD = 256
 const N = 2 ** 15
 const R = 8
@@ -45,7 +45,7 @@ async function checkPassword(password: string, stored: string): Promise<boolean>
 }
 
 function checkNewPassword(password: unknown): asserts password is string {
-  if (typeof password !== 'string' || password.length < MIN_PASSWORD) throw new AccountError(`The password needs at least ${MIN_PASSWORD} characters.`)
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD) throw new AccountError('Enter a password.')
   if (password.length > MAX_PASSWORD) throw new AccountError(`The password can be at most ${MAX_PASSWORD} characters.`)
 }
 

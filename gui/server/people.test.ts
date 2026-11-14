@@ -159,5 +159,5 @@ test('person removal revokes sessions; download adds a disposition', async () =>
   assert.equal((await call('DELETE', `/api/v1/people/${memberId}`, owner)).status, 204)
   assert.deepEqual(forgotten, [memberId])
   assert.equal((await call('GET', '/api/v1/me', s)).status, 401)
-  assert.equal((await call('POST', '/api/v1/people', owner, {name: 'A', password: 'short'})).status, 400)
+  assert.equal((await call('POST', '/api/v1/people', owner, {name: 'A', password: ''})).status, 400)
 })

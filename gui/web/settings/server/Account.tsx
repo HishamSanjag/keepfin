@@ -20,7 +20,7 @@ function PasswordForm() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     setDone(false)
-    if (next.length < minPasswordLength) return setError(`Use at least ${minPasswordLength} characters for the new password.`)
+    if (next.length < minPasswordLength) return setError('Enter a new password.')
     if (next !== again) return setError('The two new passwords are not the same.')
     setBusy(true)
     setError('')
@@ -42,7 +42,7 @@ function PasswordForm() {
       <Field label="Current password" htmlFor="pw-current">
         <input id="pw-current" className="input" type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
       </Field>
-      <Field label="New password" htmlFor="pw-new" help={`At least ${minPasswordLength} characters.`}>
+      <Field label="New password" htmlFor="pw-new">
         <input id="pw-new" className="input" type="password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />
       </Field>
       <Field label="New password again" htmlFor="pw-again">
