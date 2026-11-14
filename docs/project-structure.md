@@ -7,7 +7,7 @@ Where everything lives, and the rules that keep the folders apart. For who owns 
 ```
 keepfin/
 ├── android/          Android app: native Kotlin + Jetpack Compose (one Gradle module, :app)
-├── gui/              Windows app: Electron main process, React window, shared TypeScript
+├── gui/              Windows app (Electron main, React window, shared TypeScript) and Keepfin Server (gui/server)
 ├── core/             Shared core: Kotlin Multiplatform, compiled for the JVM and to JavaScript
 ├── fixtures/         Shared test cases (JSON) that both apps and the core must pass
 ├── assets/           Icon and brand sources (SVG/PNG), installer art, support images
@@ -18,7 +18,9 @@ keepfin/
 ├── licenses/         Third-party license texts
 ├── .github/workflows/  CI checks, platform builds and the combined release
 ├── package.json      npm scripts for everything (build, check, test, release)
-└── electron-builder.yml  Windows packaging (installer, portable, MSI)
+├── electron-builder.yml  Windows packaging (installer, portable, MSI)
+├── Dockerfile        The Keepfin Server container
+└── compose.yaml      Runs Keepfin Server from this repository for testing (data in build/server-data)
 ```
 
 ## Windows app (`gui/`)

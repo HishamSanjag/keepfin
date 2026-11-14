@@ -1,0 +1,19 @@
+# Keepfin Server from this repository, for development and testing on this PC.
+# Start (builds the image first):  docker compose up -d --build
+# Setup code:                       docker compose logs
+# Stop:                             docker compose down
+# Its data lives in build/server-data, which git ignores. People installing Keepfin use docs/server/compose.yaml.
+services:
+  keepfin:
+    build: .
+    image: keepfin:dev
+    container_name: keepfin
+    ports:
+      - "8420:8420"
+    volumes:
+      - ./build/server-data/config:/config
+      - ./build/server-data/media:/media
+    read_only: true
+    tmpfs:
+      - /tmp:exec
+    restart: unless-stopped
