@@ -5,7 +5,7 @@ For the worker who writes the Android side of the shared fixtures. Read `README.
 ## Where and how
 
 - File: `android/app/src/test/java/app/keepfin/FixturesTest.kt` (plain JVM unit test, runs under `gradlew.bat :app:testDebugUnitTest`). `org.json` is already a test dependency (`org.json:json:20250517`).
-- Fixture folder: `File("../../fixtures/engine")` (Gradle runs unit tests with `apps/android/app` as the working directory). Fail with a clear message when it does not exist. Do not copy fixtures into resources or assets.
+- Fixture folder: `File("../../../fixtures/engine")` (Gradle runs unit tests with `apps/android/app` as the working directory). Fail with a clear message when it does not exist. Do not copy fixtures into resources or assets.
 - Load every `*.json` under it recursively, skipping directories named `samples`. Each file is `{description, cases: [...]}`. `input.infoFile` names a file in `formats/samples/`.
 - One `@Test` per category (`formats`, `args`, `progress`, `errors`, `providers`, `music`, `dedupe`, `versions`, `spaces`). Run all cases of the category, collect the failures, and fail once at the end with a list of `category/file: case name` plus the diff, so one run shows everything.
 - Skip a case when `platforms` exists and does not contain `"android"`.

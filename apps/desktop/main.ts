@@ -331,7 +331,7 @@ else {
         })
         window.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
         window.webContents.on('will-navigate', (e) => e.preventDefault())
-        void window.loadFile(path.join(here, '../../packages/ui/index.html'))
+        void window.loadFile(path.join(here, '../web/index.html'))
       }
       createWindow()
       started.start()

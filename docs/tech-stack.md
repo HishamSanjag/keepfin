@@ -57,7 +57,7 @@ Keepfin is two native apps that share one decision core:
 
 | Technology | What it does in Keepfin | Docs |
 |---|---|---|
-| [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) | Decision logic written once and compiled to two targets: `jvm` (Android uses it through `includeBuild("../core")`) and `js` (an ES module in `build/core-js/`, imported only by the adapters in `packages/shared/core/`). It does no I/O. | [Portability rules](../core/README.md) |
+| [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) | Decision logic written once and compiled to two targets: `jvm` (Android uses it through `includeBuild("../../core")`) and `js` (an ES module in `build/core-js/`, imported only by the adapters in `packages/shared/core/`). It does no I/O. | [Portability rules](../core/README.md) |
 | Shared fixtures (`fixtures/`) | JSON test cases that run on the JVM, as JavaScript, in the Android test runner and in the Windows tests, so both apps prove the same behaviour. | [fixtures/engine](../fixtures/engine/README.md) |
 
 ## Testing and tooling

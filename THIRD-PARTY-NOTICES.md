@@ -24,13 +24,13 @@ The Keepfin folder, devices and cloud accounts on Android use AndroidX SQLite bu
 
 The desktop devices feature uses bonjour-service (MIT), ws (MIT) and qrcode (MIT); their license files remain with the packaged npm dependencies.
 
-Shared core (`core/`, Kotlin Multiplatform; decision logic used by both apps): the desktop app ships the JavaScript build of the Kotlin standard library (Kotlin 2.4.20, JetBrains, Apache 2.0, https://github.com/JetBrains/kotlin), bundled into the main process. The Windows package includes the Apache 2.0 text as `resources/licenses/Apache-2.0.txt`; on Android it ships as `markwon-4.6.2-LICENSE.txt` in `android/app/src/main/assets/third-party/`.
+Shared core (`core/`, Kotlin Multiplatform; decision logic used by both apps): the desktop app ships the JavaScript build of the Kotlin standard library (Kotlin 2.4.20, JetBrains, Apache 2.0, https://github.com/JetBrains/kotlin), bundled into the main process. The Windows package includes the Apache 2.0 text as `resources/licenses/Apache-2.0.txt`; on Android it ships as `markwon-4.6.2-LICENSE.txt` in `apps/android/app/src/main/assets/third-party/`.
 
 Fonts: the desktop interface bundles Manrope (headings) and Inter (text), both licensed under the SIL Open Font License 1.1 (Manrope: Copyright 2018 The Manrope Project Authors, https://github.com/googlefonts/manrope; Inter: Copyright 2020 The Inter Project Authors, https://github.com/rsms/inter). The fonts are shipped unmodified as variable TTF files inside the renderer assets, and the full licence texts ship as `resources/licenses/Manrope-OFL.txt` and `resources/licenses/Inter-OFL.txt` in the Windows package. Windows system fonts are the fallback when a bundled font cannot load.
 
 ### Release notes rendering
 
-Android uses [Markwon core 4.6.2](https://github.com/noties/Markwon/tree/v4.6.2), licensed under Apache 2.0, with [commonmark-java 0.13.0](https://github.com/commonmark/commonmark-java/tree/commonmark-parent-0.13.0), licensed under BSD 2-Clause. Their unchanged upstream license texts ship in `android/app/src/main/assets/third-party/` and therefore in the APK. The native UI uses only core Markdown spans, with HTTPS links and no HTML/image plugins.
+Android uses [Markwon core 4.6.2](https://github.com/noties/Markwon/tree/v4.6.2), licensed under Apache 2.0, with [commonmark-java 0.13.0](https://github.com/commonmark/commonmark-java/tree/commonmark-parent-0.13.0), licensed under BSD 2-Clause. Their unchanged upstream license texts ship in `apps/android/app/src/main/assets/third-party/` and therefore in the APK. The native UI uses only core Markdown spans, with HTTPS links and no HTML/image plugins.
 
 Desktop uses react-markdown 10, rehype-raw 7 and rehype-sanitize 6, licensed under MIT; their license files remain with the packaged npm dependencies. Release HTML is sanitized before rendering; external images and scripts are excluded.
 

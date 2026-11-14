@@ -4,7 +4,7 @@ Language-neutral JSON cases (input, expected) for the logic that exists twice: T
 
 - Desktop runner: `packages/shared/fixtures.test.ts`, part of `npm run check` (`gui:test` globs `packages/shared/*.test.ts`).
 - Android runner: `apps/android/app/src/test/java/app/keepfin/SharedFixturesTest.kt`, under `:app:testDebugUnitTest`. Its spec is `KOTLIN-RUNNER.md` in this folder.
-- Fixtures stay at the repo root. TypeScript resolves them from the test file; Kotlin JVM tests resolve `../../fixtures/engine` from `apps/android/app`. There is no copy in the app assets.
+- Fixtures stay at the repo root. TypeScript resolves them from the test file; Kotlin JVM tests resolve `../../../fixtures/engine` from `apps/android/app`. There is no copy in the app assets.
 
 ## Layout
 
