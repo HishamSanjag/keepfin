@@ -8,6 +8,7 @@ import {defaultLibrarySettings, type Collection, type LibraryItem, type LibraryS
 import {PersonState} from '../../../apps/server/people/state.js'
 import {LibraryIndex} from './index.js'
 import {handleLibraryRequest, type LibraryDeps} from './ops.js'
+import {unrestricted} from './visibility.js'
 import {overlayView, personalizeCollections, personalizeItem, personalizeLibrary, primaryView} from './personView.js'
 
 async function setup() {
@@ -145,6 +146,7 @@ test('personalizing items and collections', () => {
 test('personalizing a snapshot, a delta and a batch', () => {
   const view = {
     personal: true,
+    visibility: unrestricted,
     itemOverlay: (id: string) => ({favorite: id === 'a', plays: 0}),
     ownPlaylists: () => [list('p', 'own', ['a'])],
   } as unknown as Parameters<typeof personalizeLibrary>[1]

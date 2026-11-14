@@ -5,6 +5,7 @@ import type {LibraryBatchPush, LibraryDeltaPush} from '../../shared/contracts.js
 import {isDeviceId, type Collection, type LibraryItem, type LibrarySnapshot} from '../../shared/library.js'
 import type {LibraryIndex} from './index.js'
 import {cleanCollectionName, knownCollectionIds} from './parts/collections.js'
+import {unrestricted, type LibraryVisibility} from './visibility.js'
 
 export type ItemOverlay = {favorite: boolean; plays: number; lastPlayedAt?: number; position?: number; watched?: boolean}
 
@@ -27,6 +28,8 @@ export interface PersonStateLike {
 export type PersonView = {
   /** True when answers must be personalized (a person other than the owner). */
   readonly personal: boolean
+  /** What this person sees of the shared library (everything, for the owner). */
+  readonly visibility: LibraryVisibility
   setFavorite(ids: unknown, on: unknown): void
   recordPlayback(id: unknown, position: unknown, finished: unknown): void
   favoriteIds(): string[]
@@ -50,6 +53,7 @@ export type PersonView = {
 export function primaryView(index: LibraryIndex): PersonView {
   return {
     personal: false,
+    visibility: unrestricted,
     setFavorite: (ids, on) => index.setFavorite(ids, on),
     recordPlayback: (id, position, finished) => index.recordPlayback(id, position, finished),
     favoriteIds: () => [...index.snapshot().items].filter((item) => item.favorite).map((item) => item.id),
@@ -93,10 +97,17 @@ const refuseDevice = (ids: readonly unknown[]) => {
 const listOf = (ids: unknown): unknown[] => (Array.isArray(ids) ? ids : [ids])
 
 /** A person on a Keepfin Server: items are the shared library's, everything personal is the person's own state. */
-export function overlayView(index: LibraryIndex, state: PersonStateLike, now: () => number = Date.now): PersonView {
+export function overlayView(index: LibraryIndex, state: PersonStateLike, now: () => number = Date.now, visibility: LibraryVisibility = unrestricted): PersonView {
+  const exists = (id: string) => !!index.lookup(id) && visibility.seesId(id)
+  /** An item the person may see; a hidden one answers like an unknown one. */
+  const item = (id: unknown) => {
+    const entry = index.item(id)
+    if (!visibility.sees(entry)) throw new Error('That item is no longer in your library.')
+    return entry
+  }
   const known = (ids: unknown) => {
     refuseDevice(listOf(ids))
-    return knownCollectionIds(ids, (id) => !!index.lookup(id))
+    return knownCollectionIds(ids, exists)
   }
   const own = (id: unknown): Collection => {
     const list = typeof id === 'string' ? state.playlists().find((entry) => entry.id === id) : undefined
@@ -105,28 +116,30 @@ export function overlayView(index: LibraryIndex, state: PersonStateLike, now: ()
   }
   return {
     personal: true,
+    visibility,
     setFavorite(ids, on) {
       if (typeof on !== 'boolean') throw new Error('Choose whether to add or remove the favorite.')
       const list = listOf(ids)
       refuseDevice(list)
-      const entries = list.map((id) => index.item(id))
+      const entries = list.map(item)
       for (const entry of entries) state.setFavorite(entry.id, on)
     },
     recordPlayback(id, position, finished) {
       refuseDevice([id])
-      const entry = index.item(id)
+      const entry = item(id)
       const at = typeof position === 'number' && Number.isFinite(position) ? position : undefined
       state.recordPlayback(entry.id, {position: at, finished: finished === true, at: now(), kind: entry.kind, duration: entry.duration})
     },
-    favoriteIds: () => state.favoriteIds().filter((id) => !!index.lookup(id)),
-    itemOverlay: (id) => (index.lookup(id) ? state.overlay(id) : undefined),
+    favoriteIds: () => state.favoriteIds().filter(exists),
+    itemOverlay: (id) => (exists(id) ? state.overlay(id) : undefined),
     ownPlaylists: () => state.playlists(),
     collection: own,
     shown(id) {
       if (typeof id === 'string' && state.playlists().some((entry) => entry.id === id)) return own(id)
       const shared = index.collection(id)
-      if (shared.kind === 'own') throw new Error('That collection no longer exists.')
-      return shared
+      const shown = shared.kind === 'own' ? undefined : visibility.collection(shared)
+      if (!shown) throw new Error('That collection no longer exists.')
+      return shown
     },
     saveCollection(input) {
       const name = cleanCollectionName(input.name)
@@ -149,7 +162,7 @@ export function overlayView(index: LibraryIndex, state: PersonStateLike, now: ()
     },
     restoreCollection(saved) {
       if (state.playlists().some((entry) => entry.id === saved.id)) throw new Error('That collection is already back.')
-      state.savePlaylist({...structuredClone(saved), itemIds: saved.itemIds.filter((id) => !!index.lookup(id)), updatedAt: now()})
+      state.savePlaylist({...structuredClone(saved), itemIds: saved.itemIds.filter(exists), updatedAt: now()})
     },
     addToCollection(id, ids) {
       own(id)
@@ -184,16 +197,18 @@ export function personalizeItem(item: LibraryItem, overlay: ItemOverlay | undefi
 }
 
 /** The shared downloaded collections plus the person's own playlists; other people's playlists (and the owner's) never show. */
-export function personalizeCollections(shared: readonly Collection[], own: readonly Collection[]): Collection[] {
-  return [...shared.filter((collection) => collection.kind !== 'own'), ...own]
+export function personalizeCollections(shared: readonly Collection[], own: readonly Collection[], visibility: LibraryVisibility = unrestricted): Collection[] {
+  const downloaded = shared.filter((collection) => collection.kind !== 'own').flatMap((collection) => visibility.collection(collection) ?? [])
+  return [...downloaded, ...own]
 }
 
 const itemsFor = (items: readonly LibraryItem[], view: PersonView) =>
-  items.filter((item) => !isDeviceId(item.id)).map((item) => personalizeItem(item, view.itemOverlay(item.id)))
+  items.filter((item) => !isDeviceId(item.id) && view.visibility.sees(item)).map((item) => personalizeItem(item, view.itemOverlay(item.id)))
 
-const metaFor = <M extends {deviceMusic?: unknown}>(meta: M | undefined): M | undefined => {
+const metaFor = <M extends {deviceMusic?: unknown; problems?: {space: string}[]}>(meta: M | undefined, view: PersonView): M | undefined => {
   if (!meta) return meta
   const {deviceMusic: _device, ...rest} = meta
+  if (rest.problems) rest.problems = rest.problems.filter((problem) => view.visibility.seesSpace(problem.space))
   return rest as M
 }
 
@@ -203,20 +218,25 @@ export function personalizeLibrary<T extends LibrarySnapshot | LibraryDeltaPush 
   const kind = 'type' in value ? value.type : 'snapshot'
   if (kind === 'libraryDelta') {
     const delta = value as LibraryDeltaPush
-    const out: LibraryDeltaPush = {...delta, meta: metaFor(delta.meta)}
-    if (delta.items) out.items = itemsFor(delta.items, view)
-    if (delta.collections) out.collections = personalizeCollections(delta.collections, [])
+    const out: LibraryDeltaPush = {...delta, meta: metaFor(delta.meta, view)}
+    if (delta.items) {
+      out.items = itemsFor(delta.items, view)
+      // an item that moved out of the person's sight is dropped from their view; its id says nothing else
+      const gone = delta.items.filter((item) => !isDeviceId(item.id) && !view.visibility.sees(item)).map((item) => item.id)
+      if (gone.length) out.removedItems = [...(delta.removedItems ?? []), ...gone]
+    }
+    if (delta.collections) out.collections = personalizeCollections(delta.collections, [], view.visibility)
     return out as T
   }
   if (kind === 'libraryBatch') {
     const batch = value as LibraryBatchPush
-    const out: LibraryBatchPush = {...batch, items: itemsFor(batch.items, view), meta: metaFor(batch.meta)}
-    if (batch.collections) out.collections = personalizeCollections(batch.collections, view.ownPlaylists())
+    const out: LibraryBatchPush = {...batch, items: itemsFor(batch.items, view), meta: metaFor(batch.meta, view)}
+    if (batch.collections) out.collections = personalizeCollections(batch.collections, view.ownPlaylists(), view.visibility)
     return out as T
   }
   const snapshot = value as LibrarySnapshot
-  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: undefined}
+  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: undefined, problems: snapshot.problems.filter((problem) => view.visibility.seesSpace(problem.space))}
   // a batched answer carries no collections: the first batch brings them
-  if (!snapshot.batched) out.collections = personalizeCollections(snapshot.collections, view.ownPlaylists())
+  if (!snapshot.batched) out.collections = personalizeCollections(snapshot.collections, view.ownPlaylists(), view.visibility)
   return out as T
 }

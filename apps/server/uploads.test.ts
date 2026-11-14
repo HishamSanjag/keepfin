@@ -72,6 +72,7 @@ before(async () => {
   people = new People({dir: path.join(config, 'people')})
   host = await startHost(serverPlatform({config, media, version: '1.0.0'}), () => {}, {primaryPersonId: 'boss', people})
   spaceFolder = host.spaceFolder('music')!
+  await host.handle({op: 'spaceAccess', id: 'music', access: 'everyone'}, {personId: 'boss', role: 'owner'})
   uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, limitBytes: 1024 * 1024, freeBytes: async () => freeSpace})
   const web = path.join(root, 'web')
   fs.mkdirSync(web)

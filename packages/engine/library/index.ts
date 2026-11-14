@@ -615,6 +615,19 @@ export class LibraryIndex {
     return !!space && (entry.managed || !!space.scanFolder)
   }
 
+  private holding?: {version: number; bySpace: Map<string, Set<string>>}
+
+  /** The spaces that hold at least one item this person added (read once per library change). */
+  spacesHolding(personId: string): ReadonlySet<string> {
+    if (this.holding?.version !== this.version) {
+      const bySpace = new Map<string, Set<string>>()
+      for (const entry of this.entries.values())
+        if (entry.addedBy && this.visible(entry)) bySpace.set(entry.addedBy, (bySpace.get(entry.addedBy) ?? new Set<string>()).add(entry.space))
+      this.holding = {version: this.version, bySpace}
+    }
+    return this.holding.bySpace.get(personId) ?? new Set()
+  }
+
   snapshot(): LibrarySnapshot {
     const items: LibraryItem[] = []
     for (const entry of this.entries.values()) if (this.visible(entry)) items.push(publicItem(entry))
@@ -902,7 +915,7 @@ export class LibraryIndex {
   /** Registers one media file. Managed files stay in the library; unmanaged ones only show in "show other files" spaces. */
   async addFile(
     file: string,
-    options: {space: string; managed: boolean; job?: Job; addedAt?: number; sourceUrl?: string},
+    options: {space: string; managed: boolean; job?: Job; addedAt?: number; sourceUrl?: string; addedBy?: string},
   ): Promise<LibraryEntry | undefined> {
     const kind = mediaKindOf(file)
     if (!kind) return
@@ -957,6 +970,7 @@ export class LibraryIndex {
       hasArt: false,
       managed: options.managed,
     }
+    if (options.addedBy) entry.addedBy = options.addedBy
     if (options.sourceUrl) {
       entry.sourceUrl = options.sourceUrl
       entry.sourceId = sourceIdFromUrl(options.sourceUrl)
@@ -975,6 +989,7 @@ export class LibraryIndex {
   private applyJob(entry: LibraryEntry, job: Job) {
     const {music} = job
     entry.jobId = job.id
+    if (job.owner) entry.addedBy = job.owner
     entry.sourceUrl = job.url
     entry.sourceId = sourceIdFromUrl(job.url)
     entry.title = music?.track || job.title || entry.title

@@ -51,9 +51,17 @@ In **Settings › People** the owner adds everyone else with a name and a tempor
 | Delete files | Deleting files and emptying the trash |
 | Manage spaces | Creating and editing spaces, moving and renaming items, editing tags |
 
-Everyone shares one library. Anyone signed in can browse it, play it, and save files to their own device with **Download**.
+People browse and play what they can see (see Who sees what below), and save it to their own device with **Download**.
 
 **Settings › Account › Signed-in devices** lists where you are signed in, and signs any of them out.
+
+## Who sees what
+
+Every person sees what they added themselves, plus the spaces you share with them. A space is private to the owners until you share it.
+
+To change it, sign in as an owner, open a space, choose Edit and pick **Who can see this space**: **Only owners**, **Everyone**, or **Chosen people** (tick the people by name). The change applies at once for everyone who is signed in. Owners always see everything.
+
+What a person downloads or adds stays visible to them even when it lands in a space you have not shared, and other people never see it unless you share that space.
 
 ## Signing in to sites
 

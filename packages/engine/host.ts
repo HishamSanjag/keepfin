@@ -32,7 +32,11 @@ import {Personal, sharedFetchers} from './personal.js'
 import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
 import {prefersAudio} from '../shared/providers.js'
 import {UndoShelf} from './library/undo.js'
-import {respondToMedia, type MediaRequest, type MediaResolver} from './library/protocol.js'
+import {notFound, respondToMedia, type MediaRequest, type MediaResolver} from './library/protocol.js'
+import {guardRequest} from './library/guard.js'
+import {mayOpenMedia} from './library/mediaGuard.js'
+import {SpaceAccessStore} from './library/spaceAccess.js'
+import {parseAccess, sameAccess} from '../shared/visibility.js'
 import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
 import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
@@ -51,14 +55,15 @@ export type Caller = {personId: string; role: 'owner' | 'person'}
 
 export type Host = {
   handle(request: Request, caller: Caller): Promise<unknown>
-  media(request: MediaRequest): Promise<Response>
+  /** [caller]: a person gets a 404 for anything hidden from them, the same as for an unknown id. */
+  media(request: MediaRequest, caller?: Caller): Promise<Response>
   /** The real file name behind a media id, for a download's Content-Disposition. */
   mediaName(kind: string, id: string): Promise<string | undefined>
   /** Imports a cookies file the server itself wrote (never a path a browser chose). */
   importCookiesFile(file: string): Promise<Snapshot>
   snapshot(): Snapshot
   /** The folder of a space that stores files (undefined for an unknown or smart space); the server checks uploads against it. */
-  spaceFolder(spaceId: string): string | undefined
+  spaceFolder(spaceId: string, caller?: Caller): string | undefined
   /** Moves a file the server itself received into a space, as [caller]. Never takes a path from a browser. */
   importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
   /** Closes a removed person's open stores so nothing rewrites their folder once it is deleted. */
@@ -309,7 +314,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       const root = folderBoot.root
       setTimeout(() => void purgeKeepfinTrash(root, Date.now(), undoShelf.held()).catch((error) => console.error('Keepfin trash purge failed:', error)), 30_000).unref()
     }
-    const personalizer = createPersonalizer({index, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id)})
+    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'))
+    const personalizer = createPersonalizer({index, access: spaceAccess, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id)})
     const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
     /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
     const defaultsOf = (caller: Caller) => (isPrimary(caller) ? undefined : personalizer.prefs(caller).get().settings)
@@ -379,14 +385,23 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     /** Runs a request as its caller, so the downloads it creates carry the right owner, and answers with what the caller may see. */
     async function handle(request: Request, caller: Caller): Promise<unknown> {
-      const answer = await asPerson(stampFor(caller.personId, primaryPersonId()), () => handleAs(request, caller))
-      return personalizer.personalize(answer, caller) ?? null
+      // what is hidden from a person is swapped for an id that exists nowhere, so every operation answers as for an unknown one
+      const see = personalizer.visibility(caller)
+      const guarded = see.restricted && request && typeof request === 'object' ? guardRequest(request, {visibility: see, collection: (id) => index.collectionList().find((one) => one.id === id), spaceExists: (id) => !!index.space(id)}) : undefined
+      const answer = await asPerson(stampFor(caller.personId, primaryPersonId()), () => handleAs(guarded?.request ?? request, caller))
+      return personalizer.personalize(guarded ? guarded.restore(answer) : answer, caller) ?? null
     }
 
     async function libraryRequest(request: Request, caller: Caller): Promise<unknown> {
       const view = personalizer.view(caller)
       const deps = isPrimary(caller) ? libraryDeps : {...libraryDeps, artists: (await mine(caller)).artists}
-      const answer = await handleLibraryRequest(request, deps, view)
+      const see = personalizer.visibility(caller)
+      const spacesBefore = request.op === 'spaceSave' && see.restricted ? new Set(index.spaces().map((space) => space.id)) : undefined
+      let answer = await handleLibraryRequest(request, deps, view)
+      // a person's own new space is theirs to see; a deleted space's sharing goes with it
+      if (spacesBefore) for (const space of index.spaces()) if (!spacesBefore.has(space.id)) spaceAccess.set(space.id, {people: [caller.personId]})
+      if (request.op === 'spaceDelete' && typeof request.id === 'string') spaceAccess.forget(request.id)
+      if (request.op === 'librarySearchLyrics' && Array.isArray(answer)) answer = answer.filter((id) => see.seesId(id))
       if (request.op === 'libraryState' || request.op === 'libraryResync' || request.op === 'libraryScan') librarySeq = (answer as LibrarySnapshot).seq ?? librarySeq
       if (view.personal) tellPerson(request, answer, caller)
       return answer
@@ -408,6 +423,20 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       }
       const change = personalizer.changeOf(request, answer)
       if (change) push(personalizer.personalDelta(caller, change, librarySeq), caller.personId)
+    }
+
+    /** An owner sets who sees a space; everyone connected whose view changed gets the library and the spaces again. */
+    function changeSpaceAccess(request: Request, caller: Caller): Snapshot {
+      if (caller.role !== 'owner') throw new Error('Only an owner can change this.')
+      const space = typeof request.id === 'string' ? index.space(request.id) : undefined
+      if (!space || space.type !== 'folder') throw new Error('That space no longer exists.')
+      const access = parseAccess(request.access)
+      if (!sameAccess(spaceAccess.get(space.id), access)) {
+        spaceAccess.set(space.id, access)
+        push({type: 'snapshot', snapshot: queue.snapshot()})
+        push({type: 'library', library: {...index.snapshot(), seq: librarySeq}})
+      }
+      return queue.snapshot()
     }
 
     async function serverSettings(patch: unknown): Promise<Snapshot> {
@@ -509,6 +538,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
             open: need(signInWindow).open,
             clear: need(signInWindow).clear,
           })
+        case 'spaceAccess':
+          return changeSpaceAccess(request, caller)
         case 'startOverResult':
           return takeStartOverResult()
         case 'startOver': {
@@ -674,7 +705,11 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     return {
       handle,
-      media: (request) => (browserPlayback && request.url.startsWith(HLS_PREFIX) ? browserPlayback.respond(request) : respondToMedia(request, resolver)),
+      media: (request, caller) => {
+        const allowed = !caller || mayOpenMedia(request.url, {visibility: personalizer.visibility(caller), caller, primaryPersonId: primaryPersonId(), job: (id) => queue.snapshot().jobs.find((one) => one.id === id)})
+        if (!allowed) return Promise.resolve(notFound())
+        return browserPlayback && request.url.startsWith(HLS_PREFIX) ? browserPlayback.respond(request) : respondToMedia(request, resolver)
+      },
       mediaName: async (kind, id) => {
         if (kind === 'peer') return resolver.peer?.(id)?.name
         const file = kind === 'item' || kind === 'job' ? await resolver[kind](id) : undefined
@@ -682,8 +717,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
       importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
-      spaceFolder: (spaceId) => {
-        const space = index.space(spaceId)
+      spaceFolder: (spaceId, caller) => {
+        const space = !caller || personalizer.visibility(caller).seesSpace(spaceId) ? index.space(spaceId) : undefined
         return space?.type === 'folder' && space.folder ? space.folder : undefined
       },
       importUploaded: (space, file, subfolder, caller) =>

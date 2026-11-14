@@ -11,7 +11,8 @@ import type {WhereState} from './where.js'
 import type {MoveProgress, SetupProgress, StorageArgs, StorageState} from './storage.js'
 import type {FollowingState} from './following.js'
 import type {BrowserCaps} from './playbackPlan.js'
-import type {CollectionFollow, CollectionKind, ExistingMatch, LibrarySettings, LibrarySnapshot, Space} from './library.js'
+import type {SpaceAccess} from './visibility.js'
+import type {CollectionFollow,CollectionKind, ExistingMatch, LibrarySettings, LibrarySnapshot, Space} from './library.js'
 export type * from './library.js'
 
 // ---------------------------------------------------------------------------
@@ -549,6 +550,7 @@ export type Operation =
   | 'libraryMatch'
   | 'downloadAnyway'
   | 'spaceSave'
+  | 'spaceAccess'
   | 'spaceDelete'
   | 'spaceReorder'
   | 'libraryTag'
@@ -775,6 +777,8 @@ export type Request = {
   pick?: 'files' | 'folder'
   /** spaceSave. */
   spaceDef?: Space
+  /** spaceAccess (Keepfin Server, owners): `id` is the space, this who sees its items. */
+  access?: SpaceAccess
   /** collectionSave: absent id creates a collection of kind 'own'; downloaded collections can be renamed. */
   collection?: {id?: string; name: string; itemIds?: string[]; space?: string; kind?: CollectionKind}
   /** playlistSave (alias of collectionSave). */

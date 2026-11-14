@@ -89,6 +89,8 @@ export type DeviceItem = {
   size?: number
   modifiedAt?: number
   jobId?: string
+  /** The person on a server who added the item (this replica only). */
+  addedBy?: string
   /** `${size}:${modifiedAt}` the metadata was last read for. */
   sig?: string
   subPaths?: string[]
@@ -103,7 +105,7 @@ export type DeviceItem = {
 }
 
 /** The keys of a library entry that live in DeviceItem. */
-export const DEVICE_ITEM_KEYS = ['missing', 'size', 'modifiedAt', 'jobId', 'sig', 'subPaths', 'lrc', 'infoJson', 'videoPath', 'analysed', 'hash', 'colIndex', 'tagsPending'] as const
+export const DEVICE_ITEM_KEYS = ['missing', 'size', 'modifiedAt', 'jobId', 'addedBy', 'sig', 'subPaths', 'lrc', 'infoJson', 'videoPath', 'analysed', 'hash', 'colIndex', 'tagsPending'] as const
 
 /** Per collection on this replica: follow-check results. */
 export type DeviceCollection = {lastCheckedAt?: number; lastError?: string}

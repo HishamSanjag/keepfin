@@ -2,6 +2,7 @@
 // Types are re-exported from contracts.ts; pure helpers (routing, layout, duplicate keys) live here too.
 import type {FilenameStyle} from './contracts.js'
 import {findRecording, type Recording} from './core/dedupe.js'
+import type {SpaceAccess} from './visibility.js'
 import {favoritesLook, matchesSmartRules, missingKeptSpaceIds, normalizeTags} from './core/spaces.js'
 
 export type SpaceKind = 'music' | 'video' | 'mixed'
@@ -47,6 +48,8 @@ export type Space = {
   rules?: SmartRules
   /** The built-in `device` space (music already on this PC): never saved in settings, never synced, no downloads or moves into it. */
   deviceOnly?: boolean
+  /** Keepfin Server only: who sees this space's items (owners only when absent). Set by an owner; never part of the synced space. */
+  access?: SpaceAccess
 }
 
 export type LibrarySettings = {
@@ -153,6 +156,8 @@ export type LibraryItem = {
   /** 'youtube:<id>', 'spotify:<id>', 'apple-music:<id>', 'deezer:<id>'. */
   sourceId?: string
   jobId?: string
+  /** Keepfin Server: the person who added this item (absent: the primary person, or a file the scan found). */
+  addedBy?: string
   /** Cover art or video poster available at keepfin-media://art/<id>. */
   hasArt: boolean
   width?: number

@@ -126,7 +126,7 @@ async function respondFromPeer(request: MediaRequest, source: PeerMediaSource | 
   return new Response(Readable.toWeb(opened.stream) as unknown as ReadableStream, {status: range ? 206 : 200, headers})
 }
 
-const notFound = () => new Response(null, {status: 404, headers: {'Access-Control-Allow-Origin': '*'}})
+export const notFound = () => new Response(null, {status: 404, headers: {'Access-Control-Allow-Origin': '*'}})
 
 export async function respondToMedia(request: MediaRequest, resolver: MediaResolver): Promise<Response> {
   if (request.method !== 'GET' && request.method !== 'HEAD')

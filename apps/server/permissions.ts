@@ -31,7 +31,7 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
   ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
     chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
-    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide`),
+    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide spaceAccess`),
 ])
 
 /** Operation names that begin with these belong to the owner. */

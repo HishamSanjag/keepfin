@@ -4,9 +4,11 @@
 import type {JobCaller} from '../shared/jobsFor.js'
 import {jobsFor, ownerOf} from '../shared/jobsFor.js'
 import type {Job, LibraryBatchPush, LibraryDeltaPush, PushEvent, Request, Settings, Snapshot} from '../shared/contracts.js'
-import type {Collection, LibraryItem, LibrarySnapshot} from '../shared/library.js'
+import type {Collection, LibraryItem, LibrarySnapshot, Space} from '../shared/library.js'
 import type {LibraryIndex} from './library/index.js'
 import {publicItem} from './library/parts/sanitize.js'
+import type {SpaceAccessStore} from './library/spaceAccess.js'
+import {unrestricted, visibilityFor, type LibraryVisibility} from './library/visibility.js'
 import {overlayView, personalizeLibrary, primaryView, type PersonStateLike, type PersonView} from './library/personView.js'
 
 /** The part of a person's saved preferences the host uses (apps/server's PersonPrefs fits it). */
@@ -36,8 +38,11 @@ const isObject = (value: unknown): value is Record<string, unknown> => !!value &
 /** Only the file name: a server's folders stay on the server. */
 export const baseName = (file: string): string => file.slice(Math.max(file.lastIndexOf('/'), file.lastIndexOf('\\')) + 1)
 
-/** `path` (the one place a library item names a server folder) keeps just the file name; ids and names stay. */
-export const stripItem = (item: LibraryItem): LibraryItem => ({...item, path: baseName(item.path)})
+/** `path` (the one place a library item names a server folder) keeps just the file name; who added it stays with the owners. */
+export function stripItem(item: LibraryItem): LibraryItem {
+  const {addedBy: _addedBy, ...rest} = item
+  return {...rest, path: baseName(item.path)}
+}
 
 /** `file`, `files` and `outputTemplate` name server folders; the file names stay. */
 export function stripJob(job: Job): Job {
@@ -67,6 +72,8 @@ const stripCurrent = (operation: LibrarySnapshot['operation']): LibrarySnapshot[
 type Personalizer = {
   /** The view a caller's library requests run through: the index itself, or the person's own state over it. */
   view(caller: JobCaller): PersonView
+  /** What the caller may see of the shared library. */
+  visibility(caller: JobCaller): LibraryVisibility
   /** The caller's saved preferences. */
   prefs(caller: JobCaller): PersonPrefsLike
   /** The value as the caller may see it, or undefined when the caller is sent nothing (an event for someone else). */
@@ -79,6 +86,8 @@ type Personalizer = {
 
 export function createPersonalizer(deps: {
   index: LibraryIndex
+  /** Who sees which space (the server's own file; empty on the desktop). */
+  access: SpaceAccessStore
   people?: PeopleLike
   primaryPersonId(): string
   /** Who started a download (undefined: the primary person). */
@@ -92,15 +101,25 @@ export function createPersonalizer(deps: {
   const isPrimary = (caller: JobCaller) => caller.personId === deps.primaryPersonId()
   const hides = (caller: JobCaller) => caller.role === 'person'
 
-  const view = (caller: JobCaller): PersonView => (isPrimary(caller) ? primaryView(index) : overlayView(index, stores(caller).state))
+  const visibility = (caller: JobCaller): LibraryVisibility =>
+    isPrimary(caller) ? unrestricted : visibilityFor(caller, {accessOf: (space) => deps.access.get(space), lookup: (id) => index.lookup(id), holding: (personId) => index.spacesHolding(personId)})
 
-  /** A person's own playlists never list items that are no longer in the library. */
-  const alive = (list: Collection): Collection => (list.kind === 'own' ? {...list, itemIds: list.itemIds.filter((id) => !!index.lookup(id))} : list)
+  const view = (caller: JobCaller): PersonView => (isPrimary(caller) ? primaryView(index) : overlayView(index, stores(caller).state, undefined, visibility(caller)))
+
+  /** A person's own playlists never list items that are gone from the library or hidden from them. */
+  const alive = (list: Collection, see: LibraryVisibility): Collection => (list.kind === 'own' ? {...list, itemIds: list.itemIds.filter((id) => !!index.lookup(id) && see.seesId(id))} : list)
+
+  /** The spaces as the caller may see them: a person's list holds only theirs; an owner also reads who sees each. */
+  const spacesOf = (spaces: Space[], caller: JobCaller): Space[] => {
+    if (hides(caller)) return visibility(caller).spaces(spaces).map(({access: _access, ...space}) => space)
+    return deps.access.any ? spaces.map((space) => (deps.access.get(space.id) ? {...space, access: deps.access.get(space.id)} : space)) : spaces
+  }
 
   function library<T extends LibrarySnapshot | LibraryDeltaPush | LibraryBatchPush>(value: T, caller: JobCaller): T {
     const mine = personalizeLibrary(value, view(caller)) as T & {items?: LibraryItem[]; collections?: Collection[]; operation?: LibrarySnapshot['operation']}
     const out = {...mine}
-    if (out.collections) out.collections = out.collections.map(alive)
+    const see = visibility(caller)
+    if (out.collections) out.collections = out.collections.map((list) => alive(list, see))
     if (hides(caller)) {
       if (out.items) out.items = out.items.map(stripItem)
       if ('operation' in out) out.operation = stripCurrent(out.operation)
@@ -111,11 +130,13 @@ export function createPersonalizer(deps: {
   function snapshot(value: Snapshot, caller: JobCaller): Snapshot {
     const settings = stores(caller).prefs.merge(value.settings)
     const jobs = jobsFor(value.jobs, caller, deps.primaryPersonId())
-    return hides(caller) ? {...value, jobs: jobs.map(stripJob), settings: stripSettings(settings)} : {...value, jobs, settings}
+    const shown = {...settings, library: {...settings.library, spaces: spacesOf(settings.library.spaces, caller)}}
+    return hides(caller) ? {...value, jobs: jobs.map(stripJob), settings: stripSettings(shown)} : {...value, jobs, settings: shown}
   }
 
   function personalize<T>(value: T, caller: JobCaller): T | undefined {
-    if (isPrimary(caller) || !isObject(value)) return value
+    if (!isObject(value)) return value
+    if (isPrimary(caller)) return deps.access.any ? withAccess(value) : value
     const type = value.type
     if (typeof type === 'string') {
       if (OWNER_ONLY_EVENTS.has(type)) return undefined
@@ -143,14 +164,24 @@ export function createPersonalizer(deps: {
     return value
   }
 
+  /** The primary owner's snapshots, with each shared space's access added (everything else is theirs as it is). */
+  function withAccess<T>(value: T): T {
+    const asSnapshot = (snap: Snapshot): Snapshot => ({...snap, settings: {...snap.settings, library: {...snap.settings.library, spaces: spacesOf(snap.settings.library.spaces, {personId: deps.primaryPersonId(), role: 'owner'})}}})
+    const event = value as unknown as {type?: string; snapshot?: Snapshot; jobs?: unknown; settings?: Settings}
+    if (event.type === 'snapshot' && event.snapshot) return {...event, snapshot: asSnapshot(event.snapshot)} as T
+    if (Array.isArray(event.jobs) && isObject(event.settings)) return asSnapshot(value as unknown as Snapshot) as T
+    return value
+  }
+
   function personalDelta(caller: JobCaller, change: PersonalChange, seq: number): LibraryDeltaPush {
     const personal = view(caller)
+    const see = visibility(caller)
     const items = (change.itemIds ?? []).flatMap((id) => {
       const entry = index.lookup(id)
       return entry ? [publicItem(entry)] : []
     })
     const own = new Map(personal.ownPlaylists().map((list) => [list.id, list]))
-    const collections = (change.collectionIds ?? []).flatMap((id) => (own.has(id) ? [alive(own.get(id)!)] : []))
+    const collections = (change.collectionIds ?? []).flatMap((id) => (own.has(id) ? [alive(own.get(id)!, see)] : []))
     // the delta follows the shared stream's own number, so the next shared delta still fits
     const delta: LibraryDeltaPush = {type: 'libraryDelta', seq, base: seq}
     const shown = hides(caller) ? personalizeLibrary({...delta, items}, personal).items?.map(stripItem) : personalizeLibrary({...delta, items}, personal).items
@@ -182,5 +213,5 @@ export function createPersonalizer(deps: {
     }
   }
 
-  return {view, prefs: (caller) => stores(caller).prefs, personalize, personalDelta, changeOf}
+  return {view, visibility, prefs: (caller) => stores(caller).prefs, personalize, personalDelta, changeOf}
 }

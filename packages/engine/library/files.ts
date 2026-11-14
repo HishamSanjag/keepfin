@@ -11,6 +11,7 @@ import {
   type TrashResult,
   type UndoResult,
 } from '../../shared/library.js'
+import {currentOwner} from '../manager/actor.js'
 import {fullHash} from './fingerprint.js'
 import {findSidecars, musicVideoNames} from './tags.js'
 import {isInside, titleFromName, type CollectionMembership, type LibraryEntry, type LibraryIndex} from './index.js'
@@ -218,7 +219,7 @@ export async function importFiles(
         const stat = await fs.stat(source.file)
         const inside = isInside(space.folder, source.file)
         if (inside) {
-          const entry = await index.addFile(source.file, {space: space.id, managed: true})
+          const entry = await index.addFile(source.file, {space: space.id, managed: true, addedBy: currentOwner()})
           if (entry) result.added.push(entry.id)
           continue
         }
@@ -240,7 +241,7 @@ export async function importFiles(
           const to = sidecarTarget(sidecar, oldStem, path.dirname(target), newStem)
           await (mode === 'move' ? moveFile(sidecar, to, deps) : copyVerified(sidecar, to, false)).catch(() => undefined)
         }
-        const entry = await index.addFile(target, {space: space.id, managed: true})
+        const entry = await index.addFile(target, {space: space.id, managed: true, addedBy: currentOwner()})
         if (entry) result.added.push(entry.id)
       } catch (error) {
         result.failed.push({path: source.file, message: friendly(error)})
@@ -341,7 +342,7 @@ export async function copyItems(index: LibraryIndex, input: {ids: unknown; space
         await copyVerified(entry.path, target, false)
         for (const sidecar of sidecarsOf(entry))
           await copyVerified(sidecar, sidecarTarget(sidecar, oldStem, directory, newStem), false).catch(() => undefined)
-        const created = await index.addFile(target, {space: space.id, managed: true, sourceUrl: entry.sourceUrl})
+        const created = await index.addFile(target, {space: space.id, managed: true, sourceUrl: entry.sourceUrl, addedBy: currentOwner()})
         if (!created) throw new Error('The copy could not be added to the library.')
         created.tags = entry.tags && [...entry.tags]
         created.userTags = entry.userTags && [...entry.userTags]

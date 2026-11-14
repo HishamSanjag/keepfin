@@ -25,7 +25,7 @@ import type {Primary} from './primary.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
-  media(request: {url: string; method: string; headers: {get(name: string): string | null}}): Promise<Response>
+  media(request: {url: string; method: string; headers: {get(name: string): string | null}}, caller?: {personId: string; role: 'owner' | 'person'}): Promise<Response>
   mediaName(kind: string, id: string): Promise<string | undefined>
   importCookiesFile(file: string): Promise<unknown>
   /** Told before a removed person's folder is deleted, so open stores stop writing to it. */
@@ -207,6 +207,16 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     }
   }
 
+  /** Who sees a space changed: the space's name, the new access (people by name) and who changed it. */
+  function logAccess(request: Record<string, unknown>, result: unknown, by: PublicPerson) {
+    const spaces = (result as {settings?: {library?: {spaces?: {id: string; name: string}[]}}} | null)?.settings?.library?.spaces
+    const name = spaces?.find((space) => space.id === request.id)?.name ?? String(request.id)
+    const access = request.access
+    const people = typeof access === 'object' && access !== null ? ((access as {people?: unknown}).people as string[] | undefined) ?? [] : []
+    const now = access === 'everyone' ? 'everyone' : access === 'owners' ? 'owners only' : `chosen people: ${people.map((id) => accounts.get(id)?.name ?? 'unknown').join(', ') || 'nobody'}`
+    log.info('library', `who sees space "${name}" is now ${now} (changed by ${by.name})`)
+  }
+
   async function api(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
     const method = req.method ?? 'GET'
     if (method === 'GET' && pathname === '/api/v1/hello') {
@@ -298,6 +308,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       logRequest(request as {op: string} & Record<string, unknown>, auth.person)
       try {
         const result = await host.handle(request as {op: string},{personId: auth.person.id, role: auth.person.role})
+        if (request.op === 'spaceAccess') logAccess(request, result, auth.person)
         return json(res, 200, {result: result ?? null})
       } catch (error) {
         return json(res, 400, {error: error instanceof Error ? error.message : String(error)})
@@ -307,7 +318,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   }
 
   async function media(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, search: string) {
-    if (!authenticate(req)) throw new HttpError(401, 'Sign in first.')
+    const auth = authenticate(req)
+    if (!auth) throw new HttpError(401, 'Sign in first.')
     const method = req.method ?? 'GET'
     if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Not allowed.')
     const rest = pathname.slice('/media/v1/'.length)
@@ -318,7 +330,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       url: `keepfin-media://${kind}/${rest.slice(slash + 1)}${search}`,
       method,
       headers: {get: (name: string) => first(req.headers[name.toLowerCase()]) ?? null},
-    })
+    }, {personId: auth.person.id, role: auth.person.role})
     const headers: Record<string, string> = {}
     response.headers.forEach((value, key) => {
       const name = key.toLowerCase()

@@ -21,7 +21,7 @@ const MAX_EXTRA = 1024 * 1024
 type Caller = {personId: string; role: 'owner' | 'person'}
 
 export type UploadHost = {
-  spaceFolder(spaceId: string): string | undefined
+  spaceFolder(spaceId: string, caller?: Caller): string | undefined
   importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
 }
 
@@ -143,7 +143,7 @@ export class Uploads {
     if (!mediaKindOf(name)) throw new HttpError(400, 'That file type cannot be added to the library.')
     if (size > this.limit) throw new HttpError(413, `Files over ${Math.floor(this.limit / GB)} GB cannot be uploaded.`)
     const space = typeof input.space === 'string' ? input.space : ''
-    const folder = host.spaceFolder(space)
+    const folder = host.spaceFolder(space, caller)
     if (!folder || (mediaRoot && !inside(mediaRoot, folder))) throw new HttpError(400, 'Choose a space to add this file to.')
     const subfolder = subfolderOf(input.relativePath)
     const all = [...this.open.values()]
