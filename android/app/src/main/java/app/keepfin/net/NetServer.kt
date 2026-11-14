@@ -21,7 +21,7 @@ import org.json.JSONObject
 // The network server (spec 4 and 9.1): HTTP/1.1 over TLS 1.3 with mutual authentication. A peer is whoever holds a pinned key; the
 // certificate's name and chain are never looked at. Order of events for every request: the TLS handshake proved the key, the key is
 // looked up in the pins, the core's authorization matrix decides (deny by default), then the budgets of 9.1 #7 apply. A port of
-// gui/desktop/net/server.ts; the endpoints and their answers are the same:
+// packages/engine/net/server.ts; the endpoints and their answers are the same:
 //   GET  /v1/announce                                      strangers allowed (own budget): {v:1, id, n, p}, the DNS-SD facts for the scan
 //   GET  /v1/hello?v=1                                     versions, name, the libraries this peer may see, capabilities, jobSpaces
 //   POST /v1/pair/start|nonce|confirm                      pairing (PairingHost)

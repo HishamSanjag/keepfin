@@ -8,7 +8,7 @@ import app.keepfin.core.sync.Jv
 import app.keepfin.core.sync.encodeCanonical
 import app.keepfin.core.sync.jObj
 
-// The JavaScript surface of the start pages (see gui/shared/core/start.ts): page names as strings, the words as JSON.
+// The JavaScript surface of the start pages (see packages/shared/core/start.ts): page names as strings, the words as JSON.
 
 private fun line(l: StartLine): Jv = jObj("title" to JStr(l.title), "body" to JStr(l.body))
 

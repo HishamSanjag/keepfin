@@ -8,7 +8,7 @@ import app.keepfin.core.music.nfkd
 import app.keepfin.core.music.removeFirstAtEnd
 
 // The text rules behind "is this the same recording": title and artist normalisation. They are the desktop app's
-// (gui/shared/library.ts, formerly) written without regex features whose meaning differs between platforms: no word-boundary
+// (packages/shared/library.ts, formerly) written without regex features whose meaning differs between platforms: no word-boundary
 // shorthand, no end-of-input anchor on a pattern that has alternatives, no case-insensitive flag.
 
 /** Words that make a recording a different version; they must survive normalisation. */

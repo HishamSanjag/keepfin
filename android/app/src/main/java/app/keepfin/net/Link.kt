@@ -7,7 +7,7 @@ import org.json.JSONObject
 
 // One paired peer, kept in step (spec 4, 7): connect with the pinned key, say hello, listen to its change notices, and sync the
 // libraries both share. An unreachable peer is retried with exponential back-off (at most every 30 minutes, jittered); a change of
-// network, a change in our own library or a notice from the peer makes the next pass happen at once. Port of gui/desktop/net/link.ts;
+// network, a change in our own library or a notice from the peer makes the next pass happen at once. Port of packages/engine/net/link.ts;
 // the work runs on one thread owned by the link.
 
 class HelloLibrary(val libraryId: String, val name: String, val actor: String, val actions: List<String>)

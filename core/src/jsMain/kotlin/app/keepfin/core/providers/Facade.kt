@@ -3,7 +3,7 @@
 package app.keepfin.core.providers
 
 // The JavaScript surface of the providers core. Names and shapes here are the TypeScript API
-// (see gui/shared/core/providers.ts): nullable strings, arrays instead of lists, plain classes.
+// (see packages/shared/core/providers.ts): nullable strings, arrays instead of lists, plain classes.
 
 @JsExport
 class JsMusicLink(val service: String, val type: String, val id: String, val storefront: String? = null)

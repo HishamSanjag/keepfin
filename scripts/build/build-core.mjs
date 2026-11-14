@@ -1,5 +1,5 @@
 // Builds the shared core (core/, Kotlin Multiplatform) for the desktop app: runs the Gradle task that
-// produces the JavaScript library and copies it to build/core-js/, which gui/shared/core/*.ts import.
+// produces the JavaScript library and copies it to build/core-js/, which packages/shared/core/*.ts import.
 // Needs a JDK 17 or newer (the same one the Android build uses). Gradle is incremental: a warm run takes seconds.
 import {spawnSync} from 'node:child_process'
 import fs from 'node:fs'

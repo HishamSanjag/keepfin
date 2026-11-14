@@ -2,7 +2,7 @@
 
 package app.keepfin.core.sync
 
-// The JavaScript surface of the sync core (see gui/shared/core/sync.ts). It is string- and JSON-based: ops cross as
+// The JavaScript surface of the sync core (see packages/shared/core/sync.ts). It is string- and JSON-based: ops cross as
 // canonical text, results as JSON text or short codes, byte arrays as Int8Array. Data problems come back as codes or
 // JSON; programmer errors (an unparseable clock, misordered keys) throw.
 

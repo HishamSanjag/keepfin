@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
 
 // Devices on the network, as one service (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md): this device's identity, the server, discovery, pairing,
-// the paired devices and a link to each, and the operations Settings -> Devices asks for. Port of gui/desktop/net/service.ts. Free of
+// the paired devices and a link to each, and the operations Settings -> Devices asks for. Port of packages/engine/net/service.ts. Free of
 // Android imports; the app passes the platform pieces in ([NetworkProbe], [NetDiscovery], the library list). Nothing starts listening
 // until the person turns devices on (or devices were on before).
 

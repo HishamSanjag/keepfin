@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.IOException
 
 // Cloud accounts on Android (dev-docs/plans/KEEPFIN-CLOUD-SPEC.md). The shared core describes each request and reads each answer
-// (app.keepfin.core.cloud.CloudApi); this package sends them with OkHttp. The names and shapes follow gui/desktop/cloud so that a
+// (app.keepfin.core.cloud.CloudApi); this package sends them with OkHttp. The names and shapes follow packages/engine/cloud so that a
 // phone and a computer can share one replica.
 
 internal object Kind {

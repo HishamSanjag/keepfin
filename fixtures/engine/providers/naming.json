@@ -1,5 +1,5 @@
 {
-  "description": "Naming: sub-folders and file name stems. The outputSubfolders and outputStem cases are the desktop library (gui/shared/library.ts); the spaceSubfolder and spaceStem cases are the Android library (SpaceLogic) and are limited to Android: the two differ in details (NAMING-1 in DECISIONS.md). isoDate is shared. Time is always an input.",
+  "description": "Naming: sub-folders and file name stems. The outputSubfolders and outputStem cases are the desktop library (packages/shared/library.ts); the spaceSubfolder and spaceStem cases are the Android library (SpaceLogic) and are limited to Android: the two differ in details (NAMING-1 in DECISIONS.md). isoDate is shared. Time is always an input.",
   "cases": [
     {"name":"outputSubfolders flat: plain","input":{"op":"outputSubfolders","layout":"flat","job":{"url":"https://www.youtube.com/watch?v=x","title":"Song: Live/Remix?","uploader":"Band","createdAt":1767355200000}},"expected":[]},
     {"name":"outputSubfolders flat: a topic channel","input":{"op":"outputSubfolders","layout":"flat","job":{"url":"https://www.youtube.com/watch?v=x","title":"Song: Live/Remix?","uploader":"Daft Punk - Topic","createdAt":1767355200000}},"expected":[]},

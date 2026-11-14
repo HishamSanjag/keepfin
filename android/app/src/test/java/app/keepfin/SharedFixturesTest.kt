@@ -10,7 +10,7 @@ import kotlin.math.abs
 
 /**
  * Runs the language-neutral engine fixtures in every JSON file under fixtures/engine against the real Kotlin logic. The desktop runner
- * (gui/shared/fixtures.test.ts) runs the same files; see fixtures/engine/KOTLIN-RUNNER.md and README.md for the rules.
+ * (packages/shared/fixtures.test.ts) runs the same files; see fixtures/engine/KOTLIN-RUNNER.md and README.md for the rules.
  * One @Test per category; every failing case is collected and reported together as "category/file: case name".
  */
 class SharedFixturesTest {

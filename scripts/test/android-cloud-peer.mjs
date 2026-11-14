@@ -20,12 +20,12 @@ import path from 'node:path'
 import {register} from 'tsx/esm/api'
 
 register()
-const {FakeDrive} = await import('../../gui/desktop/cloud/fakes/drive.ts')
-const {FakeGraph} = await import('../../gui/desktop/cloud/fakes/graph.ts')
-const {FakeDropbox} = await import('../../gui/desktop/cloud/fakes/dropbox.ts')
-const {FakeWebDav} = await import('../../gui/desktop/cloud/fakes/webdav.ts')
-const {FakeOAuth} = await import('../../gui/desktop/cloud/fakes/oauth.ts')
-const {rig, contentIdOf, writeTemp, tmpDir} = await import('../../gui/desktop/cloud/testkit.ts')
+const {FakeDrive} = await import('../../packages/engine/cloud/fakes/drive.ts')
+const {FakeGraph} = await import('../../packages/engine/cloud/fakes/graph.ts')
+const {FakeDropbox} = await import('../../packages/engine/cloud/fakes/dropbox.ts')
+const {FakeWebDav} = await import('../../packages/engine/cloud/fakes/webdav.ts')
+const {FakeOAuth} = await import('../../packages/engine/cloud/fakes/oauth.ts')
+const {rig, contentIdOf, writeTemp, tmpDir} = await import('../../packages/engine/cloud/testkit.ts')
 const {v2: dav} = await import('webdav-server')
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((all, value, index, list) => (value.startsWith('--') ? [...all, [value.slice(2), list[index + 1] ?? 'true']] : all), []))

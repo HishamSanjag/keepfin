@@ -1,6 +1,6 @@
 # formats
 
-yt-dlp info JSON -> video/audio options. Desktop: `gui/shared/formats.ts`. Android: `Formats.kt`.
+yt-dlp info JSON -> video/audio options. Desktop: `packages/shared/formats.ts`. Android: `Formats.kt`.
 
 | `input.op` | input | expected |
 |---|---|---|
@@ -16,7 +16,7 @@ yt-dlp info JSON -> video/audio options. Desktop: `gui/shared/formats.ts`. Andro
 
 ## Clean title rule (`title` op, also applied by `media` and by collection entries)
 
-Posts (Facebook, Instagram, TikTok, X, Reddit) use their whole caption as the title. Both platforms apply the same rule where the title is created (`gui/shared/title.ts`, `TitleRules.kt`), so rows, notifications, library items, file names and tags get the short one:
+Posts (Facebook, Instagram, TikTok, X, Reddit) use their whole caption as the title. Both platforms apply the same rule where the title is created (`packages/shared/title.ts`, `TitleRules.kt`), so rows, notifications, library items, file names and tags get the short one:
 
 1. Take the first non-empty line; collapse whitespace (ASCII whitespace plus nbsp, U+2000-200A, U+2028/9, U+202F, U+205F, U+3000, BOM).
 2. Provider `Facebook` only: remove a leading `<n> views/reactions/comments/shares` list joined by `·` and ending in `|` (counts like `1.2K`, `3.4M`); then drop the text if it only equals the uploader (case-insensitive) and remove a trailing ` | <uploader>`. Other providers keep ` | ` untouched.
@@ -29,4 +29,4 @@ The full original text is not lost: with metadata embedding on, the description 
 
 ## Implementation
 
-Both apps run the shared core (`core/`, package `app.keepfin.core.formats`: `Formats`, `Title`). The info JSON goes in as text and is parsed once in common code; the desktop adapter is `gui/shared/core/formats.ts`, the Android one is `Formats.kt`. The only differences are data: `FormatOptions.codecPreference` (`auto` ranks av1 and vp9 equal, `vp9` ranks vp9 above av1: FMT-5) and `FormatOptions.skipDrm` (FMT-10). The desktop runs with `auto`/`false`, Android with `vp9`/`true`; a case limited to one platform says so in `platforms`.
+Both apps run the shared core (`core/`, package `app.keepfin.core.formats`: `Formats`, `Title`). The info JSON goes in as text and is parsed once in common code; the desktop adapter is `packages/shared/core/formats.ts`, the Android one is `Formats.kt`. The only differences are data: `FormatOptions.codecPreference` (`auto` ranks av1 and vp9 equal, `vp9` ranks vp9 above av1: FMT-5) and `FormatOptions.skipDrm` (FMT-10). The desktop runs with `auto`/`false`, Android with `vp9`/`true`; a case limited to one platform says so in `platforms`.

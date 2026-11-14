@@ -7,7 +7,7 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Download on... (spec 6 and 9.1 #6): a paired device asks this one to download a link. Two halves. Port of gui/desktop/net/jobs.ts.
+// Download on... (spec 6 and 9.1 #6): a paired device asks this one to download a link. Two halves. Port of packages/engine/net/jobs.ts.
 //
 // The receiver ([JobsHost]) treats the request as untrusted input. It checks the link with the core's URL policy (the guard resolves
 // every name and every redirect hop), applies the same capture rules as for the person's own downloads (format, options, an allowed

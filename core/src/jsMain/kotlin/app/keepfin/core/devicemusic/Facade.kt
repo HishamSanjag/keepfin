@@ -2,7 +2,7 @@
 
 package app.keepfin.core.devicemusic
 
-// The JavaScript surface of the device-music rules (see gui/shared/core/deviceMusic.ts).
+// The JavaScript surface of the device-music rules (see packages/shared/core/deviceMusic.ts).
 
 @JsExport
 fun deviceMusicInclude(

@@ -32,7 +32,7 @@ import kotlin.test.fail
 
 /**
  * Runs fixtures/library-mapping on every target: the operations the mapping makes for a change and the model it reads back
- * from views. The same files run through gui/desktop/store/mapping.ts (mapping.fixtures.test.ts), so the two are proven equal.
+ * from views. The same files run through packages/engine/store/mapping.ts (mapping.fixtures.test.ts), so the two are proven equal.
  */
 class LibraryMappingTest {
     private fun mappingRoot(): String = requireFixturesRoot().replace('\\', '/').trimEnd('/').substringBeforeLast('/') + "/library-mapping"

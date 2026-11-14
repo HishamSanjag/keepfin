@@ -3,7 +3,7 @@ package app.keepfin.folder
 import org.json.JSONException
 import org.json.JSONObject
 
-/** The content of `.keepfin/folder.json` (the same format as the desktop `gui/desktop/store/keepfinFolder.ts`). */
+/** The content of `.keepfin/folder.json` (the same format as the desktop `packages/engine/store/keepfinFolder.ts`). */
 data class FolderJson(
     val format: Int,
     val libraryId: String,

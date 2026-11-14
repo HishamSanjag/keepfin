@@ -14,11 +14,11 @@ npm run --silent check:links
 
 # Type-check only when app code changed. Rebuild the shared core only when core/ changed
 # (or when its compiled output is missing), because that build needs Gradle and is slow.
-if echo "$staged" | grep -qE '^(gui|core)/'; then
+if echo "$staged" | grep -qE '^(apps/desktop|apps/server|packages|core)/'; then
   if echo "$staged" | grep -q '^core/' || [ ! -d build/core-js ]; then
     echo "pre-commit: building the shared core"
     npm run --silent core:build
   fi
   echo "pre-commit: type-check"
-  npx --no-install tsc --noEmit -p gui/tsconfig.json
+  npx --no-install tsc --noEmit
 fi

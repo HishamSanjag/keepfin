@@ -21,6 +21,6 @@ Keepfin downloads video and music from the web and keeps them in one library you
 | Page | What you'll find |
 |---|---|
 | [Tech stack](tech-stack.md) | The technologies behind both apps, and what each one does |
-| [Project structure](project-structure.md) | What lives in which folder of this repository |
+| [Project structure](../ARCHITECTURE.md) | What lives in which folder of this repository |
 
-Want to help build it? See [CONTRIBUTING.md](../CONTRIBUTING.md).
+Want to help build it? See [CONTRIBUTING.md](../.github/CONTRIBUTING.md).

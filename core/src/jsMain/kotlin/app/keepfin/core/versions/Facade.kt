@@ -2,7 +2,7 @@
 
 package app.keepfin.core.versions
 
-// The JavaScript surface of the versions core (see gui/shared/core/versions.ts): wire strings in, arrays and nullable strings out.
+// The JavaScript surface of the versions core (see packages/shared/core/versions.ts): wire strings in, arrays and nullable strings out.
 
 @JsExport
 fun releasesIsValid(version: String): Boolean = Releases.isValid(version)

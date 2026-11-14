@@ -11,7 +11,7 @@ import java.util.Date
 import kotlinx.coroutines.flow.StateFlow
 
 // Combining two libraries on the phone (dev-docs/plans/LIBRARY-MERGE.md): the same flow and sentences as the Windows screens
-// (gui/web/settings/devices/CombineDialogs.tsx, combineLogic.ts), with "this phone" for "this PC". This file is the pure part and the
+// (packages/ui/settings/devices/CombineDialogs.tsx, combineLogic.ts), with "this phone" for "this PC". This file is the pure part and the
 // seam to the merge service; the screens are in CombineScreens.kt.
 
 /** What the combine screens ask of the merge service. [ServiceDeviceCombine] is the real one; UI tests pass a fake. Every call may block: call off the main thread. */

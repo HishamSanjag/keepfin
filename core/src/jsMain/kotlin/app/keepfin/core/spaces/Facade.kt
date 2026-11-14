@@ -2,7 +2,7 @@
 
 package app.keepfin.core.spaces
 
-// The JavaScript surface of the spaces core (see gui/shared/core/spaces.ts). Times arrive as numbers (milliseconds),
+// The JavaScript surface of the spaces core (see packages/shared/core/spaces.ts). Times arrive as numbers (milliseconds),
 // lists as arrays, and "no value" as null.
 
 @JsExport

@@ -1,6 +1,6 @@
 # lyrics
 
-Lyrics from LRCLIB for downloaded songs: the requests, reading the answers, and what to do with an answer that did not work. All of it is decided by `app.keepfin.core.lyrics.Lyrics` (`core/`): desktop through `gui/shared/core/lyrics.ts` (used by `gui/desktop/engine/lyrics.ts`), Android through `LyricsLookup`. Each app does its own requests and its own waiting. Durations are seconds; waits are milliseconds.
+Lyrics from LRCLIB for downloaded songs: the requests, reading the answers, and what to do with an answer that did not work. All of it is decided by `app.keepfin.core.lyrics.Lyrics` (`core/`): desktop through `packages/shared/core/lyrics.ts` (used by `packages/engine/engine/lyrics.ts`), Android through `LyricsLookup`. Each app does its own requests and its own waiting. Durations are seconds; waits are milliseconds.
 
 | `input.op` | input | expected |
 |---|---|---|

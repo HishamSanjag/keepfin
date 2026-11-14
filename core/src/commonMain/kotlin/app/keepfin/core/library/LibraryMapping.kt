@@ -14,7 +14,7 @@ import app.keepfin.core.sync.sha256Hex
 import kotlin.math.abs
 import kotlin.math.floor
 
-// The mapping between the library record and sync operations: a port of gui/desktop/store/mapping.ts, the reference for
+// The mapping between the library record and sync operations: a port of packages/engine/store/mapping.ts, the reference for
 // the wire conventions (dev-docs/plans/KEEPFIN-FOLDER-DESKTOP-SPEC.md section 3):
 //
 //   diff(before, after, ctx)   the operations that turn `before` into `after` (minimal; nothing for unchanged data)

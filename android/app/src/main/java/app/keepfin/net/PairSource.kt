@@ -4,7 +4,7 @@ import java.net.InetAddress
 
 /**
  * Where an unrequested pairing request may come from: this local network or Tailscale, and nowhere else. Loopback is not allowed
- * (a request from the same device is never a person on another device). Port of `isPairSource` in gui/desktop/net/pairing.ts.
+ * (a request from the same device is never a person on another device). Port of `isPairSource` in packages/engine/net/pairing.ts.
  */
 object PairSource {
     private val IPV4 = Regex("^[0-9]{1,3}(\\.[0-9]{1,3}){3}$")

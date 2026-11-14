@@ -17,7 +17,7 @@ import kotlin.math.floor
 
 /**
  * yt-dlp info JSON to video/audio options, size estimates, codec names, subtitle tracks, music metadata and the
- * thumbnail. The behaviour is the desktop app's (`gui/shared/formats.ts`); the info JSON is untrusted input, so
+ * thumbnail. The behaviour is the desktop app's (`packages/shared/formats.ts`); the info JSON is untrusted input, so
  * every field is read defensively, the way the desktop read JavaScript values.
  */
 object Formats {

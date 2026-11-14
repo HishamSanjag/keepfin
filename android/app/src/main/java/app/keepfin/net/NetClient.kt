@@ -26,7 +26,7 @@ import org.json.JSONObject
 
 // The network client (spec 9.1 #2): one pinned TLS 1.3 connection pool to one peer. The pin is checked in the trust manager of every new
 // socket before any byte is written; an unpinned client (pairing by address) accepts the first key it sees and then insists on that
-// same key. Port of gui/desktop/net/client.ts over OkHttp (HTTP/1.1 only, no sessions, no redirects, no proxies).
+// same key. Port of packages/engine/net/client.ts over OkHttp (HTTP/1.1 only, no sessions, no redirects, no proxies).
 
 class PeerHttpError(val status: Int, val code: String, message: String, val body: JSONObject? = null) : Exception(message)
 

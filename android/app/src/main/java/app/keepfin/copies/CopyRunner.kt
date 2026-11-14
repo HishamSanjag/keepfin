@@ -135,7 +135,7 @@ internal class RunReport {
 /**
  * One sync run of one relationship (main folder, copy folder, place): recognise and lock the copy, recover an interrupted run,
  * inventory both sides, plan (hashing what the planner asks for), execute, fold the verified results into the baseline and write the
- * coverage manifest. Port of `gui/desktop/copies/run.ts`; the planner is the shared core's.
+ * coverage manifest. Port of `packages/engine/copies/run.ts`; the planner is the shared core's.
  */
 internal object CopyRunner {
     fun run(cfg: RunConfig): RunReport {

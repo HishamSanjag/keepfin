@@ -29,7 +29,7 @@ await build({
     contents: oldSource,
     sourcefile: 'main.tsx',
     loader: 'tsx',
-    resolveDir: path.resolve('gui/web'),
+    resolveDir: path.resolve('packages/ui'),
   },
   bundle: true,
   format: 'esm',
@@ -49,7 +49,7 @@ await build({
         builder.onLoad({filter: /gui[\\/]web[\\/]style\.css$/}, () => ({
           contents: oldStyles,
           loader: 'css',
-          resolveDir: path.resolve('gui/web'),
+          resolveDir: path.resolve('packages/ui'),
         }))
       },
     },

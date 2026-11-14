@@ -2,7 +2,7 @@
 
 package app.keepfin.core.lyrics
 
-// The JavaScript surface of the lyrics core (see gui/shared/core/lyrics.ts): plain values in, nullable values out.
+// The JavaScript surface of the lyrics core (see packages/shared/core/lyrics.ts): plain values in, nullable values out.
 
 @JsExport
 fun lyricsNormalizeKey(value: String): String = Lyrics.normalizeKey(value)

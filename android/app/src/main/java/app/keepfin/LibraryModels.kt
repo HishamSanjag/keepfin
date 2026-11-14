@@ -1,7 +1,7 @@
 package app.keepfin
 
 // Library contract: spaces, gallery items and playback. Design: dev-docs/architecture/LIBRARY.md.
-// Mirrors gui/shared/library.ts. Android spaces are folder names under the standard roots:
+// Mirrors packages/shared/library.ts. Android spaces are folder names under the standard roots:
 // audio → Music/<folder>, video → Movies/<folder>, everything else → Download/<folder>.
 
 enum class SpaceKind(val wire: String) { MUSIC("music"), VIDEO("video"), MIXED("mixed") }

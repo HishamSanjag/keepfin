@@ -2,7 +2,7 @@
 
 package app.keepfin.core.net
 
-// The JavaScript surface of the network core (gui/shared/core/net.ts is the only importer). Bytes cross as Int8Array,
+// The JavaScript surface of the network core (packages/shared/core/net.ts is the only importer). Bytes cross as Int8Array,
 // structured values as JSON text. Data problems come back as null or a decision; programmer errors throw.
 
 import app.keepfin.core.sync.JArr

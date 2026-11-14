@@ -8,17 +8,17 @@ import path from 'node:path'
 import os from 'node:os'
 import assert from 'node:assert/strict'
 import ffmpeg from 'ffmpeg-static'
-import {StudioEngine, type DownloadTask} from '../../gui/desktop/engine/index.js'
-import {ToolManager} from '../../gui/desktop/engine/tools.js'
-import {InfoCache} from '../../gui/desktop/engine/ytdlp.js'
-import {findMusicVideo, resolveMusic} from '../../gui/desktop/engine/music.js'
-import {fetchCover, tagFile} from '../../gui/desktop/engine/tagging.js'
-import {defaultSettings} from '../../gui/desktop/settings.js'
+import {StudioEngine, type DownloadTask} from '../../packages/engine/engine/index.js'
+import {ToolManager} from '../../packages/engine/engine/tools.js'
+import {InfoCache} from '../../packages/engine/engine/ytdlp.js'
+import {findMusicVideo, resolveMusic} from '../../packages/engine/engine/music.js'
+import {fetchCover, tagFile} from '../../packages/engine/engine/tagging.js'
+import {defaultSettings} from '../../packages/engine/settings.js'
 import type {
   FormatRequest,
   MediaInfo,
   PlaylistEntry,
-} from '../../gui/shared/contracts.js'
+} from '../../packages/shared/contracts.js'
 
 const live = process.argv.includes('--live')
 const root = path.resolve(import.meta.dirname, '..', '..')
@@ -446,7 +446,7 @@ if (live) {
     const result = await engine.inspect(url, ctx())
     assert.equal(result.type, 'media')
     if (result.type !== 'media') return
-    // the format Get the music video and Capture queue (gui/desktop/manager.ts queueMusicVideo)
+    // the format Get the music video and Capture queue (packages/engine/manager.ts queueMusicVideo)
     const r = await run('music-video', url, result.media, {type: 'video', maxHeight: 1080, codec: 'h264', container: 'mp4'}, false, {})
     assert.ok(r.outcome.file.endsWith('.mp4'), r.outcome.file)
     assert.match(r.probe, /Video:/)

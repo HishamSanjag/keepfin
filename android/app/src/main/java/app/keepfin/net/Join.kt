@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 // Joining a library over the network (spec 9.4): a paired device that does not hold a library its peer shares with it makes a Keepfin
 // folder of its own for that library (the same library id, a new replica id), takes in the peer's segments, and becomes a replica.
-// Port of gui/desktop/net/join.ts. The steps:
+// Port of packages/engine/net/join.ts. The steps:
 //   1. the folder: new or empty; `.keepfin/join.json` records the replica id and the actor before anything else, so an interrupted
 //      join is resumed with the same identity instead of becoming a second replica;
 //   2. `POST /v1/libraries/<id>/join` names the actor this device will write as; the peer, if it administers the library, grants it

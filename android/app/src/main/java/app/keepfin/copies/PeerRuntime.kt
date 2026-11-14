@@ -7,7 +7,7 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Copies on paired devices, the phone's side (network spec 5, copies spec 9; the desktop's is `PeerBridge` in gui/desktop/net/peerPlace.ts).
+ * Copies on paired devices, the phone's side (network spec 5, copies spec 9; the desktop's is `PeerBridge` in packages/engine/net/peerPlace.ts).
  * Which devices there are and what each lets this phone do come from the live links of the network service; a copy is opened as a
  * [PeerFolderAccess] whose files go over the pinned connection and whose bookkeeping stays on this phone.
  */

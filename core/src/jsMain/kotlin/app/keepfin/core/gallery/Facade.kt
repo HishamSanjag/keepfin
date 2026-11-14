@@ -2,7 +2,7 @@
 
 package app.keepfin.core.gallery
 
-// The JavaScript surface of the gallery core (see gui/shared/core/gallery.ts). `kind` is "post", "failed" or "empty".
+// The JavaScript surface of the gallery core (see packages/shared/core/gallery.ts). `kind` is "post", "failed" or "empty".
 
 @JsExport
 class JsGalleryItem(val position: Int, val url: String, val photo: Boolean, val cover: String?)

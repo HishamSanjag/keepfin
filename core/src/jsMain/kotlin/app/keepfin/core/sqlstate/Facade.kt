@@ -22,7 +22,7 @@ import app.keepfin.core.sync.jObj
 import app.keepfin.core.sync.judgeOp
 import app.keepfin.core.sync.utf8LengthOrMinusOne
 
-// The JavaScript surface of the SQL merge state (see gui/shared/core/sync.ts and gui/desktop/sqlstate).
+// The JavaScript surface of the SQL merge state (see packages/shared/core/sync.ts and packages/engine/sqlstate).
 
 /** The schema: a JSON array of CREATE statements. */
 @JsExport

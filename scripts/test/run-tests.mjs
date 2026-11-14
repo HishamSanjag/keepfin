@@ -10,7 +10,7 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const ROOTS = ['gui']
+const ROOTS = ['apps/desktop', 'apps/server', 'packages']
 const SKIP_DIRS = new Set(['node_modules', 'build', 'dist'])
 const FULL_SCALE = '200000'
 const isTest = (name) => /\.test\.tsx?$/.test(name)

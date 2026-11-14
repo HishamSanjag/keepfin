@@ -8,7 +8,7 @@ import app.keepfin.core.music.ci
 import app.keepfin.core.music.jsTrim
 
 // Text handling for failure output: matching form, last meaningful line, tool-name scrubbing, details.
-// The behaviour is the desktop's (gui/shared/errors.ts); no regex shorthands, so every platform runs it identically.
+// The behaviour is the desktop's (packages/shared/errors.ts); no regex shorthands, so every platform runs it identically.
 
 internal fun isWordChar(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'
 

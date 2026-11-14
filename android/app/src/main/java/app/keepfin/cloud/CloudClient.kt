@@ -50,7 +50,7 @@ internal class ContentMismatch(val expected: String, val got: String) : IOExcept
 /**
  * Typed operations over one cloud account: the core describes each request and reads each answer, [CloudHttp] sends it. Failures
  * throw [CloudError]. Nothing here decides what a copy does with the answer: that is [CloudTransport] and the copies runner.
- * A port of gui/desktop/cloud/client.ts.
+ * A port of packages/engine/cloud/client.ts.
  */
 internal class CloudClient(
     val http: CloudHttp,

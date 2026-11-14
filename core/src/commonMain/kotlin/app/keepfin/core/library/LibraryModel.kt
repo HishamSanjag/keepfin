@@ -6,7 +6,7 @@ import app.keepfin.core.sync.Jv
 // It holds exactly the synced content; device-only data (sizes, flags, follow results, absolute paths) stays in each app.
 // Paths are the synced placement: '/'-separated, relative to the Keepfin folder (dev-docs/plans/KEEPFIN-FOLDER-DESKTOP-SPEC.md
 // sections 3 and 4). Numbers are doubles so the apps keep their own integer or fractional types; the mapping scales and
-// rounds them for the wire. The behaviour is gui/desktop/store/mapping.ts, proven equal by fixtures/library-mapping.
+// rounds them for the wire. The behaviour is packages/engine/store/mapping.ts, proven equal by fixtures/library-mapping.
 
 data class LibChapter(val start: Double, val title: String)
 

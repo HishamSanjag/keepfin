@@ -1,6 +1,6 @@
 # progress
 
-Engine progress steps -> aggregated progress. Since phase 5 of the shared core both apps run `app.keepfin.core.progress.ProgressParser` (`core/`): desktop through `gui/shared/core/progress.ts` and `gui/desktop/engine/progress.ts`, Android through `ProgressParser.kt`. The platform only differs in data: the wire format of the progress line (`ProgressWire`) and Android's aria2c lines.
+Engine progress steps -> aggregated progress. Since phase 5 of the shared core both apps run `app.keepfin.core.progress.ProgressParser` (`core/`): desktop through `packages/shared/core/progress.ts` and `packages/engine/engine/progress.ts`, Android through `ProgressParser.kt`. The platform only differs in data: the wire format of the progress line (`ProgressWire`) and Android's aria2c lines.
 
 `input`: `steps` (list) and optional `streamSizes` (map of format id -> inspected bytes; desktop passes it as `formatSizes`, Android as `expectedSize` = the sum) and `audioTarget` (desktop only needs it for the conversion phase name).
 

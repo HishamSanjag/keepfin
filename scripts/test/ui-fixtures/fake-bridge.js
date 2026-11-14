@@ -1,6 +1,6 @@
 // Fake desktop bridge for renderer tests. Injected with page.addInitScript before the app loads.
 // Everything here is SYNTHETIC fixture data (titles, creators, sizes, artwork): it exercises the
-// v2 contract (gui/shared/contracts.ts) and never certifies real provider behaviour.
+// v2 contract (packages/shared/contracts.ts) and never certifies real provider behaviour.
 ;(() => {
   const options = Object.assign({scenario: 'full', simulate: true, latency: 1}, window.__FAKE_OPTIONS || {})
   const listeners = new Set()
@@ -668,7 +668,7 @@
   const view = (state) => clone({id: state.id, title: state.title, uploader: state.uploader, entries: state.entries, state: state.state, limit: state.limit, truncated: state.truncated, error: state.error, notice: state.notice})
 
   // ---------------------------------------------------------------- library (SYNTHETIC fixture data)
-  // Mirrors the final contract shapes in gui/shared/library.ts. Ids: a-* audio, v-* video, i-* image (the fixture
+  // Mirrors the final contract shapes in packages/shared/library.ts. Ids: a-* audio, v-* video, i-* image (the fixture
   // media server maps them to tiny real files). Like the real index, ids derive from paths, so move/rename change them.
   const libScenario = options.library === 'off' ? 'off' : options.libraryScenario || 'full'
   // inside the fake Keepfin folder (storageState.folder), as after a correct setup
@@ -2419,7 +2419,7 @@
         return NOT_HANDLED
     }
   }
-  // ---------------------------------------------------------------- combining two libraries (fakes for the UI; the real engine is gui/desktop/merge)
+  // ---------------------------------------------------------------- combining two libraries (fakes for the UI; the real engine is packages/engine/merge)
   const combineData = {phase: 'idle', timers: [], mergeId: 'merge-fixture'}
   fake.combine = combineData
   const combinePreviewFixture = (deviceId, deviceName) => ({

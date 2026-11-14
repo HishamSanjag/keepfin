@@ -25,7 +25,7 @@ class WhereSingleRow(val replica: String, val media: String, val space: String?,
 
 /**
  * The reads copies need from the merge state's tables (dev-docs/plans/KEEPFIN-COPIES-SPEC.md sections 2 and 5.8): the desired set D of a place and the
- * facts around it. Plain SELECTs over the same tables and views the desktop reads (`gui/desktop/sqlstate/desired.ts`), through any read-only
+ * facts around it. Plain SELECTs over the same tables and views the desktop reads (`packages/engine/sqlstate/desired.ts`), through any read-only
  * connection. Items are read in keyset pages, so a library of 200,000 items is never held whole.
  */
 class CopiesSql(private val query: QueryFn) {

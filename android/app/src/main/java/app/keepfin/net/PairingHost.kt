@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 // Pairing, the answering side (spec 3 and 9.1 #3 and #4): the state machine behind the `/v1/pair/*` endpoints. Port of
-// gui/desktop/net/pairing.ts; the wire protocol is documented in its header and is the same here:
+// packages/engine/net/pairing.ts; the wire protocol is documented in its header and is the same here:
 //   POST /v1/pair/start    asking -> {versions, name, platform, libraries:[{libraryId, actor}], token?}
 //                          answering -> {id, commitment, name, platform, libraries, expiresAt}   (Cb = HMAC(Nb, SPKIb || SPKIa))
 //                          code (the 20-bit number of a typed code) may stand in for 	oken: it is treated exactly like a valid QR token.

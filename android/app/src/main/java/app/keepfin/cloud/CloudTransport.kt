@@ -15,7 +15,7 @@ internal class Located(val ref: Ref, val parent: Ref, val name: String, val entr
 
 /**
  * The cloud copy's side of the copies engine (dev-docs/plans/KEEPFIN-COPIES-SPEC.md section 9, KEEPFIN-CLOUD-SPEC.md 7.1): library paths
- * in, provider objects out. A port of gui/desktop/cloud/transport.ts on top of [CloudClient]:
+ * in, provider objects out. A port of packages/engine/cloud/transport.ts on top of [CloudClient]:
  *  - a listing says whether it was read to the end (a torn page, an incompleteSearch or a failed 207 resource makes it incomplete;
  *    a name collision is reported, never merged);
  *  - upload and download hash the bytes they move; replace overwrites only by compare-and-swap, and where that does not exist the

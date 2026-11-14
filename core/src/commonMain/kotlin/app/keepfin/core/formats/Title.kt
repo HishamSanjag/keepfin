@@ -6,7 +6,7 @@ import app.keepfin.core.music.jsTrim
 
 /**
  * The "clean title" rule (fixtures/engine/formats/SCHEMA.md): posts use their whole caption as the title; rows,
- * notifications, file names and tags want a short one. The behaviour is the desktop app's (`gui/shared/title.ts`).
+ * notifications, file names and tags want a short one. The behaviour is the desktop app's (`packages/shared/title.ts`).
  */
 object Title {
     const val MAX = 100

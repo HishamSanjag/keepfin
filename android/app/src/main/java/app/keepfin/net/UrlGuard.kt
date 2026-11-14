@@ -15,7 +15,7 @@ import okhttp3.Request
 // https, no credentials, and no destination on a loopback, private, link-local or multicast address. The rules are the core's
 // (UrlPolicy: checkDownloadUrl, checkResolved, checkRedirect); this file adds the I/O: it resolves each name and follows the redirects
 // one hop at a time, checking every hop's addresses before a byte is sent there, and connecting only to an address it checked (so a name
-// that answers differently the second time, DNS rebinding, cannot move the connection somewhere else). Port of gui/desktop/net/guard.ts.
+// that answers differently the second time, DNS rebinding, cannot move the connection somewhere else). Port of packages/engine/net/guard.ts.
 //
 // What it cannot do: the download engine resolves names again by itself. The guard runs right before the engine starts for such a job,
 // but a name that rebinds in the milliseconds between the two is not caught (network spec 9.4).

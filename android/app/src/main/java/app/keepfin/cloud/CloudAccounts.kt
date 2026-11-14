@@ -111,7 +111,7 @@ internal class TokenClient(private val rewrite: ((String) -> String)? = null, pr
 /**
  * Cloud accounts on this phone (dev-docs/plans/KEEPFIN-CLOUD-SPEC.md sections 3 and 7.1 #5). Tokens, and a WebDAV app password (the one
  * credential Keepfin keeps), are encrypted with [box] and never synced: each device signs in on its own. A port of
- * gui/desktop/cloud/accounts.ts:
+ * packages/engine/cloud/accounts.ts:
  *  - a refresh is serialised per account and the new tokens replace the old ones atomically;
  *  - an expired access token is refreshed before NeedsSignIn is ever shown; NeedsSignIn is set only when the refresh itself is refused;
  *  - Disconnect deletes the local tokens only; Revoke is separate (it also removes the grant for the other devices where the provider can).

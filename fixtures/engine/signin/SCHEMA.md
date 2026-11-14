@@ -1,6 +1,6 @@
 # signin
 
-Which sign-ins exist for the site of a link. Decided by `app.keepfin.core.signin.SignIn` (`core/`): desktop through `gui/shared/core/signin.ts` (`gui/desktop/signin/browsers.ts` finds the browser cookies), Android through `CookieExport.signedInSites`. The core never sees a cookie value.
+Which sign-ins exist for the site of a link. Decided by `app.keepfin.core.signin.SignIn` (`core/`): desktop through `packages/shared/core/signin.ts` (`packages/engine/signin/browsers.ts` finds the browser cookies), Android through `CookieExport.signedInSites`. The core never sees a cookie value.
 
 The site table (key, name, link hosts, cookie domains, session cookie names, login page) lives in the core only: `instagram`, `facebook`, `x`, `tiktok`, `reddit`, `youtube`, `vimeo`, `soundcloud`, `pinterest`.
 

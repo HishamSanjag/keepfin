@@ -5,7 +5,7 @@ import app.keepfin.core.spaces.MusicVideoRows
 /**
  * A video download of a recording that is a song you have joins that song, the way "Get the music video" does (dev-docs/plans/MUSIC-VIDEOS.md): the
  * same job with the song to attach to, saved beside it in its space. It never becomes a second item and is never lost in a music space.
- * Pure, so the rules are tested without an engine; Windows does the same (gui/desktop/manager/musicExtras.ts `joinSong`).
+ * Pure, so the rules are tested without an engine; Windows does the same (packages/engine/manager/musicExtras.ts `joinSong`).
  */
 internal object SongJoin {
     class Joined(val itemId: String, val space: String, val format: FormatRequest.Video, val options: DownloadOptions)

@@ -5,7 +5,7 @@ import kotlin.math.floor
 
 /**
  * Structured download intent to the download engine's arguments, for both apps. The behaviour is the desktop's
- * (`gui/shared/policy.ts`): every value that reaches an argument is validated or chosen from a closed set, and nothing from
+ * (`packages/shared/policy.ts`): every value that reaches an argument is validated or chosen from a closed set, and nothing from
  * the UI or a shared link is passed through as a raw argument. Validation failures throw [IllegalArgumentException] with
  * the message the user sees.
  */

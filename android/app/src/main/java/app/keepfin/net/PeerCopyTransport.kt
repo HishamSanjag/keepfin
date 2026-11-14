@@ -5,7 +5,7 @@ import java.io.InputStream
 import okhttp3.Response
 import org.json.JSONObject
 
-/** Why a request to the other device did not do its work (mirrors `PeerTransportError` of gui/desktop/net/peerTransport.ts). */
+/** Why a request to the other device did not do its work (mirrors `PeerTransportError` of packages/engine/net/peerTransport.ts). */
 internal class PeerCopyError(val kind: Kind, val status: Int, message: String) : Exception(message) {
     enum class Kind { NOT_FOUND, EXISTS, CHANGED, LOCKED, DENIED, SPACE, HASH, UNREACHABLE, OTHER }
 }
@@ -15,7 +15,7 @@ internal class PeerStat(val size: Long, val mtimeMs: Long)
 internal class PeerScan(val count: Int, val complete: Boolean, val unreadable: List<String>)
 
 /**
- * A paired device as one more transport for copies (network spec 5, copies spec 9; a port of gui/desktop/net/peerTransport.ts). The peer's
+ * A paired device as one more transport for copies (network spec 5, copies spec 9; a port of packages/engine/net/peerTransport.ts). The peer's
  * Keepfin folder is the place: its file list is read as a stream, its files come down by name with Range, and every change is a request that
  * the peer's own executor runs under its own place lock ([PeerExecutorImpl]). This phone never writes into the other device's folder.
  *

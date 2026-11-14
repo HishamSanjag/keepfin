@@ -24,7 +24,7 @@ class KeptSpacesTest {
     }
 
     @Test fun favoritesKeepsTheWireIdItAlwaysHad() {
-        // the same value on Windows (gui/desktop/store/mapping.test.ts): two devices that both add Favorites make one space
+        // the same value on Windows (packages/engine/store/mapping.test.ts): two devices that both add Favorites make one space
         assertEquals("b11c64ea-bcff-5c05-80b4-ab6ed166cc38", LibraryMapping.spaceWireId("favorites"))
     }
 }

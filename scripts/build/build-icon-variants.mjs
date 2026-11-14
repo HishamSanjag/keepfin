@@ -268,15 +268,15 @@ export function outputsFor(id, accent) {
   out.set('assets/icons/icon.svg', tiled)
   out.set('assets/icons/mark.svg', markSvg(tiled))
   png('assets/icons/icon.png', 512)
-  out.set('gui/web/public/icon.svg', tiled) // the browser tab icon
-  png('gui/web/public/icon.png', 192)
-  png('gui/web/public/icon-512.png', 512)
-  png('gui/web/public/apple-touch-icon.png', 180)
-  png('gui/web/public/favicon-16.png', 16)
-  png('gui/web/public/favicon-32.png', 32)
+  out.set('packages/ui/public/icon.svg', tiled) // the browser tab icon
+  png('packages/ui/public/icon.png', 192)
+  png('packages/ui/public/icon-512.png', 512)
+  png('packages/ui/public/apple-touch-icon.png', 180)
+  png('packages/ui/public/favicon-16.png', 16)
+  png('packages/ui/public/favicon-32.png', 32)
   const ico = icoOf(tiled, ICO_SIZES)
   out.set('assets/icons/icon.ico', ico)
-  out.set('gui/web/public/favicon.ico', ico)
+  out.set('packages/ui/public/favicon.ico', ico)
 
   const res = 'android/app/src/main/res'
   out.set(`${res}/values/icon_colors.xml`, `<resources><color name="icon_background">${colours.ink}</color></resources>\n`)
@@ -295,15 +295,15 @@ export function outputsFor(id, accent) {
   // side by side, Android's empty pages show the emblem, and the small mark is the emblem on a square canvas.
   const emblem = variant.logo ? trimmedPng(path.join(brandDir, variant.logo.emblem), 40) : pngOf(tiled, 512)
   const mark = variant.logo ? centredPng(emblem, 555) : pngOf(tiled, 96)
-  out.set('gui/web/public/brand/mark.png', mark)
-  out.set('gui/web/public/brand/logo.png', logo)
-  out.set('gui/web/public/brand/logo-light.png', logoLight)
+  out.set('packages/ui/public/brand/mark.png', mark)
+  out.set('packages/ui/public/brand/logo.png', logo)
+  out.set('packages/ui/public/brand/logo-light.png', logoLight)
   out.set(`${res}/drawable-nodpi/brand_mark.png`, mark)
   out.set(`${res}/drawable-nodpi/brand_logo.png`, logo)
   out.set(`${res}/drawable-nodpi/brand_logo_light.png`, logoLight)
-  out.set('gui/web/public/brand/emblem.png', emblem)
-  out.set('gui/web/public/brand/wordmark.png', variant.logo ? trimmedPng(path.join(brandDir, variant.logo.wordmark), 32) : mark)
-  out.set('gui/web/public/brand/wordmark-light.png', variant.logo ? trimmedPng(path.join(brandDir, variant.logo.wordmarkLight), 32) : mark)
+  out.set('packages/ui/public/brand/emblem.png', emblem)
+  out.set('packages/ui/public/brand/wordmark.png', variant.logo ? trimmedPng(path.join(brandDir, variant.logo.wordmark), 32) : mark)
+  out.set('packages/ui/public/brand/wordmark-light.png', variant.logo ? trimmedPng(path.join(brandDir, variant.logo.wordmarkLight), 32) : mark)
   out.set(`${res}/drawable-nodpi/brand_emblem.png`, emblem)
   // Android 12+ splash: the emblem at its native pixels inside the 288dp icon canvas (the visible circle is its middle
   // two thirds), and the wordmark in the 200x80dp branding slot below it, in ivory for dark mode and ink for light.
@@ -344,7 +344,7 @@ export function appIconOutputs() {
       const name = `${variant.id}-${accent.slice(1)}`
       const art = tiledArt(variant.id, accent)
       out.set(`resources/app-icons/${name}.ico`, icoOf(art, ICO_SIZES))
-      out.set(`gui/web/public/app-icons/${name}.png`, pngOf(art, 128))
+      out.set(`packages/ui/public/app-icons/${name}.png`, pngOf(art, 128))
     }
   }
   return out

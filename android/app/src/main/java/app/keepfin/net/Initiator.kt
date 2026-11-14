@@ -22,7 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 // Pairing, the asking side (spec 3 and 9.1 #3): connect, run the commitment exchange, show the six digits, wait for the person, and
-// trade signatures. Port of gui/desktop/net/initiator.ts; the protocol is documented in PairingHost. Nothing is saved here: the caller
+// trade signatures. Port of packages/engine/net/initiator.ts; the protocol is documented in PairingHost. Nothing is saved here: the caller
 // pins the peer on success.
 
 class AskError(message: String, val code: String) : Exception(message)

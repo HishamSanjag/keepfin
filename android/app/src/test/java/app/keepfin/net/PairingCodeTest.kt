@@ -20,7 +20,7 @@ import org.junit.Test
 
 /**
  * Devices phase 2: the typed code, answering side. One use, expiry, separate from tokens, wrong guesses, the announce flag, the start
- * request's reading of `code`, and the asking side's pin-bits check. Mirrors gui/desktop/net/pairing.code.test.ts. Time is the injected clock.
+ * request's reading of `code`, and the asking side's pin-bits check. Mirrors packages/engine/net/pairing.code.test.ts. Time is the injected clock.
  */
 class PairingCodeTest {
     private lateinit var host: SoftIdentity

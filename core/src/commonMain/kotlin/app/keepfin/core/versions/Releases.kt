@@ -6,7 +6,7 @@ import app.keepfin.core.music.isJsWhitespace
 import app.keepfin.core.music.jsTrim
 
 // Release versions, update channels and release-notes highlights. The behaviour is the desktop app's
-// (gui/shared/updates.ts). The core makes decisions only: each app still fetches its own release feed.
+// (packages/shared/updates.ts). The core makes decisions only: each app still fetches its own release feed.
 
 /** Which releases an app is offered: stable only, or the newest of stable and beta. */
 enum class Channel(val wire: String) {

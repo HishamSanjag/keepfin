@@ -2,7 +2,7 @@
 
 package app.keepfin.core.signin
 
-// The JavaScript surface of the sign-in core (see gui/shared/core/signin.ts). Cookies arrive as parallel arrays.
+// The JavaScript surface of the sign-in core (see packages/shared/core/signin.ts). Cookies arrive as parallel arrays.
 
 @JsExport
 class JsSignInSite(val key: String, val name: String, val domains: Array<String>, val sessionCookies: Array<String>, val loginUrl: String, val hint: String?)

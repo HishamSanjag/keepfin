@@ -1,6 +1,6 @@
 # dedupe
 
-Skip-existing decisions, decided by the shared core (`app.keepfin.core.dedupe.Recordings`). Desktop: `gui/shared/core/dedupe.ts`, re-exported by `gui/shared/library.ts` (`sourceIdFromUrl`, `sameRecording`, `normalizeTitle`, `normalizeArtists`, `matchExisting`). Android: `SourceIds`, `Recordings` in `LibraryLogic.kt` delegate to it. (Computing the content key from a file is done at import time and is not covered; comparing two keys is, in `tiers.json`.)
+Skip-existing decisions, decided by the shared core (`app.keepfin.core.dedupe.Recordings`). Desktop: `packages/shared/core/dedupe.ts`, re-exported by `packages/shared/library.ts` (`sourceIdFromUrl`, `sameRecording`, `normalizeTitle`, `normalizeArtists`, `matchExisting`). Android: `SourceIds`, `Recordings` in `LibraryLogic.kt` delegate to it. (Computing the content key from a file is done at import time and is not covered; comparing two keys is, in `tiers.json`.)
 
 A recording is `{artist?, title, album?, duration? (seconds)}`.
 

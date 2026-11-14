@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /**
  * Compacts a copy's append-only catalogues (`.keepfin/versions/catalogue.jsonl`, `.keepfin/trash/index.jsonl`) once they pass about 2,000
- * lines (dev-docs/plans/KEEPFIN-DATA-COMPACTION.md; mirrors gui/desktop/copies/catalogueCompact.ts). Voided and expired ("gone") entries and
+ * lines (dev-docs/plans/KEEPFIN-DATA-COMPACTION.md; mirrors packages/engine/copies/catalogueCompact.ts). Voided and expired ("gone") entries and
  * the lines that void them are dropped; every other line is kept as it was written, so a reader of any release sees exactly the entries
  * it saw before. The file is switched in one step by [FolderAccess.replace] (staged under a new name, then renamed), so a crash leaves
  * either the old file or the new one.

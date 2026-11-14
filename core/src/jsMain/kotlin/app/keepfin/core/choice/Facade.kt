@@ -4,7 +4,7 @@ package app.keepfin.core.choice
 
 import app.keepfin.core.args.DownloadFormat
 
-// The JavaScript surface of the download choice (see gui/shared/core/choice.ts): the inspected media and the picks come in as
+// The JavaScript surface of the download choice (see packages/shared/core/choice.ts): the inspected media and the picks come in as
 // plain classes, answers go out as plain classes and arrays.
 
 @JsExport

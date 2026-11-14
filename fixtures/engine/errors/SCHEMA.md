@@ -1,6 +1,6 @@
 # errors
 
-Failure text -> class and retry kind. Desktop: `friendlyError`, `scrubToolNames`, `errorDetailText` in `gui/shared/errors.ts`. Android: `ErrorMessages.kt` (`friendly`, `classify`, `scrub`, `detail`), `RetryPolicy` in `Retry.kt`.
+Failure text -> class and retry kind. Desktop: `friendlyError`, `scrubToolNames`, `errorDetailText` in `packages/shared/errors.ts`. Android: `ErrorMessages.kt` (`friendly`, `classify`, `scrub`, `detail`), `RetryPolicy` in `Retry.kt`.
 
 | `input.op` | input | expected |
 |---|---|---|

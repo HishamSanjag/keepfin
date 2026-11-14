@@ -13,7 +13,7 @@ import app.keepfin.core.sync.encodeCanonical
 import app.keepfin.core.sync.jObj
 import app.keepfin.core.sync.parseLoose
 
-// The JavaScript surface of the copies planner (see gui/shared/core/copies.ts). It is JSON-line based: the desired set,
+// The JavaScript surface of the copies planner (see packages/shared/core/copies.ts). It is JSON-line based: the desired set,
 // the two inventories and the baseline arrive as pull functions that return the next JSON line (or null at the end), so
 // a 200,000-path inventory never has to exist as one array. Plain numbers cross as doubles (integers within 2^53).
 // Results come back as JSON text; a plan keeps its actions inside the handle and gives them out in pages.

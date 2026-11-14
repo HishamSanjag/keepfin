@@ -2,7 +2,7 @@
 
 package app.keepfin.core.sync
 
-// The JavaScript surface of the segment compaction planner (see gui/shared/core/sync.ts). JSON text in and out:
+// The JavaScript surface of the segment compaction planner (see packages/shared/core/sync.ts). JSON text in and out:
 // the files as `[{actor, first, last, bytes, signer, ok, named}]`, the answer as indexes into that list.
 
 private fun infos(text: String): List<SegmentInfo> {

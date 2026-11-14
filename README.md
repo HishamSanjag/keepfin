@@ -149,7 +149,7 @@ scripts/    Build, check, test and release scripts
 docs/       User guide, release notes and screenshots
 ```
 
-The full map, and the rules that keep these parts apart: **[Project structure](docs/project-structure.md)**.
+The full map, and the rules that keep these parts apart: **[Project structure](ARCHITECTURE.md)**.
 
 ## For developers
 
@@ -231,7 +231,7 @@ A debug build feels noticeably slower than the real app. To judge speed, leave o
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md). The words used across the code are defined in [CONTEXT.md](CONTEXT.md).
+Bug reports, ideas and pull requests are welcome: see [CONTRIBUTING.md](.github/CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](.github/SECURITY.md). The words used across the code are defined in [CONTEXT.md](CONTEXT.md).
 
 ## License
 

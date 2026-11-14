@@ -2,7 +2,7 @@
 
 package app.keepfin.core.after
 
-// The JavaScript surface of the after-download plan (see gui/shared/core/after.ts): plain values in, an array of plain steps out.
+// The JavaScript surface of the after-download plan (see packages/shared/core/after.ts): plain values in, an array of plain steps out.
 
 @JsExport
 class JsAfterStep(val kind: String, val onFailure: String, val fallback: Boolean)

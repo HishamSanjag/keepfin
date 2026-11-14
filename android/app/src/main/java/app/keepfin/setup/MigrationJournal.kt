@@ -7,7 +7,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * Per-item states of the migration (the desktop's vocabulary, `gui/desktop/store/migration/journal.ts`).
+ * Per-item states of the migration (the desktop's vocabulary, `packages/engine/store/migration/journal.ts`).
  * `PLANNED` is implicit: every plan item starts there without a journal line.
  *
  * - COPIED: the copy is in the Keepfin folder, fsynced and read back (size and hash).

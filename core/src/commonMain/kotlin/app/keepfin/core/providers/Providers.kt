@@ -4,7 +4,7 @@ import app.keepfin.core.music.WS
 import app.keepfin.core.music.asciiLower
 import app.keepfin.core.music.jsTrim
 
-// URL -> provider identity and routing hints. The behaviour is the desktop app's (gui/shared/providers.ts, output.ts and
+// URL -> provider identity and routing hints. The behaviour is the desktop app's (packages/shared/providers.ts, output.ts and
 // validateUrl in contracts.ts), which Android now shares. Pure: no network, no clock.
 
 data class MusicLink(

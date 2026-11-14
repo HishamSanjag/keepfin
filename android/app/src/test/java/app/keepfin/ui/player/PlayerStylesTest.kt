@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The registry is the computer's (gui/web/player/full/layouts.ts): same ids, names and default; an unknown id is the default. */
+/** The registry is the computer's (packages/ui/player/full/layouts.ts): same ids, names and default; an unknown id is the default. */
 class PlayerStylesTest {
     @Test fun sameStylesNamesAndDefaultAsTheComputer() {
         assertEquals(listOf("stage", "cinema", "afterglow"), PlayerStyles.all.map { it.id })

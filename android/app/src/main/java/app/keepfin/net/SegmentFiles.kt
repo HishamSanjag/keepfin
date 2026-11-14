@@ -10,7 +10,7 @@ import java.io.InputStream
 
 // Segment files on the wire (spec 4): the receiver stores a peer's `KFSEG` files in the folder like any replica's, and the library
 // store admits them (with the signer the file proves). Nothing here decides what is trusted: a segment is decoded and checksummed,
-// then written under the name its own header gives; membership is admission's job. Mirrors gui/desktop/net/segments.ts.
+// then written under the name its own header gives; membership is admission's job. Mirrors packages/engine/net/segments.ts.
 
 const val SEGMENT_MAX_BYTES = 16 * 1024 * 1024
 private val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE)

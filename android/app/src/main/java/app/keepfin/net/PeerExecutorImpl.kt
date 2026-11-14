@@ -21,7 +21,7 @@ import java.util.TimerTask
 import org.json.JSONObject
 
 /**
- * The peer side of a copy over the network (network spec 5, mirrors gui/desktop/net/peerExecutor.ts): the asking device streams bytes and
+ * The peer side of a copy over the network (network spec 5, mirrors packages/engine/net/peerExecutor.ts): the asking device streams bytes and
  * names an action; this device stages them beside the target, checks the pinned SHA-256, and publishes with the primitives the folder
  * copies use (the copy lock, no-replace publish, displaced bytes kept in `.keepfin/trash/net/`, generations). Nothing outside the folder
  * can be named, and a device never writes into another device's folder directly.

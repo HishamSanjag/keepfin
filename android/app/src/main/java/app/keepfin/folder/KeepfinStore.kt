@@ -104,7 +104,7 @@ data class CompactStats(val merged: Int, val removed: Int, val dropped: Int, val
 private class Pending(val op: Op, val text: String)
 
 /**
- * This device's view of the sync log in `<Keepfin folder>/.keepfin` (a port of `gui/desktop/store/store.ts`):
+ * This device's view of the sync log in `<Keepfin folder>/.keepfin` (a port of `packages/engine/store/store.ts`):
  *
  *   apply(drafts)   makes operations, appends them to the outbox (fsync) and only then admits them
  *   flush()         writes the outbox as an immutable segment `ops/<actor>/<first>-<last>.seg`

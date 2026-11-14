@@ -1,5 +1,5 @@
 // A desktop Devices peer for the Android interop test (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md, "wire compatibility"). It starts the real desktop
-// network service (gui/desktop/net: server, pairing, sync, jobs, copies executor) on 127.0.0.1 with a temporary library, and a tiny
+// network service (packages/engine/net: server, pairing, sync, jobs, copies executor) on 127.0.0.1 with a temporary library, and a tiny
 // plain-HTTP control port the test uses to read what the desktop sees and to answer what a person would (confirm the numbers, grant
 // access, add an item). Nothing here is part of the app.
 //
@@ -18,7 +18,7 @@ import {createHash} from 'node:crypto'
 import {register} from 'tsx/esm/api'
 
 register()
-const {World} = await import('../../gui/desktop/net/testkit.ts')
+const {World} = await import('../../packages/engine/net/testkit.ts')
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((all, value, index, list) => (value.startsWith('--') ? [...all, [value.slice(2), list[index + 1] ?? 'true']] : all), []))
 const port = Number(args.port ?? 47216)

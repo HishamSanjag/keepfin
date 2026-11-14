@@ -1,7 +1,7 @@
 package app.keepfin.net
 
 // Devices on the network, Android side (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md, sections 4, 9.1, 9.3 and 9.4). This file holds the
-// constants and the denial-of-service budgets of 9.1 #7. They mirror gui/desktop/net/limits.ts number for number, so both
+// constants and the denial-of-service budgets of 9.1 #7. They mirror packages/engine/net/limits.ts number for number, so both
 // apps refuse the same things.
 
 const val DEFAULT_PORT = 47215

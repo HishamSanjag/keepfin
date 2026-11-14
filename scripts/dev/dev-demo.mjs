@@ -32,8 +32,8 @@ window.__KEEPFIN_MEDIA_BASE = location.origin + '/__media'}`,
 })
 
 const server = await createServer({
-  configFile: path.join(root, 'gui/vite.config.ts'),
-  root: path.join(root, 'gui/web'),
+  configFile: path.join(root, 'packages/ui/vite.config.ts'),
+  root: path.join(root, 'packages/ui'),
   plugins: [mediaPlugin(), demoPlugin()],
   server: {open: true},
 })

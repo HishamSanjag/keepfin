@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Sizes for formats the site reports without one (Instagram gives a bitrate but no length). The shared core picks the
  * formats (`sizeProbesOf`); here the server is asked for each file's length: HEAD first, then a one-byte ranged GET when HEAD
- * is refused. Plain requests, no cookies. A failure leaves the size unknown. The desktop does the same (gui/desktop/engine/sizes.ts).
+ * is refused. Plain requests, no cookies. A failure leaves the size unknown. The desktop does the same (packages/engine/engine/sizes.ts).
  */
 object SizeFiller {
     class Reply(val status: Int, val contentLength: Long?, val contentRange: String?)

@@ -3,7 +3,7 @@
 package app.keepfin.core.music
 
 // The JavaScript surface of the music core. Names and shapes here are the TypeScript API
-// (see gui/shared/core/music.ts): arrays instead of lists, nullable numbers, origins as wire strings.
+// (see packages/shared/core/music.ts): arrays instead of lists, nullable numbers, origins as wire strings.
 
 @JsExport
 class JsTrack(

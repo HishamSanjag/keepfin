@@ -11,7 +11,7 @@ import app.keepfin.core.json.JsonValue
 import app.keepfin.core.json.jsonQuote
 import app.keepfin.core.json.parseJson
 
-// The JavaScript surface of Home's mixes and follow feed (see gui/shared/core/home.ts): JSON text in, JSON text out.
+// The JavaScript surface of Home's mixes and follow feed (see packages/shared/core/home.ts): JSON text in, JSON text out.
 
 private fun JsonValue?.str(): String? = (this as? JsonString)?.value
 private fun JsonValue?.num(): Double? = (this as? JsonNumber)?.value

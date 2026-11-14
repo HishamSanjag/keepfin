@@ -2,7 +2,7 @@
 
 package app.keepfin.core.errors
 
-// The JavaScript surface of the errors core (see gui/shared/core/errors.ts): wire strings instead of enums, arrays, nullable values.
+// The JavaScript surface of the errors core (see packages/shared/core/errors.ts): wire strings instead of enums, arrays, nullable values.
 
 /** `errorClass`, `retry` and `action` are wire strings (fixtures/engine/errors/SCHEMA.md). */
 @JsExport

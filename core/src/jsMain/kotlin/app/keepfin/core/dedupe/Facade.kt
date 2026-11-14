@@ -2,7 +2,7 @@
 
 package app.keepfin.core.dedupe
 
-// The JavaScript surface of the dedupe core (see gui/shared/core/dedupe.ts): nullable values, arrays instead of lists.
+// The JavaScript surface of the dedupe core (see packages/shared/core/dedupe.ts): nullable values, arrays instead of lists.
 
 /** A recording; `duration` is in seconds, `sourceIds` are stable ids such as "youtube:<id>". */
 @JsExport

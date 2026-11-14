@@ -1,6 +1,6 @@
 # compaction
 
-Which of a device's own small segment files are merged into fewer larger ones, and which files a larger file of the same actor covers. Decided by `app.keepfin.core.sync.SegmentCompaction` (`core/`): desktop through `gui/shared/core/sync.ts`, Android directly. The design is `dev-docs/plans/KEEPFIN-DATA-COMPACTION.md` (decisions R3, R5, R9).
+Which of a device's own small segment files are merged into fewer larger ones, and which files a larger file of the same actor covers. Decided by `app.keepfin.core.sync.SegmentCompaction` (`core/`): desktop through `packages/shared/core/sync.ts`, Android directly. The design is `dev-docs/plans/KEEPFIN-DATA-COMPACTION.md` (decisions R3, R5, R9).
 
 Input: `segments` (explicit `actor`, `first`, `last`, `bytes`, `signer`, `ok`, `named`) or `runs` (`actor`, `count` contiguous files of `ops` ops each, continuing after the actor's previous file; `skip` leaves a gap after it), `currentSigner`, `blocked` (actors with problems or equivocations), `op` (`plan` by default, or `subsumed`).
 

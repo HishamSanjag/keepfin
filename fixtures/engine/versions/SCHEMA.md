@@ -1,6 +1,6 @@
 # versions
 
-Release ordering, update channels and release-notes highlights. Since phase 8 of the shared core all of it is decided by `app.keepfin.core.versions.Releases` (`core/`): desktop through `gui/shared/core/versions.ts` (re-exported by `gui/shared/updates.ts`), Android through `UpdateRelease.newer` and `updateHighlights`. Versions are written without a `v` prefix. Only `X.Y.Z` and `X.Y.Z-beta.N` are versions.
+Release ordering, update channels and release-notes highlights. Since phase 8 of the shared core all of it is decided by `app.keepfin.core.versions.Releases` (`core/`): desktop through `packages/shared/core/versions.ts` (re-exported by `packages/shared/updates.ts`), Android through `UpdateRelease.newer` and `updateHighlights`. Versions are written without a `v` prefix. Only `X.Y.Z` and `X.Y.Z-beta.N` are versions.
 
 | `input.op` | input | expected |
 |---|---|---|

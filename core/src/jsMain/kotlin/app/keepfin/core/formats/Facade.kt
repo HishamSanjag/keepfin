@@ -2,7 +2,7 @@
 
 package app.keepfin.core.formats
 
-// The JavaScript surface of the formats core (see gui/shared/core/formats.ts): arrays instead of lists,
+// The JavaScript surface of the formats core (see packages/shared/core/formats.ts): arrays instead of lists,
 // nullable numbers (sizes are doubles, exact below 2^53), plain classes.
 
 @JsExport

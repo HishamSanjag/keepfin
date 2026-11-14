@@ -7,7 +7,7 @@ import app.keepfin.core.json.parseJson
  * Matching a recording from a music service to a YouTube Music upload, shared by the desktop and Android apps.
  * The platforms only perform the requests listed by [searches]; every decision is made here.
  *
- * The behaviour is the desktop app's (gui/desktop/engine/music.ts), with three deliberate, portable changes:
+ * The behaviour is the desktop app's (packages/engine/engine/music.ts), with three deliberate, portable changes:
  * confidences are rounded to 0.01 before they are compared, durations of zero count as unknown, and
  * word checks scan the normalised text instead of using a regex word boundary.
  */

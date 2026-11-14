@@ -2,7 +2,7 @@
 
 package app.keepfin.core.args
 
-// The JavaScript surface of the args core (see gui/shared/core/args.ts): requests and options come in as JSON text
+// The JavaScript surface of the args core (see packages/shared/core/args.ts): requests and options come in as JSON text
 // (checked here with the desktop's rules), results go out as plain classes. A failure is `error`, the message the user sees.
 
 @JsExport

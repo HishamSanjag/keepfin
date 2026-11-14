@@ -7,7 +7,7 @@ import org.json.JSONObject
 // Exchanging segments with one peer (spec 4): pull what we lack by version vector, push what the peer lacks. Both directions stream
 // framed KFSEG files; the receiver stores them as from any replica and the library store admits them, judging membership itself.
 // A transfer that breaks halfway keeps what already arrived; the next pass starts from the new vector, so it resumes.
-// Port of gui/desktop/net/sync.ts.
+// Port of packages/engine/net/sync.ts.
 
 class SyncReport(val pulled: Int, val pushed: Int, val rejected: Int, val denied: String? = null)
 

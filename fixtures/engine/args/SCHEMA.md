@@ -1,6 +1,6 @@
 # args
 
-Structured download intent -> a semantic plan. Both apps run `app.keepfin.core.args` (`DownloadPlan`, `Labels`). Desktop: `gui/shared/core/args.ts`, re-exported by `gui/shared/policy.ts` (`validateFormatRequest`, `validateOptions`, `presetFormat`, `formatArgs`, `jobQuote`). Android: `ArgsPolicy.kt` (`validate`, `preset`, `download`) and `Labels` in `Formats.kt`.
+Structured download intent -> a semantic plan. Both apps run `app.keepfin.core.args` (`DownloadPlan`, `Labels`). Desktop: `packages/shared/core/args.ts`, re-exported by `packages/shared/policy.ts` (`validateFormatRequest`, `validateOptions`, `presetFormat`, `formatArgs`, `jobQuote`). Android: `ArgsPolicy.kt` (`validate`, `preset`, `download`) and `Labels` in `Formats.kt`.
 
 `format` uses the desktop wire shape: `{type: "video", maxHeight?, formatId?, audioFormatId?, fps?, codec (default "auto"), container (default "mp4")}` or `{type: "audio", target, quality (default "best"), formatId?}`.
 

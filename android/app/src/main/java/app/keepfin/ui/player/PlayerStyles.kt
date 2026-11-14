@@ -6,7 +6,7 @@ import app.keepfin.ui.StudioViewModel
 import kotlin.math.pow
 
 /**
- * The full player's styles (GitHub #34), the phone's copy of the PC's registry (gui/web/player/full/layouts.ts): the same ids, names,
+ * The full player's styles (GitHub #34), the phone's copy of the PC's registry (packages/ui/player/full/layouts.ts): the same ids, names,
  * summaries and default, in display order. A new style is one body composable in its own file, one entry here and one branch in
  * [FullPlayer]; a style arranges the shared parts and never re-implements playback.
  */

@@ -1,4 +1,4 @@
-// Shared browser harness for renderer smoke tests: serves gui/web with Vite and opens pages
+// Shared browser harness for renderer smoke tests: serves packages/ui with Vite and opens pages
 // in Chromium with the synthetic desktop bridge from fake-bridge.js injected before load.
 import {chromium} from '@playwright/test'
 import path from 'node:path'
@@ -13,14 +13,14 @@ export const bridgePath = path.join(here, 'fake-bridge.js')
 /** Starts the renderer. Uses the production build when KEEPFIN_UI_BUILD=1, otherwise the dev server. */
 export async function startServer() {
   ensureMedia()
-  const configFile = path.join(root, 'gui/vite.config.ts')
+  const configFile = path.join(root, 'packages/ui/vite.config.ts')
   if (process.env.KEEPFIN_UI_BUILD === '1') {
-    await build({configFile, root: path.join(root, 'gui/web'), logLevel: 'warn'})
-    const server = await preview({configFile, root: path.join(root, 'gui/web'), preview: {port: 0, host: '127.0.0.1'}, plugins: [mediaPlugin()], logLevel: 'warn'})
+    await build({configFile, root: path.join(root, 'packages/ui'), logLevel: 'warn'})
+    const server = await preview({configFile, root: path.join(root, 'packages/ui'), preview: {port: 0, host: '127.0.0.1'}, plugins: [mediaPlugin()], logLevel: 'warn'})
     const url = server.resolvedUrls.local[0]
     return {url, close: () => new Promise((resolve) => server.httpServer.close(resolve))}
   }
-  const server = await createServer({configFile, root: path.join(root, 'gui/web'), server: {port: 0, host: '127.0.0.1'}, plugins: [mediaPlugin()], optimizeDeps: {include: ['media-chrome/react', '@tanstack/react-virtual']}, logLevel: 'warn'})
+  const server = await createServer({configFile, root: path.join(root, 'packages/ui'), server: {port: 0, host: '127.0.0.1'}, plugins: [mediaPlugin()], optimizeDeps: {include: ['media-chrome/react', '@tanstack/react-virtual']}, logLevel: 'warn'})
   await server.listen()
   const url = server.resolvedUrls.local[0]
   return {url, close: () => server.close()}
@@ -83,7 +83,7 @@ export async function openApp(browser, url, {fake = {}, width = 1280, height = 8
   })
   await page.goto(url)
   // The first load after the preview server starts can be slow on a cold machine; report page errors if it never renders.
-  // The app shell, or first start / the setup window, which come before it (gui/web/setup).
+  // The app shell, or first start / the setup window, which come before it (packages/ui/setup).
   await page
     .locator('nav[aria-label="Main navigation"], .setup-host:not([aria-busy])')
     .first()

@@ -1,6 +1,6 @@
 # choice
 
-The download choice: what a preview offers, opens with and estimates, decided once by `app.keepfin.core.choice.DownloadChoice` (`core/`). Desktop through `gui/shared/core/choice.ts` (`gui/web/capture/choice.ts`, the preview), Android through `ui/Formatting.kt` (`FormatChoice`) and the preview screens. Plan: `dev-docs/plans/DOWNLOAD-CHOICE.md`.
+The download choice: what a preview offers, opens with and estimates, decided once by `app.keepfin.core.choice.DownloadChoice` (`core/`). Desktop through `packages/shared/core/choice.ts` (`packages/ui/capture/choice.ts`, the preview), Android through `ui/Formatting.kt` (`FormatChoice`) and the preview screens. Plan: `dev-docs/plans/DOWNLOAD-CHOICE.md`.
 
 `media` is what the inspection found, reduced to what the choice needs: `duration` (seconds, or null), `video` (a list of `{id, height, fps, hdr, codec, hasAudio, formatId, size, sizeApprox}`, best first) and `audio` (a list of `{formatId, codec, size, sizeApprox}`, best first). Every key but `id` and `formatId` may be left out (height 0, fps null, hdr false, hasAudio false, size null, sizeApprox false, codec "other").
 

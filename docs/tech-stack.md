@@ -20,11 +20,11 @@ Keepfin is two native apps that share one decision core:
 
 | Technology | Version | What it does in Keepfin | Docs |
 |---|---|---|---|
-| [Electron](https://www.electronjs.org/docs/latest) | 44 | The desktop shell. The main process (`gui/desktop/`) owns downloads, files, the library and updates; the window is sandboxed with context isolation and talks to it only through one typed IPC channel. | [Process model](https://www.electronjs.org/docs/latest/tutorial/process-model) |
-| [React](https://react.dev/) | 19 | The window (`gui/web/`). An external store (`gui/web/store.ts`) with per-job subscriptions keeps progress updates from re-rendering the whole list. | [react.dev/learn](https://react.dev/learn) |
-| [TypeScript](https://www.typescriptlang.org/docs/) | 7 | Everything on Windows, including the contract between window and main process (`gui/shared/contracts.ts`). | |
-| [Vite](https://vite.dev/guide/) | 8 | Builds the window and serves the browser preview (`npm run dev`). Config: `gui/vite.config.ts`. | |
-| [tsup](https://tsup.egoist.dev/) | 8 | Bundles the Electron main process and preload. Config: `gui/tsup.config.ts`. | |
+| [Electron](https://www.electronjs.org/docs/latest) | 44 | The desktop shell. The main process (`packages/engine/`) owns downloads, files, the library and updates; the window is sandboxed with context isolation and talks to it only through one typed IPC channel. | [Process model](https://www.electronjs.org/docs/latest/tutorial/process-model) |
+| [React](https://react.dev/) | 19 | The window (`packages/ui/`). An external store (`packages/ui/store.ts`) with per-job subscriptions keeps progress updates from re-rendering the whole list. | [react.dev/learn](https://react.dev/learn) |
+| [TypeScript](https://www.typescriptlang.org/docs/) | 7 | Everything on Windows, including the contract between window and main process (`packages/shared/contracts.ts`). | |
+| [Vite](https://vite.dev/guide/) | 8 | Builds the window and serves the browser preview (`npm run dev`). Config: `packages/ui/vite.config.ts`. | |
+| [tsup](https://tsup.egoist.dev/) | 8 | Bundles the Electron main process and preload. Config: `apps/desktop/tsup.config.ts`. | |
 | [electron-builder](https://www.electron.build/) | 26 | Packages the NSIS installer, the portable EXE and the MSI. Config: `electron-builder.yml`. | [Windows targets](https://www.electron.build/win) |
 | [electron-updater](https://www.electron.build/auto-update) | 6 | Silent in-place updates from the public releases feed. | |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | updated daily | The download engine. Kept in `<userData>/tools`, SHA-256 verified, run with Electron-as-Node for YouTube's JavaScript challenges. | |
@@ -57,14 +57,14 @@ Keepfin is two native apps that share one decision core:
 
 | Technology | What it does in Keepfin | Docs |
 |---|---|---|
-| [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) | Decision logic written once and compiled to two targets: `jvm` (Android uses it through `includeBuild("../core")`) and `js` (an ES module in `build/core-js/`, imported only by the adapters in `gui/shared/core/`). It does no I/O. | [Portability rules](../core/README.md) |
+| [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) | Decision logic written once and compiled to two targets: `jvm` (Android uses it through `includeBuild("../core")`) and `js` (an ES module in `build/core-js/`, imported only by the adapters in `packages/shared/core/`). It does no I/O. | [Portability rules](../core/README.md) |
 | Shared fixtures (`fixtures/`) | JSON test cases that run on the JVM, as JavaScript, in the Android test runner and in the Windows tests, so both apps prove the same behaviour. | [fixtures/engine](../fixtures/engine/README.md) |
 
 ## Testing and tooling
 
 | Tool | Used for |
 |---|---|
-| Node's built-in test runner, run through [tsx](https://tsx.is/) by `scripts/test/run-tests.mjs` | Unit tests for `gui/shared` and `gui/desktop` (`npm run gui:test`) |
+| Node's built-in test runner, run through [tsx](https://tsx.is/) by `scripts/test/run-tests.mjs` | Unit tests for `packages/shared` and `packages/engine` (`npm run gui:test`) |
 | [Playwright](https://playwright.dev/docs/intro) | Windows UI regression suites with a fake engine (`npm run gui:ui-test`) and the real-workflow test |
 | JUnit + [Compose UI tests](https://developer.android.com/develop/ui/compose/testing) + UI Automator | Android unit tests (`:app:testDebugUnitTest`) and on-device UI tests (`:app:connectedDebugAndroidTest`) |
 | `scripts/check/` | Repository guards in `npm run check`: layer boundaries, banned APIs, links in docs, file sizes |

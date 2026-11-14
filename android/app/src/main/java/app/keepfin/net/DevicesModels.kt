@@ -1,6 +1,6 @@
 package app.keepfin.net
 
-// What Settings -> Devices shows (mirrors gui/shared/devices.ts). Immutable snapshots; the service publishes a new one when anything changes.
+// What Settings -> Devices shows (mirrors packages/shared/devices.ts). Immutable snapshots; the service publishes a new one when anything changes.
 
 class ThisDevice(val name: String, val fingerprint: String, val platform: String)
 

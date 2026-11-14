@@ -1,8 +1,8 @@
 # Shared engine fixtures
 
-Language-neutral JSON cases (input, expected) for the logic that exists twice: TypeScript on desktop (`gui/shared/`, `gui/desktop/`) and Kotlin on Android (`android/app/src/main/java/app/keepfin/`). Both test suites run the same files, so any drift fails a test. The plan and the reasons are in `dev-docs/architecture/SHARED-FIXTURES.md`.
+Language-neutral JSON cases (input, expected) for the logic that exists twice: TypeScript on desktop (`packages/shared/`, `packages/engine/`) and Kotlin on Android (`android/app/src/main/java/app/keepfin/`). Both test suites run the same files, so any drift fails a test. The plan and the reasons are in `dev-docs/architecture/SHARED-FIXTURES.md`.
 
-- Desktop runner: `gui/shared/fixtures.test.ts`, part of `npm run check` (`gui:test` globs `gui/shared/*.test.ts`).
+- Desktop runner: `packages/shared/fixtures.test.ts`, part of `npm run check` (`gui:test` globs `packages/shared/*.test.ts`).
 - Android runner: `android/app/src/test/java/app/keepfin/SharedFixturesTest.kt`, under `:app:testDebugUnitTest`. Its spec is `KOTLIN-RUNNER.md` in this folder.
 - Fixtures stay at the repo root. TypeScript resolves them from the test file; Kotlin JVM tests resolve `../../fixtures/engine` from `android/app`. There is no copy in the app assets.
 
@@ -56,7 +56,7 @@ Each category folder has a `SCHEMA.md` with the operations (`input.op`) and the 
 ## Adding a case
 
 1. Pick the category and operation (see its `SCHEMA.md`) and append a case to the right file (or a new `*.json` file in the folder).
-2. Run `FIXTURES_DUMP=1 npx tsx --test gui/shared/fixtures.test.ts` and read the `DUMP` lines: they show what the desktop logic returns for every case. Copy the part that matters into `expected`; read it first, since the point is to say what is right, not to record what is.
+2. Run `FIXTURES_DUMP=1 npx tsx --test packages/shared/fixtures.test.ts` and read the `DUMP` lines: they show what the desktop logic returns for every case. Copy the part that matters into `expected`; read it first, since the point is to say what is right, not to record what is.
 3. Run `npm run gui:test` (or `npm run check`). When the Android runner exists, run `gradlew.bat :app:testDebugUnitTest` from `android/` too.
 4. If the platforms disagree, keep the desktop value in `expected`, add `suspectedMismatch` with a short reason, and tell the lead.
 

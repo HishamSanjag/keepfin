@@ -42,7 +42,7 @@ if (!option('variant') && !option('accent')) {
     accent: listAccents()[0],
     variants: listVariants().map((v) => ({id: v.id, name: v.name, ...(v.fixedColours ? {fixedColours: true} : {})})),
   }) + '\n'
-  for (const file of ['resources/app-icons/index.json', 'gui/web/settings/appIcons.generated.json']) await write(file, manifest)
+  for (const file of ['resources/app-icons/index.json', 'packages/ui/settings/appIcons.generated.json']) await write(file, manifest)
 }
 console.log(
   `Generated Keepfin "${id}" icons (SVG/ICO/PNG, web icons and brand pictures, Android launcher icons and brand pictures) in ${base}`,

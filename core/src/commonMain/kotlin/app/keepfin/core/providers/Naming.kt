@@ -7,7 +7,7 @@ import app.keepfin.core.music.jsTrim
 //
 // Two algorithms live here because the apps' libraries differ on purpose-less but user-visible details (folder for an
 // unknown artist, name length, who counts as the artist) and changing either would move existing users' files:
-//  - subfolders / stem: the desktop app (gui/shared/library.ts outputSubfolders, outputStem).
+//  - subfolders / stem: the desktop app (packages/shared/library.ts outputSubfolders, outputStem).
 //  - spaceSubfolder / spaceStem: the Android library (LibraryLogic.kt SpaceLogic).
 // Both are pure; the date comes from a parameter. The fixtures in fixtures/engine/providers/naming.json pin each one.
 

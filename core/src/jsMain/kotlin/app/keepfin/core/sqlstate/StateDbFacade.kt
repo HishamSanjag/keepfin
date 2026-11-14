@@ -13,7 +13,7 @@ import app.keepfin.core.sync.encodeCanonical
 import app.keepfin.core.sync.installNativeSha
 import app.keepfin.core.sync.parseLoose
 
-// The JavaScript surface of the shared merge state (SqlStateDb) over node:sqlite (see gui/desktop/sqlstate/sqlstate.ts,
+// The JavaScript surface of the shared merge state (SqlStateDb) over node:sqlite (see packages/engine/sqlstate/sqlstate.ts,
 // the thin adapter that opens the database files and calls this). Results that are not plain strings or numbers cross
 // as canonical JSON text; byte arrays as Int8Array.
 

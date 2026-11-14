@@ -1,6 +1,6 @@
 # Kotlin runner spec
 
-For the worker who writes the Android side of the shared fixtures. Read `README.md` (format, comparison rules) and each category's `SCHEMA.md` first. The desktop runner, `gui/shared/fixtures.test.ts`, is the reference implementation: when this spec is unclear, copy what it does.
+For the worker who writes the Android side of the shared fixtures. Read `README.md` (format, comparison rules) and each category's `SCHEMA.md` first. The desktop runner, `packages/shared/fixtures.test.ts`, is the reference implementation: when this spec is unclear, copy what it does.
 
 ## Where and how
 

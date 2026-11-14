@@ -5,7 +5,7 @@ import app.keepfin.folder.FolderError
 import java.io.InputStream
 import java.security.MessageDigest
 
-// Shared pieces of the copies engine (dev-docs/plans/KEEPFIN-COPIES-SPEC.md section 5, ported from gui/desktop/copies over FolderAccess).
+// Shared pieces of the copies engine (dev-docs/plans/KEEPFIN-COPIES-SPEC.md section 5, ported from packages/engine/copies over FolderAccess).
 
 /** Stands in for a killed process in fault-injection tests: nothing after it may touch the disk. */
 internal class CrashError(val step: String) : RuntimeException("crash injected at $step")

@@ -7,7 +7,15 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "lib": ["ES2022", "DOM"],
+    "resolveJsonModule": true,
+    "types": ["node", "vite/client"]
   },
-  "include": ["gui"]
+  "include": [
+    "apps/desktop/**/*.ts",
+    "apps/desktop/**/*.cts",
+    "apps/server/**/*.ts",
+    "packages/**/*.ts",
+    "packages/**/*.tsx"
+  ]
 }

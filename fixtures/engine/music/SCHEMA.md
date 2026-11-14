@@ -1,6 +1,6 @@
 # music
 
-Matching a Spotify/Apple Music/Deezer recording to YouTube Music. Both platforms run these ops through the shared core (`core/`, package `app.keepfin.core.music`): desktop via the adapter `gui/shared/core/music.ts`, Android via `MusicFixtureRunner` (`android/app/src/sharedTest`). Source-page parsers (Spotify embed, Apple, Deezer) are not covered here; each side tests them against its own page captures.
+Matching a Spotify/Apple Music/Deezer recording to YouTube Music. Both platforms run these ops through the shared core (`core/`, package `app.keepfin.core.music`): desktop via the adapter `packages/shared/core/music.ts`, Android via `MusicFixtureRunner` (`android/app/src/sharedTest`). Source-page parsers (Spotify embed, Apple, Deezer) are not covered here; each side tests them against its own page captures.
 
 `track`: `{title, artists (list), album?, durationSec?, trackNumber?, trackCount?, year?}` (position on the album, tracks on the source album, release year; used by the album ops). `candidates`: list of `{id (11 characters), title, channel?, artists?, durationSec?, origin? (ytm-song | ytm-flat | youtube)}`. Desktop uses `origin` and `artists`; Android uses `channel` (when absent it falls back to the artists joined) and ignores `origin`.
 

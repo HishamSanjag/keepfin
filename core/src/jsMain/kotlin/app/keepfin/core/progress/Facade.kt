@@ -2,7 +2,7 @@
 
 package app.keepfin.core.progress
 
-// The JavaScript surface of the progress core (see gui/shared/core/progress.ts). The parser is stateful and
+// The JavaScript surface of the progress core (see packages/shared/core/progress.ts). The parser is stateful and
 // runs for every output line, so `accept` returns a small number and the caller reads the snapshot only when
 // something changed.
 

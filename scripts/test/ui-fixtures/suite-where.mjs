@@ -1,7 +1,7 @@
 // Where your files are (dev-docs/plans/WHERE-FILES.md): the same view at the top of Settings → Storage and in Settings → Devices (below Your devices),
 // the files that only one place holds with Keep a copy…, the sentence for a library in one place, and the per-file line in Details….
 // Registered by smoke-ui-flows.mjs (run it alone with ONLY=where). Data comes from the fake bridge (synthetic): it proves what the
-// renderer shows and asks for; the counting itself is tested in gui/desktop/store/where.test.ts.
+// renderer shows and asks for; the counting itself is tested in packages/engine/store/where.test.ts.
 // WHERE_SHOTS=<folder> saves screenshots of the view, light and dark.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'

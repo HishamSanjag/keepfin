@@ -1,6 +1,6 @@
 # devicemusic
 
-What counts as "Music on this device", shared by the Windows scan and the Android MediaStore reader. Decided by `app.keepfin.core.devicemusic.DeviceMusic` (`core/`): desktop through `gui/shared/core/deviceMusic.ts`.
+What counts as "Music on this device", shared by the Windows scan and the Android MediaStore reader. Decided by `app.keepfin.core.devicemusic.DeviceMusic` (`core/`): desktop through `packages/shared/core/deviceMusic.ts`.
 
 | input | expected |
 |---|---|

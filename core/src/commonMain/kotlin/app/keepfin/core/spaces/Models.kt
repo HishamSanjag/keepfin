@@ -1,7 +1,7 @@
 package app.keepfin.core.spaces
 
 // The slice of the library model that the spaces decisions read. Each app maps its own item, collection and space types
-// onto these (desktop: gui/shared/core/spaces.ts, Android: Collections.kt and LibraryLogic.kt); storage stays per platform.
+// onto these (desktop: packages/shared/core/spaces.ts, Android: Collections.kt and LibraryLogic.kt); storage stays per platform.
 // Kinds, modes and types are the wire strings both apps already store ("audio", "playlist", "auto", "smart"...).
 
 /** What a smart rule can see of a library item. Times are milliseconds since the epoch. */

@@ -2,7 +2,7 @@
 
 package app.keepfin.core.layout
 
-// The JavaScript surface of card sizes and page layouts (see gui/shared/core/layout.ts): saved JSON text in, JSON text out.
+// The JavaScript surface of card sizes and page layouts (see packages/shared/core/layout.ts): saved JSON text in, JSON text out.
 
 private fun page(wire: String) = Page.of(wire) ?: Page.Home
 

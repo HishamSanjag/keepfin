@@ -1,6 +1,6 @@
 # providers
 
-URL -> provider identity, routing and naming. Since phase 2 of the shared core both apps run the same code, `core/src/commonMain/kotlin/app/keepfin/core/providers` (`Url`, `Providers`, `Naming`); the desktop reaches it through `gui/shared/core/providers.ts`, Android through `app.keepfin.Providers` and `SpaceLogic`. The desktop runner is `gui/shared/fixtures.test.ts`, the Android runner is `ProvidersFixtureRunner` (JVM unit test and device test) and the core runs every case on the JVM and on JavaScript (`core/src/commonTest/.../ProvidersFixtures.kt`).
+URL -> provider identity, routing and naming. Since phase 2 of the shared core both apps run the same code, `core/src/commonMain/kotlin/app/keepfin/core/providers` (`Url`, `Providers`, `Naming`); the desktop reaches it through `packages/shared/core/providers.ts`, Android through `app.keepfin.Providers` and `SpaceLogic`. The desktop runner is `packages/shared/fixtures.test.ts`, the Android runner is `ProvidersFixtureRunner` (JVM unit test and device test) and the core runs every case on the JVM and on JavaScript (`core/src/commonTest/.../ProvidersFixtures.kt`).
 
 Link parsing follows the WHATWG URL Standard (what `new URL` does), the desktop behaviour, not `java.net.URI`.
 

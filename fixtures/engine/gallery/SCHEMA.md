@@ -1,6 +1,6 @@
 # gallery
 
-The gallery engine's `-j` output (a JSON list of message tuples) to a photo post. Decided by `app.keepfin.core.gallery.Gallery` (`core/`): desktop through `gui/shared/core/gallery.ts` (`gui/desktop/engine/gallery.ts`). Messages: `[2, directory]`, `[3, fileUrl, meta]`, `[-1, {error, message}]` (a failure the engine reports while exiting 0).
+The gallery engine's `-j` output (a JSON list of message tuples) to a photo post. Decided by `app.keepfin.core.gallery.Gallery` (`core/`): desktop through `packages/shared/core/gallery.ts` (`packages/engine/engine/gallery.ts`). Messages: `[2, directory]`, `[3, fileUrl, meta]`, `[-1, {error, message}]` (a failure the engine reports while exiting 0).
 
 | input | expected |
 |---|---|

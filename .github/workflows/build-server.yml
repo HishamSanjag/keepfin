@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: '24'
       - name: Build the image
-        run: docker build -t keepfin:test .
+        run: docker build -f apps/server/Dockerfile -t keepfin:test .
       - name: Smoke test the container
         run: |
           docker run -d --name keepfin -e KEEPFIN_SETUP_CODE=smoke-setup-code -p 8420:8420 --read-only --tmpfs /tmp:exec keepfin:test
@@ -53,4 +53,4 @@ jobs:
           case "$VERSION" in *-*) ;; *) tags="$tags -t $image:latest" ;; esac
           docker buildx build --platform linux/amd64,linux/arm64 --push $tags \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
-            --label "org.opencontainers.image.version=$VERSION" .
+            --label "org.opencontainers.image.version=$VERSION" -f apps/server/Dockerfile .

@@ -1,6 +1,6 @@
 # playback
 
-Decisions every Keepfin player makes the same way on both apps: skips that add up, where playback resumes, chapters, which item plays next and the time label. Decided by `app.keepfin.core.playback.Playback` (`core/`): desktop through `gui/shared/core/playback.ts` (the video player in `gui/web/player/`), Android through `ui/player/VideoLogic.kt` and the video screen. Times are seconds; `now` is milliseconds.
+Decisions every Keepfin player makes the same way on both apps: skips that add up, where playback resumes, chapters, which item plays next and the time label. Decided by `app.keepfin.core.playback.Playback` (`core/`): desktop through `packages/shared/core/playback.ts` (the video player in `packages/ui/player/`), Android through `ui/player/VideoLogic.kt` and the video screen. Times are seconds; `now` is milliseconds.
 
 | `input.op` | input | expected |
 |---|---|---|

@@ -3,7 +3,7 @@ package app.keepfin
 import app.keepfin.core.gallery.GalleryItem
 
 // Studio 2 typed engine model shared by the engine, service, notifications and Compose UI.
-// Mirrors gui/shared/contracts.ts so desktop and Android speak the same product language.
+// Mirrors packages/shared/contracts.ts so desktop and Android speak the same product language.
 
 enum class JobStatus(val wire: String) {
     QUEUED("queued"), PREPARING("preparing"), DOWNLOADING("downloading"), PROCESSING("processing"),

@@ -2,7 +2,7 @@
 
 package app.keepfin.core.playback
 
-// The JavaScript surface of the playback core (see gui/shared/core/playback.ts): numbers and string arrays in and out.
+// The JavaScript surface of the playback core (see packages/shared/core/playback.ts): numbers and string arrays in and out.
 
 @JsExport
 fun playbackSpeeds(): Array<Double> = Playback.SPEEDS.toTypedArray()

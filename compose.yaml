@@ -5,7 +5,9 @@
 # Its data lives in build/server-data, which git ignores. People installing Keepfin use docs/server/compose.yaml.
 services:
   keepfin:
-    build: .
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
     image: keepfin:dev
     container_name: keepfin
     ports:
