@@ -9,6 +9,7 @@ import {HLS_PREFIX, type BrowserPlayback} from '../../desktop/library/browserPla
 import type {LibraryEntry} from '../../desktop/library/index.js'
 import type {PlayCache} from '../../desktop/library/prepare.js'
 import {readBanner, type Probe} from '../../desktop/library/probe.js'
+import type {Logger} from '../log.js'
 import {parseSubtitles, type EmbeddedSub} from './subtitles.js'
 import {StreamBusy, StreamFailed, StreamManager, vodPlaylist, type SpawnFn, type StreamLimits, type StreamSource} from './manager.js'
 
@@ -21,6 +22,7 @@ export type StreamServiceOptions = {
   /** The library's entry for an item id. */
   lookup: (id: string) => LibraryEntry | undefined
   spawn?: SpawnFn
+  logger?: Logger
 }
 
 type Described = {key: string; probe: Probe; subs: EmbeddedSub[]}
@@ -36,7 +38,7 @@ export class StreamService implements BrowserPlayback {
   private readonly vtt = new Map<string, string>()
 
   constructor(private readonly options: StreamServiceOptions) {
-    this.manager = new StreamManager({dir: options.dir, ffmpeg: options.ffmpeg, limits: options.limits, spawn: options.spawn})
+    this.manager = new StreamManager({dir: options.dir, ffmpeg: options.ffmpeg, limits: options.limits, spawn: options.spawn, logger: options.logger})
     void this.manager.prune().catch(() => {})
   }
 
@@ -123,7 +125,7 @@ export class StreamService implements BrowserPlayback {
     if (!isQuality(second) || !third) return plain(404)
     const duration = info.probe.duration
     if (!info.probe.video || !duration) return plain(404)
-    const source: StreamSource = {key: info.key, file: entry.path, duration, height: info.probe.video.height}
+    const source: StreamSource = {key: info.key, file: entry.path, duration, height: info.probe.video.height, title: entry.title}
     if (third === 'index.m3u8') {
       const body = vodPlaylist(duration)
       return new Response(request.method === 'HEAD' ? null : body, {status: 200, headers: headers('application/vnd.apple.mpegurl', {'Content-Length': String(Buffer.byteLength(body))})})

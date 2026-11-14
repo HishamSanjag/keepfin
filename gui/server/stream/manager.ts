@@ -3,6 +3,7 @@
 import {spawn as nodeSpawn} from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {quietLogger, type Logger} from '../log.js'
 import {QUALITIES, SEGMENT_SECONDS, type QualityId} from '../../shared/playbackPlan.js'
 
 export type StreamSource = {
@@ -11,6 +12,8 @@ export type StreamSource = {
   file: string
   duration: number
   height?: number
+  /** The item's title, for the log. */
+  title?: string
 }
 export type StreamLimits = {simultaneous: number; cacheBytes: number}
 export type ChildLike = {
@@ -43,6 +46,7 @@ export type StreamOptions = {
   pollMs?: number
   /** How often a running process is checked against how far ahead of the viewer it is. */
   watchMs?: number
+  logger?: Logger
 }
 
 type Session = {
@@ -118,9 +122,11 @@ export class StreamManager {
   private readonly pollMs: number
   private readonly watchMs: number
   private closed = false
+  private readonly log: Logger
 
   constructor(private readonly options: StreamOptions) {
     this.spawn = options.spawn ?? defaultSpawn
+    this.log = options.logger ?? quietLogger
     this.idleMs = options.idleMs ?? 60_000
     this.slotWaitMs = options.slotWaitMs ?? 15_000
     this.pieceWaitMs = options.pieceWaitMs ?? 60_000
@@ -131,6 +137,10 @@ export class StreamManager {
   /** Conversions running right now. */
   get running(): number {
     return [...this.sessions.values()].filter((session) => session.child).length
+  }
+
+  private describe(session: Session) {
+    return `"${session.source.title ?? session.source.key}" at ${session.quality}`
   }
 
   private dirOf(source: StreamSource, quality: QualityId) {
@@ -203,6 +213,7 @@ export class StreamManager {
     session.watch = undefined
     const child = session.child
     session.child = undefined
+    if (child) this.log.info('play', `conversion stopped: ${this.describe(session)}`)
     child?.kill()
   }
 
@@ -221,7 +232,10 @@ export class StreamManager {
     if (!ffmpeg) throw new StreamFailed('The media processor is not available.')
     const waitUntil = Date.now() + this.slotWaitMs
     while (this.running >= Math.max(1, this.options.limits().simultaneous)) {
-      if (this.closed || Date.now() > waitUntil) throw new StreamBusy('The server is busy converting other videos. Try again in a moment.')
+      if (this.closed || Date.now() > waitUntil) {
+        this.log.warn('play', `conversion refused, the limit of ${this.options.limits().simultaneous} at once is reached: ${this.describe(session)}`)
+        throw new StreamBusy('The server is busy converting other videos. Try again in a moment.')
+      }
       await sleep(this.pollMs)
     }
     // The check above and the spawn below run without a pause, so two requests cannot both take the last slot.
@@ -231,6 +245,7 @@ export class StreamManager {
     session.frontier = n - 1
     const child = this.spawn(ffmpeg, hlsArgs(session.source, session.dir, session.quality, n))
     session.child = child
+    this.log.info('play', `conversion started: ${this.describe(session)} from piece ${n}`)
     let tail = ''
     child.stderr?.on('data', (chunk) => (tail = (tail + chunk.toString()).slice(-2000)))
     child.on('error', () => {
@@ -241,7 +256,10 @@ export class StreamManager {
       if (session.child !== child) return
       session.child = undefined
       clearInterval(session.watch)
-      if (code !== 0) session.failures++
+      if (code !== 0) {
+        session.failures++
+        this.log.warn('play', `conversion failed (code ${code}): ${this.describe(session)}`)
+      }
     })
     session.watch = setInterval(() => void this.watch(session), this.watchMs)
     session.watch.unref?.()

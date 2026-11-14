@@ -1,5 +1,6 @@
 // The Keepfin Server entry: plain Node in a container. Environment: KEEPFIN_CONFIG (/config), KEEPFIN_MEDIA (/media), PORT (8420),
-// KEEPFIN_TRUST_PROXY (comma list of proxy addresses), KEEPFIN_UPLOAD_LIMIT_GB (biggest browser upload, 20). `node server.js reset-password <name>` is the owner's way back in.
+// KEEPFIN_TRUST_PROXY (comma list of proxy addresses), KEEPFIN_UPLOAD_LIMIT_GB (biggest browser upload, 20),
+// KEEPFIN_LOG_LEVEL (error, warn, info, debug; info) and KEEPFIN_LOG_FORMAT (json for one object per line). `node server.js reset-password <name>` is the owner's way back in.
 import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -8,7 +9,9 @@ import {startHost, type Host} from '../desktop/host.js'
 import {People} from './people/registry.js'
 import {Accounts} from './accounts.js'
 import {runCommand} from './cli.js'
+import {ActivityLog} from './activity-log.js'
 import {createServer} from './http.js'
+import {errorText, loggerFromEnv} from './log.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
 import {Primary} from './primary.js'
 import {Sessions} from './sessions.js'
@@ -22,7 +25,7 @@ const version: string = pkg.version
 const config = path.resolve(process.env.KEEPFIN_CONFIG || '/config')
 const media = path.resolve(process.env.KEEPFIN_MEDIA || '/media')
 const dataDir = path.join(config, 'server')
-const stamp = (line: string) => console.log(`${new Date().toISOString()} ${line}`)
+const log = loggerFromEnv()
 
 function ensureWritable(dir: string, what: string) {
   try {
@@ -67,30 +70,36 @@ async function run() {
       await host?.close()
       people.closeAll()
     } catch (error) {
-      console.error('Keepfin did not stop cleanly:', error instanceof Error ? error.message : error)
+      log.error('server', `did not stop cleanly: ${errorText(error)}`)
     }
     process.exit(code)
   }
   process.on('SIGTERM', () => void stop(0))
   process.on('SIGINT', () => void stop(0))
-  process.on('unhandledRejection', (error) => console.error('Unhandled error:', error instanceof Error ? (error.stack ?? error.message) : String(error)))
-  process.on('uncaughtException', (error) => console.error('Unexpected error:', error.stack ?? error.message))
+  process.on('unhandledRejection', (error) => log.error('server', `unhandled error: ${errorText(error)}`))
+  process.on('uncaughtException', (error) => log.error('server', `unexpected error: ${errorText(error)}`))
 
-  // Events before the web layer exists are dropped.
+  // Events before the web layer exists are dropped; the activity log also reads them to report what downloads did.
+  const personName = (id: string) => accounts.get(id)?.name ?? 'someone'
+  const activity = new ActivityLog(log, (owner) => personName(owner ?? primary.get() ?? ''))
   const playback = new PlaybackStore(dataDir)
-  host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event, to) => web?.push(event, to), {
-    playback: (deps) => new StreamService({...deps, dir: path.join(config, 'cache', 'transcode'), limits: playback.limits}),
+  host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event, to) => {
+    activity.observe(event)
+    web?.push(event, to)
+  }, {
+    playback: (deps) => new StreamService({...deps, dir: path.join(config, 'cache', 'transcode'), limits: playback.limits, logger: log}),
     // before setup nobody can ask for anything, so the placeholder is never used
     primaryPersonId: () => primary.get() ?? 'local',
     people,
   })
-  const limitGb = Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)
-  const uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, limitBytes: limitGb > 0 ? limitGb * 1024 ** 3 : undefined})
+  activity.seed(host.snapshot().jobs)
+  const limitGb =Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)
+  const uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, logger: log, personName, limitBytes: limitGb > 0 ? limitGb * 1024 ** 3 : undefined})
   stopSweeping = uploads.startSweeping()
   const port = Number(process.env.PORT) || 8420
   const trustProxy = (process.env.KEEPFIN_TRUST_PROXY ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   const setupCode = setupCodeFor(accounts.needsSetup())
-  if (setupCode) stamp(`First run: open the page and enter the setup code ${setupCode}`)
+  if (setupCode) log.info('server', `First run: open the page and enter the setup code ${setupCode}`)
   web = createServer({
     host,
     accounts,
@@ -106,17 +115,17 @@ async function run() {
     version,
     mediaRoot: media,
     setupCode,
-    log: stamp,
+    logger: log,
   })
   await new Promise<void>((resolve, reject) => {
     web!.server.once('error', reject)
     web!.server.listen(port, () => resolve())
   })
   host.start()
-  stamp(`Keepfin Server ${version} listening on :${port}`)
+  log.info('server', `Keepfin Server ${version} listening on :${port}`)
 }
 
 run().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error))
+  log.error('server', error instanceof Error ? error.message : String(error))
   process.exit(1)
 })

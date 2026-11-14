@@ -62,6 +62,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     throttle.succeed(key)
     await guarded(() => accounts.setPassword(auth.person.id, auth.person.id, String(body.password ?? '')))
     sessions.revokeOthers(auth.person.id, auth.sessionId)
+    ctx.log.info('people', `password changed by "${auth.person.name}"`)
     return noContent(), true
   }
 
@@ -88,6 +89,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     const target = id ? sessions.list(auth.person.id).find((s) => s.id === id) ?? (owner ? accounts.list().flatMap((p) => sessions.list(p.id)).find((s) => s.id === id) : undefined) : undefined
     if (!target) throw new HttpError(404, 'Not found.')
     sessions.revoke(target.id)
+    ctx.log.info('auth', `session ended by "${auth.person.name}" (${target.kind}, ${target.address})`)
     if (target.id === auth.sessionId) return json(204, undefined, {'Set-Cookie': clearCookie(ctx.secure())}), true
     return noContent(), true
   }
@@ -110,6 +112,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
             permissions: body.permissions as PersonChanges['permissions'],
           }),
         )
+        ctx.log.info('people', `person added by "${auth.person.name}": "${created.name}" (${created.role})`)
         return json(201, {person: accounts.get(created.id)}), true
       }
       throw new HttpError(405, 'Not allowed.')
@@ -122,6 +125,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       const body = await ctx.readJson()
       await guarded(() => accounts.setPassword(by, id, String(body.password ?? '')))
       sessions.revokePerson(id)
+      ctx.log.info('people', `password reset by "${auth.person.name}" for "${accounts.get(id)?.name}"`)
       return noContent(), true
     }
     if (extra === undefined && method === 'PATCH') {
@@ -130,12 +134,21 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       if (body.name !== undefined) changes.name = body.name as string
       if (body.role !== undefined) changes.role = body.role as 'owner' | 'person'
       if (body.permissions !== undefined) changes.permissions = body.permissions as PersonChanges['permissions']
+      const before = accounts.get(id)
       const updated = await guarded(() => accounts.update(by, id, changes))
+      const what = [
+        changes.name !== undefined && `renamed from "${before?.name}"`,
+        changes.role !== undefined && `role ${before?.role} to ${updated.role}`,
+        changes.permissions !== undefined && `permissions ${Object.entries(updated.permissions).filter(([, on]) => on).map(([key]) => key).join('+') || 'none'}`,
+      ].filter(Boolean)
+      ctx.log.info('people', `person changed by "${auth.person.name}": "${updated.name}" ${what.join(', ') || 'no changes'}`)
       return json(200, {person: accounts.get(updated.id)}), true
     }
     if (extra === undefined && method === 'DELETE') {
       if (id === deps.primary?.get()) throw new HttpError(400, 'The first owner cannot be removed.')
+      const removed = accounts.get(id)
       await guarded(() => accounts.remove(by, id))
+      ctx.log.info('people', `person removed by "${auth.person.name}": "${removed?.name}"`)
       await deps.forgetPerson?.(id)
       deps.people?.remove(id)
       sessions.revokePerson(id)
@@ -153,6 +166,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     writeFileSync(file, text, {mode: 0o600})
     try {
       const result = await deps.importCookiesFile(file)
+      ctx.log.info('server', `cookies imported by "${auth.person.name}"`)
       return json(200, {result}), true
     } catch (error) {
       throw new HttpError(400, error instanceof Error ? error.message : 'The cookies could not be imported.')

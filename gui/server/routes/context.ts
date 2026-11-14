@@ -1,5 +1,6 @@
 import type http from 'node:http'
 import type {PublicPerson} from '../accounts.js'
+import type {Logger} from '../log.js'
 
 export class HttpError extends Error {
   constructor(
@@ -24,4 +25,5 @@ export type RouteContext = {
   readText(): Promise<string>
   clientAddress(): string
   secure(): boolean
+  log: Logger
 }

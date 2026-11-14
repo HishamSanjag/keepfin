@@ -8,6 +8,7 @@ import {pipeline} from 'node:stream/promises'
 import {mediaKindOf, type LibraryImportResult} from '../shared/library.js'
 import {inside} from './request-rules.js'
 import {HttpError} from './routes/context.js'
+import {errorText, formatBytes, quietLogger, type Logger} from './log.js'
 
 const GB = 1024 ** 3
 const STALE_MS = 24 * 3600_000
@@ -39,6 +40,9 @@ export type UploadOptions = {
   now?: () => number
   /** Free bytes on the upload disk (tests stand in for a full disk). */
   freeBytes?: (dir: string) => Promise<number>
+  logger?: Logger
+  /** The name behind a person id, for the log. */
+  personName?: (id: string) => string
 }
 
 export type Appended = {offset: number} | {conflict: number} | {done: UploadResult}
@@ -202,7 +206,15 @@ export class Uploads {
       await fsp.mkdir(this.folder(upload.id))
       await fsp.rename(this.part(upload.id), file)
       const result = await this.options.host.importUploaded(upload.space, file, upload.subfolder, caller)
-      return {added: result.added, skipped: result.duplicates.length, failed: result.failed.map((one) => one.message)}
+      const outcome = {added: result.added, skipped: result.duplicates.length, failed: result.failed.map((one) => one.message)}
+      const log = this.options.logger ?? quietLogger
+      const what = `"${upload.name}" (${formatBytes(upload.size)}) to space ${upload.space} by ${this.options.personName?.(caller.personId) ?? caller.personId}`
+      if (outcome.failed.length) log.warn('upload', `upload failed: ${what}: ${outcome.failed.join('; ')}`)
+      else log.info('upload', `upload done: ${what}${outcome.skipped ? ' (already in the library)' : ''}`)
+      return outcome
+    } catch (error) {
+      ;(this.options.logger ?? quietLogger).warn('upload', `upload failed: "${upload.name}" to space ${upload.space}: ${errorText(error)}`)
+      throw error
     } finally {
       this.discard(upload.id)
     }

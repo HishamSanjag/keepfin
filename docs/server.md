@@ -83,6 +83,16 @@ docker exec -it keepfin node build/server/server.js reset-password "<owner name>
 
 It prints a new password and signs that account out everywhere.
 
+## Logs
+
+Keepfin writes one line for each thing that happens: someone signing in (or failing to), a preview, a download starting, finishing or failing, an upload, a person added or removed. To follow them as they happen, run:
+
+```sh
+docker compose logs -f
+```
+
+Each line has the time, a level (`ERROR`, `WARN`, `INFO` or `DEBUG`) and what it is about. If something is not working and you want more detail, set `KEEPFIN_LOG_LEVEL=debug` and restart the container; it then also lists every page and file request. Nothing secret is written: no passwords, setup codes, session cookies, or the parts of a link after the `?`.
+
 ## Settings in the container
 
 | Variable | Default | Meaning |
@@ -91,6 +101,8 @@ It prints a new password and signs that account out everywhere.
 | `TZ` | `Etc/UTC` | Time zone for dates and times |
 | `KEEPFIN_TRUST_PROXY` | (empty) | Comma-separated addresses of your reverse proxies |
 | `KEEPFIN_SETUP_CODE` | (made at start) | The code the first-run page asks for; used only until the owner exists |
+| `KEEPFIN_LOG_LEVEL` | `info` | How much the log says: `error`, `warn`, `info` or `debug` |
+| `KEEPFIN_LOG_FORMAT` | `text` | Set to `json` for one JSON object per line, for log tools |
 | `KEEPFIN_ALLOW_LOCAL_LINKS` | (off) | Set to `1` to let links point at addresses on your own network (they are refused by default) |
 
 ## Building the image yourself

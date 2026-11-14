@@ -12,6 +12,7 @@ import {checkBrowserRequest} from './request-rules.js'
 import {authorize} from './permissions.js'
 import {BROWSER_LIFETIME_MS, clearCookie, readCookie, sessionCookie, type Sessions} from './sessions.js'
 import {Throttle} from './throttle.js'
+import {errorText, quietLogger, safeLink, type Logger} from './log.js'
 import {authScript, setupPage, signinPage} from './pages.js'
 import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
@@ -57,7 +58,7 @@ export type ServerOptions = {
   mediaRoot?: string
   /** The code shown in the server's log that the first-run setup asks for. */
   setupCode?: string
-  log?: (line: string) => void
+  logger?: Logger
 }
 
 const CSP =
@@ -89,7 +90,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   const {host, accounts, sessions, webRoot, version} = options
   const throttle = options.throttle ?? new Throttle()
   const trusted = new Set(options.trustProxy ?? [])
-  const log = options.log ?? (() => {})
+  const log = options.logger ?? quietLogger
+  const minutes = (ms: number) => Math.max(1, Math.ceil(ms / 60_000))
   const root = path.resolve(webRoot)
   const sockets = new Map<WebSocket, string>() // socket -> session token
   const wss = new WebSocketServer({noServer: true, maxPayload: 1024})
@@ -192,6 +194,19 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     json(res, 200, {person}, {'Set-Cookie': cookie})
   }
 
+  /** What a person asked for that is worth a line: links without their queries, settings by key only. */
+  function logRequest(request: {op: string} & Record<string, unknown>, person: PublicPerson) {
+    const link = typeof request.url === 'string' ? safeLink(request.url) : ''
+    if (request.op === 'inspect') log.info('download', `preview asked for ${link} by ${person.name}`)
+    else if (request.op === 'startDiscovery') log.info('download', `collection asked for ${link} by ${person.name}`)
+    else if (request.op === 'libraryScan') log.info('library', `scan asked by ${person.name}`)
+    else if (request.op === 'updateSettings' && request.settings && typeof request.settings === 'object') {
+      const {library, ...rest} = request.settings as Record<string, unknown>
+      const keys = [...Object.keys(rest), ...Object.keys((library as object | undefined) ?? {}).map((key) => `library.${key}`)]
+      log.info('server', `settings changed by ${person.name}: ${keys.join(', ') || 'nothing'}`)
+    }
+  }
+
   async function api(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
     const method = req.method ?? 'GET'
     if (method === 'GET' && pathname === '/api/v1/hello') {
@@ -208,11 +223,13 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       const code = typeof body.code === 'string' ? body.code.trim() : ''
       if (!options.setupCode || !timingSafeEqual(digest(code), digest(options.setupCode))) {
         throttle.fail(key)
+        log.warn('auth', `setup refused from ${clientAddress(req)}: the setup code is not right`)
         throw new HttpError(403, 'The setup code is not right.')
       }
       throttle.succeed(key)
       const owner = await accounts.createOwner(String(body.name ?? ''), String(body.password ?? ''))
       options.primary?.record(owner.id)
+      log.info('people', `setup done: owner "${owner.name}" created from ${clientAddress(req)}`)
       const {passwordHash: _hash, ...person} = owner
       return startSession(req, res, owner.id, person)
     }
@@ -224,12 +241,18 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       const keys = [`addr:${address}`, `name:${name.trim().toLowerCase()}|${address}`]
       const wait = Math.max(...keys.map((key) => throttle.retryAfterMs(key)))
       if (wait > 0) {
+        log.warn('auth', `sign-in throttled for "${name.slice(0, 64)}" from ${address}: blocked for ${minutes(wait)} min`)
         return json(res, 429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))})
       }
       // The attempt counts before the slow check, so a burst of parallel tries cannot get past the cap; a right answer takes it back.
       for (const key of keys) throttle.fail(key)
       const person = await verifies.run(() => accounts.verify(name, password))
-      if (!person) return json(res, 401, {error: 'The name or password is not right.'})
+      if (!person) {
+        const blocked = Math.max(...keys.map((key) => throttle.retryAfterMs(key)))
+        log.info('auth', `sign-in failed for "${name.slice(0, 64)}" from ${address}${blocked > 0 ? `; blocked for ${minutes(blocked)} min` : ''}`)
+        return json(res, 401, {error: 'The name or password is not right.'})
+      }
+      log.info('auth', `sign-in ok: "${person.name}" from ${address}`)
       throttle.forgive(keys[0])
       throttle.succeed(keys[1])
       return startSession(req, res, person.id, accounts.get(person.id)!)
@@ -237,7 +260,10 @@ export function createServer(options: ServerOptions): {server: http.Server; push
 
     const auth = authenticate(req)
     if (method === 'POST' && pathname === '/api/v1/signout') {
-      if (auth) sessions.revoke(auth.sessionId)
+      if (auth) {
+        sessions.revoke(auth.sessionId)
+        log.info('auth', `sign-out: "${auth.person.name}" from ${clientAddress(req)}`)
+      }
       return json(res, 200, {ok: true}, {'Set-Cookie': clearCookie(isSecure(req))})
     }
     if (!auth) throw new HttpError(401, 'Sign in first.')
@@ -254,6 +280,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         readText: () => readText(req),
         clientAddress: () => clientAddress(req),
         secure: () => isSecure(req),
+        log,
       }
       if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
@@ -268,8 +295,9 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
       if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
       if (!authorize(auth.person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
+      logRequest(request as {op: string} & Record<string, unknown>, auth.person)
       try {
-        const result = await host.handle(request as {op: string}, {personId: auth.person.id, role: auth.person.role})
+        const result = await host.handle(request as {op: string},{personId: auth.person.id, role: auth.person.role})
         return json(res, 200, {result: result ?? null})
       } catch (error) {
         return json(res, 400, {error: error instanceof Error ? error.message : String(error)})
@@ -385,11 +413,26 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     return staticFile(req, res, pathname)
   }
 
+  /** One line per request when it ends: refused and throttled ones as warnings, the rest only at debug level. */
+  function logRequestEnd(req: http.IncomingMessage, res: http.ServerResponse, started: number) {
+    const status = res.statusCode
+    const warn = status === 403 || status === 429
+    if (!warn && !log.enabled('debug')) return
+    const pathname = (req.url ?? '/').split('?')[0]
+    const who = authenticate(req)?.person.name ?? 'nobody'
+    const line = `${req.method} ${pathname} ${status} ${Date.now() - started}ms ${who} from ${clientAddress(req)}`
+    if (status === 429) log.warn('auth', `throttled: ${line}`)
+    else if (status === 403) log.warn('auth', `refused: ${line}`)
+    else log.debug('server', line)
+  }
+
   const server = http.createServer((req, res) => {
+    const started = Date.now()
     secureHeaders(res)
+    res.on('close', () => logRequestEnd(req, res, started))
     route(req, res).catch((error) => {
       const status = error instanceof HttpError ? error.status : error instanceof AccountError ? 400 : 500
-      if (status === 500) log(`error ${req.method} ${req.url}: ${error instanceof Error ? error.message : String(error)}`)
+      if (status === 500) log.error('server', `${req.method} ${(req.url ?? '').split('?')[0]}: ${errorText(error)}`)
       if (res.headersSent) return void res.destroy()
       const message = status === 500 ? 'Something went wrong.' : error.message
       json(res, status, {error: message})
@@ -414,7 +457,11 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         old.close(1008, 'too many pages')
       }
       sockets.set(ws, auth.token)
-      ws.on('close', () => sockets.delete(ws))
+      log.debug('server', `websocket opened for ${auth.person.name} from ${clientAddress(req)}`)
+      ws.on('close', () => {
+        sockets.delete(ws)
+        log.debug('server', `websocket closed for ${auth.person.name}`)
+      })
       ws.on('error', () => sockets.delete(ws))
     })
   })
