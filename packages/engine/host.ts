@@ -258,7 +258,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       mayAdd: (owner, spaceId) => personalizer.visibility(asViewer(owner)).mayIn(spaceId, 'add'),
       cookiesFor: (owner, url) => signIns?.sourceFor(owner, url),
       sharesSignIns: () => options.sharedSignIns?.() ?? false,
-      checkRoom: (owner, spaceId) => checkRoom(owner ?? primaryPersonId(), spaceId, 'download'),
+      checkRoom: (owner, spaceId, bytes) => checkRoom(owner ?? primaryPersonId(), spaceId, 'download', bytes),
     }
     const queue = new DownloadManager({
       people: options.people ? peopleRules : undefined,

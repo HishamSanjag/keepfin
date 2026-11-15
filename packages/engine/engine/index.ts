@@ -749,11 +749,19 @@ export class StudioEngine implements Engine {
     }
     const parser = new ProgressParser({formatSizes, audioTarget: format.type === 'audio' ? format.target : undefined})
     events.onStage(turbo ? 'processing' : 'downloading', turbo ? 'Finishing' : undefined)
+    // a step before the transfer (preparing the cover) must not leave its name on the row while the file downloads
+    let named = false
     const outcome = await runDownload(yt, args, parser, {
       onProgress: (progress) => {
-        if (!turbo) events.onProgress(progress)
+        if (turbo) return
+        if (named) events.onStage('downloading')
+        named = false
+        events.onProgress(progress)
       },
-      onPhase: (phase) => events.onStage('processing', phase),
+      onPhase: (phase) => {
+        named = true
+        events.onStage('processing', phase)
+      },
     })
     // The reported path is checked here, before tagging and before the job is saved (see outputs.ts).
     const settled = await settleOutputs({file: outcome.file!, files: outcome.files}, {template, log: (message) => console.warn(message)})

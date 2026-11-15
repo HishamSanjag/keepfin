@@ -14,7 +14,13 @@ export type PeopleRules = {
   /** Whether members fall back on the first person's sign-ins. */
   sharesSignIns?(): boolean
   /** Throws, in plain words, when adding to this space would go over the limit of the person who owns it. */
-  checkRoom?(owner: string | undefined, spaceId: string): void
+  checkRoom?(owner: string | undefined, spaceId: string, bytes?: number): void
+}
+
+/** The expected size of a new download, after checking that it fits where it is going (the size is unknown for some links). */
+export function sizeThatFits(rules: PeopleRules | undefined, owner: string | undefined, spaceId: string | undefined, bytes: number | undefined): number | undefined {
+  if (spaceId && bytes) rules?.checkRoom?.(owner, spaceId, bytes)
+  return bytes
 }
 
 /** The library settings with the routes of the person [owner] (a server gives each person their own spaces). */

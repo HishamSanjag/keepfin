@@ -12,7 +12,7 @@ export function isFull(used: number, limit: number | undefined): boolean {
 export const ownFullMessage = (used: number, limit: number) => `Your library is full (${size(used)} of ${size(limit)}). Delete something or ask an owner for more space.`
 
 /** What a person is told when one file is bigger than the room they have left. */
-export const noRoomMessage = (used: number, limit: number) => `This file does not fit: your library holds ${size(used)} of ${size(limit)}. Delete something or ask an owner for more space.`
+export const noRoomMessage = (used: number, limit: number, adding: number) => `This file (${size(adding)}) does not fit: your library holds ${size(used)} of ${size(limit)}. Delete something or ask an owner for more space.`
 
 /** Adding to a space someone else shares counts against that person, whose numbers are theirs to see. */
 export const sharedFullMessage = 'This space is full. Ask whoever shares it with you to make room.'
@@ -28,5 +28,5 @@ export function refusal(actor: string, holder: string, limitOf: (person: string)
   const full = isFull(used, limit)
   if (!full && used + adding <= limit) return undefined
   if (holder !== actor) return sharedFullMessage
-  return full ? ownFullMessage(used, limit) : noRoomMessage(used, limit)
+  return full ? ownFullMessage(used, limit) : noRoomMessage(used, limit, adding)
 }

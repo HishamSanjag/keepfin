@@ -51,7 +51,7 @@ import {FairSlots} from './manager/fairSlots.js'
 import {defaultSettings, KEPT_SPACES_MESSAGE, legacyFromDownloads, loadSettings} from './settings.js'
 import {renameWithRetry} from './fsutil.js'
 import {Collections} from './manager/collections.js'
-import {chooseSpace, requireMayAdd, routedLibrary, type PeopleRules} from './manager/people.js'
+import {chooseSpace, requireMayAdd, routedLibrary, sizeThatFits, type PeopleRules} from './manager/people.js'
 import {errorText, PAGE_SIZE, playlistOf, publicJob, sizeOf, stemOf, type QueueCore} from './manager/core.js'
 import {FileRefs} from './manager/fileRefs.js'
 import {ManagerSettings} from './manager/settings.js'
@@ -605,7 +605,7 @@ export class DownloadManager {
     const videoUrl = videoId ? this.musicExtras.videoUrlFor(videoId, format, media) : undefined
     // The label and the expected size come from the shared core (a size is an estimate for audio conversions).
     const quote = jobQuote(format, {video: media.video, audio: media.audio, duration: media.duration})
-    const expectedSize = quote.expectedSize
+    const expectedSize = sizeThatFits(this.options.people, currentOwner(), space, quote.expectedSize)
     // a video of a song you have joins that song instead of becoming a second item
     const joins = this.musicExtras.joinSong(url, media, format, options)
     const song: StoredJob = {

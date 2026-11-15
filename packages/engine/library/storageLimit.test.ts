@@ -35,8 +35,20 @@ test('a file of known size is refused when it would not fit, even while the pers
   const limitOf = () => 10 * GB
   const usedBy = () => 9 * GB
   assert.equal(refusal('a', 'a', limitOf, usedBy, GB), undefined)
-  assert.equal(refusal('a', 'a', limitOf, usedBy, GB + 1), noRoomMessage(9 * GB, 10 * GB))
+  assert.equal(refusal('a', 'a', limitOf, usedBy, GB + 1), noRoomMessage(9 * GB, 10 * GB, GB + 1))
   assert.equal(refusal('b', 'a', limitOf, usedBy, 2 * GB), sharedFullMessage)
   // a download's size is not known beforehand: only a full library refuses it
   assert.equal(refusal('a', 'a', limitOf, usedBy), undefined)
+})
+
+test('a download with a known size asks for room; one without a size, or with nowhere to go, does not', async () => {
+  const {sizeThatFits} = await import('../manager/people.js')
+  const asked: unknown[][] = []
+  const rules = {checkRoom: (...args: unknown[]) => void asked.push(args)} as never
+  assert.equal(sizeThatFits(rules, 'bob', 'music-1', 5 * GB), 5 * GB)
+  assert.deepEqual(asked, [['bob', 'music-1', 5 * GB]])
+  assert.equal(sizeThatFits(rules, 'bob', 'music-1', undefined), undefined)
+  assert.equal(sizeThatFits(rules, 'bob', undefined, GB), GB)
+  assert.equal(asked.length, 1)
+  assert.equal(sizeThatFits(undefined, undefined, 'music', GB), GB)
 })
