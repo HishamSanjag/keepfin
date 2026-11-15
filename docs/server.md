@@ -95,6 +95,9 @@ Keepfin Server is meant for your home network. To reach it from outside, use [Ta
 
 If you already run a reverse proxy with HTTPS, point it at port 8420 and set `KEEPFIN_TRUST_PROXY` to the proxy's address so Keepfin sees the real client addresses and marks its cookies secure.
 
+
+The **Paste** button reads your clipboard only when the page is opened on an `https` address or on the server itself (`http://localhost:8420`), and your browser asks you to allow it the first time. That is a browser rule for every website. On a plain `http://` address from another device, paste into the field instead: **Ctrl+V**, or press and hold the field on a phone. Tailscale's HTTPS, or a reverse proxy with HTTPS, makes the button work everywhere.
+
 ## Updating
 
 ```sh

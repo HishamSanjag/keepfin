@@ -6,7 +6,7 @@ import {
   type MediaInfo,
   type Snapshot,
 } from '../../shared/contracts'
-import {messageOf, native, previewMessage, request} from '../bridge'
+import {messageOf, native, previewMessage, request, serverMode} from '../bridge'
 import {extractLinks, plural} from '../format'
 import {applySnapshot, getMeta, useMeta} from '../store'
 import {toast} from '../toasts'
@@ -186,13 +186,21 @@ export function useCapture() {
   function pasted() {
     immediate.current = true
   }
+  /** A browser lets a page read the clipboard only on a secure address, and only when the person allows it. */
+  function clipboardHelp() {
+    if (!serverMode) return 'Clipboard access is unavailable. Press Ctrl+V in the field instead.'
+    const how = window.matchMedia?.('(pointer: coarse)').matches ? 'press and hold the field and choose Paste' : 'press Ctrl+V in the field'
+    return window.isSecureContext
+      ? `Your browser did not let this page read the clipboard. Allow it when asked, or ${how}.`
+      : `Your browser only lets a page read the clipboard on an https address. Until then, ${how}.`
+  }
   async function pasteFromClipboard() {
     try {
       const text = await navigator.clipboard.readText()
       capture(text)
       inputRef.current?.focus()
     } catch {
-      setInputError('Clipboard access is unavailable. Press Ctrl+V in the field instead.')
+      setInputError(clipboardHelp())
       inputRef.current?.focus()
     }
   }
