@@ -38,7 +38,8 @@ const op = (name: string, id: unknown): Request => ({op: name, id}) as unknown a
 test('a single download is stamped with the person who made it; the primary person has no stamp', async () => {
   const f = await setup()
   try {
-    for (const url of ['https://vimeo.com/1', 'https://vimeo.com/2']) await f.manager.inspect(url)
+    await asPerson(stampFor('mia', 'local'), () => f.manager.inspect('https://vimeo.com/1'))
+    await f.manager.inspect('https://vimeo.com/2')
     await asPerson(stampFor('mia', 'local'), () => f.manager.enqueue('https://vimeo.com/1', video))
     await asPerson(stampFor('local', 'local'), () => f.manager.enqueue('https://vimeo.com/2', video))
     assert.deepEqual(owners(f.manager), ['mia', undefined])
@@ -85,7 +86,9 @@ test('an old queue.json loads with no owners', async () => {
 test('a person clears only their own finished downloads; the owner clears all', async () => {
   const f = await setup()
   try {
-    for (const n of [1, 2, 3]) await f.manager.inspect(`https://vimeo.com/${n}`)
+    await asPerson('mia', () => f.manager.inspect('https://vimeo.com/1'))
+    await f.manager.inspect('https://vimeo.com/2')
+    await asPerson('sam', () => f.manager.inspect('https://vimeo.com/3'))
     await asPerson('mia', () => f.manager.enqueue('https://vimeo.com/1', video))
     await asPerson(undefined, () => f.manager.enqueue('https://vimeo.com/2', video))
     await asPerson('sam', () => f.manager.enqueue('https://vimeo.com/3', video))
@@ -102,7 +105,7 @@ test('a person clears only their own finished downloads; the owner clears all', 
 test('a person may steer only their own downloads and collections; owners steer all', async () => {
   const f = await setup()
   try {
-    await f.manager.inspect('https://vimeo.com/1')
+    await asPerson('mia', () => f.manager.inspect('https://vimeo.com/1'))
     await f.manager.inspect('https://vimeo.com/2')
     await asPerson('mia', () => f.manager.enqueue('https://vimeo.com/1', video))
     await f.manager.enqueue('https://vimeo.com/2', video)

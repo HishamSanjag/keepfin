@@ -46,7 +46,7 @@ export interface QueueCore {
   pump(): void
   emit(event: PushEvent): void
   /** What the engine needs for one request: settings, cookies, the abort signal. */
-  context(signal?: AbortSignal, guarded?: boolean): Parameters<Engine['discover']>[2]
+  context(signal?: AbortSignal, guarded?: boolean, url?: string): Parameters<Engine['discover']>[2]
   /** Throws when `extra` more active jobs would not fit. */
   checkCapacity(extra: number): void
   resolveOptions(input: unknown): DownloadOptions
@@ -90,7 +90,7 @@ export interface QueueCore {
   /** True while any download is running. */
   hasRuns(): boolean
   /** Cookie/proxy changes fence in-flight and cached results. */
-  invalidateMetadata(message: string): void
+  invalidateMetadata(message: string, scope?: {owner?: string}): void
 }
 
 /** The playlist a review asked a download to join: its id, or nothing when none was chosen. */

@@ -76,7 +76,7 @@ test('owner adds, lists, edits a person; a person is refused', async () => {
   assert.equal((await (await call('GET', '/api/v1/people', owner)).json()).people.length, 2)
   const patched = await call('PATCH', `/api/v1/people/${memberId}`, owner, {name: 'Samir', permissions: {upload: true}})
   assert.equal((await patched.json()).person.permissions.upload, true)
-  for (const [m, u, b] of [['GET', '/api/v1/people', undefined], ['POST', '/api/v1/people', {name: 'X', password: 'xxxxxxxxxx'}], ['PATCH', `/api/v1/people/${ownerId}`, {name: 'Y'}], ['DELETE', `/api/v1/people/${ownerId}`, undefined], ['POST', `/api/v1/people/${ownerId}/password`, {password: 'zzzzzzzzzzz'}], ['POST', '/api/v1/cookies', 'x']] as const) {
+  for (const [m, u, b] of [['GET', '/api/v1/people', undefined], ['POST', '/api/v1/people', {name: 'X', password: 'xxxxxxxxxx'}], ['PATCH', `/api/v1/people/${ownerId}`, {name: 'Y'}], ['DELETE', `/api/v1/people/${ownerId}`, undefined], ['POST', `/api/v1/people/${ownerId}/password`, {password: 'zzzzzzzzzzz'}]] as const) {
     const res = await call(m, u, member, b, typeof b === 'string' ? {'Content-Type': 'text/plain'} : {})
     assert.equal(res.status, 403, `${m} ${u}`)
     assert.equal((await res.json()).error, 'You do not have permission for this.')

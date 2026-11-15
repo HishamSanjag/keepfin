@@ -1,4 +1,5 @@
 // A server with several people: where each person's downloads go by default, and what each may look at or add to.
+import type {CookieSource} from '../../shared/policy.js'
 import {defaultSpaceFor, folderSpaces, type LibrarySettings} from '../../shared/library.js'
 
 export type PeopleRules = {
@@ -8,6 +9,12 @@ export type PeopleRules = {
   visibleFor(owner: string | undefined, needs: 'view' | 'add'): ((item: {space: string}) => boolean) | undefined
   /** Whether the person may add to this space. */
   mayAdd(owner: string | undefined, spaceId: string): boolean
+  /** The cookies an engine request of this person uses for a link: their own sign-ins, and the server's when an owner allowed it. */
+  cookiesFor?(owner: string, url?: string): CookieSource | undefined
+  /** Whether members fall back on the first person's sign-ins. */
+  sharesSignIns?(): boolean
+  /** Throws, in plain words, when adding to this space would go over the limit of the person who owns it. */
+  checkRoom?(owner: string | undefined, spaceId: string): void
 }
 
 /** The library settings with the routes of the person [owner] (a server gives each person their own spaces). */
@@ -28,5 +35,6 @@ export function chooseSpace(rules: PeopleRules | undefined, library: LibrarySett
   const chosen = asked ? input : defaultSpaceFor(url, routedLibrary(rules, library, owner))
   if (typeof chosen !== 'string' || !folderSpaces(library.spaces).some((space) => space.id === chosen)) throw new Error('Choose one of your spaces to save to.')
   requireMayAdd(rules, owner, chosen, asked)
+  rules?.checkRoom?.(owner, chosen)
   return chosen
 }

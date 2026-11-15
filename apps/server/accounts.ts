@@ -5,7 +5,8 @@ import {readJson, writeJsonAtomic} from './files.js'
 /** The two switches a person has; what they may do with a space is decided by whose it is and how far it is shared. */
 export type Permissions = {download: boolean; upload: boolean}
 export type Role = 'owner' | 'person'
-export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; passwordHash: string}
+/** [storageLimit] is in bytes; absent means no limit. */
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; passwordHash: string; storageLimit?: number}
 export type PublicPerson = Omit<Person, 'passwordHash'>
 
 /** A problem with a name or password that is written for the person who caused it. */
@@ -70,7 +71,15 @@ function cleanPermissions(input: Partial<Permissions> | undefined, base: Permiss
 }
 
 export type NewPerson = {name: string; password: string; role?: Role; permissions?: Partial<Permissions>}
-export type PersonChanges = {name?: string; role?: Role; permissions?: Partial<Permissions>}
+/** [storageLimit]: bytes, or null to remove the limit. */
+export type PersonChanges = {name?: string; role?: Role; permissions?: Partial<Permissions>; storageLimit?: number | null}
+
+export const MAX_STORAGE_LIMIT = 2 ** 50
+
+/** A saved limit as a number of bytes, or undefined for none (anything that is not a positive whole number is no limit). */
+export function readStorageLimit(saved: unknown): number | undefined {
+  return typeof saved === 'number' && Number.isSafeInteger(saved) && saved > 0 && saved <= MAX_STORAGE_LIMIT ? saved : undefined
+}
 
 /** The household's people, kept in `<dir>/accounts.json`. `by` is always the id of the person acting. */
 export class Accounts {
@@ -80,7 +89,7 @@ export class Accounts {
 
   constructor({dir}: {dir: string}) {
     this.file = path.join(dir, 'accounts.json')
-    this.people = readJson<{people: Person[]}>(this.file, {people: []}).people.map((person) => ({...person, permissions: readPermissions(person.permissions)}))
+    this.people = readJson<{people: Person[]}>(this.file, {people: []}).people.map(({storageLimit, ...person}) => ({...person, permissions: readPermissions(person.permissions), ...(readStorageLimit(storageLimit) ? {storageLimit: readStorageLimit(storageLimit)} : {})}))
   }
 
   needsSetup(): boolean {
@@ -122,6 +131,11 @@ export class Accounts {
       next.role = changes.role
     }
     next.permissions = next.role === 'owner' ? allPermissions() : cleanPermissions(changes.permissions, person.permissions)
+    if (changes.storageLimit !== undefined) {
+      if (changes.storageLimit === null) delete next.storageLimit
+      else if (readStorageLimit(changes.storageLimit)) next.storageLimit = changes.storageLimit
+      else throw new AccountError('Enter a size above zero, or leave it empty for no limit.')
+    }
     this.people = this.people.map((p) => (p.id === id ? next : p))
     this.save()
     return next

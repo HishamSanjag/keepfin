@@ -18,6 +18,8 @@ import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
 import {prefsRoutes, type PrefsDeps} from './routes/prefs.js'
 import {playbackRoutes} from './routes/playback.js'
+import {signInRoutes} from './routes/signins.js'
+import type {SignInPolicy} from './signin-policy.js'
 import type {PlaybackStore} from './stream/settings.js'
 import {uploadRoutes} from './routes/uploads.js'
 import type {Uploads} from './uploads.js'
@@ -27,7 +29,9 @@ export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
   media(request: {url: string; method: string; headers: {get(name: string): string | null}}, caller?: {personId: string; role: 'owner' | 'person'}): Promise<Response>
   mediaName(kind: string, id: string): Promise<string | undefined>
-  importCookiesFile(file: string): Promise<unknown>
+  importCookiesFile(file: string, caller?: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
+  /** The server's sign-ins are used differently now. */
+  signInsChanged?(): void
   /** Told before a removed person's folder is deleted, so open stores stop writing to it. */
   forgetPerson?(personId: string): Promise<void>
   /** The value as the caller may see it; undefined means send them nothing. Absent: everyone sees the same. */
@@ -49,6 +53,8 @@ export type ServerOptions = {
   throttle?: Throttle
   /** The owner's conversion limits. */
   playback?: PlaybackStore
+  /** Whether members may use the server's site sign-ins. */
+  signInPolicy?: SignInPolicy
   /** Resumable uploads into the library (Add files in the browser). */
   uploads?: Uploads
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
@@ -288,7 +294,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         secure: () => isSecure(req),
         log,
       }
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
+      if (await signInRoutes(ctx, {dataDir: options.dataDir, importCookiesFile: (file, caller) => host.importCookiesFile(file, caller), policyChanged: () => host.signInsChanged?.(), policy: options.signInPolicy})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
       if (await playbackRoutes(ctx, {playback: options.playback})) return
       if (await uploadRoutes(ctx, {uploads: options.uploads})) return

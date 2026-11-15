@@ -23,6 +23,8 @@ type Caller = {personId: string; role: 'owner' | 'person'}
 export type UploadHost = {
   spaceFolder(spaceId: string, caller?: Caller): string | undefined
   importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
+  /** Throws, in plain words, when the space's owner is at their storage limit. */
+  checkRoom?(space: string, caller: Caller, bytes?: number): void
 }
 
 type Upload = {id: string; owner: string; space: string; name: string; subfolder: string; size: number; created: number}
@@ -145,6 +147,11 @@ export class Uploads {
     const space = typeof input.space === 'string' ? input.space : ''
     const folder = host.spaceFolder(space, caller)
     if (!folder || (mediaRoot && !inside(mediaRoot, folder))) throw new HttpError(400, 'Choose a space to add this file to.')
+    try {
+      host.checkRoom?.(space, caller, size)
+    } catch (error) {
+      throw new HttpError(507, error instanceof Error ? error.message : 'Your library is full.')
+    }
     const subfolder = subfolderOf(input.relativePath)
     const all = [...this.open.values()]
     if (all.length >= IN_TOTAL || all.filter((upload) => upload.owner === caller.personId).length >= PER_PERSON) {

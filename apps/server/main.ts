@@ -18,6 +18,7 @@ import {Sessions} from './sessions.js'
 import {setupCodeFor} from './setup-code.js'
 import {Throttle} from './throttle.js'
 import {PlaybackStore} from './stream/settings.js'
+import {SignInPolicy} from './signin-policy.js'
 import {StreamService} from './stream/service.js'
 import {Uploads} from './uploads.js'
 
@@ -83,6 +84,7 @@ async function run() {
   const personName = (id: string) => accounts.get(id)?.name ?? 'someone'
   const activity = new ActivityLog(log, (owner) => personName(owner ?? primary.get() ?? ''))
   const playback = new PlaybackStore(dataDir)
+  const signInPolicy = new SignInPolicy(dataDir)
   host = await startHost(serverPlatform({config, media, version, exit: () => void stop(0)}), (event, to) => {
     activity.observe(event)
     web?.push(event, to)
@@ -94,6 +96,9 @@ async function run() {
     knownPerson: (id) => !!accounts.get(id),
     personName: (id) => accounts.get(id)?.name,
     audit: (line) => log.info('library', line),
+    limitOf: (id) => accounts.get(id)?.storageLimit,
+    sharedSignIns: () => signInPolicy.membersMayUseServer(),
+    log: (level, area, line) => log[level](area, line),
   })
   activity.seed(host.snapshot().jobs)
   const limitGb =Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)
@@ -111,6 +116,7 @@ async function run() {
     people,
     throttle: new Throttle(),
     playback,
+    signInPolicy,
     uploads,
     dataDir,
     webRoot: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web'),

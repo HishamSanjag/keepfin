@@ -346,6 +346,6 @@ export class MusicExtras {
     const engine = this.core.options.engine
     if (!engine.musicAlternates) return []
     const controller = new AbortController()
-    return engine.musicAlternates(url, exclude, this.core.context(controller.signal))
+    return engine.musicAlternates(url, exclude, this.core.context(controller.signal, false, url))
   }
 }

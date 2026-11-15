@@ -90,3 +90,26 @@ test('a new member starts with both switches on', async () => {
   const {accounts, owner} = await setup()
   assert.deepEqual((await accounts.add(owner.id, {name: 'Eve', password: 'eve-password-1'})).permissions, {download: true, upload: true})
 })
+
+test('a storage limit is kept with the account, set and removed by an owner only, and an account saved without one has none', async () => {
+  const {d, accounts, owner} = await setup()
+  const bob = await accounts.add(owner.id, {name: 'Bob', password: PW})
+  assert.equal(accounts.get(bob.id)?.storageLimit, undefined)
+  assert.equal(accounts.update(owner.id, bob.id, {storageLimit: 5 * 1024 ** 3}).storageLimit, 5 * 1024 ** 3)
+  assert.equal(new Accounts({dir: d}).get(bob.id)?.storageLimit, 5 * 1024 ** 3)
+  assert.equal(accounts.update(owner.id, bob.id, {name: 'Robert'}).storageLimit, 5 * 1024 ** 3, 'other edits keep it')
+  assert.throws(() => accounts.update(bob.id, bob.id, {storageLimit: 1}), /Only the owner/)
+  for (const bad of [0, -1, 1.5, Number.NaN, 2 ** 60, '5' as unknown as number]) assert.throws(() => accounts.update(owner.id, bob.id, {storageLimit: bad}), /size above zero/, String(bad))
+  assert.equal(accounts.update(owner.id, bob.id, {storageLimit: null}).storageLimit, undefined)
+  assert.equal(new Accounts({dir: d}).get(bob.id)?.storageLimit, undefined)
+})
+
+test('a damaged stored limit reads as no limit', async () => {
+  const {d, accounts, owner} = await setup()
+  const file = path.join(d, 'accounts.json')
+  const saved = JSON.parse(readFileSync(file, 'utf8'))
+  saved.people[0].storageLimit = 'lots'
+  writeFileSync(file, JSON.stringify(saved))
+  assert.equal(new Accounts({dir: d}).get(owner.id)?.storageLimit, undefined)
+  void accounts
+})

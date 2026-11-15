@@ -26,13 +26,15 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
     pauseGroup resumeGroup cancelGroup retryGroup removeGroup removeFailed setMusicChoice musicAlternates
     startDiscovery discoveryState discoveryMore cancelDiscovery enqueueDiscovered libraryFindMusicVideo libraryGetMusicVideo
     libraryPrepare libraryMatch downloadAnyway collectionFollow collectionCheck collectionReview followArtist unfollowArtist followingCheck keepRelease`),
+  // your own site sign-ins (the host reads and changes only the caller's; the browser window to sign in stays the owner's)
+  ...group('download', 'signInState signInRemove clearCookies'),
   // adding files
   ...group('upload', 'libraryImport libraryScan libraryAddFrom'),
   // the server's own machine and settings
   ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
-    chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
+    chooseFolder importCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
-    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide libraryHide`),
+    startOver startOverResult signInOpen remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide libraryHide`),
 ])
 /** Operation names that begin with these belong to the owner. */
 export const OWNER_PREFIXES = ['storage', 'setup', 'devices', 'copies', 'combine'] as const

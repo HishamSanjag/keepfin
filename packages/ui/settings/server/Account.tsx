@@ -1,11 +1,12 @@
 // Settings › Account (everyone on a Keepfin Server): who you are, your password, the devices you are signed in on, and Sign out.
 import {useEffect, useState, type FormEvent} from 'react'
 import '../../styles/server.css'
-import {relativeTime} from '../../format'
+import {formatBytes, relativeTime} from '../../format'
 import {Field} from '../../library/Field'
 import {api, minPasswordLength, signOut, useMe, type ServerSession} from '../../server'
 import {Badge, Button, InlineAlert} from '../../ui/controls'
 import {Group, SettingCard} from '../../ui/SettingCard'
+import {storageText} from './personSummary'
 
 const say = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -113,6 +114,27 @@ function Sessions() {
   )
 }
 
+/** What you hold in your own spaces, and your limit when an owner set one. */
+function Storage() {
+  const [held, setHeld] = useState<{bytes: number; items: number; limit?: number}>()
+  useEffect(() => {
+    api
+      .myStorage()
+      .then(setHeld)
+      .catch(() => setHeld(undefined))
+  }, [])
+  if (!held) return null
+  const full = held.limit !== undefined && held.bytes >= held.limit
+  return (
+    <SettingCard
+      icon="folder"
+      title="Your storage"
+      description={full ? 'Your library is full. Delete something or ask an owner for more space.' : 'What is in the spaces you own.'}
+      control={<Badge tone={full ? 'warning' : 'neutral'}>{storageText({bytes: held.bytes, storageLimit: held.limit}, formatBytes)}</Badge>}
+    />
+  )
+}
+
 export function AccountSettings() {
   const me = useMe()
   return (
@@ -124,6 +146,7 @@ export function AccountSettings() {
           description={me ? (me.role === 'owner' ? 'Owner: can change everything on this server.' : 'Person: can do what the owner allowed.') : undefined}
           control={me && <Badge tone={me.role === 'owner' ? 'accent' : 'neutral'}>{me.role === 'owner' ? 'Owner' : 'Person'}</Badge>}
         />
+        <Storage />
         <SettingCard icon="close" title="Sign out" description="Ends the sign-in on this browser." control={<Button onClick={() => void signOut()}>Sign out</Button>} />
       </Group>
       <Group cards id="password" title="Change password">

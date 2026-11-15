@@ -4,7 +4,7 @@ import {serverMode} from './bridge'
 
 export type Role = 'owner' | 'person'
 export type Permissions = {download: boolean; upload: boolean}
-export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean; /** What the person owns in the library (owners read it on the People page). */ items?: number; bytes?: number}
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean; /** Bytes; none means no limit. */ storageLimit?: number; /** What the person owns in the library (owners read it on the People page). */ items?: number; bytes?: number}
 export type ServerSession = {id: string; kind: 'browser' | 'device'; label: string; address: string; created: number; lastUsed: number; current: boolean; personId?: string}
 
 export const permissionLabels: {key: keyof Permissions; label: string}[] = [
@@ -45,12 +45,18 @@ export const api = {
   endSession: (id: string) => call<void>(`/api/v1/sessions/${encodeURIComponent(id)}`, {method: 'DELETE'}),
   people: () => call<{people: Person[]}>('/api/v1/people'),
   addPerson: (data: {name: string; password: string; role: Role; permissions: Permissions}) => call<{person: Person}>('/api/v1/people', json('POST', data)),
-  editPerson: (id: string, data: {name?: string; role?: Role; permissions?: Permissions}) => call<unknown>(`/api/v1/people/${encodeURIComponent(id)}`, json('PATCH', data)),
+  /** [storageLimit]: bytes, or null to remove the limit. */
+  editPerson: (id: string, data: {name?: string; role?: Role; permissions?: Permissions; storageLimit?: number | null}) => call<unknown>(`/api/v1/people/${encodeURIComponent(id)}`, json('PATCH', data)),
   resetPassword: (id: string, password: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}/password`, json('POST', {password})),
   /** [library]: what happens to their items and folders; the server refuses to remove someone who has items without it. */
   removePerson: (id: string, library?: 'delete' | 'move') => call<void>(`/api/v1/people/${encodeURIComponent(id)}${library ? `?library=${library}` : ''}`, {method: 'DELETE'}),
   playback: () => call<PlaybackLimits>('/api/v1/playback'),
   setPlayback: (patch: Partial<PlaybackLimits>) => call<PlaybackLimits>('/api/v1/playback', json('PATCH', patch)),
+  /** What you hold and your own limit. */
+  myStorage: () => call<{bytes: number; items: number; limit?: number}>('/api/v1/me/storage'),
+  /** Owners: whether members may use the server's site sign-ins. */
+  signInPolicy: () => call<{membersMayUseServer: boolean}>('/api/v1/signins/policy'),
+  setSignInPolicy: (membersMayUseServer: boolean) => call<{membersMayUseServer: boolean}>('/api/v1/signins/policy', json('PATCH', {membersMayUseServer})),
   cookies: (text: string) => call<{result: unknown}>('/api/v1/cookies', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text}),
 }
 

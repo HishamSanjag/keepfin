@@ -41,7 +41,7 @@ test('a download with no space goes to the person\'s own default, not the librar
     // the person's own space has to exist in the library for the default to be usable
     const spaces = f.manager.getSettings().library.spaces
     await f.manager.updateSettings({library: {spaces: [...spaces, {...spaces.find((space) => space.id === 'music')!, id: 'mia-music', name: 'Mia music', folder: path.join(os.tmpdir(), 'mia-music-folder')}]}})
-    await f.manager.inspect('https://vimeo.com/1')
+    await asPerson(stampFor('mia', 'local'), () => f.manager.inspect('https://vimeo.com/1'))
     await f.manager.inspect('https://vimeo.com/2')
     await asPerson(stampFor('mia', 'local'), () => f.manager.enqueue('https://vimeo.com/1', audio))
     await asPerson(stampFor('local', 'local'), () => f.manager.enqueue('https://vimeo.com/2', audio))
@@ -54,7 +54,7 @@ test('a download with no space goes to the person\'s own default, not the librar
 test('a space the person may not add to is refused as one that is not theirs, whoever named it', async () => {
   const f = await setup(rules())
   try {
-    await f.manager.inspect('https://vimeo.com/1')
+    await asPerson('mia', () => f.manager.inspect('https://vimeo.com/1'))
     await assert.rejects(asPerson('mia', () => f.manager.enqueue('https://vimeo.com/1', audio, undefined, 'music')), /Choose one of your spaces/)
     await assert.rejects(asPerson('mia', () => f.manager.enqueue('https://vimeo.com/1', audio, undefined, 'no-such-space')), /Choose one of your spaces/)
   } finally {
@@ -65,7 +65,7 @@ test('a space the person may not add to is refused as one that is not theirs, wh
 test('a person with no space of their own is told to make one, never given the library\'s', async () => {
   const f = await setup({routesFor: () => undefined, visibleFor: () => undefined, mayAdd: (owner) => owner !== 'new'})
   try {
-    await f.manager.inspect('https://vimeo.com/1')
+    await asPerson('new', () => f.manager.inspect('https://vimeo.com/1'))
     await assert.rejects(asPerson('new', () => f.manager.enqueue('https://vimeo.com/1', audio)), /no space to save to yet/)
     assert.equal(f.manager.snapshot().jobs.length, 0)
   } finally {

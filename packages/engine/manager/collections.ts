@@ -16,7 +16,7 @@ import {prefersAudio, providerName} from '../../shared/providers.js'
 import {sanitizeGroup, type StoredJob} from '../migrate.js'
 import type {SignInSource} from '../../shared/core/signin.js'
 import {errorText, PAGE_SIZE, playlistOf, type QueueCore} from './core.js'
-import {currentOwner} from './actor.js'
+import {asPerson, currentOwner} from './actor.js'
 
 type Session = {
   discovery: PlaylistDiscovery
@@ -38,14 +38,14 @@ export class Collections {
   private readonly sessions = new Map<string, Session>()
   private discoveryTimers = new Map<string, NodeJS.Timeout>()
   // follow checks in flight (aborted when cookies change or the app closes)
-  private readonly followControllers = new Set<AbortController>()
+  private readonly followControllers = new Map<AbortController, string | undefined>()
 
   constructor(private readonly core: QueueCore) {}
 
   /** The app is closing: stop every discovery and follow check. */
   close() {
     for (const id of this.sessions.keys()) this.cancelDiscovery(id)
-    for (const controller of this.followControllers) controller.abort(new Error('Keepfin is closing.'))
+    for (const controller of this.followControllers.keys()) controller.abort(new Error('Keepfin is closing.'))
   }
 
   /** Drops the pending discovery pushes (the last step of closing). */
@@ -53,9 +53,10 @@ export class Collections {
     for (const timer of this.discoveryTimers.values()) clearTimeout(timer)
   }
 
-  /** Cookie/proxy changes: every review fails with the message and every follow check is thrown away. */
-  invalidate(message: string) {
+  /** Cookie/proxy changes: every review fails with the message and every follow check is thrown away (only one person's when their sign-ins changed). */
+  invalidate(message: string, scope?: {owner?: string}) {
     for (const session of this.sessions.values()) {
+      if (scope && session.owner !== scope.owner) continue
       session.controller?.abort(new Error(message))
       session.discovery = {
         ...session.discovery,
@@ -67,7 +68,7 @@ export class Collections {
       session.seen.clear()
       this.pushDiscovery(session, true)
     }
-    for (const controller of this.followControllers) controller.abort(new Error(message))
+    for (const [controller, who] of this.followControllers) if (!scope || who === scope.owner) controller.abort(new Error(message))
   }
 
   /** True when an entry of an open review has this thumbnail. */
@@ -134,7 +135,7 @@ export class Collections {
       page: 0,
     }
     this.sessions.set(id, session)
-    void this.loadPage(session, 1, PAGE_SIZE)
+    void asPerson(session.owner, () => this.loadPage(session, 1, PAGE_SIZE))
     return structuredClone(session.discovery)
   }
 
@@ -151,7 +152,7 @@ export class Collections {
     try {
       const {value: result, used} = await this.core.withMetadataSlot(controller.signal, () =>
         this.core.withSignIn(session.url, controller.signal, session.signIn, (cookies) => {
-          const ctx = this.core.context(controller.signal)
+          const ctx = this.core.context(controller.signal, false, session.url)
           return this.core.options.engine.discover(
             session.url,
             {start, end},
@@ -227,7 +228,7 @@ export class Collections {
     session.discovery.state = 'discovering'
     session.discovery.error = undefined
     session.discovery.notice = undefined
-    void this.loadPage(session, start, session.discovery.limit)
+    void asPerson(session.owner, () => this.loadPage(session, start, session.discovery.limit))
     return structuredClone(session.discovery)
   }
 
@@ -387,7 +388,7 @@ export class Collections {
    */
   async followDiscover(url: string, cap = 1000): Promise<{entries: PlaylistEntry[]; truncated: boolean; partial: boolean; title?: string}> {
     const controller = new AbortController()
-    this.followControllers.add(controller)
+    this.followControllers.set(controller, currentOwner())
     const entries: PlaylistEntry[] = []
     const keys = new Set<string>()
     let title: string | undefined
@@ -402,7 +403,7 @@ export class Collections {
             this.core.options.engine.discover(
               url,
               {start, end},
-              this.core.context(controller.signal),
+              this.core.context(controller.signal, false, url),
               (entry) => {
                 if (keys.has(entry.url)) return
                 keys.add(entry.url)

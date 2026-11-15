@@ -56,3 +56,11 @@ test('people get what their permissions allow', () => {
   assert.equal(authorize(person({upload: true, download: true}), 'libraryHide'), false)
   assert.equal(authorize(undefined, 'state'), false)
 })
+
+test('a person who may download manages their own site sign-ins; opening a sign-in window stays with owners', () => {
+  for (const op of ['signInState', 'signInRemove', 'clearCookies']) {
+    assert.equal(authorize(person({download: true}), op), true, op)
+    assert.equal(authorize(person({upload: true}), op), false, op)
+  }
+  for (const op of ['signInOpen', 'importCookies']) assert.equal(authorize(person({download: true, upload: true}), op), false, op)
+})

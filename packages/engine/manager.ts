@@ -36,7 +36,6 @@ import {
   jobQuote,
   validateFormatRequest,
   validateOptions,
-  type CookieSource,
 } from '../shared/policy.js'
 import {validateGalleryRequest} from '../shared/core/gallery.js'
 import {photoLabel} from './manager/photos.js'
@@ -45,7 +44,10 @@ import type {DownloadTask, Engine} from './engine/index.js'
 import {settleOutputs} from './engine/outputs.js'
 import {legacySettings, migrateJob, type StoredJob} from './migrate.js'
 import type {SignInSource} from '../shared/core/signin.js'
-import {findSignIns, withSignIn, type SignInFinder} from './signin/auto.js'
+import type {SignInFinder} from './signin/auto.js'
+import {QueueSignIns} from './manager/signins.js'
+import {Epochs} from './manager/epochs.js'
+import {FairSlots} from './manager/fairSlots.js'
 import {defaultSettings, KEPT_SPACES_MESSAGE, legacyFromDownloads, loadSettings} from './settings.js'
 import {renameWithRetry} from './fsutil.js'
 import {Collections} from './manager/collections.js'
@@ -56,7 +58,7 @@ import {ManagerSettings} from './manager/settings.js'
 import {QueueAfterDownload} from './manager/afterSteps.js'
 import {MusicExtras, musicVideoId} from './manager/musicExtras.js'
 import {VideoLooks} from './manager/videoLooks.js'
-import {currentOwner} from './manager/actor.js'
+import {asPerson, currentOwner} from './manager/actor.js'
 import {RemoteJobs} from './manager/remote.js'
 
 export {PAGE_SIZE}
@@ -135,7 +137,7 @@ type Run = {
   mode?: 'pause' | 'cancel' | 'close'
   done: Promise<void>
 }
-type Inspected = {result: InspectResult; at: number; signIn?: SignInSource}
+type Inspected = {result: InspectResult; at: number; signIn?: SignInSource; owner?: string}
 
 /** After any YouTube rate limit, grouped YouTube jobs are capped at this many app-wide for the cooldown below. */
 const YOUTUBE_BATCH_LIMIT = 2
@@ -154,7 +156,9 @@ export class DownloadManager {
   private readonly inspections = new Map<string, Inspected>()
   private readonly inspectControllers = new Map<string, Set<AbortController>>()
   private readonly listeners = new Set<(event: PushEvent) => void>()
-  private epoch = 0
+  private readonly epochs = new Epochs()
+  private readonly slots = new FairSlots()
+  private readonly signIns: QueueSignIns
   private closing = false
   private saveChain: Promise<void> = Promise.resolve()
   private outputChain: Promise<unknown> = Promise.resolve()
@@ -181,16 +185,17 @@ export class DownloadManager {
 
   constructor(private readonly options: ManagerOptions) {
     this.settings = defaultSettings(options.defaultOutDir, options.libraryFolders)
+    this.signIns = new QueueSignIns(options, () => this.settings, () => this.cookiesFile)
     const core: QueueCore = {
       options,
       jobs: () => this.jobs,
       settings: () => this.settings,
-      epoch: () => this.epoch,
+      epoch: () => this.epochs.of(currentOwner()),
       now: () => this.now(),
       commit: () => this.commit(),
       pump: () => void this.pump(),
       emit: (event) => this.emit(event),
-      context: (signal, guarded) => this.context(signal, guarded),
+      context: (signal, guarded, url) => this.signIns.context(signal, guarded, url),
       checkCapacity: (extra) => this.checkCapacity(extra),
       resolveOptions: (input) => this.resolveOptions(input),
       resolveSpace: (url, input) => this.resolveSpace(url, input),
@@ -205,7 +210,7 @@ export class DownloadManager {
       cancelOne: (job) => this.cancelOne(job),
       inspect: (input, session, guarded) => this.inspect(input, session, guarded),
       inspectedMedia: (url) => this.inspectedMedia(url),
-      withSignIn: (url, signal, first, run) => this.withSignIn(url, signal, first, run),
+      withSignIn: (url, signal, first, run) => this.signIns.withSignIn(url, signal, first, run),
       jobSpace: (job) => this.jobSpace(job),
       visibleTo: (owner, needs = 'view') => this.options.people?.visibleFor(owner, needs),
       clearLive: (job) => this.clearLive(job),
@@ -222,7 +227,7 @@ export class DownloadManager {
       },
       cookieFilePath: () => this.cookieFilePath,
       hasRuns: () => this.runs.size > 0,
-      invalidateMetadata: (message) => this.invalidateMetadata(message),
+      invalidateMetadata: (message, scope) => this.invalidateMetadata(message, scope),
     }
     this.collections = new Collections(core)
     this.musicExtras = new MusicExtras(core)
@@ -476,28 +481,9 @@ export class DownloadManager {
     return null
   }
 
-  private context(signal?: AbortSignal, guarded = false) {
-    return {settings: this.settings, cookies: this.cookieSource(), signal, ...(guarded && this.options.remote ? {guard: this.options.remote.guard} : {})}
-  }
-
-  private cookieSource(): CookieSource | undefined {
-    const {mode, browser} = this.settings.cookies
-    if (mode === 'file' && this.cookiesFile) return {file: this.cookiesFile}
-    if (mode === 'browser' && browser) return {browser}
-    return
-  }
-
-  /** One engine request, signed out first; a site that then asks for a sign-in gets one try with a sign-in Keepfin can use (see signin/auto.ts). */
-  private withSignIn<T>(url: string, signal: AbortSignal | undefined, first: SignInSource | undefined, run: (cookies?: CookieSource) => Promise<T>) {
-    return withSignIn({
-      url,
-      signal,
-      first,
-      run,
-      autoOn: this.settings.autoSignIn,
-      manual: !!this.cookieSource(),
-      find: this.options.signIns ?? findSignIns,
-    })
+  /** What an inspection of [url] by the person acting is remembered under (each person's own, since each has their own sign-ins). */
+  private inspectionKey(url: string) {
+    return `${currentOwner() ?? ''}\n${url}`
   }
 
   async inspect(
@@ -506,10 +492,11 @@ export class DownloadManager {
     guarded = false,
   ): Promise<InspectResult> {
     const url = validateUrl(input)
-    const cached = this.inspections.get(url)
+    const key = this.inspectionKey(url)
+    const cached = this.inspections.get(key)
     if (cached && this.now() - cached.at < INSPECTION_TTL)
       return structuredClone(cached.result)
-    const epoch = this.epoch
+    const epoch = this.epochs.of(currentOwner())
     const controller = new AbortController()
     const untrack = this.track(session, controller)
     const timer = setTimeout(
@@ -523,19 +510,19 @@ export class DownloadManager {
     )
     try {
       const {value: result, used} = await this.withMetadataSlot(controller.signal, () =>
-        this.withSignIn(url, controller.signal, undefined, (cookies) => {
-          const ctx = this.context(controller.signal, guarded)
+        this.signIns.withSignIn(url, controller.signal, undefined, (cookies) => {
+          const ctx = this.signIns.context(controller.signal, guarded, url)
           return this.options.engine.inspect(url, cookies ? {...ctx, cookies} : ctx)
         }),
       )
       controller.signal.throwIfAborted()
-      if (epoch !== this.epoch)
+      if (epoch !== this.epochs.of(currentOwner()))
         throw new Error(
           'Cookies changed during inspection. Inspect this link again.',
         )
       if (result.type === 'media') result.media = {...result.media, url}
-      this.inspections.delete(url)
-      this.inspections.set(url, {result, at: this.now(), signIn: used})
+      this.inspections.delete(key)
+      this.inspections.set(key, {result, at: this.now(), signIn: used, owner: currentOwner()})
       while (this.inspections.size > INSPECTION_RETAIN)
         this.inspections.delete(this.inspections.keys().next().value!)
       return structuredClone(result)
@@ -549,12 +536,12 @@ export class DownloadManager {
   }
 
   private inspectedMedia(url: string): MediaInfo | undefined {
-    const found = this.inspections.get(url)?.result
+    const found = this.inspections.get(this.inspectionKey(url))?.result
     return found?.type === 'media' ? found.media : undefined
   }
 
   private inspectedSignIn(url: string): SignInSource | undefined {
-    return this.inspections.get(url)?.signIn
+    return this.inspections.get(this.inspectionKey(url))?.signIn
   }
 
   thumbnailSource(id?: string, url?: string): {url?: string; file?: string} {
@@ -567,8 +554,9 @@ export class DownloadManager {
     }
     if (!url)
       throw new Error('Preview thumbnail is not part of an inspected link.')
-    for (const {result} of this.inspections.values())
+    for (const {result, owner} of this.inspections.values())
       if (
+        owner === currentOwner() &&
         result.type === 'media' &&
         (result.media.thumbnail === url ||
           result.media.gallery?.previews.includes(url) ||
@@ -971,12 +959,18 @@ export class DownloadManager {
     return this.managerSettings.clearCookies()
   }
 
-  /** Cookie/proxy changes fence in-flight and cached results. */
-  private invalidateMetadata(message: string) {
-    this.epoch++
-    this.inspections.clear()
+  /** Cookie/proxy changes fence in-flight and cached results: everyone's, or only one person's (scope) when their sign-ins changed. */
+  invalidateMetadata(message: string, scope?: {owner?: string}) {
+    if (scope) this.epochs.bumpPerson(scope.owner)
+    else this.epochs.bumpAll()
+    for (const [key, one] of this.inspections) if (!scope || one.owner === scope.owner) this.inspections.delete(key)
     void this.options.engine.clearCache().catch(() => {})
-    this.collections.invalidate(message)
+    this.collections.invalidate(message, scope)
+  }
+
+  /** The first person's imported cookies file, for the people layer to read about (never sent to anyone). */
+  get primaryCookiesFile() {
+    return this.cookiesFile
   }
 
   // ------------------------------------------------------------------ engine
@@ -1023,7 +1017,7 @@ export class DownloadManager {
 
   /** Changes whenever cookies or the proxy change; a follow check that spans a change is thrown away. */
   get metadataEpoch() {
-    return this.epoch
+    return this.epochs.of(currentOwner())
   }
 
   /** Lists a followed source: the paged discovery, up to `cap` entries. */
@@ -1042,16 +1036,14 @@ export class DownloadManager {
     if (this.closing) return
     const limit = this.settings.concurrency
     const pacedLimit = this.now() < this.youtubeCappedUntil ? YOUTUBE_BATCH_LIMIT : limit
-    let paced = this.jobs.filter((job) => this.runs.has(job.id) && isPaced(job)).length
-    for (const job of this.jobs) {
-      if (this.runs.size >= limit) break
-      if (job.status !== 'queued' || this.runs.has(job.id) || this.waiting.has(job.id)) continue
-      if (isPaced(job)) {
-        // Right after a YouTube rate limit, batches run at most two at once for 30 minutes.
-        if (paced >= pacedLimit) continue
-        paced++
-      }
-      this.start(job)
+    while (this.runs.size < limit) {
+      // Right after a YouTube rate limit, batches run at most two at once for 30 minutes.
+      const paced = this.jobs.filter((job) => this.runs.has(job.id) && isPaced(job)).length
+      const waiting = this.jobs.filter((job) => job.status === 'queued' && !this.runs.has(job.id) && !this.waiting.has(job.id) && !(isPaced(job) && paced >= pacedLimit))
+      const next = this.slots.pick(waiting, this.jobs.filter((job) => this.runs.has(job.id)))
+      if (!next) break
+      this.slots.started(next)
+      this.start(next)
     }
   }
 
@@ -1065,7 +1057,8 @@ export class DownloadManager {
     job.error = undefined
     job.errorDetail = undefined
     this.touch()
-    run.done = this.execute(job, run).finally(() => {
+    // as the job's own person, whoever's request set the queue going
+    run.done = asPerson(job.owner, () => this.execute(job, run)).finally(() => {
       this.runs.delete(job.id)
       void this.pump()
     })
@@ -1195,8 +1188,8 @@ export class DownloadManager {
       }
       await this.save().catch(() => {})
       signal.throwIfAborted()
-      const {value: outcome, used} = await this.withSignIn(job.url, signal, job.signIn, (cookies) => {
-        const ctx = this.context(signal, this.isRemote(job.id))
+      const {value: outcome, used} = await this.signIns.withSignIn(job.url, signal, job.signIn, (cookies) => {
+        const ctx = this.signIns.context(signal, this.isRemote(job.id), job.url)
         return this.options.engine.download(task, cookies ? {...ctx, cookies} : ctx,
         {
           onStage: (stage, phase) => {

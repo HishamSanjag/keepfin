@@ -48,9 +48,12 @@ import {bootKeepfinFolder, flagOffState, type KeepfinBoot} from './keepfinBoot.j
 import {findSignIns} from './signin/auto.js'
 import {SignInStore} from './signin/store.js'
 import {handleSignIn} from './signin/ops.js'
+import {PersonalSignIns} from './signin/personal.js'
+import {refusal} from './library/storageLimit.js'
+import {siteByKey} from '../shared/core/signin.js'
 import {unavailableState} from './net/ops.js'
 import type {Platform} from './platform.js'
-import type {PushEvent, Request, Snapshot} from '../shared/contracts.js'
+import type {PushEvent, Request, SignInState, Snapshot} from '../shared/contracts.js'
 import type {LibraryImportResult, LibrarySnapshot} from '../shared/library.js'
 import type {StorageArgs} from '../shared/storage.js'
 
@@ -63,8 +66,12 @@ export type Host = {
   media(request: MediaRequest, caller?: Caller): Promise<Response>
   /** The real file name behind a media id, for a download's Content-Disposition. */
   mediaName(kind: string, id: string): Promise<string | undefined>
-  /** Imports a cookies file the server itself wrote (never a path a browser chose). */
-  importCookiesFile(file: string): Promise<Snapshot>
+  /** Imports a cookies file the server itself wrote (never a path a browser chose) as [caller]'s own sign-ins. */
+  importCookiesFile(file: string, caller?: Caller): Promise<Snapshot | SignInState>
+  /** The server's sign-ins, or whether members may use them, changed: nobody's earlier answers are kept. */
+  signInsChanged(): void
+  /** Throws, in plain words, when adding to this space would go over its owner's storage limit (an upload asks before it starts). */
+  checkRoom(space: string, caller: Caller, bytes?: number): void
   snapshot(): Snapshot
   /** The folder of a space that stores files (undefined for an unknown or smart space); the server checks uploads against it. */
   spaceFolder(spaceId: string, caller?: Caller): string | undefined
@@ -114,6 +121,12 @@ export type HostOptions = {
   personName?: (personId: string) => string | undefined
   /** One plain line about who owns or shares what, for the server's log. */
   audit?: (line: string) => void
+  /** A person's storage limit in bytes (absent: none). */
+  limitOf?: (personId: string) => number | undefined
+  /** Whether members may use the first person's site sign-ins when they have none of their own for a site. */
+  sharedSignIns?: () => boolean
+  /** A line for the server's log. */
+  log?: (level: 'info' | 'warn', area: 'people' | 'download' | 'upload', line: string) => void
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -243,6 +256,9 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         return see.restricted ? (item) => see.mayIn(item.space, needs) : undefined
       },
       mayAdd: (owner, spaceId) => personalizer.visibility(asViewer(owner)).mayIn(spaceId, 'add'),
+      cookiesFor: (owner, url) => signIns?.sourceFor(owner, url),
+      sharesSignIns: () => options.sharedSignIns?.() ?? false,
+      checkRoom: (owner, spaceId) => checkRoom(owner ?? primaryPersonId(), spaceId, 'download'),
     }
     const queue = new DownloadManager({
       people: options.people ? peopleRules : undefined,
@@ -267,6 +283,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         : undefined,
     })
     manager = queue
+    // each person's own site sign-ins (a server only); the first person's is the queue's own file
+    const signIns = options.people ? new PersonalSignIns({fileOf: (id) => (id === primaryPersonId() ? (queue.primaryCookiesFile ?? path.join(userData, 'cookies.txt')) : path.join(options.people!.folder(id), 'cookies.txt')), primary: primaryPersonId, shared: options.sharedSignIns ?? (() => false)}) : undefined
     jobPort.attach(queue)
     await queue.init()
     await queue.followMovedFiles(userData).catch((error) => console.error('Download history could not follow the moved files:', error))
@@ -377,6 +395,46 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
     /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
     const defaultsOf = (caller: Caller) => (isPrimary(caller) ? undefined : personalizer.prefs(caller).get().settings)
+    // storage limits: what a person holds is counted once per tick, so a batch of links does not walk the library for each one
+    let usageMemo: ReturnType<typeof usageByPerson> | undefined
+    const usedBy = (personId: string) => {
+      if (!usageMemo) {
+        usageMemo = usageByPerson(ruleDeps)
+        queueMicrotask(() => void (usageMemo = undefined))
+      }
+      return usageMemo.get(personId)?.bytes ?? 0
+    }
+    /** Refuses a download, upload or import into [spaceId] when the person who owns the space is at their limit. */
+    function checkRoom(actor: string, spaceId: string, what: 'download' | 'upload', adding = 0): void {
+      if (!options.limitOf) return
+      const holder = spaceAccess.ownerOf(spaceId)
+      const message = refusal(actor, holder, options.limitOf, usedBy, adding)
+      if (!message) return
+      options.log?.('warn', what, `${what} refused: "${nameOf(actor)}" is over the storage limit${holder === actor ? '' : ` of "${nameOf(holder)}" (their shared space)`}`)
+      throw new Error(message)
+    }
+    const signInsChanged = (personId: string, message: string) => {
+      options.log?.('info', 'people', message)
+      const first = isPrimary({personId, role: 'owner'})
+      // the first person's change reaches members only while they fall back on it
+      queue.invalidateMetadata('Cookies changed. Inspect the link again.', first && options.sharedSignIns?.() ? undefined : {owner: first ? undefined : personId})
+    }
+    /** The sign-in requests of a server: each person sees and changes only their own. */
+    function ownSignIns(op: 'signInState' | 'signInRemove', request: Request, caller: Caller): SignInState {
+      const own = signIns!
+      if (op === 'signInRemove') {
+        const key = request.site
+        const site = typeof key === 'string' ? siteByKey(key) : undefined
+        if (!site) throw new Error('Unknown website.')
+        if (own.removeSite(caller.personId, site.key)) signInsChanged(caller.personId, `sign-in removed by "${nameOf(caller.personId)}": ${site.name}`)
+      }
+      return own.state(caller.personId)
+    }
+    function clearOwnSignIns(caller: Caller): Snapshot {
+      signIns!.clear(caller.personId)
+      signInsChanged(caller.personId, `sign-ins cleared by "${nameOf(caller.personId)}"`)
+      return queue.snapshot()
+    }
     const libraryDeps: LibraryDeps = {
       index,
       follow,
@@ -578,6 +636,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'signInState':
         case 'signInOpen':
         case 'signInRemove':
+          if (signIns && request.op !== 'signInOpen') return ownSignIns(request.op, request, caller)
           return handleSignIn(request.op, request, {
             store: signInStore,
             open: need(signInWindow).open,
@@ -708,7 +767,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           return file === undefined ? queue.snapshot() : queue.importCookies(file)
         }
         case 'clearCookies':
-          return queue.clearCookies()
+          return signIns && !isPrimary(caller) ? clearOwnSignIns(caller) : queue.clearCookies()
         case 'chooseFolder': {
           if (request.space !== undefined) {
             // Space editor: only pick a folder; the space is saved through spaceSave.
@@ -740,6 +799,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           return null
         }
         default:
+          // a person at their limit imports nothing new into a space
+          if (request.op === 'libraryImport' && typeof request.space === 'string') checkRoom(caller.personId, request.space, 'upload')
           if (libraryOperations.has(request.op)) return libraryRequest(request, caller)
           throw new Error('Unknown operation.')
       }
@@ -770,7 +831,18 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         const file = kind === 'item' || kind === 'job' ? await resolver[kind](id) : undefined
         return file ? path.basename(file) : undefined
       },
-      importCookiesFile: (file) => queue.importCookies(file),
+      importCookiesFile: async (file, caller) => {
+        if (!signIns || !caller || isPrimary(caller)) {
+          const snapshot = await queue.importCookies(file)
+          if (signIns && caller) options.log?.('info', 'people', `sign-ins imported by "${nameOf(caller.personId)}": ${signIns.names(caller.personId).join(', ') || 'no site recognised'}`)
+          return snapshot
+        }
+        const sites = signIns.save(caller.personId, await fs.readFile(file, 'utf8'))
+        signInsChanged(caller.personId, `sign-ins imported by "${nameOf(caller.personId)}": ${sites.join(', ') || 'no site recognised'}`)
+        return signIns.state(caller.personId)
+      },
+      signInsChanged: () => queue.invalidateMetadata('Sign-ins changed. Inspect the link again.'),
+      checkRoom: (space, caller, bytes) => checkRoom(caller.personId, space, 'upload', bytes),
       snapshot: () => queue.snapshot(),
       spaceFolder: (spaceId, caller) => {
         // an upload needs the right to add to the space
@@ -779,6 +851,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
       importUploaded: async (space, file, subfolder, caller) => {
         if (!personalizer.visibility(caller).mayIn(space, 'add')) throw new Error('Choose a space to add this file to.')
+        checkRoom(caller.personId, space, 'upload')
         return asPerson(stampFor(caller.personId, primaryPersonId()), () => importUpload(libraryDeps, {space, file, subfolder}))
       },
       welcome: (personId) => welcome(ruleDeps, personId),

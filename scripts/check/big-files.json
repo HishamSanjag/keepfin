@@ -1,7 +1,7 @@
 {
   "apps/android/app/src/main/java/app/keepfin/ui/StudioViewModel.kt": 1580,
   "packages/engine/library/index.ts": 1540,
-  "packages/engine/manager.ts": 1460,
+  "packages/engine/manager.ts": 1453,
   "packages/engine/net/service.ts": 1405,
   "apps/android/app/src/main/java/app/keepfin/library/repo/LibraryRepository.kt": 1255,
   "apps/android/app/src/main/java/app/keepfin/net/NetService.kt": 1255,

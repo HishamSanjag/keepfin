@@ -43,5 +43,7 @@ if (files.length === 0) {
 }
 const env = slow ? {...process.env, KEEPFIN_SCALE: FULL_SCALE, KEEPFIN_MERGE_SCALE: FULL_SCALE} : process.env
 console.log(`Running ${files.length} test files${slow ? ` at the full scale of ${FULL_SCALE} items` : ''}`)
-const result = spawnSync('npx', ['tsx', '--test', ...files], {cwd: root, env, stdio: 'inherit', shell: process.platform === 'win32'})
+// tsx is started directly: through a Windows shell the list of files passes its command-length limit
+const tsx = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+const result = spawnSync(process.execPath, [tsx, '--test', ...files], {cwd: root, env, stdio: 'inherit'})
 process.exit(result.status ?? 1)

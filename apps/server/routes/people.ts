@@ -1,19 +1,14 @@
-import {mkdirSync, rmSync, writeFileSync} from 'node:fs'
-import path from 'node:path'
-import {randomBytes} from 'node:crypto'
 import type {Accounts, PersonChanges} from '../accounts.js'
 import {clearCookie, type Sessions} from '../sessions.js'
 import type {Throttle} from '../throttle.js'
 import type {Primary} from '../primary.js'
+import {formatBytes} from '../log.js'
 import {HttpError, type RouteContext} from './context.js'
 
 export type PeopleDeps = {
   accounts: Accounts
   sessions: Sessions
   throttle: Throttle
-  /** `<config>/server`; private temp files for cookie imports live in its `tmp` folder. */
-  dataDir: string
-  importCookiesFile(file: string): Promise<unknown>
   /** The first owner, who cannot be removed. */
   primary?: Primary
   /** A removed person's own stored data goes with them. */
@@ -70,6 +65,12 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     sessions.revokeOthers(auth.person.id, auth.sessionId)
     ctx.log.info('people', `password changed by "${auth.person.name}"`)
     return noContent(), true
+  }
+
+  // what you hold and your limit, for Settings > Account
+  if (pathname === '/api/v1/me/storage' && method === 'GET') {
+    const held = deps.library?.usage()[auth.person.id]
+    return json(200, {bytes: held?.bytes ?? 0, items: held?.items ?? 0, ...(auth.person.storageLimit ? {limit: auth.person.storageLimit} : {})}), true
   }
 
   if (pathname === '/api/v1/sessions' && method === 'GET') {
@@ -143,11 +144,13 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       if (body.name !== undefined) changes.name = body.name as string
       if (body.role !== undefined) changes.role = body.role as 'owner' | 'person'
       if (body.permissions !== undefined) changes.permissions = body.permissions as PersonChanges['permissions']
+      if (body.storageLimit !== undefined) changes.storageLimit = body.storageLimit as PersonChanges['storageLimit']
       const before = accounts.get(id)
       const updated = await guarded(() => accounts.update(by, id, changes))
       const what = [
         changes.name !== undefined && `renamed from "${before?.name}"`,
         changes.role !== undefined && `role ${before?.role} to ${updated.role}`,
+        changes.storageLimit !== undefined && `storage limit ${updated.storageLimit ? `set to ${formatBytes(updated.storageLimit)}` : 'removed'}`,
         changes.permissions !== undefined && `permissions ${Object.entries(updated.permissions).filter(([, on]) => on).map(([key]) => key).join('+') || 'none'}`,
       ].filter(Boolean)
       ctx.log.info('people', `person changed by "${auth.person.name}": "${updated.name}" ${what.join(', ') || 'no changes'}`)
@@ -174,22 +177,5 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     throw new HttpError(405, 'Not allowed.')
   }
 
-  if (pathname === '/api/v1/cookies' && method === 'POST') {
-    requireOwner()
-    const text = await ctx.readText()
-    const dir = path.join(deps.dataDir, 'tmp')
-    mkdirSync(dir, {recursive: true, mode: 0o700})
-    const file = path.join(dir, `cookies-${randomBytes(8).toString('hex')}.txt`)
-    writeFileSync(file, text, {mode: 0o600})
-    try {
-      const result = await deps.importCookiesFile(file)
-      ctx.log.info('server', `cookies imported by "${auth.person.name}"`)
-      return json(200, {result}), true
-    } catch (error) {
-      throw new HttpError(400, error instanceof Error ? error.message : 'The cookies could not be imported.')
-    } finally {
-      rmSync(file, {force: true})
-    }
-  }
   return false
 }

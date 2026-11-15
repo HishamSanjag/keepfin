@@ -49,7 +49,7 @@ In **Settings › People** an owner adds everyone else with a name and a tempora
 | Download from links | Adding links and steering their own downloads |
 | Upload files | Adding files from their device |
 
-The People page also shows how many items and how much space each person's library takes.
+The People page also shows how many items and how much space each person's library takes, and lets an owner set a storage limit for each person (see Storage limits below).
 
 People browse and play what they can see (see Who sees what below), and save it to their own device with **Download**.
 
@@ -77,7 +77,17 @@ One honest note: Keepfin keeps people's libraries apart inside the app, but whoe
 
 ## Signing in to sites
 
-Some sites need a signed-in account (private videos, age-restricted videos, some photo posts). On the server the owner uses a cookies file: export one from a browser where you are signed in to the site, then choose it in **Settings › Downloads › Sign in to sites with a cookies file**.
+Some sites need a signed-in account (private videos, age-restricted videos, some photo posts). **Everyone has their own sign-ins.** Export a cookies file from a browser where you are signed in to the site, then choose it in **Settings › Downloads › Website sign-in**. The server keeps it for you alone: your downloads, previews and collection lists use your sign-ins, nobody else's do, and nobody else can see or copy them. The same page lists the sites you are signed in to, and lets you remove one site or all of them. Replace the file with a new export when a sign-in runs out.
+
+An owner can turn on **Members may use the server's sign-ins** on that page (it starts off). Then a member who has no sign-in of their own for a site uses the first owner's for that site. Members never see those cookies; they only see that the server covers the site.
+
+## Storage limits
+
+An owner can give each person a storage limit in **Settings › People › Edit** (a size in gigabytes; empty means no limit). What counts is what is in the spaces that person owns. At or over the limit, new downloads, uploads and imports into their own spaces are refused with a message that says so, until they delete something or an owner raises the limit. A download that is already running is allowed to finish. Adding to someone else's shared space counts against the person who owns that space. Everyone sees what they hold, and their limit, in **Settings › Account**.
+
+## Fair downloads
+
+The server runs a set number of downloads at once. When more are waiting than there is room for, it takes turns between people, so one person with a long list does not hold up someone who adds a single link. Each person's own downloads keep the order they put them in.
 
 ## Using it away from home
 

@@ -7,7 +7,7 @@ import {formatBytes} from '../../format'
 import {Badge, Button, InlineAlert, Segmented, Switch} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {Group, SettingCard} from '../../ui/SettingCard'
-import {holdings, summary} from './personSummary'
+import {gbText, holdings, limitFromGb, storageText, summary} from './personSummary'
 
 const say = (error: unknown) => (error instanceof Error ? error.message : String(error))
 const starting: Permissions = {download: true, upload: true}
@@ -19,6 +19,7 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>(person?.role ?? 'person')
   const [permissions, setPermissions] = useState<Permissions>(person?.permissions ?? starting)
+  const [limit, setLimit] = useState(gbText(person?.storageLimit))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -26,11 +27,16 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
     event.preventDefault()
     if (!name.trim()) return setError('Give them a name.')
     if (!person && password.length < minPasswordLength) return setError('Enter a temporary password.')
+    const bytes = limitFromGb(limit)
+    if (bytes === undefined) return setError('Enter the storage limit as a number of gigabytes, or leave it empty for no limit.')
     setBusy(true)
     setError('')
     try {
-      if (person) await api.editPerson(person.id, {name: name.trim(), role, permissions})
-      else await api.addPerson({name: name.trim(), password, role, permissions})
+      if (person) await api.editPerson(person.id, {name: name.trim(), role, permissions, ...(bytes === (person.storageLimit ?? null) ? {} : {storageLimit: bytes})})
+      else {
+        const added = await api.addPerson({name: name.trim(), password, role, permissions})
+        if (bytes !== null) await api.editPerson(added.person.id, {storageLimit: bytes})
+      }
       onSaved()
       onClose()
     } catch (failure) {
@@ -89,6 +95,9 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
             </div>
           ))}
         </div>
+        <Field label="Storage limit (GB)" htmlFor="person-limit" help="What this person's own spaces may hold. Leave it empty for no limit. At the limit they cannot add more until they delete something.">
+          <input id="person-limit" className="input" inputMode="decimal" autoComplete="off" placeholder="No limit" value={limit} onChange={(event) => setLimit(event.target.value)} />
+        </Field>
         {error && <InlineAlert>{error}</InlineAlert>}
       </form>
     </Dialog>
@@ -266,7 +275,7 @@ export function PeopleSettings() {
                 {person.id === me?.id && <Badge>You</Badge>}
               </>
             }
-            description={`${summary(person)} ${holdings(person, formatBytes)}.`}
+            description={`${summary(person)} ${holdings(person, formatBytes)} · ${storageText(person, formatBytes)}.`}
             control={
               <div className="inline-form">
                 <Button size="sm" onClick={() => setEditing(person)}>

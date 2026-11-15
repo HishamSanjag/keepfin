@@ -66,9 +66,14 @@ export class ManagerSettings {
       ...this.core.settings(),
       cookies: {...this.core.settings().cookies, mode: 'file'},
     })
-    this.core.invalidateMetadata('Cookies changed. Inspect the link again.')
+    this.core.invalidateMetadata('Cookies changed. Inspect the link again.', this.cookieScope())
     await this.core.commit()
     return this.core.snapshot()
+  }
+
+  /** The first person's sign-ins fence only the first person, unless members use them too. */
+  private cookieScope() {
+    return this.core.options.people?.sharesSignIns?.() ? undefined : {owner: undefined}
   }
 
   async clearCookies() {
@@ -83,7 +88,7 @@ export class ManagerSettings {
         ...this.core.settings(),
         cookies: {...this.core.settings().cookies, mode: 'none'},
       })
-    this.core.invalidateMetadata('Cookies changed. Inspect the link again.')
+    this.core.invalidateMetadata('Cookies changed. Inspect the link again.', this.cookieScope())
     await this.core.commit()
     return this.core.snapshot()
   }
