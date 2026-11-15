@@ -49,11 +49,18 @@ export type PersonView = {
   markOpened(id: unknown): void
 }
 
-/** The owner: every call is the index's own, unchanged. */
-export function primaryView(index: LibraryIndex): PersonView {
+/** The primary person: every call is the index's own, unchanged (what they may see of other people's spaces is [visibility]). */
+export function primaryView(index: LibraryIndex, visibility: LibraryVisibility = unrestricted): PersonView {
+  /** A downloaded collection the primary person cannot see (it is in someone else's space) answers as if it were gone. */
+  const seen = (found: Collection): Collection => {
+    if (!visibility.restricted || found.kind === 'own') return found
+    const shown = visibility.collection(found)
+    if (!shown) throw new Error('That collection no longer exists.')
+    return shown
+  }
   return {
     personal: false,
-    visibility: unrestricted,
+    visibility,
     setFavorite: (ids, on) => index.setFavorite(ids, on),
     recordPlayback: (id, position, finished) => index.recordPlayback(id, position, finished),
     favoriteIds: () => [...index.snapshot().items].filter((item) => item.favorite).map((item) => item.id),
@@ -62,8 +69,8 @@ export function primaryView(index: LibraryIndex): PersonView {
       return entry && {favorite: entry.favorite ?? false, plays: entry.plays ?? 0, lastPlayedAt: entry.lastPlayedAt, position: entry.position, watched: entry.watched}
     },
     ownPlaylists: () => index.snapshot().collections.filter((collection) => collection.kind === 'own'),
-    collection: (id) => index.collection(id),
-    shown: (id) => index.withDevice(index.collection(id)),
+    collection: (id) => seen(index.collection(id)),
+    shown: (id) => index.withDevice(seen(index.collection(id))),
     saveCollection(input) {
       const saved = index.saveCollection(input)
       if (Array.isArray(input.itemIds)) index.device.replacePlaylist(saved.id, input.itemIds.filter(isDeviceId))
@@ -150,7 +157,8 @@ export function overlayView(index: LibraryIndex, state: PersonStateLike, now: ()
         state.savePlaylist({...existing, name, itemIds, updatedAt: at})
         return own(input.id)
       }
-      const space = index.space(input.space)?.id ?? index.spaces()[0]?.id ?? 'music'
+      const wanted = index.space(input.space)
+      const space = (wanted && visibility.seesSpace(wanted.id) ? wanted.id : undefined) ?? index.spaces().find((one) => visibility.seesSpace(one.id))?.id ?? 'music'
       const itemIds = input.itemIds === undefined ? [] : known(input.itemIds)
       const list: Collection = {id: randomUUID(), name, kind: 'own', space, itemIds, seen: [], createdAt: at, updatedAt: at}
       state.savePlaylist(list)
@@ -196,25 +204,31 @@ export function personalizeItem(item: LibraryItem, overlay: ItemOverlay | undefi
   return mine
 }
 
-/** The shared downloaded collections plus the person's own playlists; other people's playlists (and the owner's) never show. */
-export function personalizeCollections(shared: readonly Collection[], own: readonly Collection[], visibility: LibraryVisibility = unrestricted): Collection[] {
-  const downloaded = shared.filter((collection) => collection.kind !== 'own').flatMap((collection) => visibility.collection(collection) ?? [])
+/**
+ * The downloaded collections the person can see plus their own playlists. A person's view keeps nobody else's playlists; the primary
+ * person's view ([keepsOwn]) keeps the index's own playlists, with only the items they can see.
+ */
+export function personalizeCollections(shared: readonly Collection[], own: readonly Collection[], visibility: LibraryVisibility = unrestricted, keepsOwn = false): Collection[] {
+  const downloaded = shared.flatMap((collection) => (collection.kind === 'own' ? (keepsOwn ? [collection] : []) : (visibility.collection(collection) ?? [])))
   return [...downloaded, ...own]
 }
 
-const itemsFor = (items: readonly LibraryItem[], view: PersonView) =>
-  items.filter((item) => !isDeviceId(item.id) && view.visibility.sees(item)).map((item) => personalizeItem(item, view.itemOverlay(item.id)))
+/** Songs from Music on this PC are the primary person's: a person's view never lists them. */
+const keeps = (item: LibraryItem, view: PersonView) => (!view.personal || !isDeviceId(item.id)) && view.visibility.sees(item)
+
+const itemsFor = (items: readonly LibraryItem[], view: PersonView) => items.filter((item) => keeps(item, view)).map((item) => (view.personal ? personalizeItem(item, view.itemOverlay(item.id)) : item))
 
 const metaFor = <M extends {deviceMusic?: unknown; problems?: {space: string}[]}>(meta: M | undefined, view: PersonView): M | undefined => {
   if (!meta) return meta
-  const {deviceMusic: _device, ...rest} = meta
-  if (rest.problems) rest.problems = rest.problems.filter((problem) => view.visibility.seesSpace(problem.space))
-  return rest as M
+  const out = {...meta}
+  if (view.personal) delete out.deviceMusic
+  if (out.problems) out.problems = out.problems.filter((problem) => view.visibility.seesSpace(problem.space))
+  return out
 }
 
 /** A library snapshot, delta or batch as the view's person should receive it; the owner's own are returned as they are. */
 export function personalizeLibrary<T extends LibrarySnapshot | LibraryDeltaPush | LibraryBatchPush>(value: T, view: PersonView): T {
-  if (!view.personal) return value
+  if (!view.personal && !view.visibility.restricted) return value
   const kind = 'type' in value ? value.type : 'snapshot'
   if (kind === 'libraryDelta') {
     const delta = value as LibraryDeltaPush
@@ -222,21 +236,21 @@ export function personalizeLibrary<T extends LibrarySnapshot | LibraryDeltaPush 
     if (delta.items) {
       out.items = itemsFor(delta.items, view)
       // an item that moved out of the person's sight is dropped from their view; its id says nothing else
-      const gone = delta.items.filter((item) => !isDeviceId(item.id) && !view.visibility.sees(item)).map((item) => item.id)
+      const gone = delta.items.filter((item) => !keeps(item, view) && (!view.personal || !isDeviceId(item.id))).map((item) => item.id)
       if (gone.length) out.removedItems = [...(delta.removedItems ?? []), ...gone]
     }
-    if (delta.collections) out.collections = personalizeCollections(delta.collections, [], view.visibility)
+    if (delta.collections) out.collections = personalizeCollections(delta.collections, [], view.visibility, !view.personal)
     return out as T
   }
   if (kind === 'libraryBatch') {
     const batch = value as LibraryBatchPush
     const out: LibraryBatchPush = {...batch, items: itemsFor(batch.items, view), meta: metaFor(batch.meta, view)}
-    if (batch.collections) out.collections = personalizeCollections(batch.collections, view.ownPlaylists(), view.visibility)
+    if (batch.collections) out.collections = personalizeCollections(batch.collections, view.personal ? view.ownPlaylists() : [], view.visibility, !view.personal)
     return out as T
   }
   const snapshot = value as LibrarySnapshot
-  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: undefined, problems: snapshot.problems.filter((problem) => view.visibility.seesSpace(problem.space))}
+  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: view.personal ? undefined : snapshot.deviceMusic, problems: snapshot.problems.filter((problem) => view.visibility.seesSpace(problem.space))}
   // a batched answer carries no collections: the first batch brings them
-  if (!snapshot.batched) out.collections = personalizeCollections(snapshot.collections, view.ownPlaylists(), view.visibility)
+  if (!snapshot.batched) out.collections = personalizeCollections(snapshot.collections, view.personal ? view.ownPlaylists() : [], view.visibility, !view.personal)
   return out as T
 }

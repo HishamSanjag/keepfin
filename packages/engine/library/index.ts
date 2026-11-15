@@ -1340,8 +1340,8 @@ export class LibraryIndex {
   setFollow(id: unknown, patch: unknown): Collection {
     return this.collectionsPart.setFollow(id, patch)
   }
-  ensureCollection(input: {url: string; name?: string; kind: Exclude<CollectionKind, 'own'>; space: string; keepInSyncHours?: CollectionFollow['intervalHours']}): Collection {
-    return this.collectionsPart.ensureCollection(input)
+  ensureCollection(input: {url: string; name?: string; kind: Exclude<CollectionKind, 'own'>; space: string; keepInSyncHours?: CollectionFollow['intervalHours']}, reaches?: (collection: {space: string}) => boolean): Collection {
+    return this.collectionsPart.ensureCollection(input, reaches)
   }
   noteSeen(id: unknown, keys: Iterable<string>) {
     return this.collectionsPart.noteSeen(id, keys)
@@ -1366,10 +1366,11 @@ export class LibraryIndex {
   }
 
   /** Tier 1 (source id) and tier 3 (artist, title, duration) against one space, or every space when [spaceId] is undefined. */
-  findExisting(spaceId: string | undefined, probe: ExistingProbe, only?: LibraryEntry['kind']): ExistingMatch | undefined {
+  findExisting(spaceId: string | undefined, probe: ExistingProbe, only?: LibraryEntry['kind'], reaches?: (entry: {space: string}) => boolean): ExistingMatch | undefined {
     if (!this.settings?.enabled || (spaceId && !this.space(spaceId))) return
     const {bySource, byIsrc, byTitle} = this.lookups()
-    const usable = (entry: LibraryEntry) => (!spaceId || entry.space === spaceId) && (!only || entry.kind === only) && !entry.missing && this.visible(entry)
+    // [reaches]: on a server a person only matches what they may see
+    const usable = (entry: LibraryEntry) => (!spaceId || entry.space === spaceId) && (!only || entry.kind === only) && !entry.missing && this.visible(entry) && (!reaches || reaches(entry))
     const source = probe.sourceId ? bySource.get(probe.sourceId)?.find(usable) : undefined
     if (source) return {itemId: source.id, path: source.path, space: source.space, by: 'source'}
     const code = cleanIsrc(probe.isrc ?? probe.recording?.isrc)

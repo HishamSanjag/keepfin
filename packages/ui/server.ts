@@ -3,16 +3,17 @@ import {useSyncExternalStore} from 'react'
 import {serverMode} from './bridge'
 
 export type Role = 'owner' | 'person'
-export type Permissions = {download: boolean; addFiles: boolean; delete: boolean; manageSpaces: boolean}
-export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean}
+export type Permissions = {download: boolean; upload: boolean}
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean; /** What the person owns in the library (owners read it on the People page). */ items?: number; bytes?: number}
 export type ServerSession = {id: string; kind: 'browser' | 'device'; label: string; address: string; created: number; lastUsed: number; current: boolean; personId?: string}
 
 export const permissionLabels: {key: keyof Permissions; label: string}[] = [
-  {key: 'download', label: 'Download'},
-  {key: 'addFiles', label: 'Add files'},
-  {key: 'delete', label: 'Delete files'},
-  {key: 'manageSpaces', label: 'Manage spaces'},
+  {key: 'download', label: 'Download from links'},
+  {key: 'upload', label: 'Upload files'},
 ]
+
+/** The role as people read it: an owner runs the server, a person is a member. */
+export const roleLabel = (role: Role) => (role === 'owner' ? 'Owner' : 'Member')
 
 export const minPasswordLength = 1
 
@@ -46,7 +47,8 @@ export const api = {
   addPerson: (data: {name: string; password: string; role: Role; permissions: Permissions}) => call<{person: Person}>('/api/v1/people', json('POST', data)),
   editPerson: (id: string, data: {name?: string; role?: Role; permissions?: Permissions}) => call<unknown>(`/api/v1/people/${encodeURIComponent(id)}`, json('PATCH', data)),
   resetPassword: (id: string, password: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}/password`, json('POST', {password})),
-  removePerson: (id: string) => call<void>(`/api/v1/people/${encodeURIComponent(id)}`, {method: 'DELETE'}),
+  /** [library]: what happens to their items and folders; the server refuses to remove someone who has items without it. */
+  removePerson: (id: string, library?: 'delete' | 'move') => call<void>(`/api/v1/people/${encodeURIComponent(id)}${library ? `?library=${library}` : ''}`, {method: 'DELETE'}),
   playback: () => call<PlaybackLimits>('/api/v1/playback'),
   setPlayback: (patch: Partial<PlaybackLimits>) => call<PlaybackLimits>('/api/v1/playback', json('PATCH', patch)),
   cookies: (text: string) => call<{result: unknown}>('/api/v1/cookies', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text}),

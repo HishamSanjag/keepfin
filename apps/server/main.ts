@@ -91,6 +91,9 @@ async function run() {
     // before setup nobody can ask for anything, so the placeholder is never used
     primaryPersonId: () => primary.get() ?? 'local',
     people,
+    knownPerson: (id) => !!accounts.get(id),
+    personName: (id) => accounts.get(id)?.name,
+    audit: (line) => log.info('library', line),
   })
   activity.seed(host.snapshot().jobs)
   const limitGb =Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)

@@ -8,7 +8,6 @@ import {SpaceMark, togglePin as toggleSpaceShown} from '../library/SpacesHub'
 import {useSpaceCounts} from '../library/spacesModel'
 import {openDialog} from '../library/dialogState'
 import {useFullMode} from '../mode'
-import {useCan} from '../server'
 import {closeDrawer, getRailWidth, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN, resetRailWidth, setRailWidth, toggleRail, useRailMode, useRailWidth} from './layoutState'
 import {canHideTab, moveKey, setSidebarStyle, stepKey, toggleHidden, togglePinned, toggleTabHidden, updateSidebarPrefs, useSidebarPrefs, type NavTab} from './sidebarPrefs'
 import {navigate, useNav} from '../nav'
@@ -217,7 +216,6 @@ function EntryMark({entry}: {entry: Entry}) {
 function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openMenu: OpenMenu; startEditing: () => void}) {
   const lib = useLibrary()
   const settings = useLibrarySettings()
-  const canManage = useCan('manageSpaces')
   const prefs = useSidebarPrefs()
   const view = useLibView()
   const {tab} = useNav()
@@ -287,6 +285,7 @@ function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openM
         >
           <EntryMark entry={entry} />
           <span className="side-name">{entry.name}</span>
+          {entry.space?.from && <span className="side-from">from {entry.space.from}</span>}
           {entry.count !== undefined && <span className="side-count tabular">{entry.count.toLocaleString()}</span>}
         </button>
       </li>
@@ -332,7 +331,7 @@ function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openM
           <>
             <div className="side-label side-label-row">
               <span>Spaces</span>
-              {canManage && <IconButton icon="plus" size="sm" label="New space" disabled={!native} onClick={() => openDialog({type: 'space'})} />}
+              {<IconButton icon="plus" size="sm" label="New space" disabled={!native} onClick={() => openDialog({type: 'space'})} />}
             </div>
             {list('Spaces', shownSpaces, reorderSpaces, 'No spaces yet.')}
           </>

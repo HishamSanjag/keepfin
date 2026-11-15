@@ -163,6 +163,7 @@ export function SpaceView({space}: {space: Space}) {
           </span>
           <span title={space.deviceOnly ? undefined : space.folder}>
             {plural(all.length, 'item')} · {space.deviceOnly ? deviceCaption : space.folder}
+            {space.from && ` · from ${space.from}`}
           </span>
           {lib.snapshot.deviceMusic?.scanning && space.deviceOnly && (
             <span className="scan-note" role="status">

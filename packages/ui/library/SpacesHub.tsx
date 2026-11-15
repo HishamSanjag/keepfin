@@ -26,7 +26,8 @@ export const countWords = (space: Space, count: number) => (space.type === 'smar
 const typeWord = (space: Space) => (space.type === 'smart' ? 'Smart' : 'Folder')
 
 export const openSpace = (space: Space) => setLibView({type: 'space', id: space.id})
-export const togglePin = (space: Space) => libraryAct('spaceSave', undefined, {spaceDef: {...space, pinned: !isPinned(space)}})
+// a space that is someone else's keeps its owner's choice of what shows on Home
+export const togglePin = (space: Space) => (space.from ? Promise.resolve() : libraryAct('spaceSave', undefined, {spaceDef: {...space, pinned: !isPinned(space)}}))
 
 // ---------------------------------------------------------------------------
 // Edit mode rows
@@ -91,6 +92,7 @@ function EditCards({spaces, counts}: {spaces: Space[]; counts: Map<string, numbe
                 <strong title={space.name}>{space.name}</strong>
                 <span>
                   {typeWord(space)} · {countWords(space, counts.get(space.id) ?? 0)}
+                  {space.from && ` · from ${space.from}`}
                 </span>
               </span>
             </div>

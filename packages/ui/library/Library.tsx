@@ -87,7 +87,7 @@ function LibraryTab() {
     if (view.type === 'space' && !selectedSpace) setLibView({type: 'home'})
   }, [view, selectedSpace])
   const [dropping, setDropping] = useState(false)
-  const mayAdd = useCan('addFiles')
+  const mayAdd = useCan('upload')
   // on a server a drop is uploaded, so only a person who may add files gets the drop target
   const mayDrop = !!dropFolder && (!serverMode || mayAdd)
 

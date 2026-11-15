@@ -14,7 +14,7 @@ import {DeleteFileDialog} from './DeleteFileDialog'
 import {getLibrary, spaceName, useJobGone, useLibraryEnabled} from '../library/libStore'
 import {openElsewhereLabel, playItem} from '../player/play'
 import {serverMode} from '../bridge'
-import {useCan} from '../server'
+import {mayIn} from '../library/reach'
 import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
 import {PlayThumb, usePlayableItem} from './PlayJob'
 import {ErrorDetailsDialog} from './ErrorDetailsDialog'
@@ -127,7 +127,6 @@ function Details({job}: {job: Job}) {
 
 export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string; canMoveUp?: boolean}) {
   const job = useJob(id)
-  const mayDelete = useCan('delete')
   const [expanded, setExpanded] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showError, setShowError] = useState(false)
@@ -141,6 +140,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   const gone = useJobGone(id)
   const startedBy = useStartedBy(job)
   const playable = usePlayableItem(id)
+  const mayDelete = !playable || mayIn(playable.space, 'manage')
   const tests = window.__keepfinTest
   if (tests) tests.rowRenders[id] = (tests.rowRenders[id] || 0) + 1
   if (!job) return null

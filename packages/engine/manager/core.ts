@@ -72,6 +72,8 @@ export interface QueueCore {
   withSignIn<T>(url: string, signal: AbortSignal | undefined, first: SignInSource | undefined, run: (cookies?: CookieSource) => Promise<T>): Promise<{value: T; used?: SignInSource}>
   /** The media of a link inspected recently (within the cache), if any. */
   inspectedMedia(url: string): MediaInfo | undefined
+  /** What a person may look at (or add to) in the library, for duplicate detection; undefined when nothing is hidden from them. */
+  visibleTo(owner: string | undefined, needs?: 'view' | 'add'): ((item: {space: string}) => boolean) | undefined
   /** The space a job saves into while the library is on. */
   jobSpace(job: StoredJob): Space | undefined
   /** Drops the live speed/eta/phase of a job. */

@@ -20,6 +20,12 @@ export type PeopleDeps = {
   people?: {remove(personId: string): void}
   /** Closes the host's open stores for a removed person; runs before their folder is deleted. */
   forgetPerson?(personId: string): Promise<void>
+  /** Each person's own library: what they hold, their first spaces, and what happens to it when they are removed. */
+  library?: {
+    usage(): Record<string, {items: number; bytes: number}>
+    welcome(personId: string): Promise<void>
+    remove(personId: string, choice: 'delete' | 'move', to: string): Promise<{spaces: number; items: number}>
+  }
 }
 
 const NOT_OWNER = 'You do not have permission for this.'
@@ -100,7 +106,9 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     if (pathname === '/api/v1/people') {
       if (method === 'GET') {
         const first = deps.primary?.get()
-        return json(200, {people: accounts.list().map((person) => (person.id === first ? {...person, primary: true} : person))}), true
+        const usage = deps.library?.usage() ?? {}
+        const held = (person: {id: string}) => ({items: usage[person.id]?.items ?? 0, bytes: usage[person.id]?.bytes ?? 0})
+        return json(200, {people: accounts.list().map((person) => ({...person, ...held(person), ...(person.id === first ? {primary: true} : {})}))}), true
       }
       if (method === 'POST') {
         const body = await ctx.readJson()
@@ -113,6 +121,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
           }),
         )
         ctx.log.info('people', `person added by "${auth.person.name}": "${created.name}" (${created.role})`)
+        await deps.library?.welcome(created.id)
         return json(201, {person: accounts.get(created.id)}), true
       }
       throw new HttpError(405, 'Not allowed.')
@@ -147,6 +156,14 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     if (extra === undefined && method === 'DELETE') {
       if (id === deps.primary?.get()) throw new HttpError(400, 'The first owner cannot be removed.')
       const removed = accounts.get(id)
+      await guarded(() => accounts.checkRemove(by, id))
+      // what happens to their library is the remover's choice; without one a person who has items is not removed
+      const choice = new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('library')
+      const held = deps.library?.usage()[id]
+      if (held?.items && choice !== 'delete' && choice !== 'move')
+        return json(409, {error: 'Choose what happens to their library: delete it, or move it to you.', needsChoice: true, items: held.items, bytes: held.bytes}), true
+      // with no items there is nothing to lose: their empty spaces just go
+      if (deps.library) await deps.library.remove(id, choice === 'move' ? 'move' : 'delete', by)
       await guarded(() => accounts.remove(by, id))
       ctx.log.info('people', `person removed by "${auth.person.name}": "${removed?.name}"`)
       await deps.forgetPerson?.(id)

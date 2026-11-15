@@ -32,7 +32,7 @@ function coverOf(collection: Collection, byId: ReturnType<typeof useLibrary>['by
 export function LibraryHome({edit}: {edit: PageEdit}) {
   const lib = useLibrary()
   const settings = useLibrarySettings()!
-  const mayAdd = useCan('addFiles')
+  const mayAdd = useCan('upload')
   const all = lib.snapshot.items
   const rows = useMemo(() => {
     const playable = sortItems(

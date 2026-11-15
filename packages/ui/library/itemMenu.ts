@@ -2,7 +2,7 @@ import {extensionOf, notOnThisPc, songWords, taggable, type LibraryItem} from '.
 import type {MenuItem} from '../ui/Menu'
 import {canShowInFolder, openElsewhereLabel, openExternally, watchVideoSong, playAll, playAsAudio, playItem, removeFromContinue, revealInFolder} from '../player/play'
 import {serverMode} from '../bridge'
-import {can, getMe} from '../server'
+import {mayAll} from './reach'
 import {addToQueue, playNext} from '../player/playerStore'
 import {openDialog} from './dialogState'
 import {navigate} from '../nav'
@@ -16,7 +16,8 @@ import {deviceItemMenu, isDeviceItem} from './deviceMenu'
 /** The item context menu. The words and order are the same for one item and for a selection. */
 export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]; onRemoveFromPlaylist?: () => void} = {}): MenuItem[] {
   if (!items.length) return []
-  const me = getMe()
+  // changing an item takes the right to manage its space (on the desktop everything is yours)
+  const change = mayAll(items, 'manage')
   const ids = items.map((item) => item.id)
   // Items that live on another device: only Play is offered (removing one would remove it from the shared library)
   if (items.every((item) => notOnThisPc(item))) return [{label: 'Play', icon: 'play', onSelect: () => playItem(items[0], options.context || items)}]
@@ -33,10 +34,10 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
         {label: 'Add to playlist', icon: 'playlistAdd', onSelect: () => openDialog({type: 'playlistAdd', ids: songs})},
       )
     }
-    menu.push({label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids})})
-    if (can(me, 'manageSpaces')) menu.push('separator', {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids})}, {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids, mode: 'copy'})})
+    if (change) menu.push({label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids})})
+    if (change) menu.push('separator', {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids})}, {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids, mode: 'copy'})})
     if (options.onRemoveFromPlaylist) menu.push({label: 'Remove from playlist', icon: 'close', onSelect: options.onRemoveFromPlaylist})
-    if (can(me, 'delete')) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids})})
+    if (change) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids})})
     return menu
   }
   const item = items[0]
@@ -74,18 +75,20 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
   if (item.kind === 'audio') menu.push(followMenuItem(getFollowing(), artistName))
   if (playable)
     menu.push({label: item.favorite ? 'Remove from favorites' : 'Add to favorites', icon: item.favorite ? 'heartFill' : 'heart', onSelect: () => void toggleFavorite(item.id)})
-  if (item.kind === 'audio') menu.push(item.musicVideo ? {label: 'Remove music video…', icon: 'trash', onSelect: () => openDialog({type: 'removeMusicVideo', id: item.id})} : {label: 'Get the music video…', icon: 'video', onSelect: () => openDialog({type: 'musicVideo', id: item.id})})
-  if (item.kind === 'audio' && !item.hasLyrics) menu.push({label: findLyricsWords, icon: 'lyrics', onSelect: () => void findLyricsFromMenu(item)})
+  if (item.kind === 'audio' && change) menu.push(item.musicVideo ? {label: 'Remove music video…', icon: 'trash', onSelect: () => openDialog({type: 'removeMusicVideo', id: item.id})} : {label: 'Get the music video…', icon: 'video', onSelect: () => openDialog({type: 'musicVideo', id: item.id})})
+  if (item.kind === 'audio' && !item.hasLyrics && change) menu.push({label: findLyricsWords, icon: 'lyrics', onSelect: () => void findLyricsFromMenu(item)})
   if (inProgress(item)) menu.push({label: 'Remove from Continue watching', icon: 'close', onSelect: () => removeFromContinue(item)})
   if (options.onRemoveFromPlaylist) menu.push({label: 'Remove from playlist', icon: 'close', onSelect: options.onRemoveFromPlaylist})
   menu.push('separator')
   menu.push({label: 'Details…', icon: 'info', onSelect: () => openDialog({type: 'details', id: item.id})})
-  menu.push({label: 'Edit info…', icon: 'edit', disabled: !editable, detail: editable ? undefined : playable ? 'This file’s format can’t be edited' : why, onSelect: () => openDialog({type: 'editInfo', id: item.id})})
-  menu.push(
-    {label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids: [item.id]})},
-    {label: 'Rename…', icon: 'edit', onSelect: () => openDialog({type: 'rename', id: item.id})},
-  )
-  if (can(me, 'manageSpaces'))
+  if (change) {
+    menu.push({label: 'Edit info…', icon: 'edit', disabled: !editable, detail: editable ? undefined : playable ? 'This file’s format can’t be edited' : why, onSelect: () => openDialog({type: 'editInfo', id: item.id})})
+    menu.push(
+      {label: 'Tags…', icon: 'tag', onSelect: () => openDialog({type: 'tags', ids: [item.id]})},
+      {label: 'Rename…', icon: 'edit', onSelect: () => openDialog({type: 'rename', id: item.id})},
+    )
+  }
+  if (change)
     menu.push(
       {label: 'Move to…', icon: 'move', onSelect: () => openDialog({type: 'move', ids: [item.id]})},
       {label: 'Copy to…', icon: 'copy', onSelect: () => openDialog({type: 'move', ids: [item.id], mode: 'copy'})},
@@ -95,6 +98,6 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
     {label: openElsewhereLabel, icon: serverMode ? 'download' : 'external', onSelect: () => openExternally([item.id])},
   )
   if (canShowInFolder) menu.push({label: 'Show in folder', icon: 'folder', onSelect: () => revealInFolder(item.id)})
-  if (can(me, 'delete')) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})})
+  if (change) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})})
   return menu
 }

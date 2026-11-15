@@ -66,7 +66,7 @@ after(async () => {
 })
 
 test('owner adds, lists, edits a person; a person is refused', async () => {
-  const made = await call('POST', '/api/v1/people', owner, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {download: true, delete: false}})
+  const made = await call('POST', '/api/v1/people', owner, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {download: true, upload: false}})
   assert.equal(made.status, 201)
   const person = (await made.json()).person
   memberId = person.id
@@ -74,8 +74,8 @@ test('owner adds, lists, edits a person; a person is refused', async () => {
   assert.equal('passwordHash' in person, false)
   member = await signin('Sam', 'sam-password-1')
   assert.equal((await (await call('GET', '/api/v1/people', owner)).json()).people.length, 2)
-  const patched = await call('PATCH', `/api/v1/people/${memberId}`, owner, {name: 'Samir', permissions: {addFiles: true}})
-  assert.equal((await patched.json()).person.permissions.addFiles, true)
+  const patched = await call('PATCH', `/api/v1/people/${memberId}`, owner, {name: 'Samir', permissions: {upload: true}})
+  assert.equal((await patched.json()).person.permissions.upload, true)
   for (const [m, u, b] of [['GET', '/api/v1/people', undefined], ['POST', '/api/v1/people', {name: 'X', password: 'xxxxxxxxxx'}], ['PATCH', `/api/v1/people/${ownerId}`, {name: 'Y'}], ['DELETE', `/api/v1/people/${ownerId}`, undefined], ['POST', `/api/v1/people/${ownerId}/password`, {password: 'zzzzzzzzzzz'}], ['POST', '/api/v1/cookies', 'x']] as const) {
     const res = await call(m, u, member, b, typeof b === 'string' ? {'Content-Type': 'text/plain'} : {})
     assert.equal(res.status, 403, `${m} ${u}`)

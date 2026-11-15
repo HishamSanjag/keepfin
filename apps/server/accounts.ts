@@ -2,7 +2,8 @@ import {randomBytes, scrypt, timingSafeEqual} from 'node:crypto'
 import path from 'node:path'
 import {readJson, writeJsonAtomic} from './files.js'
 
-export type Permissions = {download: boolean; addFiles: boolean; delete: boolean; manageSpaces: boolean}
+/** The two switches a person has; what they may do with a space is decided by whose it is and how far it is shared. */
+export type Permissions = {download: boolean; upload: boolean}
 export type Role = 'owner' | 'person'
 export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; passwordHash: string}
 export type PublicPerson = Omit<Person, 'passwordHash'>
@@ -17,8 +18,15 @@ const R = 8
 const P = 1
 const MAXMEM = 64 * 1024 * 1024
 
-export const allPermissions = (): Permissions => ({download: true, addFiles: true, delete: true, manageSpaces: true})
-export const noPermissions = (): Permissions => ({download: false, addFiles: false, delete: false, manageSpaces: false})
+export const allPermissions = (): Permissions => ({download: true, upload: true})
+export const noPermissions = (): Permissions => ({download: false, upload: false})
+
+/** Permissions as an earlier version saved them (four switches; uploading was "addFiles") in today's two. A missing switch is on. */
+export function readPermissions(saved: unknown): Permissions {
+  const old = typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {}
+  const on = (value: unknown) => (typeof value === 'boolean' ? value : true)
+  return {download: on(old.download), upload: on(old.upload ?? old.addFiles)}
+}
 
 export function publicPerson(person: Person): PublicPerson {
   const {passwordHash: _hash, ...rest} = person
@@ -72,7 +80,7 @@ export class Accounts {
 
   constructor({dir}: {dir: string}) {
     this.file = path.join(dir, 'accounts.json')
-    this.people = readJson<{people: Person[]}>(this.file, {people: []}).people
+    this.people = readJson<{people: Person[]}>(this.file, {people: []}).people.map((person) => ({...person, permissions: readPermissions(person.permissions)}))
   }
 
   needsSetup(): boolean {
@@ -96,7 +104,7 @@ export class Accounts {
     const role: Role = input.role === 'owner' ? 'owner' : 'person'
     const hash = await hashPassword(input.password)
     this.requireFreeName(name)
-    const permissions = role === 'owner' ? allPermissions() : cleanPermissions(input.permissions, {...noPermissions(), download: true})
+    const permissions = role === 'owner' ? allPermissions() : cleanPermissions(input.permissions, allPermissions())
     return this.insert({name, role, permissions, passwordHash: hash})
   }
 
@@ -129,10 +137,15 @@ export class Accounts {
     this.save()
   }
 
-  remove(by: string, id: string): void {
+  /** Throws the reason a person cannot be removed, or nothing; remove() asks it first. */
+  checkRemove(by: string, id: string): void {
     this.requireOwner(by)
     const person = this.require(id)
     if (person.role === 'owner' && this.owners() === 1) throw new AccountError('The last owner cannot be removed.')
+  }
+
+  remove(by: string, id: string): void {
+    this.checkRemove(by, id)
     this.people = this.people.filter((p) => p.id !== id)
     this.save()
   }

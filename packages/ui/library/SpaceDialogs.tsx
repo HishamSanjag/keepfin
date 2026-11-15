@@ -26,7 +26,7 @@ type Row = {key: string; title: string; sub: string}
 export function AddFromDialog({space}: {space: string}) {
   const settings = useLibrarySettings()
   const lib = useLibrary()
-  const mayAdd = useCan('addFiles')
+  const mayAdd = useCan('upload')
   const target = settings?.spaces.find((entry) => entry.id === space)
   const [tab, setTab] = useState<PickTab>('songs')
   const [query, setQuery] = useState('')

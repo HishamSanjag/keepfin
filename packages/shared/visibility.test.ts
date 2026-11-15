@@ -1,73 +1,73 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {admits, describeAccess, itemVisible, parseAccess, sameAccess, spaceListed, type SpaceAccess, type Viewer} from './visibility.js'
+import {atLeast, describeAccess, isDefaultAccess, migrateAccess, parseAccess, sameAccess, standingOf, tidyAccess, type SpaceAccess} from './visibility.js'
 
-const owner: Viewer = {personId: 'olga', role: 'owner'}
-const bob: Viewer = {personId: 'bob', role: 'person'}
-const carol: Viewer = {personId: 'carol', role: 'person'}
-const access: Record<string, SpaceAccess> = {open: 'everyone', chosen: {people: ['carol']}, closed: 'owners'}
-const of = (space: string) => access[space]
+const bob = {personId: 'bob'}
+const carol = {personId: 'carol'}
 
-test('an owner sees every item', () => {
-  for (const space of ['open', 'chosen', 'closed', 'unknown']) assert.equal(itemVisible(owner, {space}, of), true)
+test('the owner of a space is its owner, whatever the access says', () => {
+  assert.equal(standingOf(bob, 'bob', undefined), 'own')
+  assert.equal(standingOf(bob, 'bob', {everyone: 'view'}), 'own')
 })
 
-test('a person sees what they added, wherever it is', () => {
-  assert.equal(itemVisible(bob, {space: 'closed', addedBy: 'bob'}, of), true)
-  assert.equal(itemVisible(bob, {space: 'chosen', addedBy: 'bob'}, of), true)
-  assert.equal(itemVisible(bob, {space: 'closed', addedBy: 'carol'}, of), false)
+test('a space nobody shared is hidden from everyone else', () => {
+  assert.equal(standingOf(carol, 'bob', undefined), undefined)
+  assert.equal(standingOf(carol, 'bob', {}), undefined)
+  assert.equal(standingOf(carol, 'bob', {people: {dan: 'manage'}}), undefined)
 })
 
-test('a person sees a space shared with everyone or with them by name', () => {
-  assert.equal(itemVisible(bob, {space: 'open'}, of), true)
-  assert.equal(itemVisible(bob, {space: 'chosen'}, of), false)
-  assert.equal(itemVisible(carol, {space: 'chosen'}, of), true)
+test('everyone and chosen people get their level, the higher one wins', () => {
+  assert.equal(standingOf(carol, 'bob', {everyone: 'view'}), 'view')
+  assert.equal(standingOf(carol, 'bob', {people: {carol: 'add'}}), 'add')
+  assert.equal(standingOf(carol, 'bob', {everyone: 'manage', people: {carol: 'view'}}), 'manage')
+  assert.equal(standingOf(carol, 'bob', {everyone: 'view', people: {carol: 'add'}}), 'add')
 })
 
-test('spaces are private until shared: no access, owners and unknown spaces hide', () => {
-  assert.equal(itemVisible(bob, {space: 'closed'}, of), false)
-  assert.equal(itemVisible(bob, {space: 'unknown'}, of), false)
-  assert.equal(itemVisible(bob, {space: 'unknown', addedBy: undefined}, () => undefined), false)
+test('levels include the ones before them; owning includes all', () => {
+  assert.equal(atLeast(undefined, 'view'), false)
+  assert.equal(atLeast('view', 'view'), true)
+  assert.equal(atLeast('view', 'add'), false)
+  assert.equal(atLeast('add', 'view'), true)
+  assert.equal(atLeast('add', 'manage'), false)
+  assert.equal(atLeast('manage', 'add'), true)
+  assert.equal(atLeast('manage', 'own'), false)
+  assert.equal(atLeast('own', 'manage'), true)
 })
 
-test('an item the scanner found (no adder) belongs to nobody in particular', () => {
-  assert.equal(itemVisible(bob, {space: 'closed', addedBy: undefined}, of), false)
-})
-
-test('a space is listed when it admits the person or holds something they added', () => {
-  const holds = (space: string) => space === 'closed'
-  assert.equal(spaceListed(bob, 'open', of, () => false), true)
-  assert.equal(spaceListed(bob, 'chosen', of, () => false), false)
-  assert.equal(spaceListed(bob, 'closed', of, holds), true)
-  assert.equal(spaceListed(bob, 'chosen', of, holds), false)
-  assert.equal(spaceListed(owner, 'closed', of, () => false), true)
-})
-
-test('admits: owners always, everyone, chosen', () => {
-  assert.equal(admits(undefined, owner), true)
-  assert.equal(admits(undefined, bob), false)
-  assert.equal(admits('everyone', bob), true)
-  assert.equal(admits({people: ['bob']}, bob), true)
-  assert.equal(admits({people: ['bob']}, carol), false)
-})
-
-test('parseAccess accepts the three shapes and sorts people', () => {
-  assert.equal(parseAccess('owners'), 'owners')
-  assert.equal(parseAccess('everyone'), 'everyone')
-  assert.deepEqual(parseAccess({people: ['z', 'a', 'a']}), {people: ['a', 'z']})
+test('parseAccess reads levels, tidies and checks people', () => {
+  assert.deepEqual(parseAccess({everyone: 'view', people: {z: 'add', a: 'manage'}}), {everyone: 'view', people: {a: 'manage', z: 'add'}})
+  assert.deepEqual(parseAccess({}), {})
+  assert.deepEqual(parseAccess({everyone: null, people: {}}), {})
+  assert.throws(() => parseAccess({people: {ghost: 'view'}}, (id) => id === 'bob'), /Choose who can see/)
+  assert.deepEqual(parseAccess({people: {bob: 'view'}}, (id) => id === 'bob'), {people: {bob: 'view'}})
 })
 
 test('parseAccess refuses anything else', () => {
-  for (const bad of [undefined, null, 5, 'nobody', [], {people: 'bob'}, {people: [1]}, {people: ['']}, {people: ['x'.repeat(201)]}, {people: Array.from({length: 501}, (_, n) => `p${n}`)}])
+  for (const bad of [undefined, null, 5, 'everyone', 'owners', [], {everyone: 'edit'}, {people: ['bob']}, {people: {bob: 'edit'}}, {people: {'': 'view'}}, {people: {['x'.repeat(201)]: 'view'}}, {people: Object.fromEntries(Array.from({length: 501}, (_, n) => [`p${n}`, 'view']))}])
     assert.throws(() => parseAccess(bad), /Choose who can see/)
 })
 
-test('sameAccess and describeAccess', () => {
-  assert.equal(sameAccess(undefined, 'owners'), true)
-  assert.equal(sameAccess('everyone', 'owners'), false)
-  assert.equal(sameAccess({people: ['a']}, {people: ['a']}), true)
-  assert.equal(describeAccess(undefined), 'owners only')
-  assert.equal(describeAccess('everyone'), 'everyone')
-  assert.equal(describeAccess({people: ['a', 'b']}), '2 chosen people')
-  assert.equal(describeAccess({people: ['a']}), '1 chosen person')
+test('earlier access values keep their meaning at view level', () => {
+  assert.equal(migrateAccess('owners'), undefined)
+  assert.deepEqual(migrateAccess('everyone'), {everyone: 'view'})
+  assert.deepEqual(migrateAccess({people: ['b', 'a']}), {people: {a: 'view', b: 'view'}})
+  assert.equal(migrateAccess({people: []}), undefined)
+  assert.deepEqual(migrateAccess({everyone: 'add'}), {everyone: 'add'})
+  assert.equal(migrateAccess(7), undefined)
+})
+
+test('default access, tidying and comparing', () => {
+  const none: (SpaceAccess | undefined)[] = [undefined, {}, {people: {}}]
+  for (const access of none) assert.equal(isDefaultAccess(access), true)
+  assert.equal(isDefaultAccess({everyone: 'view'}), false)
+  assert.equal(tidyAccess({people: {}}), undefined)
+  assert.equal(sameAccess(undefined, {}), true)
+  assert.equal(sameAccess({people: {a: 'view', b: 'add'}}, {people: {b: 'add', a: 'view'}}), true)
+  assert.equal(sameAccess({everyone: 'view'}, {everyone: 'add'}), false)
+})
+
+test('describeAccess names people and levels', () => {
+  assert.equal(describeAccess(undefined), 'nobody else')
+  assert.equal(describeAccess({everyone: 'add'}), 'everyone (add)')
+  assert.equal(describeAccess({everyone: 'view', people: {a: 'manage'}}, (id) => id.toUpperCase()), 'everyone (view), A (manage)')
 })

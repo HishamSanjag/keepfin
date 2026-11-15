@@ -42,9 +42,9 @@ export class LibraryCollections {
   }
 
   /** The collection downloaded from this link, if there is one. */
-  collectionForSource(url: string): Collection | undefined {
+  collectionForSource(url: string, reaches?: (collection: {space: string}) => boolean): Collection | undefined {
     const canonical = canonicalSourceUrl(url)
-    return [...this.core.collections().values()].find((collection) => collection.source?.url === canonical)
+    return [...this.core.collections().values()].find((collection) => collection.source?.url === canonical && (!reaches || reaches(collection)))
   }
 
   private knownIds(input: unknown): string[] {
@@ -177,8 +177,9 @@ export class LibraryCollections {
   }
 
   /** Finds or creates the collection for a link the user downloaded from. Downloading the same link again reuses it. */
-  ensureCollection(input: {url: string; name?: string; kind: Exclude<CollectionKind, 'own'>; space: string; keepInSyncHours?: CollectionFollow['intervalHours']}): Collection {
-    const existing = this.collectionForSource(input.url)
+  ensureCollection(input: {url: string; name?: string; kind: Exclude<CollectionKind, 'own'>; space: string; keepInSyncHours?: CollectionFollow['intervalHours']}, reaches?: (collection: {space: string}) => boolean): Collection {
+    // on a server a person only joins a collection in a space they may add to
+    const existing = this.collectionForSource(input.url, reaches)
     if (existing) {
       // "Keep in sync" chosen again for a collection that exists turns following on; leaving it off never turns it off.
       const wanted = input.keepInSyncHours !== undefined ? defaultFollow(existing.kind, existing.source?.url, input.keepInSyncHours) : undefined

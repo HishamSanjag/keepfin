@@ -320,13 +320,10 @@ export class Collections {
   private collectionFor(session: Session, space: string | undefined, keepInSyncHours?: CollectionFollow['intervalHours']): Collection | undefined {
     const library = this.core.options.library
     if (!library || !this.core.settings().library.enabled || !space) return
-    const collection = library.ensureCollection({
-      url: session.url,
-      name: session.discovery.title,
-      kind: collectionKindOf(session.url),
-      space,
-      keepInSyncHours,
-    })
+    const collection = library.ensureCollection(
+      {url: session.url, name: session.discovery.title, kind: collectionKindOf(session.url), space, keepInSyncHours},
+      this.core.visibleTo(currentOwner(), 'add'),
+    )
     library.noteSeen(collection.id, session.discovery.entries.map((entry) => entryKey(entry.url)))
     return collection
   }

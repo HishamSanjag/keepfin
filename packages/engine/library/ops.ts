@@ -28,6 +28,7 @@ import type {FollowEngine} from './follow.js'
 import type {ArtistFollowing} from './artists.js'
 import type {LibraryIndex} from './index.js'
 import {primaryView, type PersonView} from './personView.js'
+import type {LibraryVisibility} from './visibility.js'
 import type {BrowserPlayback} from './browserPlayback.js'
 import type {PlayCache} from './prepare.js'
 import {parseCaps} from '../../shared/playbackPlan.js'
@@ -144,7 +145,23 @@ async function moveWithUndo(index: LibraryIndex, input: {ids: unknown; space: un
   return result
 }
 
-/** iew is whose favorites, plays and playlists these operations change: the owner's (the default) or a person's own on a server. */
+/** A name no trash folder has, so an entry hidden from the person is answered like one that is gone. */
+const NO_SUCH_TRASH = '00000000-0000-0000-0000-000000000000'
+
+/**
+ * The trash entries a request names. A person may touch only what they could delete themselves: the others are swapped for a name that
+ * is not there, and "empty" becomes every entry they may touch. Undefined means "empty it all" for someone nothing is hidden from.
+ */
+async function trashNames(root: string, request: Request, see: LibraryVisibility): Promise<unknown> {
+  if (!see.restricted) return request.op === 'libraryTrashEmpty' ? undefined : request.ids
+  const entries = await listTrash(root)
+  const mine = entries.filter((entry) => see.mayIn(entry.space, 'manage')).map((entry) => entry.id)
+  if (request.op === 'libraryTrashEmpty') return mine
+  const hidden = new Set(entries.map((entry) => entry.id).filter((id) => !mine.includes(id)))
+  return Array.isArray(request.ids) ? request.ids.map((name) => (typeof name === 'string' && hidden.has(name) ? NO_SUCH_TRASH : name)) : request.ids
+}
+
+/** The view is whose favorites, plays and playlists these operations change: the owner's (the default) or a person's own on a server. */
 export async function handleLibraryRequest(request: Request, deps: LibraryDeps, view: PersonView = primaryView(deps.index)): Promise<unknown> {
   const {index, manager} = deps
   const files = fileDepsOf(deps)
@@ -157,18 +174,21 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps, 
       return null
     case 'libraryTrashList': {
       const root = deps.keepfinRoot?.()
-      return root ? {hasFolder: true, entries: await listTrash(root)} : {hasFolder: false, entries: []}
+      if (!root) return {hasFolder: false, entries: []}
+      // a person lists only what they could delete themselves
+      return {hasFolder: true, entries: (await listTrash(root)).filter((entry) => view.visibility.mayIn(entry.space, 'manage'))}
     }
     case 'libraryTrashRestore':
     case 'libraryTrashErase':
     case 'libraryTrashEmpty': {
       const root = deps.keepfinRoot?.()
       if (!root) throw new Error('The trash belongs to the Keepfin folder.')
+      const names = await trashNames(root, request, view.visibility)
       const outcome =
         request.op === 'libraryTrashRestore'
-          ? await restoreFromTrash(index, root, request.ids, files)
-          : request.op === 'libraryTrashErase'
-            ? await eraseFromTrash(root, request.ids)
+          ? await restoreFromTrash(index, root, names, files)
+          : request.op === 'libraryTrashErase' || names !== undefined
+            ? await eraseFromTrash(root, names)
             : await emptyKeepfinTrash(root)
       // an Undo of the delete that put these here has nothing left to do
       deps.undo.forgetHolding(outcome.itemIds)

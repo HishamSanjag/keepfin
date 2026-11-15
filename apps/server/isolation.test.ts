@@ -91,7 +91,7 @@ before(async () => {
   const imported = (await host.handle({op: 'libraryImport', paths: files, space: 'music', importMode: 'copy'}, alice)) as {added: string[]}
   songs = imported.added
   // the songs live in the Music space; sharing it is what lets the people see them
-  await host.handle({op: 'spaceAccess', id: 'music', access: 'everyone'}, alice)
+  await host.handle({op: 'spaceAccess', id: 'music', access: {everyone: 'view'}}, alice)
 })
 after(async () => {
   await host.close()
@@ -223,11 +223,15 @@ test('followed artists are each person\'s own, and a shared artist is read once'
   assert.ok(news.every((entry) => entry.to === 'bob' || entry.to === 'carol'))
 })
 
-test('the primary person gets what the host holds, plus who each shared space is shared with', async () => {
-  const shared = (snapshot: Snapshot): Snapshot => ({...snapshot, settings: {...snapshot.settings, library: {...snapshot.settings.library, spaces: snapshot.settings.library.spaces.map((space) => (space.id === 'music' ? {...space, access: 'everyone' as const} : space))}}})
-  assert.deepEqual(await state(alice), shared(host.snapshot()))
+test('the primary person gets what the host holds, minus other people\'s spaces, plus who each shared space is shared with', async () => {
+  const mine = ['downloads', 'music', 'videos', 'favorites']
+  const shown = (snapshot: Snapshot): Snapshot => ({
+    ...snapshot,
+    settings: {...snapshot.settings, library: {...snapshot.settings.library, spaces: snapshot.settings.library.spaces.filter((space) => mine.includes(space.id)).map((space) => (space.id === 'music' ? {...space, access: {everyone: 'view' as const}} : space))}},
+  })
+  assert.deepEqual(await state(alice), shown(host.snapshot()))
   const event: PushEvent = {type: 'snapshot', snapshot: host.snapshot()}
-  assert.deepEqual(host.personalize(event, alice), {type: 'snapshot', snapshot: shared(host.snapshot())})
+  assert.deepEqual(host.personalize(event, alice), {type: 'snapshot', snapshot: shown(host.snapshot())})
   const progress: PushEvent = {type: 'progress', progress: [{id: 'a1', status: 'downloading', percent: 5}]}
   assert.equal(host.personalize(progress, alice), progress)
 })

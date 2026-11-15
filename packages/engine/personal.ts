@@ -53,6 +53,8 @@ export class Personal {
       push(event: PushEvent, to: string): void
       snapshot(): Snapshot
       artistHost(): ArtistHost
+      /** Runs work as the person, so downloads it makes carry their stamp and their default spaces. */
+      as<T>(personId: string, work: () => Promise<T>): Promise<T>
     },
   ) {}
 
@@ -100,7 +102,8 @@ export class Personal {
     for (const id of this.deps.followers()) {
       if (id === primary) continue
       const stores = await this.forPerson(id).catch(() => undefined)
-      await stores?.artists.check(undefined, false).catch(() => {})
+      // as the person, so what a check downloads is theirs and goes to their own space
+      if (stores) await this.deps.as(id, () => stores.artists.check(undefined, false)).catch(() => {})
     }
   }
 

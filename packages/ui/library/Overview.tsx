@@ -5,7 +5,6 @@ import {useEffect} from 'react'
 import {EditBar, EditPageButton, usePageEdit, type PageEdit} from '../media/PageEdit'
 import {useCardSizes} from '../media/useCardSizes'
 import {navigate} from '../nav'
-import {useCan} from '../server'
 import {PageHeader} from '../shell/PageHeader'
 import {PageToolbar} from '../shell/PageToolbar'
 import {Button, InlineAlert} from '../ui/controls'
@@ -38,15 +37,13 @@ function KindChips() {
 }
 
 function LibraryHeader({edit}: {edit?: PageEdit}) {
-  // on a server, editing the library's spaces needs the permission
-  const canManage = useCan('manageSpaces')
   return (
     <PageHeader
       title="Library"
       caption="Your media, close at hand."
       actions={
         <>
-          {edit && canManage && <EditPageButton edit={edit} name="Library" />}
+          {edit && <EditPageButton edit={edit} name="Library" />}
           <Button size="sm" variant="ghost" icon="info" onClick={() => navigate('Settings', 'guide')}>
             How to use Keepfin
           </Button>

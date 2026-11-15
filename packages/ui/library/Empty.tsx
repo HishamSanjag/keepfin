@@ -23,7 +23,7 @@ export function PasteLinkButton({primary = true}: {primary?: boolean}) {
 
 /** Teaches the next step for a space with nothing in it yet. */
 export function EmptySpace({space}: {space: Space}) {
-  const mayAdd = useCan('addFiles')
+  const mayAdd = useCan('upload')
   if (space.deviceOnly)
     return (
       <EmptyState icon="music" title="No music found yet">

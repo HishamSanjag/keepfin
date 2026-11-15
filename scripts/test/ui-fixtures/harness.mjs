@@ -68,7 +68,7 @@ export async function openApp(browser, url, {fake = {}, width = 1280, height = 8
     await context.addInitScript(() => {
       if (window.keepfin) window.keepfin.server = true
     })
-    const owner = {id: 'p1', name: 'Hisham', role: 'owner', permissions: {download: true, addFiles: true, delete: true, manageSpaces: true}, created: 0, primary: true}
+    const owner = {id: 'p1', name: 'Hisham', role: 'owner', permissions: {download: true, upload: true}, created: 0, primary: true}
     await context.route('**/api/v1/me', (route) => route.fulfill({json: {person: owner}}))
     await context.route('**/api/v1/people', (route) => route.fulfill({json: {people: [owner]}}))
     await context.route('**/api/v1/sessions*', (route) => route.fulfill({json: {sessions: []}}))

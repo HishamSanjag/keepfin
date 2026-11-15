@@ -8,7 +8,7 @@ import {Button, Segmented, Select} from '../ui/controls'
 import {Menu} from '../ui/Menu'
 import {Icon} from '../ui/Icon'
 import {openDialog} from './dialogState'
-import {useCan} from '../server'
+import {mayAll} from './reach'
 import type {Selection} from './controller'
 import {isDeviceItem} from './deviceMenu'
 import {getLibItem, useLibrary} from './libStore'
@@ -209,14 +209,15 @@ export type TileBar = {
 export function SelectionBar({selection, total, onRemoveFromPlaylist, tiles}: {selection: Selection; total: number; onRemoveFromPlaylist?: (ids: string[]) => void; tiles?: TileBar}) {
   // A long file operation (delete, move, import) owns the files: the actions wait until it ends.
   const working = !!useLibrary().snapshot.operation
-  const mayDelete = useCan('delete')
-  const mayMove = useCan('manageSpaces')
   if (!selection.selecting) return null
   const ids = tiles ? tiles.ids : [...selection.selected]
   const count = tiles ? tiles.count : ids.length
   const units = tiles ? tiles.total : total
   const noun = tiles ? tiles.noun : 'item'
   const items = ids.map(getLibItem).filter((item): item is LibraryItem => !!item)
+  // moving and deleting take the right to manage the space they are in
+  const mayDelete = mayAll(items, 'manage')
+  const mayMove = mayDelete
   const songs = items.filter(playableKind)
   const none = ids.length === 0 || working
   // songs of Music on this PC stay where they are

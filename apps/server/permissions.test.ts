@@ -38,7 +38,7 @@ test('the table only names operations that exist', () => {
 test('prefixed and unknown operations are owner only', () => {
   for (const op of ['storageCreate', 'setupStart', 'devicesEnable', 'copiesSync', 'combineStart', 'somethingNew', '__proto__', 'toString']) {
     assert.equal(classOf(op), 'owner', op)
-    assert.equal(authorize(person({download: true, addFiles: true, delete: true, manageSpaces: true}), op), false, op)
+    assert.equal(authorize(person({download: true, upload: true}), op), false, op)
     assert.equal(authorize(owner, op), true, op)
   }
 })
@@ -48,10 +48,11 @@ test('people get what their permissions allow', () => {
   assert.equal(authorize(person(), 'playlistSave'), true)
   assert.equal(authorize(person(), 'enqueue'), false)
   assert.equal(authorize(person({download: true}), 'enqueue'), true)
-  assert.equal(authorize(person({download: true}), 'libraryDeleteFile'), false)
-  assert.equal(authorize(person({delete: true}), 'libraryDeleteFile'), true)
-  assert.equal(authorize(person({addFiles: true}), 'libraryImport'), true)
-  assert.equal(authorize(person({manageSpaces: true}), 'spaceSave'), true)
-  assert.equal(authorize(person({manageSpaces: true}), 'updateSettings'), true)
+  // organising and deleting are not switches: whose the space is decides, in the engine
+  for (const op of ['libraryDeleteFile', 'spaceSave', 'spaceDelete', 'spaceReorder', 'libraryMove', 'libraryRename', 'libraryTag', 'libraryTrashList']) assert.equal(authorize(person(), op), true, op)
+  assert.equal(authorize(person(), 'libraryImport'), false)
+  assert.equal(authorize(person({upload: true}), 'libraryImport'), true)
+  assert.equal(authorize(person(), 'updateSettings'), true)
+  assert.equal(authorize(person({upload: true, download: true}), 'libraryHide'), false)
   assert.equal(authorize(undefined, 'state'), false)
 })

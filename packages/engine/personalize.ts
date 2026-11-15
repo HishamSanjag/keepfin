@@ -4,11 +4,12 @@
 import type {JobCaller} from '../shared/jobsFor.js'
 import {jobsFor, ownerOf} from '../shared/jobsFor.js'
 import type {Job, LibraryBatchPush, LibraryDeltaPush, PushEvent, Request, Settings, Snapshot} from '../shared/contracts.js'
-import type {Collection, LibraryItem, LibrarySnapshot, Space} from '../shared/library.js'
+import {keptSpaceMakers, type Collection, type LibraryItem, type LibrarySnapshot, type Space} from '../shared/library.js'
 import type {LibraryIndex} from './library/index.js'
 import {publicItem} from './library/parts/sanitize.js'
 import type {SpaceAccessStore} from './library/spaceAccess.js'
 import {unrestricted, visibilityFor, type LibraryVisibility} from './library/visibility.js'
+import {routesFor} from './library/personSpaces.js'
 import {overlayView, personalizeLibrary, primaryView, type PersonStateLike, type PersonView} from './library/personView.js'
 
 /** The part of a person's saved preferences the host uses (apps/server's PersonPrefs fits it). */
@@ -86,12 +87,14 @@ type Personalizer = {
 
 export function createPersonalizer(deps: {
   index: LibraryIndex
-  /** Who sees which space (the server's own file; empty on the desktop). */
+  /** Who owns each space and who else gets in (the server's own file; empty on the desktop). */
   access: SpaceAccessStore
   people?: PeopleLike
   primaryPersonId(): string
   /** Who started a download (undefined: the primary person). */
   jobOwner(id: string): string | undefined
+  /** A person's name, for "from <name>" on a shared space. */
+  nameOf?(personId: string): string | undefined
 }): Personalizer {
   const {index} = deps
   const stores = (caller: JobCaller) => {
@@ -101,18 +104,40 @@ export function createPersonalizer(deps: {
   const isPrimary = (caller: JobCaller) => caller.personId === deps.primaryPersonId()
   const hides = (caller: JobCaller) => caller.role === 'person'
 
+  /** Nothing is hidden from the primary person while every space is theirs; from anyone else, or once others own spaces, the rule applies. */
   const visibility = (caller: JobCaller): LibraryVisibility =>
-    isPrimary(caller) ? unrestricted : visibilityFor(caller, {accessOf: (space) => deps.access.get(space), lookup: (id) => index.lookup(id), holding: (personId) => index.spacesHolding(personId)})
+    isPrimary(caller) && !deps.access.hasForeign ? unrestricted : visibilityFor(caller, {ownerOf: (space) => deps.access.ownerOf(space), accessOf: (space) => deps.access.accessOf(space), lookup: (id) => index.lookup(id)})
 
-  const view = (caller: JobCaller): PersonView => (isPrimary(caller) ? primaryView(index) : overlayView(index, stores(caller).state, undefined, visibility(caller)))
+  const view = (caller: JobCaller): PersonView => (isPrimary(caller) ? primaryView(index, visibility(caller)) : overlayView(index, stores(caller).state, undefined, visibility(caller)))
 
   /** A person's own playlists never list items that are gone from the library or hidden from them. */
   const alive = (list: Collection, see: LibraryVisibility): Collection => (list.kind === 'own' ? {...list, itemIds: list.itemIds.filter((id) => !!index.lookup(id) && see.seesId(id))} : list)
 
-  /** The spaces as the caller may see them: a person's list holds only theirs; an owner also reads who sees each. */
+  /** A space as one caller is shown it: the owner reads who else gets in; anyone else reads whose it is and how far they reach. */
+  const shown = (space: Space, caller: JobCaller, see: LibraryVisibility): Space => {
+    const {access: _access, from: _from, level: _level, ...plain} = space
+    if (space.id in keptSpaceMakers) return plain
+    const owner = deps.access.ownerOf(space.id)
+    if (owner === caller.personId) {
+      const access = deps.access.accessOf(space.id)
+      return access ? {...plain, access} : plain
+    }
+    const standing = see.standing(space.id)
+    return {...plain, from: deps.nameOf?.(owner) ?? 'someone', ...(standing && standing !== 'own' ? {level: standing} : {})}
+  }
+
+  /** The spaces as the caller may see them: only the ones they own or share in, each marked with its owner or level. */
   const spacesOf = (spaces: Space[], caller: JobCaller): Space[] => {
-    if (hides(caller)) return visibility(caller).spaces(spaces).map(({access: _access, ...space}) => space)
-    return deps.access.any ? spaces.map((space) => (deps.access.get(space.id) ? {...space, access: deps.access.get(space.id)} : space)) : spaces
+    if (!deps.access.any && isPrimary(caller)) return spaces
+    const see = visibility(caller)
+    return see.spaces(spaces).map((space) => shown(space, caller, see))
+  }
+
+  /** The two spaces a person's downloads go to, as their screens should default to (the primary person keeps the library's own). */
+  const routesOf = (settings: Settings, caller: JobCaller, spaces: Space[]) => {
+    if (isPrimary(caller)) return settings.library.routes
+    const own = spaces.filter((space) => deps.access.ownerOf(space.id) === caller.personId)
+    return routesFor(own, deps.access.routesOf(caller.personId)) ?? settings.library.routes
   }
 
   function library<T extends LibrarySnapshot | LibraryDeltaPush | LibraryBatchPush>(value: T, caller: JobCaller): T {
@@ -128,18 +153,20 @@ export function createPersonalizer(deps: {
   }
 
   function snapshot(value: Snapshot, caller: JobCaller): Snapshot {
-    const settings = stores(caller).prefs.merge(value.settings)
+    const settings = isPrimary(caller) ? value.settings : stores(caller).prefs.merge(value.settings)
     const jobs = jobsFor(value.jobs, caller, deps.primaryPersonId())
-    const shown = {...settings, library: {...settings.library, spaces: spacesOf(settings.library.spaces, caller)}}
-    return hides(caller) ? {...value, jobs: jobs.map(stripJob), settings: stripSettings(shown)} : {...value, jobs, settings: shown}
+    const spaces = spacesOf(settings.library.spaces, caller)
+    const withSpaces = {...settings, library: {...settings.library, spaces, routes: routesOf(settings, caller, spaces)}}
+    return hides(caller) ? {...value, jobs: jobs.map(stripJob), settings: stripSettings(withSpaces)} : {...value, jobs, settings: withSpaces}
   }
 
   function personalize<T>(value: T, caller: JobCaller): T | undefined {
     if (!isObject(value)) return value
-    if (isPrimary(caller)) return deps.access.any ? withAccess(value) : value
+    // one person with nothing shared: every value goes back unchanged
+    if (isPrimary(caller) && !deps.access.any) return value
     const type = value.type
     if (typeof type === 'string') {
-      if (OWNER_ONLY_EVENTS.has(type)) return undefined
+      if (!isPrimary(caller) && OWNER_ONLY_EVENTS.has(type)) return undefined
       const event = value as unknown as PushEvent
       switch (event.type) {
         case 'snapshot':
@@ -161,15 +188,6 @@ export function createPersonalizer(deps: {
     // an answer
     if (Array.isArray(value.jobs) && isObject(value.settings)) return snapshot(value as unknown as Snapshot, caller) as T
     if (Array.isArray(value.items) && Array.isArray(value.collections) && Array.isArray(value.problems)) return library(value as unknown as LibrarySnapshot, caller) as T
-    return value
-  }
-
-  /** The primary owner's snapshots, with each shared space's access added (everything else is theirs as it is). */
-  function withAccess<T>(value: T): T {
-    const asSnapshot = (snap: Snapshot): Snapshot => ({...snap, settings: {...snap.settings, library: {...snap.settings.library, spaces: spacesOf(snap.settings.library.spaces, {personId: deps.primaryPersonId(), role: 'owner'})}}})
-    const event = value as unknown as {type?: string; snapshot?: Snapshot; jobs?: unknown; settings?: Settings}
-    if (event.type === 'snapshot' && event.snapshot) return {...event, snapshot: asSnapshot(event.snapshot)} as T
-    if (Array.isArray(event.jobs) && isObject(event.settings)) return asSnapshot(value as unknown as Snapshot) as T
     return value
   }
 

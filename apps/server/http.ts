@@ -32,6 +32,10 @@ export type HostLike = {
   forgetPerson?(personId: string): Promise<void>
   /** The value as the caller may see it; undefined means send them nothing. Absent: everyone sees the same. */
   personalize?(value: unknown, caller: {personId: string; role: 'owner' | 'person'}): unknown
+  /** A person's own library: their first spaces, what they hold, and taking it away or handing it on when they are removed. */
+  welcome?(personId: string): Promise<void>
+  libraryUsage?(): Record<string, {items: number; bytes: number}>
+  removeLibrary?(personId: string, choice: 'delete' | 'move', to: string): Promise<{spaces: number; items: number}>
 }
 
 export type ServerOptions = {
@@ -207,16 +211,6 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     }
   }
 
-  /** Who sees a space changed: the space's name, the new access (people by name) and who changed it. */
-  function logAccess(request: Record<string, unknown>, result: unknown, by: PublicPerson) {
-    const spaces = (result as {settings?: {library?: {spaces?: {id: string; name: string}[]}}} | null)?.settings?.library?.spaces
-    const name = spaces?.find((space) => space.id === request.id)?.name ?? String(request.id)
-    const access = request.access
-    const people = typeof access === 'object' && access !== null ? ((access as {people?: unknown}).people as string[] | undefined) ?? [] : []
-    const now = access === 'everyone' ? 'everyone' : access === 'owners' ? 'owners only' : `chosen people: ${people.map((id) => accounts.get(id)?.name ?? 'unknown').join(', ') || 'nobody'}`
-    log.info('library', `who sees space "${name}" is now ${now} (changed by ${by.name})`)
-  }
-
   async function api(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
     const method = req.method ?? 'GET'
     if (method === 'GET' && pathname === '/api/v1/hello') {
@@ -265,6 +259,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       log.info('auth', `sign-in ok: "${person.name}" from ${address}`)
       throttle.forgive(keys[0])
       throttle.succeed(keys[1])
+      // a person's own spaces exist from their first sign-in
+      await host.welcome?.(person.id)
       return startSession(req, res, person.id, accounts.get(person.id)!)
     }
 
@@ -292,7 +288,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         secure: () => isSecure(req),
         log,
       }
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, dataDir: options.dataDir, importCookiesFile: (file) => host.importCookiesFile(file), people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
       if (await playbackRoutes(ctx, {playback: options.playback})) return
       if (await uploadRoutes(ctx, {uploads: options.uploads})) return
@@ -308,7 +304,6 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       logRequest(request as {op: string} & Record<string, unknown>, auth.person)
       try {
         const result = await host.handle(request as {op: string},{personId: auth.person.id, role: auth.person.role})
-        if (request.op === 'spaceAccess') logAccess(request, result, auth.person)
         return json(res, 200, {result: result ?? null})
       } catch (error) {
         return json(res, 400, {error: error instanceof Error ? error.message : String(error)})

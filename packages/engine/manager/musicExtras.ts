@@ -135,7 +135,7 @@ export class MusicExtras {
     // a photo post is "already there" when an earlier job of this app saved the same photos and every file is still on disk (Download anyway overrides)
     if (library && space && !job.force && job.format.type === 'gallery') return (await earlierPhotos(job, this.core.jobs()))?.match
     if (!library || !space?.skipExisting || job.force) return
-    const hit = library.findExisting(space.id, this.probeFor(job))
+    const hit = library.findExisting(space.id, this.probeFor(job), undefined, this.core.visibleTo(job.owner))
     if (!hit) return
     // The match must still exist on disk, or the download would be skipped for a file that is gone.
     return (await fs.stat(hit.path).catch(() => undefined))?.isFile() ? hit : undefined
@@ -202,14 +202,14 @@ export class MusicExtras {
   }
 
   /** The library song the recording behind [url] already is, in any space (undefined when it matches no song), and whether it has its music video. */
-  songOfLink(url: string, media: Pick<MediaInfo, 'title' | 'uploader' | 'music' | 'duration'>): SongOfLink | undefined {
+  songOfLink(url: string, media: Pick<MediaInfo, 'title' | 'uploader' | 'music' | 'duration'>, needs: 'view' | 'add' = 'view'): SongOfLink | undefined {
     const library = this.core.options.library
     const artist = media.music?.artist ?? channelArtist(media.uploader)
     const probe: ExistingProbe = {
       sourceId: sourceIdFromUrl(url),
       recording: artist ? {artist, title: media.music?.track ?? media.title, album: media.music?.album, duration: media.duration} : undefined,
     }
-    const song = library?.lookup(library.findExisting(undefined, probe, 'audio')?.itemId ?? '')
+    const song = library?.lookup(library.findExisting(undefined, probe, 'audio', this.core.visibleTo(currentOwner(), needs))?.itemId ?? '')
     if (!song) return
     return {itemId: song.id, space: song.space, hasVideo: !!song.videoPath || this.videoComingFor(song.id)}
   }
@@ -221,7 +221,7 @@ export class MusicExtras {
    * a container a companion can be (mp4 or webm), and nothing that writes extra files.
    */
   joinSong(url: string, media: Pick<MediaInfo, 'title' | 'uploader' | 'music' | 'duration'>, format: FormatRequest, options: DownloadOptions) {
-    const song = format.type === 'video' ? this.songOfLink(url, media) : undefined
+    const song = format.type === 'video' ? this.songOfLink(url, media, 'add') : undefined
     if (!song) return
     if (song.hasVideo) throw new Error(musicVideoWords.hasVideoError)
     const video: FormatRequest = format.type === 'video' && format.container === 'mkv' ? {...format, container: 'mp4'} : format
@@ -310,10 +310,15 @@ export class MusicExtras {
       const url = validateUrl(raw)
       const entry = entries.get(url)
       const artist = entry?.artist ?? channelArtist(entry?.uploader)
-      const hit = library.findExisting(space.id, {
-        sourceId: sourceIdFromUrl(url),
-        recording: entry?.title && artist ? {artist, title: entry.title, album: entry.album, duration: entry.duration} : undefined,
-      })
+      const hit = library.findExisting(
+        space.id,
+        {
+          sourceId: sourceIdFromUrl(url),
+          recording: entry?.title && artist ? {artist, title: entry.title, album: entry.album, duration: entry.duration} : undefined,
+        },
+        undefined,
+        this.core.visibleTo(currentOwner()),
+      )
       if (hit) found[url] = hit
     }
     return found

@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import {DownloadManager, REMOTE_CONSENT_BYTES} from './manager.js'
+import type {PeopleRules} from './manager/people.js'
 import {QueueJobPort} from './remoteJobs.js'
 import {asPerson} from './manager/actor.js'
 import {assertMayAct} from './ownership.js'
@@ -33,10 +34,13 @@ import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
 import {prefersAudio} from '../shared/providers.js'
 import {UndoShelf} from './library/undo.js'
 import {notFound, respondToMedia, type MediaRequest, type MediaResolver} from './library/protocol.js'
-import {guardRequest} from './library/guard.js'
+import {guardRequest, NOT_ALLOWED} from './library/guard.js'
 import {mayOpenMedia} from './library/mediaGuard.js'
 import {SpaceAccessStore} from './library/spaceAccess.js'
-import {parseAccess, sameAccess} from '../shared/visibility.js'
+import {cleanSettingsPatch, reorderSpaces, saveSpace, shareSpace} from './library/spaceRules.js'
+import {removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
+import {ownedSpaces} from './library/spaceRules.js'
+import {routesFor} from './library/personSpaces.js'
 import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
 import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
@@ -66,6 +70,12 @@ export type Host = {
   spaceFolder(spaceId: string, caller?: Caller): string | undefined
   /** Moves a file the server itself received into a space, as [caller]. Never takes a path from a browser. */
   importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
+  /** Makes a person's own default spaces the first time they are seen (safe to call again). */
+  welcome(personId: string): Promise<void>
+  /** How many items and bytes each person owns (people with nothing are missing). */
+  libraryUsage(): Record<string, Usage>
+  /** Takes a person's library away: [choice] 'delete' removes their items and folders, 'move' gives their spaces to [to]. */
+  removeLibrary(personId: string, choice: RemoveChoice, to: string): Promise<{spaces: number; items: number}>
   /** Closes a removed person's open stores so nothing rewrites their folder once it is deleted. */
   forgetPerson(personId: string): Promise<void>
   /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
@@ -98,6 +108,12 @@ export type HostOptions = {
   artistFetch?: Pick<ArtistHost, 'resolveChannel' | 'listReleases'>
   /** A server's conversion for browsers that cannot play a file as it is; the desktop app passes none. */
   playback?: BrowserPlaybackFactory
+  /** True for an id that is a real person (a space is shared only with people); absent: every id counts. */
+  knownPerson?: (personId: string) => boolean
+  /** A person's name, for "from <name>" on a shared space and for the log. */
+  personName?: (personId: string) => string | undefined
+  /** One plain line about who owns or shares what, for the server's log. */
+  audit?: (line: string) => void
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -216,7 +232,20 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const signInStore = new SignInStore({dir: path.join(userData, 'signin'), vault: platform.signInVault})
     void signInStore.sweepTemp()
     const signInWindow = platform.signInWindow?.(signInStore)
+    // who owns each space and who else gets in (the desktop never has more than its own person)
+    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'), primaryPersonId)
+    const asViewer = (owner: string | undefined) => ({personId: owner ?? primaryPersonId(), role: 'person' as const})
+    /** What the queue asks about people: their default spaces and what they may look at or add to. */
+    const peopleRules: PeopleRules = {
+      routesFor: (owner) => (owner === undefined || owner === primaryPersonId() ? undefined : routesFor(ownedSpaces(ruleDeps, owner), spaceAccess.routesOf(owner))),
+      visibleFor(owner, needs) {
+        const see = personalizer.visibility(asViewer(owner))
+        return see.restricted ? (item) => see.mayIn(item.space, needs) : undefined
+      },
+      mayAdd: (owner, spaceId) => personalizer.visibility(asViewer(owner)).mayIn(spaceId, 'add'),
+    }
     const queue = new DownloadManager({
+      people: options.people ? peopleRules : undefined,
       signIns: signInStore.finder(findSignIns),
       store: path.join(userData, 'queue.json'),
       defaultOutDir: path.join(platform.paths.downloads, 'Keepfin'),
@@ -293,7 +322,15 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const artists = new ArtistFollowing(path.join(userData, 'following.json'), releaseHost(), (state) => push({type: 'following', state}, primaryPersonId()))
     const people = options.people
     if (people) {
-      personal = new Personal({folder: (id) => people.folder(id), followers: () => people.followers(), primaryPersonId, push, snapshot: () => queue.snapshot(), artistHost: releaseHost})
+      personal = new Personal({
+        folder: (id) => people.folder(id),
+        followers: () => people.followers(),
+        primaryPersonId,
+        push,
+        snapshot: () => queue.snapshot(),
+        artistHost: releaseHost,
+        as: (personId, work) => asPerson(stampFor(personId, primaryPersonId()), work),
+      })
     }
     // followed artists are looked at a little after launch and then every 15 minutes; each artist is read at most twice a day
     const checkArtists = () => {
@@ -314,8 +351,29 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       const root = folderBoot.root
       setTimeout(() => void purgeKeepfinTrash(root, Date.now(), undoShelf.held()).catch((error) => console.error('Keepfin trash purge failed:', error)), 30_000).unref()
     }
-    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'))
-    const personalizer = createPersonalizer({index, access: spaceAccess, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id)})
+    const personalizer = createPersonalizer({index, access: spaceAccess, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id), nameOf: options.personName})
+    const nameOf = (personId: string) => options.personName?.(personId) ?? 'someone'
+    /** Tells everyone connected that spaces or sharing changed, so each gets their own view again. */
+    const everyoneAgain = () => {
+      push({type: 'snapshot', snapshot: queue.snapshot()})
+      push({type: 'library', library: {...index.snapshot(), seq: librarySeq}})
+    }
+    const ruleDeps: PersonLibraryDeps = {
+      manager: queue,
+      index,
+      access: spaceAccess,
+      root: () => folderBoot?.root,
+      primary: primaryPersonId,
+      isPerson: (id) => options.knownPerson?.(id) ?? true,
+      nameOf,
+      audit: (line) => options.audit?.(line),
+      changed: everyoneAgain,
+      endDownloads: async (personId) => {
+        const theirs = queue.snapshot().jobs.filter((job) => ownerOf(job, primaryPersonId()) === personId)
+        for (const job of theirs) if (isActive(job.status)) await queue.cancel(job.id).catch(() => {})
+        await queue.clear((job) => ownerOf(job, primaryPersonId()) === personId)
+      },
+    }
     const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
     /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
     const defaultsOf = (caller: Caller) => (isPrimary(caller) ? undefined : personalizer.prefs(caller).get().settings)
@@ -385,9 +443,11 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     /** Runs a request as its caller, so the downloads it creates carry the right owner, and answers with what the caller may see. */
     async function handle(request: Request, caller: Caller): Promise<unknown> {
+      // a person's own spaces exist before their first request is answered
+      await welcome(ruleDeps, caller.personId)
       // what is hidden from a person is swapped for an id that exists nowhere, so every operation answers as for an unknown one
       const see = personalizer.visibility(caller)
-      const guarded = see.restricted && request && typeof request === 'object' ? guardRequest(request, {visibility: see, collection: (id) => index.collectionList().find((one) => one.id === id), spaceExists: (id) => !!index.space(id)}) : undefined
+      const guarded = see.restricted && request && typeof request === 'object' ? guardRequest(request, {visibility: see, collection: (id) => index.collectionList().find((one) => one.id === id)}) : undefined
       const answer = await asPerson(stampFor(caller.personId, primaryPersonId()), () => handleAs(guarded?.request ?? request, caller))
       return personalizer.personalize(guarded ? guarded.restore(answer) : answer, caller) ?? null
     }
@@ -396,11 +456,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       const view = personalizer.view(caller)
       const deps = isPrimary(caller) ? libraryDeps : {...libraryDeps, artists: (await mine(caller)).artists}
       const see = personalizer.visibility(caller)
-      const spacesBefore = request.op === 'spaceSave' && see.restricted ? new Set(index.spaces().map((space) => space.id)) : undefined
       let answer = await handleLibraryRequest(request, deps, view)
-      // a person's own new space is theirs to see; a deleted space's sharing goes with it
-      if (spacesBefore) for (const space of index.spaces()) if (!spacesBefore.has(space.id)) spaceAccess.set(space.id, {people: [caller.personId]})
-      if (request.op === 'spaceDelete' && typeof request.id === 'string') spaceAccess.forget(request.id)
       if (request.op === 'librarySearchLyrics' && Array.isArray(answer)) answer = answer.filter((id) => see.seesId(id))
       if (request.op === 'libraryState' || request.op === 'libraryResync' || request.op === 'libraryScan') librarySeq = (answer as LibrarySnapshot).seq ?? librarySeq
       if (view.personal) tellPerson(request, answer, caller)
@@ -425,20 +481,6 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       if (change) push(personalizer.personalDelta(caller, change, librarySeq), caller.personId)
     }
 
-    /** An owner sets who sees a space; everyone connected whose view changed gets the library and the spaces again. */
-    function changeSpaceAccess(request: Request, caller: Caller): Snapshot {
-      if (caller.role !== 'owner') throw new Error('Only an owner can change this.')
-      const space = typeof request.id === 'string' ? index.space(request.id) : undefined
-      if (!space || space.type !== 'folder') throw new Error('That space no longer exists.')
-      const access = parseAccess(request.access)
-      if (!sameAccess(spaceAccess.get(space.id), access)) {
-        spaceAccess.set(space.id, access)
-        push({type: 'snapshot', snapshot: queue.snapshot()})
-        push({type: 'library', library: {...index.snapshot(), seq: librarySeq}})
-      }
-      return queue.snapshot()
-    }
-
     async function serverSettings(patch: unknown): Promise<Snapshot> {
       const snapshot = await queue.updateSettings(patch)
       void updates?.setChannel(snapshot.settings.updateChannel).catch(() => {})
@@ -446,7 +488,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     }
 
     /** The primary person changes the server's settings; anyone else keeps the personal ones, and only an owner may change the rest. */
-    async function updateSettings(patch: unknown, caller: Caller): Promise<Snapshot> {
+    async function updateSettings(request: unknown, caller: Caller): Promise<Snapshot> {
+      const patch = cleanSettingsPatch(ruleDeps, request, caller.personId, personalizer.visibility(caller))
       if (isPrimary(caller)) return serverSettings(patch)
       const {personal, server} = splitPatch(patch)
       const serverKeys = Object.keys(server).length > 0
@@ -469,6 +512,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         return unavailableState('Devices need the Keepfin folder.')
       }
       if (request.op === 'whereState' || request.op === 'whereItem') {
+        // the places list counts the whole library and names its spaces: a member gets the "nothing here" answer
+        if (request.op === 'whereState' && caller.role !== 'owner') return {available: false, places: [], singles: []}
         if (folderBoot) return folderBoot.handleWhere(request.op, request.id)
         return request.op === 'whereItem' ? {places: []} : {available: false, places: [], singles: []}
       }
@@ -538,8 +583,13 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
             open: need(signInWindow).open,
             clear: need(signInWindow).clear,
           })
+        case 'spaceSave':
+          return saveSpace(ruleDeps, request.spaceDef, caller.personId, personalizer.visibility(caller))
+        case 'spaceReorder':
+          return reorderSpaces(ruleDeps, request.ids, caller.personId, personalizer.visibility(caller))
         case 'spaceAccess':
-          return changeSpaceAccess(request, caller)
+          shareSpace(ruleDeps, request.id, request.access, caller.personId, personalizer.visibility(caller))
+          return queue.snapshot()
         case 'startOverResult':
           return takeStartOverResult()
         case 'startOver': {
@@ -643,8 +693,13 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           return dropThumbnails(ids(), queue.clear((job) => mayActOn(job, caller, primaryPersonId())), request.undoId)
         case 'remove':
           return dropThumbnails(ids(), queue.remove(request.id), request.undoId)
-        case 'deleteFile':
+        case 'deleteFile': {
+          // the file is in a space: deleting it takes the right to delete there, whoever started the download
+          const file = queue.job(request.id).file
+          const entry = file ? index.entryAt(file) : undefined
+          if (entry && !personalizer.visibility(caller).mayIn(entry.space, 'manage')) throw new Error(NOT_ALLOWED)
           return dropThumbnails(ids(), queue.deleteFile(request.id))
+        }
         case 'updateSettings':
           return updateSettings(request.settings, caller)
 
@@ -718,11 +773,17 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       importCookiesFile: (file) => queue.importCookies(file),
       snapshot: () => queue.snapshot(),
       spaceFolder: (spaceId, caller) => {
-        const space = !caller || personalizer.visibility(caller).seesSpace(spaceId) ? index.space(spaceId) : undefined
+        // an upload needs the right to add to the space
+        const space = !caller || personalizer.visibility(caller).mayIn(spaceId, 'add') ? index.space(spaceId) : undefined
         return space?.type === 'folder' && space.folder ? space.folder : undefined
       },
-      importUploaded: (space, file, subfolder, caller) =>
-        asPerson(stampFor(caller.personId, primaryPersonId()), () => importUpload(libraryDeps, {space, file, subfolder})),
+      importUploaded: async (space, file, subfolder, caller) => {
+        if (!personalizer.visibility(caller).mayIn(space, 'add')) throw new Error('Choose a space to add this file to.')
+        return asPerson(stampFor(caller.personId, primaryPersonId()), () => importUpload(libraryDeps, {space, file, subfolder}))
+      },
+      welcome: (personId) => welcome(ruleDeps, personId),
+      libraryUsage: () => Object.fromEntries(usageByPerson(ruleDeps)),
+      removeLibrary: (personId, choice, to) => removeLibrary(ruleDeps, personId, choice, to),
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {

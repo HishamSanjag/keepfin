@@ -2,14 +2,15 @@
 import {useEffect, useId, useState, type FormEvent} from 'react'
 import '../../styles/server.css'
 import {Field} from '../../library/Field'
-import {api, minPasswordLength, permissionLabels, useMe, type Permissions, type Person, type Role} from '../../server'
-import {Badge, Button, ConfirmInline, InlineAlert, Segmented, Switch} from '../../ui/controls'
+import {api, minPasswordLength, permissionLabels, roleLabel, useMe, type Permissions, type Person, type Role} from '../../server'
+import {formatBytes} from '../../format'
+import {Badge, Button, InlineAlert, Segmented, Switch} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {Group, SettingCard} from '../../ui/SettingCard'
-import {summary} from './personSummary'
+import {holdings, summary} from './personSummary'
 
 const say = (error: unknown) => (error instanceof Error ? error.message : String(error))
-const nobody: Permissions = {download: true, addFiles: false, delete: false, manageSpaces: false}
+const starting: Permissions = {download: true, upload: true}
 
 /** Adds a person, or edits one (name, role, permissions). */
 function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () => void; onSaved: () => void}) {
@@ -17,7 +18,7 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
   const [name, setName] = useState(person?.name ?? '')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>(person?.role ?? 'person')
-  const [permissions, setPermissions] = useState<Permissions>(person?.permissions ?? nobody)
+  const [permissions, setPermissions] = useState<Permissions>(person?.permissions ?? starting)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -74,13 +75,13 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
             value={role}
             onChange={setRole}
             options={[
-              {value: 'person', label: 'Person'},
+              {value: 'person', label: 'Member'},
               {value: 'owner', label: 'Owner'},
             ]}
           />
         </Field>
         <div className="perm-grid" role="group" aria-label="Permissions">
-          {role === 'owner' && <p className="small muted server-note">Owners can do everything.</p>}
+          {role === 'owner' && <p className="small muted server-note">Owners run the server. They see another person's spaces only when shared with them.</p>}
           {permissionLabels.map(({key, label}) => (
             <div className="perm-row" key={key}>
               <span>{label}</span>
@@ -88,6 +89,72 @@ function PersonDialog({person, onClose, onSaved}: {person?: Person; onClose: () 
             </div>
           ))}
         </div>
+        {error && <InlineAlert>{error}</InlineAlert>}
+      </form>
+    </Dialog>
+  )
+}
+
+/** Removing someone who has items asks what happens to their library: delete it, or move it to the person removing them. */
+function RemoveDialog({person, onClose, onRemoved}: {person: Person; onClose: () => void; onRemoved: () => void}) {
+  const title = useId()
+  const [choice, setChoice] = useState<'move' | 'delete'>('move')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const has = (person.items ?? 0) > 0
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await api.removePerson(person.id, has ? choice : undefined)
+      onRemoved()
+      onClose()
+    } catch (failure) {
+      setError(say(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog
+      title={`Remove ${person.name}`}
+      labelledBy={title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" type="submit" form="remove-form" loading={busy}>
+            {has && choice === 'delete' ? 'Delete their library and remove' : 'Remove person'}
+          </Button>
+        </>
+      }
+    >
+      <form id="remove-form" className="server-form" onSubmit={(event) => void submit(event)}>
+        <span id={title} className="sr-only">
+          Remove person
+        </span>
+        <p>{person.name} is signed out and cannot sign in again.</p>
+        {has ? (
+          <Field label={`What happens to ${person.name}'s library (${holdings(person, formatBytes)})`}>
+            <Segmented<'move' | 'delete'>
+              label="What happens to their library"
+              value={choice}
+              onChange={setChoice}
+              options={[
+                {value: 'move', label: 'Move it to me'},
+                {value: 'delete', label: 'Delete it'},
+              ]}
+            />
+            <p className="field-help">
+              {choice === 'move' ? 'Their spaces become yours, shared with nobody. The files stay where they are.' : 'Their items and folders are removed from the server for good.'}
+            </p>
+          </Field>
+        ) : (
+          <p className="muted">They have nothing in the library.</p>
+        )}
         {error && <InlineAlert>{error}</InlineAlert>}
       </form>
     </Dialog>
@@ -163,6 +230,7 @@ export function PeopleSettings() {
   const [error, setError] = useState('')
   const [editing, setEditing] = useState<Person | 'new'>()
   const [resetting, setResetting] = useState<Person>()
+  const [removing, setRemoving] = useState<Person>()
 
   const load = () =>
     api
@@ -178,22 +246,13 @@ export function PeopleSettings() {
 
   if (me && me.role !== 'owner') return <InlineAlert tone="info">Only owners can manage people.</InlineAlert>
 
-  async function remove(person: Person) {
-    try {
-      await api.removePerson(person.id)
-      await load()
-    } catch (failure) {
-      setError(say(failure))
-    }
-  }
-
   return (
     <>
       <Group
         cards
         id="people"
         title="People"
-        description="Everyone who can sign in to this server. Owners can do everything; for a person, pick what they may do."
+        description="Everyone who can sign in to this server. Each person has their own library; an owner runs the server. For a member, pick what they may do."
       >
         {error && <InlineAlert>{error}</InlineAlert>}
         {!people && !error && <p className="muted">Loading…</p>}
@@ -203,11 +262,11 @@ export function PeopleSettings() {
             icon="user"
             title={
               <>
-                {person.name} <Badge tone={person.role === 'owner' ? 'accent' : 'neutral'}>{person.role === 'owner' ? 'Owner' : 'Person'}</Badge>
+                {person.name} <Badge tone={person.role === 'owner' ? 'accent' : 'neutral'}>{roleLabel(person.role)}</Badge>
                 {person.id === me?.id && <Badge>You</Badge>}
               </>
             }
-            description={summary(person)}
+            description={`${summary(person)} ${holdings(person, formatBytes)}.`}
             control={
               <div className="inline-form">
                 <Button size="sm" onClick={() => setEditing(person)}>
@@ -217,7 +276,9 @@ export function PeopleSettings() {
                   Reset password
                 </Button>
                 {person.id !== me?.id && (
-                  <ConfirmInline label="Remove" confirmLabel="Remove" prompt={`Remove ${person.name}? They are signed out and cannot sign in again.`} onConfirm={() => remove(person)} />
+                  <Button size="sm" onClick={() => setRemoving(person)}>
+                    Remove
+                  </Button>
                 )}
               </div>
             }
@@ -231,6 +292,7 @@ export function PeopleSettings() {
       </Group>
       {editing && <PersonDialog person={editing === 'new' ? undefined : editing} onClose={() => setEditing(undefined)} onSaved={() => void load()} />}
       {resetting && <PasswordDialog person={resetting} onClose={() => setResetting(undefined)} />}
+      {removing && <RemoveDialog person={removing} onClose={() => setRemoving(undefined)} onRemoved={() => void load()} />}
     </>
   )
 }

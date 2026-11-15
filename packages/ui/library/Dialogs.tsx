@@ -5,7 +5,6 @@ import {colorNames, iconNames} from './spacesModel'
 import {AddFromDialog, AddLinkDialog, FollowDialog, TagsDialog} from './SpaceDialogs'
 import {fileName, formatBytes, plural} from '../format'
 import {serverMode} from '../bridge'
-import {isOwner, useMe} from '../server'
 import type {SpaceAccess} from '../../shared/visibility'
 import {SpaceAccessField} from './SpaceAccessField'
 import {UploadDialog} from '../upload/UploadDialog'
@@ -698,9 +697,9 @@ export function SpaceEditorDialog({space, draft: seed, section}: {space?: Space;
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [ignore, setIgnore] = useState((space?.ignore || []).join('\n'))
-  const [access, setAccess] = useState<SpaceAccess>(space?.access ?? 'owners')
-  const me = useMe()
-  const sharing = serverMode && isOwner(me) && draft.type === 'folder'
+  const [access, setAccess] = useState<SpaceAccess>(space?.access ?? {})
+  // the space's owner (everyone, for a new one) says who else gets in
+  const sharing = serverMode && !space?.from && draft.type === 'folder'
   const taken = (settings?.spaces || []).some((entry) => entry.id !== draft.id && entry.name.trim().toLowerCase() === draft.name.trim().toLowerCase())
   const music = draft.kind === 'music'
   const root = useKeepfinRoot()
@@ -717,14 +716,13 @@ export function SpaceEditorDialog({space, draft: seed, section}: {space?: Space;
     const layout = !music && draft.layout === 'artist-album' ? 'collection' : draft.layout
     const naming = !music && draft.naming === 'artist-title' ? 'title' : draft.naming
     const {access: _access, ...plain} = draft
+    const shared = sharing && JSON.stringify(access) !== JSON.stringify(space?.access ?? {}) ? {access} : {}
     const def: Space = smart
-      ? {...plain, name: draft.name.trim(), kind: 'mixed', folder: '', layout: 'flat', naming: 'title', skipExisting: false, rules: cleanRules(rules), ignore: undefined}
-      : {...plain, name: draft.name.trim(), folder, layout, naming, ignore: ignored.length ? ignored : undefined}
+      ? {...plain, name: draft.name.trim(), kind: 'mixed', folder: '', layout: 'flat', naming: 'title', skipExisting: false, rules: cleanRules(rules), ignore: undefined, ...shared}
+      : {...plain, name: draft.name.trim(), folder, layout, naming, ignore: ignored.length ? ignored : undefined, ...shared}
     const result = await libraryAct('spaceSave', undefined, {spaceDef: def})
-    const changed = sharing && JSON.stringify(access) !== JSON.stringify(space?.access ?? 'owners')
-    const shared = !result.ok || !changed || (await libraryAct('spaceAccess', undefined, {id: draft.id, access})).ok
     setBusy(false)
-    if (result.ok && shared) {
+    if (result.ok) {
       toast({tone: 'success', message: adding ? `Created the space ${draft.name.trim()}.` : `Saved ${draft.name.trim()}.`})
       closeDialog()
     }

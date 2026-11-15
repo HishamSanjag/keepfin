@@ -1,19 +1,25 @@
-// What one caller sees of the library, built from the shared rule (packages/shared/visibility.ts). Everything that sends a person
-// library data or takes an item id from them asks this, so there is one answer.
+// What one caller sees and may do in the library, built from the shared rule (packages/shared/visibility.ts). Everything that sends a
+// person library data or takes an item or space id from them asks this, so there is one answer.
 import type {Collection, Space} from '../../shared/library.js'
-import {itemVisible, spaceListed, type SpaceAccess, type Viewer} from '../../shared/visibility.js'
+import {keptSpaceMakers} from '../../shared/library.js'
+import {atLeast, standingOf, type SpaceAccess, type Standing, type Viewer} from '../../shared/visibility.js'
 
-type ItemRef = {space: string; addedBy?: string}
+type ItemRef = {space: string}
 
 export type LibraryVisibility = {
-  /** False for a viewer who is not restricted (an owner, the desktop): nothing is filtered. */
+  /** False for a caller nothing is hidden from (the desktop, or a library that only its first person has): nothing is filtered. */
   readonly restricted: boolean
+  /** What the caller is to this space (own, or the shared level), or undefined when it is hidden from them. */
+  standing(spaceId: unknown): Standing | undefined
+  /** Whether the caller reaches [needs] in this space. */
+  mayIn(spaceId: unknown, needs: Standing): boolean
   sees(item: ItemRef): boolean
-  /** Whether this item id exists for the viewer (an unknown id does not). */
+  /** Whether this item id exists for the caller (an unknown id does not). */
   seesId(id: unknown): boolean
-  /** Whether the space is listed for the viewer. */
+  /** The caller's standing in the space this item is in. */
+  standingOfId(id: unknown): Standing | undefined
   seesSpace(spaceId: unknown): boolean
-  /** Spaces as the viewer may see them: smart spaces and the ones listed. */
+  /** The spaces as the caller may see them: the kept smart ones and the ones they own or share in. */
   spaces(spaces: readonly Space[]): Space[]
   /** A downloaded collection with the hidden items taken out; undefined when nothing visible is left. */
   collection(collection: Collection): Collection | undefined
@@ -21,36 +27,48 @@ export type LibraryVisibility = {
 
 export const unrestricted: LibraryVisibility = {
   restricted: false,
+  standing: () => 'own',
+  mayIn: () => true,
   sees: () => true,
   seesId: () => true,
+  standingOfId: () => 'own',
   seesSpace: () => true,
   spaces: (spaces) => [...spaces],
   collection: (collection) => collection,
 }
 
 export type VisibilityDeps = {
+  /** The person a space belongs to (the primary person when it has no record). */
+  ownerOf(spaceId: string): string
   accessOf(spaceId: string): SpaceAccess | undefined
   lookup(id: string): ItemRef | undefined
-  holding(personId: string): ReadonlySet<string>
 }
 
-/** The visibility of one viewer: owners see everything, a person what the rule admits. */
+/** A kept smart space (Favorites) belongs to nobody: it gathers what each person can see. */
+const isShared = (spaceId: string) => spaceId in keptSpaceMakers
+
+/** The visibility of one viewer. */
 export function visibilityFor(viewer: Viewer, deps: VisibilityDeps): LibraryVisibility {
-  if (viewer.role === 'owner') return unrestricted
-  const sees = (item: ItemRef) => itemVisible(viewer, item, deps.accessOf)
-  const seesId = (id: unknown) => {
-    const item = typeof id === 'string' ? deps.lookup(id) : undefined
-    return !!item && sees(item)
+  const standing = (spaceId: unknown): Standing | undefined => {
+    if (typeof spaceId !== 'string') return undefined
+    if (isShared(spaceId)) return 'view'
+    return standingOf(viewer, deps.ownerOf(spaceId), deps.accessOf(spaceId))
   }
-  const holding = deps.holding(viewer.personId)
-  const seesSpace = (spaceId: unknown) => typeof spaceId === 'string' && spaceListed(viewer, spaceId, deps.accessOf, (space) => holding.has(space))
+  const standingOfId = (id: unknown) => {
+    const item = typeof id === 'string' ? deps.lookup(id) : undefined
+    return item ? standing(item.space) : undefined
+  }
+  const seesId = (id: unknown) => standingOfId(id) !== undefined
   const keep = (ids: string[] | undefined) => ids?.filter(seesId)
   return {
     restricted: true,
-    sees,
+    standing,
+    mayIn: (spaceId, needs) => atLeast(standing(spaceId), needs),
+    sees: (item) => standing(item.space) !== undefined,
     seesId,
-    seesSpace,
-    spaces: (spaces) => spaces.filter((space) => space.type === 'smart' || seesSpace(space.id)),
+    standingOfId,
+    seesSpace: (spaceId) => standing(spaceId) !== undefined,
+    spaces: (spaces) => spaces.filter((space) => standing(space.id) !== undefined),
     collection(collection) {
       const itemIds = collection.itemIds.filter(seesId)
       if (!itemIds.length) return undefined

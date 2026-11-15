@@ -12,6 +12,7 @@ import {Accounts} from './accounts.js'
 import {createServer} from './http.js'
 import {People} from './people/registry.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
+import {Primary} from './primary.js'
 import {Sessions} from './sessions.js'
 import {Uploads, parseRange, safeName, subfolderOf} from './uploads.js'
 
@@ -64,25 +65,28 @@ const put = (cookie: string, id: string, data: Buffer, start: number, total: num
     body: new Uint8Array(data),
   })
 const head = (cookie: string, id: string) => fetch(`${base}/api/v1/uploads/${id}`, {method: 'HEAD', headers: {cookie}})
-const items = async () => ((await host.handle({op: 'libraryState'}, {personId: 'x', role: 'owner'})) as LibrarySnapshot).items
+let primary: Primary
+const items = async () => ((await host.handle({op: 'libraryState'}, {personId: primary.get()!, role: 'owner'})) as LibrarySnapshot).items
 
 before(async () => {
   fs.mkdirSync(dataDir, {recursive: true})
   await ensureMediaFolder({config, media})
   people = new People({dir: path.join(config, 'people')})
-  host = await startHost(serverPlatform({config, media, version: '1.0.0'}), () => {}, {primaryPersonId: 'boss', people})
+  primary = new Primary(dataDir)
+  host = await startHost(serverPlatform({config, media, version: '1.0.0'}), () => {}, {primaryPersonId: () => primary.get() ?? 'local', people})
   spaceFolder = host.spaceFolder('music')!
-  await host.handle({op: 'spaceAccess', id: 'music', access: 'everyone'}, {personId: 'boss', role: 'owner'})
   uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, limitBytes: 1024 * 1024, freeBytes: async () => freeSpace})
   const web = path.join(root, 'web')
   fs.mkdirSync(web)
   fs.writeFileSync(path.join(web, 'index.html'), '<html><head></head></html>')
-  app = createServer({host, accounts: new Accounts({dir: dataDir}), sessions: new Sessions({dir: dataDir}), people, dataDir, webRoot: web, version: '1', setupCode: 'abc12345', mediaRoot: media, uploads})
+  app = createServer({host, accounts: new Accounts({dir: dataDir}), sessions: new Sessions({dir: dataDir}), primary, people, dataDir, webRoot: web, version: '1', setupCode: 'abc12345', mediaRoot: media, uploads})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
   owner = cookieOf(await call('POST', '/api/v1/setup', '', {name: 'Boss', password: 'boss-password-1', code: 'abc12345'}))
-  await call('POST', '/api/v1/people', owner, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {}})
-  await call('POST', '/api/v1/people', owner, {name: 'Hana', password: 'hana-password-1', role: 'person', permissions: {addFiles: true}})
+  // the owner shares Music with everyone at Add, so members may upload into it
+  await host.handle({op: 'spaceAccess', id: 'music', access: {everyone: 'add'}}, {personId: primary.get()!, role: 'owner'})
+  await call('POST', '/api/v1/people', owner, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {upload: false}})
+  await call('POST', '/api/v1/people', owner, {name: 'Hana', password: 'hana-password-1', role: 'person', permissions: {upload: true}})
   plain = cookieOf(await call('POST', '/api/v1/signin', '', {name: 'Sam', password: 'sam-password-1'}))
   helper = cookieOf(await call('POST', '/api/v1/signin', '', {name: 'Hana', password: 'hana-password-1'}))
 })
@@ -93,7 +97,7 @@ after(async () => {
   fs.rmSync(root, {recursive: true, force: true})
 })
 
-test('creating needs a session, the page origin and the addFiles permission', async () => {
+test('creating needs a session, the page origin and the upload switch', async () => {
   assert.equal((await create('', 'a.wav', 100)).status, 401)
   assert.equal((await call('POST', '/api/v1/uploads', owner, {space: 'music', name: 'a.wav', size: 100}, null)).status, 403)
   assert.equal((await create(plain, 'a.wav', 100)).status, 403)

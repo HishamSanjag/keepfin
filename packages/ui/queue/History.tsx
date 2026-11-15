@@ -19,7 +19,7 @@ import {GroupCard, GroupRow} from './GroupRow'
 import {PlayThumb, usePlayableItem} from './PlayJob'
 import {playItem, openElsewhereLabel} from '../player/play'
 import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
-import {useCan} from '../server'
+import {mayIn} from '../library/reach'
 import type {LibraryItem} from '../../shared/library'
 
 const terminal: JobStatus[] = ['completed', 'failed', 'cancelled']
@@ -80,7 +80,7 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
   const [showError, setShowError] = useState(false)
   const gone = useJobGone(id)
   const playable = usePlayableItem(id)
-  const mayDelete = useCan('delete')
+  const mayDelete = !playable || mayIn(playable.space, 'manage')
   if (!job) return null
   const provider = job.provider || providerFromUrl(job.url)
   return (
@@ -156,7 +156,7 @@ const LibraryCard = memo(function LibraryCard({id}: {id: string}) {
   const [deleting, setDeleting] = useState(false)
   const gone = useJobGone(id)
   const playable = usePlayableItem(id)
-  const mayDelete = useCan('delete')
+  const mayDelete = !playable || mayIn(playable.space, 'manage')
   if (!job) return null
   const provider = job.provider || providerFromUrl(job.url)
   return (

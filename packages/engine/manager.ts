@@ -22,7 +22,6 @@ import {
 import {platformFolder, safeName} from '../shared/output.js'
 import {
   defaultSpaceFor,
-  folderSpaces,
   isKeptSpace,
   outputStem,
   outputSubfolders,
@@ -50,6 +49,7 @@ import {findSignIns, withSignIn, type SignInFinder} from './signin/auto.js'
 import {defaultSettings, KEPT_SPACES_MESSAGE, legacyFromDownloads, loadSettings} from './settings.js'
 import {renameWithRetry} from './fsutil.js'
 import {Collections} from './manager/collections.js'
+import {chooseSpace, requireMayAdd, routedLibrary, type PeopleRules} from './manager/people.js'
 import {errorText, PAGE_SIZE, playlistOf, publicJob, sizeOf, stemOf, type QueueCore} from './manager/core.js'
 import {FileRefs} from './manager/fileRefs.js'
 import {ManagerSettings} from './manager/settings.js'
@@ -89,6 +89,8 @@ export type ManagerOptions = {
   remote?: RemoteOptions
   /** The sign-ins that exist for a site; defaults to the Firefox profiles signed in on this PC (tests pass their own). */
   signIns?: SignInFinder
+  /** A server with several people: where each person's downloads go by default, and what each may look at or add to (absent: one person). */
+  people?: PeopleRules
 }
 
 export type RemoteOptions = {
@@ -205,6 +207,7 @@ export class DownloadManager {
       inspectedMedia: (url) => this.inspectedMedia(url),
       withSignIn: (url, signal, first, run) => this.withSignIn(url, signal, first, run),
       jobSpace: (job) => this.jobSpace(job),
+      visibleTo: (owner, needs = 'view') => this.options.people?.visibleFor(owner, needs),
       clearLive: (job) => this.clearLive(job),
       entriesOf: (id) => this.collections.entriesOf(id),
       setJobs: (jobs) => {
@@ -595,12 +598,7 @@ export class DownloadManager {
   /** The space a new job saves into: the caller's choice, else the routed default. Undefined when the library is off. */
   private resolveSpace(url: string, input: unknown): string | undefined {
     const library = this.settings.library
-    if (!library.enabled) return undefined
-    if (input === undefined || input === null) return defaultSpaceFor(url, library)
-    // Smart spaces store nothing, so they are never a place to save to.
-    if (typeof input !== 'string' || !folderSpaces(library.spaces).some((space) => space.id === input))
-      throw new Error('Choose one of your spaces to save to.')
-    return input
+    return library.enabled ? chooseSpace(this.options.people, library, url, input, currentOwner()) : undefined
   }
 
   /** [videoInput]: the music video the find step offered for a song downloaded as audio, or the YouTube link's own video; it is queued after the song, linked to it. */
@@ -1094,10 +1092,12 @@ export class DownloadManager {
   private jobSpace(job: StoredJob): Space | undefined {
     const library = this.settings.library
     if (!library.enabled) return undefined
-    const wanted = job.space ?? defaultSpaceFor(job.url, library)
+    const own = routedLibrary(this.options.people, library, job.owner)
+    const wanted = job.space ?? defaultSpaceFor(job.url, own)
     const space = library.spaces.find((item) => item.id === wanted)
     if (space) return space
-    const fallback = library.spaces.find((item) => item.id === defaultSpaceFor(job.url, library))
+    const fallback = library.spaces.find((item) => item.id === defaultSpaceFor(job.url, own))
+    if (fallback) requireMayAdd(this.options.people, job.owner, fallback.id, true)
     if (fallback) job.space = fallback.id
     return fallback
   }

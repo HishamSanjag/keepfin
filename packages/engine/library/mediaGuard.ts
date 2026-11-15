@@ -1,5 +1,5 @@
 // Media addresses a person may open: an item id they cannot see is a 404 like an unknown one.
-import {mayActOn, type JobCaller} from '../../shared/jobsFor.js'
+import {ownerOf, type JobCaller} from '../../shared/jobsFor.js'
 import {HLS_PREFIX} from './browserPlayback.js'
 import {parseMediaUrl} from './protocol.js'
 import type {LibraryVisibility} from './visibility.js'
@@ -29,7 +29,8 @@ export function mayOpenMedia(url: string, deps: MediaGuardDeps): boolean {
   if (target.kind === 'peer') return false
   if (target.kind === 'job') {
     const job = deps.job(target.id)
-    return !!job && mayActOn(job, deps.caller, deps.primaryPersonId)
+    // the file is in its person's library: an owner of the server reaches it only through a space shared with them
+    return !!job && ownerOf(job, deps.primaryPersonId) === deps.caller.personId
   }
   return deps.visibility.seesId(target.id)
 }

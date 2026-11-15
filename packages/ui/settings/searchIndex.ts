@@ -90,7 +90,7 @@ export const serverIndex: SettingEntry[] = [
   e('account', 'account', 'Account', 'name role who am i profile signed in', 'Account'),
   e('account', 'password', 'Change password', 'passphrase new password secret login', 'Account'),
   e('account', 'sessions', 'Signed-in devices', 'sessions browsers devices sign out log out revoke', 'Account'),
-  e('people', 'people', 'People', 'users members accounts add person invite remove owner permissions download delete add files manage spaces reset password', 'People'),
+  e('people', 'people', 'People', 'users members accounts add person invite remove owner member permissions download upload share library reset password remove delete library', 'People'),
 ]
 
 /** Cards only an owner sees. */

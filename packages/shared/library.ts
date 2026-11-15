@@ -2,7 +2,7 @@
 // Types are re-exported from contracts.ts; pure helpers (routing, layout, duplicate keys) live here too.
 import type {FilenameStyle} from './contracts.js'
 import {findRecording, type Recording} from './core/dedupe.js'
-import type {SpaceAccess} from './visibility.js'
+import type {Level, SpaceAccess} from './visibility.js'
 import {favoritesLook, matchesSmartRules, missingKeptSpaceIds, normalizeTags} from './core/spaces.js'
 
 export type SpaceKind = 'music' | 'video' | 'mixed'
@@ -48,8 +48,12 @@ export type Space = {
   rules?: SmartRules
   /** The built-in `device` space (music already on this PC): never saved in settings, never synced, no downloads or moves into it. */
   deviceOnly?: boolean
-  /** Keepfin Server only: who sees this space's items (owners only when absent). Set by an owner; never part of the synced space. */
+  /** Keepfin Server only, shown to the space's owner: who else gets in and how far (nobody when absent). Never part of the synced space. */
   access?: SpaceAccess
+  /** Keepfin Server only, on a space that is someone else's: the owner's name. */
+  from?: string
+  /** Keepfin Server only, on a space that is someone else's: how far the viewer may go in it. */
+  level?: Level
 }
 
 export type LibrarySettings = {

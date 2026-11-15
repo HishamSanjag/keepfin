@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync, readFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {Accounts, publicPerson} from './accounts.js'
@@ -36,8 +36,8 @@ test('passwords are checked for length and verified in either case of the name',
 
 test('only the owner adds people; names are unique ignoring case', async () => {
   const {accounts, owner} = await setup()
-  const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {delete: true}})
-  assert.deepEqual(sam.permissions, {download: true, addFiles: false, delete: true, manageSpaces: false})
+  const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1', role: 'person', permissions: {upload: false}})
+  assert.deepEqual(sam.permissions, {download: true, upload: false})
   await assert.rejects(accounts.add(owner.id, {name: 'sAm', password: 'sam-password-1'}), /already has that name/)
   await assert.rejects(accounts.add(sam.id, {name: 'Eve', password: 'eve-password-1'}), /Only the owner/)
   await assert.rejects(accounts.add(owner.id, {name: ' ', password: 'eve-password-1'}), /1 to 64/)
@@ -46,7 +46,7 @@ test('only the owner adds people; names are unique ignoring case', async () => {
 test('update changes permissions; the last owner cannot be demoted or removed', async () => {
   const {accounts, owner} = await setup()
   const sam = await accounts.add(owner.id, {name: 'Sam', password: 'sam-password-1'})
-  assert.equal(accounts.update(owner.id, sam.id, {permissions: {addFiles: true}}).permissions.addFiles, true)
+  assert.equal(accounts.update(owner.id, sam.id, {permissions: {download: false}}).permissions.download, false)
   assert.throws(() => accounts.update(sam.id, sam.id, {role: 'owner'}), /Only the owner/)
   assert.throws(() => accounts.update(owner.id, owner.id, {role: 'person'}), /always be an owner/)
   assert.throws(() => accounts.remove(owner.id, owner.id), /last owner/)
@@ -70,4 +70,23 @@ test('publicPerson and list never carry the hash', async () => {
   const {accounts, owner} = await setup()
   assert.equal('passwordHash' in publicPerson(owner), false)
   assert.equal(JSON.stringify(accounts.list()).includes('scrypt'), false)
+})
+
+test('accounts saved with the four old switches keep what they allowed: uploading was "addFiles", the rest is decided by the library', async () => {
+  const d = dir()
+  const first = new Accounts({dir: d})
+  const owner = await first.createOwner('Hisham', PW)
+  const sam = await first.add(owner.id, {name: 'Sam', password: 'sam-password-1'})
+  const file = path.join(d, 'accounts.json')
+  const saved = JSON.parse(readFileSync(file, 'utf8')) as {people: {id: string; permissions: unknown}[]}
+  for (const person of saved.people) person.permissions = person.id === sam.id ? {download: false, addFiles: false, delete: true, manageSpaces: true} : {download: true, addFiles: true, delete: true, manageSpaces: true}
+  writeFileSync(file, JSON.stringify(saved))
+  const reopened = new Accounts({dir: d})
+  assert.deepEqual(reopened.get(sam.id)?.permissions, {download: false, upload: false})
+  assert.deepEqual(reopened.get(owner.id)?.permissions, {download: true, upload: true})
+})
+
+test('a new member starts with both switches on', async () => {
+  const {accounts, owner} = await setup()
+  assert.deepEqual((await accounts.add(owner.id, {name: 'Eve', password: 'eve-password-1'})).permissions, {download: true, upload: true})
 })

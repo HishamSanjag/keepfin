@@ -243,7 +243,8 @@ const spaceKinds: SpaceKind[] = ['music', 'video', 'mixed']
 const layouts: FolderLayout[] = ['flat', 'collection', 'platform', 'artist-album']
 const namings: SpaceNaming[] = [...filenameStyles, 'artist-title']
 const spaceId = /^[a-z0-9][a-z0-9_-]{0,39}$/
-export const MAX_SPACES = 50
+/** Every person on a server has their own spaces in the same list. */
+export const MAX_SPACES = 600
 
 /** Absolute, normalised, not a drive/filesystem root. */
 export function validateFolder(value: unknown): string {

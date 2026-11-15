@@ -8,7 +8,7 @@ import {defaultLibrarySettings, type Collection, type LibraryItem, type LibraryS
 import {PersonState} from '../../../apps/server/people/state.js'
 import {LibraryIndex} from './index.js'
 import {handleLibraryRequest, type LibraryDeps} from './ops.js'
-import {unrestricted} from './visibility.js'
+import {unrestricted, visibilityFor} from './visibility.js'
 import {overlayView, personalizeCollections, personalizeItem, personalizeLibrary, primaryView} from './personView.js'
 
 async function setup() {
@@ -166,7 +166,22 @@ test('personalizing a snapshot, a delta and a batch', () => {
   const batch = personalizeLibrary({type: 'libraryBatch', seq: 2, index: 0, total: 1, items, collections: [list('o', 'own')], meta} as LibraryBatchPush, view)
   assert.deepEqual(batch.collections?.map((c) => c.id), ['p'])
   assert.deepEqual(batch.items.map((i) => i.id), ['a', 'b'])
-  const owner = {personal: false} as Parameters<typeof personalizeLibrary>[1]
+  const owner = {personal: false, visibility: unrestricted} as unknown as Parameters<typeof personalizeLibrary>[1]
   assert.equal(personalizeLibrary(snapshot, owner), snapshot)
   assert.equal(typeof primaryView, 'function')
+})
+
+test('the first person, once others own spaces, is filtered by what they may see but keeps their device songs and own playlists', () => {
+  const see = visibilityFor({personId: 'olga'}, {ownerOf: (space) => (space === 'bobs' ? 'bob' : 'olga'), accessOf: () => undefined, lookup: () => undefined})
+  const view = {personal: false, visibility: see, ownPlaylists: () => []} as unknown as Parameters<typeof personalizeLibrary>[1]
+  const mine = {...item('a'), space: 'music'}
+  const theirs = {...item('b'), space: 'bobs'}
+  const device = {...item('dm-1'), space: 'device'}
+  const own = {id: 'o', name: 'o', kind: 'own', space: 'music', itemIds: ['a'], seen: [], createdAt: 1, updatedAt: 1} as Collection
+  const album = {...own, id: 'al', kind: 'album', itemIds: ['b']} as Collection
+  const seen = personalizeLibrary({items: [mine, theirs, device], collections: [own, album], scanning: false, problems: [{space: 'bobs', message: 'x'}], deviceMusic: {enabled: true}} as unknown as LibrarySnapshot, view)
+  assert.deepEqual(seen.items.map((one) => one.id), ['a', 'dm-1'])
+  assert.deepEqual(seen.collections.map((one) => one.id), ['o'])
+  assert.deepEqual(seen.problems, [])
+  assert.deepEqual(seen.deviceMusic, {enabled: true})
 })

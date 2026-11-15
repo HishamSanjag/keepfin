@@ -20,6 +20,7 @@ test('each owner\'s finished and failed downloads reach only their own list, and
     push: (event, to) => void pushed.push({event, to}),
     snapshot: () => current,
     artistHost: () => ({resolveChannel: async () => undefined, listReleases: async () => [], keep: async () => 0}),
+    as: (_person, work) => work(),
   })
   personal.consume(current)
   const bob = await personal.forPerson('bob')
@@ -45,6 +46,7 @@ test('the artist check reaches every follower, opened or not, and a removed pers
     push: () => {},
     snapshot: () => snapshot([]),
     artistHost: () => ({resolveChannel: async () => undefined, listReleases: async () => [], keep: async () => 0}),
+    as: (_person, work) => work(),
   })
   await personal.checkArtists()
   assert.deepEqual(opened, ['bob'], 'bob is reached though nobody opened him; the primary person is the host\'s own')

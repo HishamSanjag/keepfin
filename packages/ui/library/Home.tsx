@@ -92,7 +92,7 @@ const greeting = () => {
 export function Home() {
   const lib = useLibrary()
   const settings = useLibrarySettings()!
-  const mayAdd = useCan('addFiles')
+  const mayAdd = useCan('upload')
   const edit = usePageEdit('home')
   const cardSizes = useCardSizes()
   const [filter, setFilter] = usePreference<Filter>('keepfin-home-filter', 'all', (value) => filterIds.includes(value as Filter))

@@ -1,11 +1,14 @@
 import type {Permissions, Role} from './accounts.js'
 
-/** Who may run an operation: everyone signed in, a person with one permission, or the owner only. */
-export type OpClass = 'everyone' | 'download' | 'addFiles' | 'delete' | 'manageSpaces' | 'owner'
+/** Who may run an operation: everyone signed in, a person with one switch on, or the owner only. */
+export type OpClass = 'everyone' | 'download' | 'upload' | 'owner'
 
 const group = (cls: OpClass, ops: string) => ops.split(/\s+/).filter(Boolean).map((op) => [op, cls] as const)
 
-/** Every operation by name; prefixes below and anything not listed are owner only. */
+/**
+ * Every operation by name; prefixes below and anything not listed are owner only. What a person may do with a space or an item is
+ * not decided here: it follows whose it is and how far it is shared (packages/engine/library/opRules.ts).
+ */
 export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries([
   // reading and playing
   ...group('everyone', `state thumbnail libraryState libraryResync libraryDetails libraryPlayback libraryFavorite libraryLyrics
@@ -15,25 +18,22 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
     playlistSave playlistDelete playlistExport followingState followingSeen`),
   // settings: a person changes their own; the host refuses the server's keys unless they are an owner
   ...group('everyone', 'updateSettings'),
+  // your own library: organise, rename, tag, delete, trash, and your own spaces (the host checks whose each one is)
+  ...group('everyone', `spaceSave spaceDelete spaceReorder spaceAccess libraryMove libraryRename libraryEditInfo libraryTag deleteFile libraryDeleteFile
+    libraryRemoveMusicVideo libraryEraseTrashed libraryTrashList libraryTrashRestore libraryTrashErase libraryTrashEmpty`),
   // downloads: starting, steering and finding things to download
   ...group('download', `inspect cancelInspection enqueue findMusicVideo cancel pause resume retry saveAgain remove clear moveUp
     pauseGroup resumeGroup cancelGroup retryGroup removeGroup removeFailed setMusicChoice musicAlternates
     startDiscovery discoveryState discoveryMore cancelDiscovery enqueueDiscovered libraryFindMusicVideo libraryGetMusicVideo
     libraryPrepare libraryMatch downloadAnyway collectionFollow collectionCheck collectionReview followArtist unfollowArtist followingCheck keepRelease`),
   // adding files
-  ...group('addFiles', 'libraryImport libraryScan libraryAddFrom'),
-  // changing how the library is laid out
-  ...group('manageSpaces', 'spaceSave spaceDelete spaceReorder libraryMove libraryRename libraryEditInfo libraryTag'),
-  // deleting
-  ...group('delete', `deleteFile libraryDeleteFile libraryRemoveMusicVideo libraryEraseTrashed libraryTrashList libraryTrashRestore
-    libraryTrashErase libraryTrashEmpty libraryHide`),
+  ...group('upload', 'libraryImport libraryScan libraryAddFrom'),
   // the server's own machine and settings
   ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
     chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
-    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide spaceAccess`),
+    startOver startOverResult signInState signInOpen signInRemove remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide libraryHide`),
 ])
-
 /** Operation names that begin with these belong to the owner. */
 export const OWNER_PREFIXES = ['storage', 'setup', 'devices', 'copies', 'combine'] as const
 

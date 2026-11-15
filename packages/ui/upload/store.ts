@@ -34,7 +34,7 @@ export const useUploads = () => useSyncExternalStore(uploader.subscribe, uploade
 
 /** Queues files for a space (nothing happens without the permission). */
 export function uploadFiles(space: string, candidates: Candidate[]) {
-  if (!can(getMe(), 'addFiles')) return toast({tone: 'info', message: NO_PERMISSION})
+  if (!can(getMe(), 'upload')) return toast({tone: 'info', message: NO_PERMISSION})
   uploader.add(space, candidates)
 }
 

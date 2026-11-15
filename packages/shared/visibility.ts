@@ -1,52 +1,96 @@
-// Who sees which library items on a server: the one rule every screen, push and media route asks.
-// An owner sees everything; a person sees what they added and what is in the spaces shared with them.
+// Who sees and changes what in a library on a server: the one rule every screen, push and media route asks.
+// A space belongs to one person; its owner decides who else gets in and how far (view, add, manage). Nothing else opens a space.
 
-/** Who may see a space's items: owners only (the default), everyone, or the chosen people (ids). */
-export type SpaceAccess = 'owners' | 'everyone' | {people: string[]}
+/** How far a person who is not the owner may go in a shared space. Each level includes the one before. */
+export type Level = 'view' | 'add' | 'manage'
 
-export type Viewer = {personId: string; role: 'owner' | 'person'}
+/** Who else gets into a space: everyone who signs in, and chosen people (by id), each at one level. Absent: nobody. */
+export type SpaceAccess = {everyone?: Level; people?: Record<string, Level>}
 
+export type Viewer = {personId: string}
+
+/** What a person is to a space: its owner, or the level it was shared at. */
+export type Standing = 'own' | Level
+
+export const LEVELS: readonly Level[] = ['view', 'add', 'manage']
+export const isLevel = (value: unknown): value is Level => typeof value === 'string' && (LEVELS as readonly string[]).includes(value)
+
+const RANK: Record<Standing, number> = {view: 1, add: 2, manage: 3, own: 4}
 const MAX_PEOPLE = 500
 const MAX_ID = 200
 
-/** The access a space has when none was set. */
-export const DEFAULT_ACCESS: SpaceAccess = 'owners'
+/** Whether a standing reaches the needed one; no standing reaches nothing. */
+export const atLeast = (standing: Standing | undefined, needed: Standing): boolean => !!standing && RANK[standing] >= RANK[needed]
 
-/** True for the default, so a space with it carries no `access` at all. */
-export const isDefaultAccess = (access: SpaceAccess | undefined): boolean => access === undefined || access === 'owners'
+/** The higher of two levels (either may be missing). */
+const higher = (a: Level | undefined, b: Level | undefined): Level | undefined => (a && b ? (RANK[a] >= RANK[b] ? a : b) : (a ?? b))
 
-/** Whether the space's access lets this viewer in (an owner always is). */
-export function admits(access: SpaceAccess | undefined, viewer: Viewer): boolean {
-  if (viewer.role === 'owner') return true
-  if (access === 'everyone') return true
-  return typeof access === 'object' && access !== null && access.people.includes(viewer.personId)
+/** What the viewer is to a space owned by [ownerId] and shared as [access]: nothing when it is neither theirs nor shared with them. */
+export function standingOf(viewer: Viewer, ownerId: string, access: SpaceAccess | undefined): Standing | undefined {
+  if (viewer.personId === ownerId) return 'own'
+  return higher(access?.everyone, access?.people?.[viewer.personId])
 }
 
-/** Whether the item exists for the viewer: they are an owner, they added it, or its space admits them. */
-export function itemVisible(viewer: Viewer, item: {space: string; addedBy?: string}, accessOf: (space: string) => SpaceAccess | undefined): boolean {
-  return viewer.role === 'owner' || item.addedBy === viewer.personId || admits(accessOf(item.space), viewer)
+/** True when the access lets nobody in (a space with it carries none). */
+export const isDefaultAccess = (access: SpaceAccess | undefined): boolean => !access || (!access.everyone && !Object.keys(access.people ?? {}).length)
+
+/** The access with nothing empty in it, people sorted; undefined when nobody is let in. */
+export function tidyAccess(access: SpaceAccess | undefined): SpaceAccess | undefined {
+  if (!access) return undefined
+  const out: SpaceAccess = {}
+  if (access.everyone) out.everyone = access.everyone
+  const people = Object.entries(access.people ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  if (people.length) out.people = Object.fromEntries(people)
+  return isDefaultAccess(out) ? undefined : out
 }
 
-/** Whether the space is listed for the viewer: it admits them, or it holds an item they added. */
-export function spaceListed(viewer: Viewer, spaceId: string, accessOf: (space: string) => SpaceAccess | undefined, holdsOwn: (space: string) => boolean): boolean {
-  return admits(accessOf(spaceId), viewer) || holdsOwn(spaceId)
+/** Reads an access value from a request; anything else is refused. [isPerson] drops nothing: an id that is not a person is refused too. */
+export function parseAccess(raw: unknown, isPerson: (id: string) => boolean = () => true): SpaceAccess {
+  const refuse = () => new Error('Choose who can see this space.')
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw refuse()
+  const {everyone, people} = raw as {everyone?: unknown; people?: unknown}
+  const out: SpaceAccess = {}
+  if (everyone !== undefined && everyone !== null) {
+    if (!isLevel(everyone)) throw refuse()
+    out.everyone = everyone
+  }
+  if (people !== undefined && people !== null) {
+    if (typeof people !== 'object' || Array.isArray(people)) throw refuse()
+    const entries = Object.entries(people as Record<string, unknown>)
+    if (entries.length > MAX_PEOPLE) throw refuse()
+    const chosen: Record<string, Level> = {}
+    for (const [id, level] of entries) {
+      if (!id || id.length > MAX_ID || !isLevel(level) || !isPerson(id)) throw refuse()
+      chosen[id] = level
+    }
+    out.people = chosen
+  }
+  return tidyAccess(out) ?? {}
 }
 
-/** Reads an access value from a request; anything else is refused. Sorted and de-duplicated people. */
-export function parseAccess(raw: unknown): SpaceAccess {
-  if (raw === 'owners' || raw === 'everyone') return raw
-  const people = typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as {people?: unknown}).people : undefined
-  if (!Array.isArray(people) || people.length > MAX_PEOPLE || !people.every((id) => typeof id === 'string' && id.length > 0 && id.length <= MAX_ID))
-    throw new Error('Choose who can see this space.')
-  return {people: [...new Set(people as string[])].sort()}
+/** An access saved by an earlier version ('owners', 'everyone', or a list of people) in today's shape. */
+export function migrateAccess(raw: unknown): SpaceAccess | undefined {
+  if (raw === 'everyone') return {everyone: 'view'}
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined
+  const value = raw as {people?: unknown; everyone?: unknown}
+  if (Array.isArray(value.people)) {
+    const ids = value.people.filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= MAX_ID)
+    return tidyAccess({people: Object.fromEntries(ids.map((id) => [id, 'view' as Level]))})
+  }
+  try {
+    return tidyAccess(parseAccess(value))
+  } catch {
+    return undefined
+  }
 }
 
-/** Whether two access values let in the same people. */
-export const sameAccess = (a: SpaceAccess | undefined, b: SpaceAccess | undefined): boolean => JSON.stringify(a ?? DEFAULT_ACCESS) === JSON.stringify(b ?? DEFAULT_ACCESS)
+/** Whether two access values let in the same people at the same levels. */
+export const sameAccess = (a: SpaceAccess | undefined, b: SpaceAccess | undefined): boolean => JSON.stringify(tidyAccess(a) ?? null) === JSON.stringify(tidyAccess(b) ?? null)
 
-/** A short phrase for logs: "owners only", "everyone" or "2 chosen people". */
-export function describeAccess(access: SpaceAccess | undefined): string {
-  if (access === 'everyone') return 'everyone'
-  if (typeof access === 'object' && access !== null) return `${access.people.length} chosen ${access.people.length === 1 ? 'person' : 'people'}`
-  return 'owners only'
+/** A short phrase for logs: "nobody else", "everyone (add)" or "Bea (view), Cy (manage)"; [nameOf] turns an id into a name. */
+export function describeAccess(access: SpaceAccess | undefined, nameOf: (id: string) => string = (id) => id): string {
+  const tidy = tidyAccess(access)
+  if (!tidy) return 'nobody else'
+  const parts = [...(tidy.everyone ? [`everyone (${tidy.everyone})`] : []), ...Object.entries(tidy.people ?? {}).map(([id, level]) => `${nameOf(id)} (${level})`)]
+  return parts.join(', ')
 }

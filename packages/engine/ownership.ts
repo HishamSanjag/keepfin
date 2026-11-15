@@ -5,7 +5,7 @@ import {mayActOn, type JobCaller} from '../shared/jobsFor.js'
 /** The requests that act on one download (by id) or on a whole collection of them (group ops). */
 const STEERING = new Set([
   'cancel', 'pause', 'resume', 'retry', 'saveAgain', 'remove', 'removeFailed', 'moveUp', 'deleteFile', 'open', 'reveal',
-  'pauseGroup', 'resumeGroup', 'cancelGroup', 'retryGroup', 'removeGroup', 'openGroupLink',
+  'pauseGroup', 'resumeGroup', 'cancelGroup', 'retryGroup', 'removeGroup', 'openGroupLink', 'downloadAnyway',
 ])
 
 export const STEERING_REFUSAL = 'This download belongs to someone else.'

@@ -38,18 +38,18 @@ Put your existing music and videos in the media folder's `Music` and `Videos` fo
 
 ## First start
 
-The first page asks you to create the **owner** account. It also asks for a **setup code**, so that nobody else on your network can claim the server first. Keepfin prints the code in its log when it starts: run `docker logs keepfin` and look for the line that starts with "First run". (You can choose the code yourself with `KEEPFIN_SETUP_CODE`.) The owner can do everything: add people, change settings and storage, and sign in to sites. Keep the password somewhere safe.
+The first page asks you to create the **owner** account. It also asks for a **setup code**, so that nobody else on your network can claim the server first. Keepfin prints the code in its log when it starts: run `docker logs keepfin` and look for the line that starts with "First run". (You can choose the code yourself with `KEEPFIN_SETUP_CODE`.) The owner runs the server: adding people, storage, copies, devices, the download engine and the server's settings. Keep the password somewhere safe.
 
 ## People in your home
 
-In **Settings › People** the owner adds everyone else with a name and a temporary password. Each person can change their password in **Settings › Account**. For each person you choose what they may do:
+In **Settings › People** an owner adds everyone else with a name and a temporary password. Each person can change their password in **Settings › Account**. A person is either an **Owner** (runs the server) or a **Member**. For each member you choose two switches, both on to begin with:
 
-| Permission | Allows |
+| Switch | Allows |
 |---|---|
-| Download | Adding links and steering downloads |
-| Add files | Adding files that are already on the server |
-| Delete files | Deleting files and emptying the trash |
-| Manage spaces | Creating and editing spaces, moving and renaming items, editing tags |
+| Download from links | Adding links and steering their own downloads |
+| Upload files | Adding files from their device |
+
+The People page also shows how many items and how much space each person's library takes.
 
 People browse and play what they can see (see Who sees what below), and save it to their own device with **Download**.
 
@@ -57,11 +57,23 @@ People browse and play what they can see (see Who sees what below), and save it 
 
 ## Who sees what
 
-Every person sees what they added themselves, plus the spaces you share with them. A space is private to the owners until you share it.
+**Everyone has their own library.** The first time a person signs in, Keepfin makes their own Downloads, Music and Videos spaces for them, empty, in a folder of their own on the server. They can download, upload, organise, rename, tag, delete and restore everything in their own spaces, and make more spaces. What one person keeps is not shown to anyone else, not even to an owner.
 
-To change it, sign in as an owner, open a space, choose Edit and pick **Who can see this space**: **Only owners**, **Everyone**, or **Chosen people** (tick the people by name). The change applies at once for everyone who is signed in. Owners always see everything.
+**Sharing.** Only the person who owns a space decides who else gets into it. Open the space, choose Edit and pick **Who can see this space**: **Only me** (the start), **Everyone**, or **Chosen people**, each at one level:
 
-What a person downloads or adds stays visible to them even when it lands in a space you have not shared, and other people never see it unless you share that space.
+| Level | What they can do in that space |
+|---|---|
+| View | See and play what is in it, and save it to their own device |
+| Add | Also download, upload and import into it |
+| Manage | Also rename, edit, tag, move and delete what is in it |
+
+Nobody but the owner changes the space itself or who it is shared with. A shared space shows up beside a person's own, marked **from** the owner's name. The change applies at once for everyone who is signed in.
+
+**Owner and Member.** An owner runs the server (people, storage, copies, devices, the engine and the server's settings). That does not open other people's libraries in Keepfin: an owner sees a member's space only when it is shared with them, and the first owner is simply the owner of the spaces that were here from the start.
+
+**When you remove a person**, Keepfin asks what happens to their library. You can **delete it**, which removes their items and folders from the server for good, or **move it to you**: their spaces become yours, shared with nobody, and their files stay where they are. If they have nothing in it, they are simply removed.
+
+One honest note: Keepfin keeps people's libraries apart inside the app, but whoever runs the server can still open the files on its disk.
 
 ## Signing in to sites
 
