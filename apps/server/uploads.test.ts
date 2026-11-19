@@ -94,7 +94,7 @@ after(async () => {
   await app.close()
   await host.close()
   people.closeAll()
-  fs.rmSync(root, {recursive: true, force: true})
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
 test('creating needs a session, the page origin and the upload switch', async () => {

@@ -96,7 +96,7 @@ before(async () => {
 after(async () => {
   await host.close()
   people.closeAll()
-  fs.rmSync(root, {recursive: true, force: true})
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
 const library = async (caller: Caller) => (await host.handle({op: 'libraryState'}, caller)) as LibrarySnapshot

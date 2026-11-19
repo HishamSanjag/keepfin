@@ -114,7 +114,7 @@ after(async () => {
   await app.close()
   await host.close()
   people.closeAll()
-  fs.rmSync(root, {recursive: true, force: true})
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
 test('a member imports their own sign-ins and sees which sites are signed in; nobody else does', async () => {

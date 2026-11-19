@@ -54,6 +54,6 @@ test('files already in Music at start, and files dropped in later, are listed', 
   } finally {
     await host.close()
     people.closeAll()
-    fs.rmSync(root, {recursive: true, force: true})
+    fs.rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
   }
 })

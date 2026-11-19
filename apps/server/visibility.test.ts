@@ -110,7 +110,7 @@ after(async () => {
   await app.close()
   await host.close()
   people.closeAll()
-  fs.rmSync(root, {recursive: true, force: true})
+  fs.rmSync(root, {recursive: true, force: true, maxRetries: 10, retryDelay: 200})
 })
 
 test('everyone starts with their own default spaces, empty, in a folder of their own; the first owner\'s are untouched', async () => {
