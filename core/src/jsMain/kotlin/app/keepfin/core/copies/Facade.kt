@@ -453,3 +453,36 @@ class JsClockShift {
     val detected: Boolean get() = shift.detected
     val hours: Double get() = shift.hours.toDouble()
 }
+
+// ---- what a device keeps: the always and automatic tiers (Keep.kt) ----
+
+/**
+ * The items the automatic tier keeps, in chosen order (parallel candidate lists: id, bytes, favourite as 0/1, last played in ms
+ * or -1). [always] and [downloadedHere] are item ids.
+ */
+@JsExport
+fun copiesAutoPicks(
+    ids: Array<String>, bytes: DoubleArray, favourite: IntArray, lastPlayed: DoubleArray, always: Array<String>, downloadedHere: Array<String>,
+    capBytes: Double, sinceDays: Int, nowMs: Double,
+): Array<String> {
+    val c = ids.indices.map { KeepCandidate(ids[it], bytes[it].toLong(), favourite[it] != 0, if (lastPlayed[it] < 0) null else lastPlayed[it].toLong()) }
+    return autoPicks(c, always.toSet(), downloadedHere.toSet(), AutoKeep(capBytes.toLong(), sinceDays), nowMs.toLong()).toTypedArray()
+}
+
+/**
+ * Which files (parallel lists; [tier] is `always` or `auto`; [lastPlayed] in ms or -1) to remove to bring the automatic ones within
+ * [capBytes], as indices in removal order. Only files whose [contentIds] the server confirmed ([confirmed]) are ever chosen.
+ */
+@JsExport
+fun copiesEvictionOrder(
+    paths: Array<String>, itemIds: Array<String>, contentIds: Array<String>, bytes: DoubleArray, tier: Array<String>, lastPlayed: DoubleArray,
+    capBytes: Double, confirmed: Array<String>,
+): IntArray {
+    val files = paths.indices.map {
+        KeptFile(paths[it], itemIds[it], contentIds[it], bytes[it].toLong(), if (tier[it] == "auto") Tier.Auto else Tier.Always, if (lastPlayed[it] < 0) null else lastPlayed[it].toLong())
+    }
+    val out = evictionOrder(files, capBytes.toLong(), confirmed.toSet())
+    val index = HashMap<KeptFile, Int>()
+    files.forEachIndexed { i, f -> index[f] = i }
+    return out.map { index.getValue(it) }.toIntArray()
+}

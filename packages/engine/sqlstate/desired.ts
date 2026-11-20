@@ -3,7 +3,7 @@
 // `placeConfigFrom`), which reads the in-memory State; desired.test.ts proves the two equal on random histories. The
 // copies worker uses this: the store's state lives in a database file, and the app no longer holds a State in memory.
 import type {DatabaseSync} from 'node:sqlite'
-import {companionCandidatesOf, conflictPath, fastKey, keepCompanions, type DesiredEntry, type NameRulesId} from '../../shared/core/copies.js'
+import {autoPicks, companionCandidatesOf, conflictPath, fastKey, keepCompanions, type AutoKeepConfig, type DesiredEntry, type KeepCandidate, type NameRulesId} from '../../shared/core/copies.js'
 import {sqlQueries, type SyncHead, type SyncJson} from '../../shared/core/sync.js'
 
 export type CopyModeId = 'twoWay' | 'backup' | 'mirror'
@@ -15,6 +15,10 @@ export interface Holds {
   favourites: boolean
   /** Smart space ids: the caller reads what they gather (`smartMembers`) and passes it to `desiredEntries`. */
   smart: string[]
+  /** Items the person marked "Always on this device". */
+  items?: string[]
+  /** The automatic tier: what the device keeps on its own up to a size. */
+  auto?: AutoKeepConfig
 }
 
 export interface PlaceOptions {
@@ -50,6 +54,14 @@ const asString = (v: SyncJson | undefined): string | undefined => (typeof v === 
 const strings = (v: SyncJson | undefined): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 const object = (v: SyncJson | undefined): Record<string, SyncJson> => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 
+/** The two newer parts of a holds register, only when present (an older register reads as before). */
+function holdsTiers(h: Record<string, SyncJson>): Pick<Holds, 'items' | 'auto'> {
+  const a = object(h.auto)
+  const items = strings(h.items)
+  const auto = typeof a.capBytes === 'number' && typeof a.sinceDays === 'number' && a.capBytes > 0 && a.sinceDays >= 0 ? {capBytes: Math.trunc(a.capBytes), sinceDays: Math.trunc(a.sinceDays)} : undefined
+  return {...(items.length ? {items} : {}), ...(auto ? {auto} : {})}
+}
+
 /** A place from the values of its `place.set` registers (the core's `placeConfigFrom`); null when the mode is missing or unknown. */
 export function placeConfigFrom(id: string, fields: Record<string, SyncJson>): PlaceConfig | null {
   const mode = fields.mode
@@ -65,7 +77,7 @@ export function placeConfigFrom(id: string, fields: Record<string, SyncJson>): P
     name: asString(fields.name) ?? '',
     replica: asString(fields.replica) ?? null,
     mode,
-    holds: {all: h.all === true, spaces: strings(h.spaces), playlists: strings(h.playlists), favourites: h.favourites === true, smart: strings(h.smart)},
+    holds: {all: h.all === true, spaces: strings(h.spaces), playlists: strings(h.playlists), favourites: h.favourites === true, smart: strings(h.smart), ...holdsTiers(h)},
     options: {
       playlistFiles: o.playlistFiles === true,
       flat: o.flat === true,
@@ -99,7 +111,11 @@ export function readPlaces(db: DatabaseSync): PlaceConfig[] {
 
 /** The holds of a place as one comparable string (a coverage manifest records it, spec 6). */
 export function holdsKey(holds: Holds): string {
-  return holds.all ? 'all' : JSON.stringify([[...holds.spaces].sort(), [...holds.playlists].sort(), holds.favourites, [...holds.smart].sort()])
+  if (holds.all) return 'all'
+  const key: unknown[] = [[...holds.spaces].sort(), [...holds.playlists].sort(), holds.favourites, [...holds.smart].sort()]
+  // added only once used, so an older place keeps its key
+  if (holds.items?.length || holds.auto) key.push([...(holds.items ?? [])].sort(), holds.auto ? [holds.auto.capBytes, holds.auto.sinceDays] : null)
+  return JSON.stringify(key)
 }
 
 export function optionsKey(options: PlaceOptions): string {
@@ -131,47 +147,90 @@ export function playlistItems(db: DatabaseSync, playlist: string): string[] {
   return (db.prepare(q.songs).all(playlist) as {item: string}[]).map((r) => r.item)
 }
 
-type Row = {id: string; space: string | null; heads: string; path: string | null; companions: string | null}
+type Row = {id: string; space: string | null; heads: string; path: string | null; companions: string | null; played: number | null}
+
+/** What the automatic tier needs besides the place: items downloaded from this device (device-local knowledge) and the clock. */
+export interface KeepContext {
+  downloadedHere?: ReadonlySet<string>
+  nowMs: number
+}
 
 /**
  * Entries as they come from the tables: unsorted. Items without a placement for [mainReplica] cannot be copied and are skipped.
  * With [companions] each item's lyrics, subtitles and info file follow, after every media entry (the core decides which and
  * where: `companionCandidatesOf`, `keepCompanions`). With [musicVideos] each song's music video follows too; by default only a
- * copy that holds everything carries them (dev-docs/plans/MUSIC-VIDEOS.md decision 5).
+ * copy that holds everything carries them (dev-docs/plans/MUSIC-VIDEOS.md decision 5). The always tier is what [holds] selects
+ * (with `items`); with `holds.auto` and [keep] the core's `autoPicks` adds the automatic tier, its entries marked `tier: 'auto'`.
  */
-export function* desiredEntries(db: DatabaseSync, mainReplica: string, holds: Holds, companions = true, musicVideos = holds.all, smart?: ReadonlySet<string>): Generator<DesiredEntry> {
-  const favourites = holds.favourites ? new Set(setMembers(db, 'favourites')) : new Set<string>()
+export function* desiredEntries(
+  db: DatabaseSync,
+  mainReplica: string,
+  holds: Holds,
+  companions = true,
+  musicVideos = holds.all,
+  smart?: ReadonlySet<string>,
+  keep?: KeepContext,
+): Generator<DesiredEntry> {
+  const favouriteSet = new Set(setMembers(db, 'favourites'))
+  const favourites = holds.favourites ? favouriteSet : new Set<string>()
   const inPlaylists = new Set<string>()
   for (const pl of holds.playlists) for (const item of playlistItems(db, pl)) inPlaylists.add(item)
   const spaces = new Set(holds.spaces)
+  const marked = new Set(holds.items ?? [])
+  const auto = holds.auto && keep ? holds.auto : null
   // the fields only of an item that records a companion (most have none); read here, natively
   const gather = companions || musicVideos
   const companionSql = gather ? "CASE WHEN instr(v.fields, '\"companion:') > 0 THEN v.fields END" : 'NULL'
   const stmt = db.prepare(
-    "SELECT v.id AS id, json_extract(v.fields, '$.space') AS space, v.heads AS heads, " +
+    "SELECT v.id AS id, json_extract(v.fields, '$.space') AS space, v.heads AS heads, json_extract(v.fields, '$.lastPlayedAt') AS played, " +
       "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?) AS path, " +
       `${companionSql} AS companions FROM item_view v WHERE v.status = 'present'`,
   )
   const mediaKeys = new Set<string>()
   const withCompanions: {itemId: string; path: string; heads: number; fields: Record<string, unknown>}[] = []
-  for (const r of stmt.iterate(mainReplica) as Iterable<Row>) {
-    const selected = holds.all || (typeof r.space === 'string' && spaces.has(r.space)) || favourites.has(r.id) || inPlaylists.has(r.id) || smart?.has(r.id) === true
-    if (!selected || r.path === null) continue
-    const heads = JSON.parse(r.heads) as SyncHead[]
+  const autoIds = new Set<string>()
+  const pool = new Map<string, Row>()
+  const poolInfo: KeepCandidate[] = []
+  const companionOf = (r: Row, heads: number) => ({itemId: r.id, path: r.path as string, heads, fields: JSON.parse(r.companions as string) as Record<string, unknown>})
+  function* media(r: Row, heads: SyncHead[], tier: 'auto' | undefined): Generator<DesiredEntry> {
+    const path = r.path as string
     for (let i = 0; i < heads.length; i++) {
       const h = heads[i]
-      const path = i === 0 ? r.path : conflictPath(r.path, h.content)
-      if (gather) mediaKeys.add(fastKey('ascii', path))
-      yield {path, itemId: r.id, revisionOp: h.op, contentId: h.content, bytes: h.size}
+      const p = i === 0 ? path : conflictPath(path, h.content)
+      if (gather) mediaKeys.add(fastKey('ascii', p))
+      yield {path: p, itemId: r.id, revisionOp: h.op, contentId: h.content, bytes: h.size, ...(tier ? {tier} : {})}
     }
-    if (r.companions) withCompanions.push({itemId: r.id, path: r.path, heads: heads.length, fields: JSON.parse(r.companions) as Record<string, unknown>})
+    if (r.companions) withCompanions.push(companionOf(r, heads.length))
   }
-  if (withCompanions.length) yield* keepCompanions(companionCandidatesOf(withCompanions, musicVideos, companions), (key) => mediaKeys.has(key))
+  const alwaysIds = new Set<string>()
+  for (const r of stmt.iterate(mainReplica) as Iterable<Row>) {
+    if (r.path === null) continue
+    const selected = holds.all || (typeof r.space === 'string' && spaces.has(r.space)) || favourites.has(r.id) || inPlaylists.has(r.id) || marked.has(r.id) || smart?.has(r.id) === true
+    if (selected) {
+      alwaysIds.add(r.id)
+      yield* media(r, JSON.parse(r.heads) as SyncHead[], undefined)
+    } else if (auto) {
+      const heads = JSON.parse(r.heads) as SyncHead[]
+      let bytes = heads.reduce((n, h) => n + h.size, 0)
+      if (r.companions) bytes += companionCandidatesOf([companionOf(r, heads.length)], musicVideos, companions).reduce((n, e) => n + e.bytes, 0)
+      pool.set(r.id, r)
+      poolInfo.push({itemId: r.id, bytes, favourite: favouriteSet.has(r.id), lastPlayedAt: typeof r.played === 'number' ? r.played : null})
+    }
+  }
+  if (auto && keep) {
+    for (const id of autoPicks(poolInfo, alwaysIds, keep.downloadedHere ?? new Set(), auto, keep.nowMs)) {
+      const r = pool.get(id) as Row
+      autoIds.add(id)
+      yield* media(r, JSON.parse(r.heads) as SyncHead[], 'auto')
+    }
+  }
+  if (withCompanions.length) {
+    for (const e of keepCompanions(companionCandidatesOf(withCompanions, musicVideos, companions), (key) => mediaKeys.has(key))) yield autoIds.has(e.itemId) ? {...e, tier: 'auto'} : e
+  }
 }
-
 /** D sorted the way the planner needs it: by (name key, path). */
-export function desiredSorted(db: DatabaseSync, mainReplica: string, holds: Holds, rules: NameRulesId, companions = true, musicVideos = holds.all, smart?: ReadonlySet<string>): DesiredEntry[] {
-  const list = [...desiredEntries(db, mainReplica, holds, companions, musicVideos, smart)]
+export function desiredSorted(db: DatabaseSync, mainReplica: string, holds: Holds, rules: NameRulesId, companions = true, musicVideos = holds.all, smart?: ReadonlySet<string>, keep?: KeepContext): DesiredEntry[] {
+  const list = [...desiredEntries(db, mainReplica, holds, companions, musicVideos, smart, keep)]
   const keyed = list.map((e) => ({e, k: fastKey(rules, e.path)}))
   keyed.sort((a, b) => (a.k !== b.k ? (a.k < b.k ? -1 : 1) : a.e.path === b.e.path ? 0 : a.e.path < b.e.path ? -1 : 1))
   return keyed.map((x) => x.e)

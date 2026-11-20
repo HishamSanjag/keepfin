@@ -8,6 +8,7 @@ import {makeOp, SyncLog, type SyncJson, type SyncViews} from '../../shared/core/
 import {history, prng, shuffled, uuid} from './history.js'
 import {deletedItems, desiredEntries, desiredSorted, holdsKey, placeConfigFrom, readPlaces, type Holds} from './desired.js'
 import {SqlState} from './sqlstate.js'
+import {autoPicks, evictionOrder} from '../../shared/core/copies.js'
 
 /** The core's `desiredSetFrom`, over the views of the in-memory log. */
 function reference(views: SyncViews, mainReplica: string, holds: Holds, companions = true): DesiredEntry[] {
@@ -229,5 +230,56 @@ test('place registers: mode, holds, options and schedule read like the core; a m
   })
   assert.equal(placeConfigFrom('x', {mode: 'sideways'}), null)
   assert.equal(holdsKey(places[0].holds), holdsKey({...places[0].holds, spaces: ['s1']}))
+  db.close()
+})
+
+test('keep tiers: items marked always, then the automatic tier by the core rule, entries marked auto; old holds read as before', () => {
+  const rnd = prng(23)
+  const actor = uuid(rnd)
+  const main = uuid(rnd)
+  const now = 1_700_000_000_000
+  const day = 86_400_000
+  let seq = 0
+  const op = (kind: string, body: Record<string, SyncJson>) => makeOp(actor, ++seq, `${String(1_700_000_000_000 + seq).padStart(13, '0')}.000000.${actor}`, kind, body)
+  const ids = Array.from({length: 6}, () => uuid(rnd))
+  const db = new SqlState(':memory:')
+  const ops: string[] = []
+  ids.forEach((item, i) => {
+    ops.push(op('item.add', {item, fields: {media: 'audio', space: 'music'}}))
+    ops.push(op('item.place', {item, place: main, path: `Music/S${i}.mp3`}))
+    ops.push(op('item.revise', {item, content: 'sha256:' + i.toString(16).repeat(64), size: 10, parents: []}))
+  })
+  ops.push(op('item.set', {item: ids[0], field: 'lastPlayedAt', value: now - 2 * day}))
+  ops.push(op('item.set', {item: ids[1], field: 'lastPlayedAt', value: now - 1 * day}))
+  ops.push(op('item.set', {item: ids[2], field: 'lastPlayedAt', value: now - 400 * day}))
+  ops.push(op('set.add', {set: 'favourites', element: ids[3]}))
+  ops.push(op('place.set', {place: uuid(rnd), field: 'mode', value: 'backup'}))
+  db.admit(ops)
+  const base: Holds = {all: false, spaces: [], playlists: [], favourites: false, smart: []}
+  const got = (holds: Holds, downloaded: string[] = []) =>
+    [...desiredEntries(db.db, main, holds, true, false, undefined, {downloadedHere: new Set(downloaded), nowMs: now})].map((e) => `${e.itemId === ids[4] ? 'S4' : e.path}${e.tier ? ':' + e.tier : ''}`).sort()
+  // no tiers: nothing, as before
+  assert.deepEqual(got(base), [])
+  // marked items are always
+  assert.deepEqual(got({...base, items: [ids[5]]}), ['Music/S5.mp3'])
+  // automatic: the device download (S4), the favourite (S3), then recent plays within 30 days (S1, S0); S2 is too old; cap 40 = four files
+  assert.deepEqual(got({...base, auto: {capBytes: 40, sinceDays: 30}}, [ids[4]]), ['Music/S0.mp3:auto', 'Music/S1.mp3:auto', 'Music/S3.mp3:auto', 'S4:auto'])
+  // the cap keeps only the first three in priority order: S4, S3, then the newest play (S1)
+  assert.deepEqual(got({...base, auto: {capBytes: 30, sinceDays: 30}}, [ids[4]]), ['Music/S1.mp3:auto', 'Music/S3.mp3:auto', 'S4:auto'])
+  // an always item is not counted against the cap
+  assert.deepEqual(got({...base, items: [ids[1]], auto: {capBytes: 20, sinceDays: 30}}, [ids[4]]), ['Music/S1.mp3', 'Music/S3.mp3:auto', 'S4:auto'])
+  // holds registers: old ones read as before, the new parts only when present
+  const old = placeConfigFrom('p', {mode: 'backup', holds: {all: false, spaces: ['s'], favourites: true}})
+  assert.deepEqual(old?.holds, {all: false, spaces: ['s'], playlists: [], favourites: true, smart: []})
+  const key = holdsKey(old!.holds)
+  const newer = placeConfigFrom('p', {mode: 'backup', holds: {spaces: ['s'], favourites: true, items: ['a'], auto: {capBytes: 5, sinceDays: 7}}})
+  assert.deepEqual(newer?.holds.auto, {capBytes: 5, sinceDays: 7})
+  assert.deepEqual(newer?.holds.items, ['a'])
+  assert.notEqual(holdsKey(newer!.holds), key)
+  // the pure helpers through the adapter
+  assert.deepEqual(autoPicks([{itemId: 'x', bytes: 5, favourite: true, lastPlayedAt: null}], new Set(), new Set(), {capBytes: 5, sinceDays: 1}, now), ['x'])
+  const files = [{path: 'a', itemId: 'a', contentId: 'c1', bytes: 10, tier: 'auto' as const, lastPlayedAt: 5}, {path: 'b', itemId: 'b', contentId: 'c2', bytes: 10, tier: 'auto' as const, lastPlayedAt: 1}]
+  assert.deepEqual(evictionOrder(files, 10, new Set(['c1', 'c2'])).map((f) => f.path), ['b'])
+  assert.deepEqual(evictionOrder(files, 10, new Set(['c1'])).map((f) => f.path), ['a'])
   db.close()
 })

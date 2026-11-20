@@ -85,6 +85,14 @@ private fun Map<String, Jv>.str(key: String): String? = (this[key] as? JStr)?.va
 private fun Map<String, Jv>.strings(key: String): Set<String> =
     ((this[key] as? JArr)?.items ?: emptyList()).mapNotNull { (it as? JStr)?.value }.toSet()
 
+/** The automatic tier of a holds register; null when absent or malformed (a cap above zero and a window of days are needed). */
+private fun autoKeepOf(v: Jv?): AutoKeep? {
+    val m = (v as? JObj)?.members ?: return null
+    val cap = (m["capBytes"] as? JNum)?.value?.toLong() ?: return null
+    val days = (m["sinceDays"] as? JNum)?.value?.toInt() ?: return null
+    return if (cap > 0 && days >= 0) AutoKeep(cap, days) else null
+}
+
 /** Reads a place from the values of its `place.set` registers. Null when the mode is missing or unknown. */
 fun placeConfigFrom(placeId: String, fields: Map<String, Jv>): PlaceConfig? {
     val mode = when (fields.str("mode")) {
@@ -100,6 +108,8 @@ fun placeConfigFrom(placeId: String, fields: Map<String, Jv>): PlaceConfig? {
         playlists = h.strings("playlists"),
         favourites = (h["favourites"] as? JBool)?.value == true,
         smart = h.strings("smart"),
+        items = h.strings("items"),
+        auto = autoKeepOf(h["auto"]),
     )
     val o = (fields["options"] as? JObj)?.members ?: emptyMap()
     fun flag(k: String) = (o[k] as? JBool)?.value == true
@@ -129,13 +139,15 @@ fun placeConfigOf(state: State, placeId: String): PlaceConfig? {
 class DesiredSet(val entries: List<DesiredEntry>, val withoutPath: List<String>)
 
 /**
- * The desired set D of a place from the merged [state] (spec section 2): every present item that [holds] selects, and
- * the items of held playlists, each at its head revision and at its path on the main folder (`placements[item][mainReplica]`).
- * An item whose heads are in a content conflict is desired with every head: the first (in op order) at the placement
- * path, the others under [Names.conflictPath]. [smart] says whether a smart space selects an item (the rules live in
- * the spaces package). With [companions] (the default) each item also carries its lyrics, subtitles and info file, and with
- * [musicVideos] a song its music video ([companionCandidates], [keepCompanions]; the default is the place's: everything, or
- * none for a part copy). The entries come back sorted by path.
+ * The desired set D of a place from the merged [state] (spec section 2): every present item that [holds] selects (the ALWAYS tier:
+ * all, spaces, favourites when held, held playlists, smart spaces, items marked Always), and the items of held playlists, each at
+ * its head revision and at its path on the main folder (`placements[item][mainReplica]`). With [Holds.auto] the AUTOMATIC tier is
+ * added (see [autoPicks]): items from [downloadedHere], favourites and items played within the window as of [nowMs], up to the
+ * cap, each entry marked [Tier.Auto]. An item in both tiers is ALWAYS. An item whose heads are in a content conflict is desired
+ * with every head: the first (in op order) at the placement path, the others under [Names.conflictPath]. [smart] says whether a
+ * smart space selects an item (the rules live in the spaces package). With [companions] (the default) each item also carries its
+ * lyrics, subtitles and info file, and with [musicVideos] a song its music video ([companionCandidates], [keepCompanions]; the
+ * default is the place's: everything, or none for a part copy). The entries come back sorted by path.
  */
 fun desiredSetFrom(
     state: State,
@@ -144,13 +156,37 @@ fun desiredSetFrom(
     companions: Boolean = true,
     smart: (spaceId: String, itemId: String) -> Boolean = { _, _ -> false },
     musicVideos: Boolean = holds.all,
+    downloadedHere: Set<String> = emptySet(),
+    nowMs: Long = 0L,
 ): DesiredSet {
-    val favourites: Set<String> = if (holds.favourites) state.setMembers("favourites").toSet() else emptySet()
+    val favouriteSet: Set<String> = state.setMembers("favourites").toSet()
+    val favourites: Set<String> = if (holds.favourites) favouriteSet else emptySet()
     val inPlaylists = HashSet<String>()
     for (pl in holds.playlists) for (song in state.playlistSongs(pl)) inPlaylists.add(song.item)
     val entries = ArrayList<DesiredEntry>()
     val candidates = ArrayList<DesiredEntry>()
     val without = ArrayList<String>()
+    val auto = holds.auto
+    val alwaysIds = HashSet<String>()
+    // what an item brings: its heads and its companion candidates
+    class Built(val id: String, val media: List<DesiredEntry>, val extra: List<DesiredEntry>)
+    fun build(id: String, item: app.keepfin.core.sync.ItemState, path: String): Built {
+        val heads = headsOf(item)
+        val media = heads.mapIndexed { index, head ->
+            val e = item.revisions.getValue(head)
+            DesiredEntry(if (index == 0) path else Names.conflictPath(path, e.content), id, head.toString(), e.content, e.size)
+        }
+        val extra = if ((companions || musicVideos) && item.fields.keys.any { it.startsWith(COMPANION_FIELD) })
+            companionCandidates(id, path, heads.size, item.fields.mapValues { it.value.value }, videos = musicVideos, others = companions)
+        else emptyList()
+        return Built(id, media, extra)
+    }
+    val pool = HashMap<String, Built>()
+    val poolInfo = ArrayList<KeepCandidate>()
+    fun take(b: Built, tier: Tier) {
+        for (e in b.media) entries.add(if (tier == Tier.Auto) e.copy(tier = tier) else e)
+        for (e in b.extra) candidates.add(if (tier == Tier.Auto) e.copy(tier = tier) else e)
+    }
     for ((id, item) in state.items) {
         if (state.itemStatus(id) != ItemStatus.Present) continue
         val space = (item.fields["space"]?.value as? JStr)?.value
@@ -158,22 +194,24 @@ fun desiredSetFrom(
             (space != null && space in holds.spaces) ||
             id in favourites ||
             id in inPlaylists ||
+            id in holds.items ||
             holds.smart.any { smart(it, id) }
-        if (!selected) continue
         val path = (state.placements[id]?.get(mainReplica)?.value as? JStr)?.value
-        if (path == null) {
-            without.add(id)
-            continue
+        if (selected) {
+            if (path == null) {
+                without.add(id)
+                continue
+            }
+            alwaysIds.add(id)
+            take(build(id, item, path), Tier.Always)
+        } else if (auto != null && path != null) {
+            val b = build(id, item, path)
+            pool[id] = b
+            val played = (item.fields["lastPlayedAt"]?.value as? JNum)?.value?.toLong()
+            poolInfo.add(KeepCandidate(id, b.media.sumOf { it.bytes } + b.extra.sumOf { it.bytes }, id in favouriteSet, played))
         }
-        val heads = headsOf(item)
-        heads.forEachIndexed { index, head ->
-            val e = item.revisions.getValue(head)
-            val p = if (index == 0) path else Names.conflictPath(path, e.content)
-            entries.add(DesiredEntry(p, id, head.toString(), e.content, e.size))
-        }
-        if ((companions || musicVideos) && item.fields.keys.any { it.startsWith(COMPANION_FIELD) })
-            candidates.addAll(companionCandidates(id, path, heads.size, item.fields.mapValues { it.value.value }, videos = musicVideos, others = companions))
     }
+    if (auto != null) for (id in autoPicks(poolInfo, alwaysIds, downloadedHere, auto, nowMs)) take(pool.getValue(id), Tier.Auto)
     if (candidates.isNotEmpty()) {
         val mediaKeys = entries.mapTo(HashSet()) { companionKey(it.path) }
         entries.addAll(keepCompanions(candidates) { it in mediaKeys })

@@ -3,6 +3,8 @@
 // package. The planner is pure and streaming: it pulls JSON lines from the sources it is given (so inventories stay on
 // disk) and answers with the hashes it still needs or with a plan, whose actions are read out in pages.
 import {
+  copiesAutoPicks,
+  copiesEvictionOrder,
   copiesCompanionCandidates,
   copiesCompanionCandidatesOf,
   copiesCompanionField,
@@ -102,6 +104,8 @@ export interface DesiredEntry {
   revisionOp: string | null
   contentId: string
   bytes: number
+  /** Present only on automatic-tier entries (evicted first); absent means always. */
+  tier?: 'auto'
 }
 
 export interface PlacementMove {
@@ -436,4 +440,62 @@ export type SyncReport = {title: string; detail: string; warn: boolean}
 export function syncReport(synced: number, changed: number, problems: number, notReached: readonly string[], needOk: readonly string[], cloud = false): SyncReport {
   const r = copiesSyncReport(synced, changed, problems, [...notReached], [...needOk], cloud)
   return {title: r.title, detail: r.detail, warn: r.warn}
+}
+
+export interface AutoKeepConfig {
+  capBytes: number
+  sinceDays: number
+}
+
+export interface KeepCandidate {
+  itemId: string
+  /** Head revision plus companions. */
+  bytes: number
+  favourite: boolean
+  lastPlayedAt: number | null
+}
+
+/**
+ * The items the automatic tier keeps, in chosen order (the core's `autoPicks`): device downloads, then favourites, then recent
+ * plays newest first, each while the running size stays within the cap; ids in [always] are never picked or counted.
+ */
+export function autoPicks(candidates: readonly KeepCandidate[], always: ReadonlySet<string>, downloadedHere: ReadonlySet<string>, auto: AutoKeepConfig, nowMs: number): string[] {
+  if (!candidates.length) return []
+  return Array.from(
+    copiesAutoPicks(
+      candidates.map((c) => c.itemId),
+      Float64Array.from(candidates, (c) => c.bytes),
+      Int32Array.from(candidates, (c) => (c.favourite ? 1 : 0)),
+      Float64Array.from(candidates, (c) => c.lastPlayedAt ?? -1),
+      [...always],
+      [...downloadedHere],
+      auto.capBytes,
+      auto.sinceDays,
+      nowMs,
+    ),
+  )
+}
+
+export interface KeptFile {
+  path: string
+  itemId: string
+  contentId: string
+  bytes: number
+  tier: 'always' | 'auto'
+  lastPlayedAt: number | null
+}
+
+/** The automatic files to remove to get under [capBytes], least recently played first; never an always file, never one the server has not confirmed. */
+export function evictionOrder(files: readonly KeptFile[], capBytes: number, confirmedContentIds: ReadonlySet<string>): KeptFile[] {
+  const idx = copiesEvictionOrder(
+    files.map((f) => f.path),
+    files.map((f) => f.itemId),
+    files.map((f) => f.contentId),
+    Float64Array.from(files, (f) => f.bytes),
+    files.map((f) => f.tier),
+    Float64Array.from(files, (f) => f.lastPlayedAt ?? -1),
+    capBytes,
+    [...confirmedContentIds],
+  )
+  return Array.from(idx, (i) => files[i])
 }

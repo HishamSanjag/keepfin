@@ -17,7 +17,17 @@ data class Holds(
     val playlists: Set<String> = emptySet(),
     val favourites: Boolean = false,
     val smart: Set<String> = emptySet(),
+    /** Items the person marked "Always on this device". */
+    val items: Set<String> = emptySet(),
+    /** The automatic tier: what this device keeps on its own, up to a size. Null: none. */
+    val auto: AutoKeep? = null,
 )
+
+/** The automatic tier: [capBytes] is the most it keeps; [sinceDays] is how recently an item must have been played to qualify. */
+data class AutoKeep(val capBytes: Long, val sinceDays: Int)
+
+/** Why a file is on this device: the person asked for it (never evicted) or the automatic tier chose it (evicted first). */
+enum class Tier { Always, Auto }
 
 data class PlaceOptions(
     val playlistFiles: Boolean = false,
@@ -76,6 +86,7 @@ data class DesiredEntry(
     val revisionOp: String?,
     val contentId: String,
     val bytes: Long,
+    val tier: Tier = Tier.Always,
 )
 
 /** A rename or move recorded by the library (`item.place`): the planner follows it instead of guessing. */
