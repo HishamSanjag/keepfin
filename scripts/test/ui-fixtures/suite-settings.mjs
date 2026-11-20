@@ -11,7 +11,7 @@ const shoot = async (page, name) => {
   if (shots) await page.screenshot({path: path.join(shots, `${name}.png`), fullPage: true})
 }
 
-const labels = ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Appearance', 'Notifications', 'Help', 'Support Keepfin', 'About Keepfin']
+const labels = ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Server', 'Appearance', 'Notifications', 'Help', 'Support Keepfin', 'About Keepfin']
 
 export async function registerSettingsSuite({test, sent}) {
   const rail = (page) => page.getByRole('navigation', {name: 'Settings sections'})
@@ -24,11 +24,11 @@ export async function registerSettingsSuite({test, sent}) {
   const attention = (page) => page.getByRole('list', {name: 'Needs your attention'})
   const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-  await test('settings: the rail lists the nine categories in order, each with an icon, and search sits above it', async (page) => {
+  await test('settings: the rail lists the ten categories in order, each with an icon, and search sits above it', async (page) => {
     await open(page)
     const buttons = rail(page).getByRole('button')
     assert.deepEqual((await buttons.allTextContents()).map((text) => text.trim()), labels)
-    assert.equal(await rail(page).locator('button svg').count(), 9, 'an icon each')
+    assert.equal(await rail(page).locator('button svg').count(), 10, 'an icon each')
     assert.equal(await title(page).textContent(), 'Downloads', 'Downloads is the first category and the one Settings opens on')
     assert.equal(await rail(page).getByRole('button', {name: 'Downloads'}).getAttribute('aria-current'), 'page')
     const searchBox = await search(page).boundingBox()

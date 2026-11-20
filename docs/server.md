@@ -98,6 +98,19 @@ If you already run a reverse proxy with HTTPS, point it at port 8420 and set `KE
 
 The **Paste** button reads your clipboard only when the page is opened on an `https` address or on the server itself (`http://localhost:8420`), and your browser asks you to allow it the first time. That is a browser rule for every website. On a plain `http://` address from another device, paste into the field instead: **Ctrl+V**, or press and hold the field on a phone. Tailscale's HTTPS, or a reverse proxy with HTTPS, makes the button work everywhere.
 
+## Connect the Windows app
+
+The Keepfin app on Windows can use your server as the main home of its library. This PC keeps a full copy of the library and every file you saved, so it keeps working when the server is off, and catches up when the server is back.
+
+1. In the Windows app, open **Settings › Server**.
+2. Type the server's address (for example `http://192.168.1.10:8420`), your name and your password. **This PC's name** is how it is listed on the server.
+3. Click **Connect**.
+
+If this PC's library is empty, it takes your library from the server and restarts into it. If this PC already has a library, Keepfin shows how the two combine first. Your files stay where they are and nothing is deleted. Click **Combine** when you are happy with it.
+
+**Settings › Server** then shows the server, who you are signed in as, when it last synced and how it is going. **Sync now** catches up at once. While the server is off, a note in the header says "Server offline · working on this PC"; everything on this PC keeps working and goes to the server when it is back. If the server had no room for some files, they are listed as "only on this PC".
+
+To stop, click **Stop using the server**. This PC keeps its library and every file; changes just stop going to the server. If an owner removes this PC from the server, Settings › Server says so and offers **Forget the server**: the library stays on this PC, nothing is deleted.
 ## Updating
 
 ```sh

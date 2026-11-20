@@ -18,6 +18,7 @@ import {DevicesSettings} from './devices/Devices'
 import {visibleCategories, type SettingsCategory} from './sections'
 import {AccountSettings} from './server/Account'
 import {PeopleSettings} from './server/People'
+import {ServerSettings} from './serverLink/ServerSettings'
 import {useAttention} from './useAttention'
 
 function PreviewNote() {
@@ -30,6 +31,7 @@ const pages: Record<SettingsCategory, ComponentType> = {
   library: LibrarySettings,
   storage: StorageSettings,
   devices: DevicesSettings,
+  server: ServerSettings,
   appearance: AppearanceSettings,
   notifications: Notifications,
   help: HelpSettings,

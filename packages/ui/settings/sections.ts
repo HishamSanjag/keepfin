@@ -1,6 +1,6 @@
 // The Settings categories, and the redirect map from the section ids earlier versions used. Pure: nav.ts and the search index import it.
 
-export type SettingsCategory = 'downloads' | 'library' | 'storage' | 'devices' | 'appearance' | 'notifications' | 'help' | 'support' | 'about' | 'account' | 'people'
+export type SettingsCategory = 'downloads' | 'library' | 'storage' | 'devices' | 'server' | 'appearance' | 'notifications' | 'help' | 'support' | 'about' | 'account' | 'people'
 
 /** Section ids that existed before the categories were reorganised. They still work as navigation targets. */
 export type LegacySection = 'general' | 'performance' | 'accounts' | 'network' | 'updates' | 'guide'
@@ -12,6 +12,7 @@ export const categories: {id: SettingsCategory; label: string; icon: string}[] =
   {id: 'library', label: 'Library & playback', icon: 'video-library'},
   {id: 'storage', label: 'Storage & copies', icon: 'folder'},
   {id: 'devices', label: 'Devices', icon: 'devices'},
+  {id: 'server', label: 'Server', icon: 'server'},
   {id: 'appearance', label: 'Appearance', icon: 'palette'},
   {id: 'notifications', label: 'Notifications', icon: 'bell'},
   {id: 'help', label: 'Help', icon: 'help'},
@@ -46,6 +47,7 @@ const redirects: Record<LegacySection | SettingsCategory, SettingsTarget> = {
   library: {category: 'library'},
   storage: {category: 'storage'},
   devices: {category: 'devices'},
+  server: {category: 'server'},
   appearance: {category: 'appearance'},
   notifications: {category: 'notifications'},
   help: {category: 'help'},

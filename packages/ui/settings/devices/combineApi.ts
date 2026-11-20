@@ -15,3 +15,7 @@ export const cancelCombine = () => call('combineCancel')
 export const previewSeparate = (deviceId: string) => call('combineSeparatePreview', {deviceId})
 export const separateLibraries = (deviceId: string, keepOnPeer: 'all' | 'none', anyway: boolean) => call('combineSeparate', {deviceId, keepOnPeer, ...(anyway ? {anyway: true} : {})})
 export const keepCombined = (deviceId: string) => call('combineKeep', {deviceId})
+
+/** The three calls the Combine step makes. A device's go through combine*; the server's through serverCombine* (serverLink.ts). */
+export type CombineOps = {preview: () => Promise<CombineState>; start: (keep: 'mine' | 'theirs') => Promise<CombineState>; cancel: () => Promise<CombineState>}
+export const deviceOps = (deviceId: string): CombineOps => ({preview: () => previewCombine(deviceId), start: (keep) => startCombine(deviceId, keep), cancel: cancelCombine})

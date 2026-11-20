@@ -1,5 +1,6 @@
 .server-form {
   display: grid;
+  align-content: start;
   gap: 12px;
   max-width: 420px;
   padding: 4px 2px;
@@ -41,4 +42,46 @@
   font-size: 11px;
   opacity: 0.65;
   white-space: nowrap;
+}
+
+/* Settings › Server on the Windows app: the connection facts, the actions, the items only this PC holds. */
+.server-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.server-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+.server-facts dt {
+  min-width: 120px;
+  color: var(--text-muted, var(--muted));
+}
+.server-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.server-only {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.server-only li {
+  display: grid;
+  gap: 2px;
+}
+.server-joining {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

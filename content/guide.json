@@ -299,6 +299,14 @@
           "summary": "Bring the library of another device into this one, so both show everything. If the other device hasn't shared its library yet, Keepfin tells you what to do on it.",
           "steps": ["Settings › Devices, then open the other device.", "Choose Combine libraries and follow the steps."],
           "try": "settings"
+        },
+        {
+          "id": "server",
+          "title": "Use a Keepfin Server",
+          "summary": "A Keepfin Server can be the main home of your library. This PC keeps a full copy of the library and every file you saved, so it keeps working when the server is off, and catches up when the server is back.",
+          "steps": ["Settings › Server.", "Type the server address, your name and password, then click Connect.", "If this PC already has a library, review how the two combine, then click Combine.", "A note in the header shows when the server is offline or syncing. Click Sync now in Settings › Server to catch up at once."],
+          "platforms": ["desktop"],
+          "notes": {"desktop": "To stop, open Settings › Server and click Stop using the server. This PC keeps its library and every file; changes just stop going to the server."}
         }
       ]
     },

@@ -707,3 +707,50 @@
   padding-top: 6px;
   border-top: 1px solid var(--line);
 }
+
+/* The server note in the header: sits before the update indicator, so nothing to its right moves when it appears. */
+.server-chip-slot {
+  display: inline-flex;
+  min-width: 0;
+}
+.server-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+}
+.server-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.server-chip-warning {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.server-chip-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+.server-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@container main (max-width: 520px) {
+  .server-chip span {
+    display: none;
+  }
+  .server-chip {
+    padding: 0 9px;
+  }
+}

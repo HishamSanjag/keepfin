@@ -261,6 +261,13 @@ const paths: Record<string, ReactNode> = {
       <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
     </>
   ),
+  server: (
+    <>
+      <rect x="4" y="4.5" width="16" height="6" rx="1.8" />
+      <rect x="4" y="13.5" width="16" height="6" rx="1.8" />
+      <path d="M7.5 7.5h.1M7.5 16.5h.1" />
+    </>
+  ),
   sparkle: <path d="M12 4v4m0 8v4M4 12h4m8 0h4" />,
   blank: <></>,
   chevronUp: <path d="m6 15 6-6 6 6" />,

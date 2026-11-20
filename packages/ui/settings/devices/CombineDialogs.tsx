@@ -4,11 +4,12 @@ import {messageOf} from '../../bridge'
 import {Button, InlineAlert, ProgressBar, Spinner} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {Icon} from '../../ui/Icon'
-import {cancelCombine, keepCombined, pauseCombine, previewCombine, previewSeparate, resumeCombine, separateLibraries, startCombine} from './combineApi'
+import {cancelCombine, deviceOps, keepCombined, pauseCombine, previewCombine, previewSeparate, resumeCombine, separateLibraries, startCombine, type CombineOps} from './combineApi'
 import {RUNNING, LOOKING, canSeparate, combineLine, combineQuestion, defaultKeep, forDevice, percentOf, reviewEntry, reviewPicture, separateFacts, type PreviewSizes} from './combineLogic'
 import {broadcastCombine, useCombine} from './useCombine'
 
-type Target = {deviceId: string; name: string}
+/** [server]: the other library is the Keepfin Server's; it brings its own calls (ops) and its own words. */
+type Target = {deviceId: string; name: string; server?: boolean; ops?: CombineOps}
 
 /**
  * The first step of the setup when the two devices hold different libraries: "Combine libraries". It asks for the dry run when it opens
@@ -25,6 +26,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
   const started = useRef(false)
   const titleId = useId()
   const name = device.name
+  const ops = device.ops ?? deviceOps(device.deviceId)
   const mine = forDevice(state, device.deviceId)
   const phase = mine?.phase
   const preview = (phase === 'ready' ? mine?.preview : undefined) as PreviewSizes | undefined
@@ -35,14 +37,14 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
     if (!state || asked.current) return
     asked.current = true
     if (!state.available || (state.phase !== 'idle' && state.deviceId === device.deviceId)) return
-    previewCombine(device.deviceId)
+    ops.preview()
       .then(broadcastCombine)
       .catch((caught) => setError(messageOf(caught)))
   }, [state, device.deviceId])
 
   // leaving without Combine puts the libraries back as they were (the review is dropped)
   const leave = () => {
-    if (!started.current && asked.current && state?.available && (phase === 'ready' || (phase && LOOKING.has(phase)))) void cancelCombine().then(broadcastCombine, () => undefined)
+    if (!started.current && asked.current && state?.available && (phase === 'ready' || (phase && LOOKING.has(phase)))) void ops.cancel().then(broadcastCombine, () => undefined)
     onClose()
   }
 
@@ -50,7 +52,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
     setBusy(true)
     setError('')
     try {
-      broadcastCombine(await startCombine(device.deviceId, keep))
+      broadcastCombine(await ops.start(keep))
       started.current = true
       onClose()
     } catch (caught) {
@@ -70,7 +72,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
     body = <InlineAlert tone="info">{state.unavailable ?? 'Combining libraries is not available right now.'}</InlineAlert>
     footer = <Button variant="primary" onClick={leave}>Continue</Button>
   } else if (working) {
-    body = <p>{`Combining with ${name} is already under way or waiting. You can follow it, or change it, on ${name}’s card in Settings › Devices.`}</p>
+    body = <p>{device.server ? 'Combining with the server is already under way or waiting. You can follow it in Settings › Server.' : `Combining with ${name} is already under way or waiting. You can follow it, or change it, on ${name}’s card in Settings › Devices.`}</p>
     footer = <Button variant="primary" onClick={leave}>Close</Button>
   } else if (!ready && (error || loadError || blockers.length > 0)) {
     body = (
@@ -90,7 +92,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
           variant="primary"
           onClick={() => {
             setError('')
-            previewCombine(device.deviceId).then(broadcastCombine).catch((caught) => setError(messageOf(caught)))
+            ops.preview().then(broadcastCombine).catch((caught) => setError(messageOf(caught)))
           }}
         >
           Try again
@@ -113,6 +115,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
     body = (
       <>
         {(error || loadError) && <InlineAlert>{error || loadError}</InlineAlert>}
+        {device.server && <p>Combine this PC’s library with your library on the server.</p>}
         <p>{combineQuestion(preview, name)}</p>
         <fieldset className="copy-holds devices-setup-direction devices-combine-keep">
           <legend>Keep the name, spaces and settings of</legend>
@@ -214,7 +217,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
             {expanded && more > 0 && <small className="muted">and {more.toLocaleString()} more</small>}
           </div>
         )}
-        <p className="muted">{`You can separate them again for ${plural30(preview.separateDays)}.`}</p>
+        {!device.server && <p className="muted">{`You can separate them again for ${plural30(preview.separateDays)}.`}</p>}
       </div>
     )
     footer = (
@@ -231,7 +234,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
 
   return (
     <Dialog
-      title="Combine libraries"
+      title={device.server ? 'Combine with the server' : 'Combine libraries'}
       eyebrow={step === 'review' && ready ? `Review · ${name}` : name}
       labelledBy={titleId}
       onClose={leave}

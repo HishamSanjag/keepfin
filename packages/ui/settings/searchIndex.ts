@@ -51,6 +51,8 @@ export const settingsIndex: SettingEntry[] = [
   e('storage', 'review', 'Needs review', 'conflicts differences decisions problems', 'Needs review'),
   e('storage', 'windows-music', 'Show in Windows Music', 'shortcut music folder windows', 'Windows'),
   e('storage', 'start-over-storage', 'Start over', 'reset delete everything erase wipe clean fresh factory', 'Start over'),
+  // Server
+  e('server', 'server', 'Keepfin Server', 'connect sign in address password home library sync offline stop using server combine', 'Keepfin Server'),
   // Devices
   e('devices', 'status', 'This device, its name and Windows Firewall', 'reachable visible network firewall allow keepfin blocked blocking public turn on off switch rename name device name', 'This device'),
   e('devices', 'paired', 'Your devices', 'paired permissions remove share library phone laptop connected route', 'Your devices'),

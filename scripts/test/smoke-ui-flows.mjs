@@ -16,6 +16,7 @@ import {registerAppIconSuite} from './ui-fixtures/suite-app-icon.mjs'
 import {registerAwaySuite} from './ui-fixtures/suite-away.mjs'
 import {registerDevicesSuite, registerDownloadOnSuite} from './ui-fixtures/suite-devices.mjs'
 import {registerCombineSuite} from './ui-fixtures/suite-combine.mjs'
+import {registerServerSuite} from './ui-fixtures/suite-server.mjs'
 import {registerWhereSuite} from './ui-fixtures/suite-where.mjs'
 import {registerSettingsSuite} from './ui-fixtures/suite-settings.mjs'
 import {registerAtelierSuite} from './ui-fixtures/suite-atelier.mjs'
@@ -1043,6 +1044,7 @@ await registerCopiesSuite({test, sent})
 await registerDevicesSuite({test, sent})
 await registerDownloadOnSuite({test, sent})
 await registerCombineSuite({test, sent})
+await registerServerSuite({test, sent, last, calls})
 await registerWhereSuite({test, sent})
 await registerAwaySuite({test, last, sent})
 await registerAppIconSuite({test, last, sent})

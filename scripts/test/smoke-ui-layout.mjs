@@ -831,6 +831,37 @@ const screens = [
       await page.waitForTimeout(250)
     },
   },
+  // Settings › Server (Windows app): the form, the connected page with the offline chip and the items only this PC holds, the other states, the Combine review
+  ...[
+    {name: 'settings-server-form', fake: {}, wait: 'Connect to a server'},
+    {name: 'settings-server-connected', fake: {server: 'offline', serverNotOn: true}, wait: 'Your server'},
+    {name: 'settings-server-removed', fake: {server: 'removed'}, wait: 'Removed from the server'},
+    {name: 'settings-server-signedout', fake: {server: 'signedOut'}, wait: 'Sign in to the server again'},
+    {name: 'settings-server-combine', fake: {server: 'combine'}, wait: 'Combine with the server'},
+  ].map(({name, fake, wait}) => ({
+    name,
+    fake,
+    setup: async (page) => {
+      await nav(page, 'Settings')
+      await group(page, 'Server')
+      await page.getByRole('heading', {name: wait, exact: true}).first().waitFor()
+      await page.waitForTimeout(250)
+    },
+  })),
+  {
+    name: 'settings-server-combine-review',
+    fake: {server: 'combine'},
+    setup: async (page) => {
+      await nav(page, 'Settings')
+      await group(page, 'Server')
+      await page.getByRole('button', {name: 'Review and combine'}).click()
+      const dialog = page.locator('dialog.devices-setup')
+      await dialog.getByRole('radio').first().waitFor()
+      await dialog.getByRole('button', {name: 'Review'}).click()
+      await dialog.getByLabel('Review', {exact: true}).waitFor()
+      await page.waitForTimeout(250)
+    },
+  },
   // Separate libraries…, with a copy held on the other device (Keep / Remove) and when the other device cannot be reached
   ...[
     {name: 'settings-devices-combine-separate', fake: {combine: 'done'}},

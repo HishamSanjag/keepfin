@@ -2489,6 +2489,7 @@
     const args = req.combine || {}
     const c = combineData
     const device = () => {
+      if (args.deviceId === 'server') return {deviceId: 'server', name: 'Keepfin Server'}
       const found = devicesData.paired.find((p) => p.deviceId === args.deviceId)
       if (!found) throw new Error('That device is not paired.')
       return found
@@ -2605,6 +2606,76 @@
     if (options.where !== 'one') places.push({name: 'Pixel 9', offline: true}, {name: 'Backup drive (E:)', offline: false})
     return {places}
   }
+  // ---------------------------------------------------------------- Keepfin Server on the Windows app (serverConnect/serverState/...; SYNTHETIC)
+  // options.server seeds a connection that is already there: 'connected', 'offline', 'syncing', 'removed', 'signedOut', 'combine' (needs the Combine review);
+  // options.serverNotOn adds items the server had no room for. window.__fake.serverSet(patch) merges into the state and pushes `server`.
+  // serverConnect answers by the name: password 'wrong' is refused, an address with 'unreachable' cannot be reached, name 'newpc' joins (empty library).
+  const serverConn = {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib-server'}
+  const serverData = {status: {state: 'idle'}, notOnServer: []}
+  const serverSeeds = {connected: 'connected', offline: 'offline', syncing: 'syncing', removed: 'removed', signedOut: 'signedOut', combine: 'idle'}
+  if (serverSeeds[options.server]) {
+    serverData.connection = {...serverConn}
+    serverData.status = {state: serverSeeds[options.server], lastSyncAt: Date.now() - 5 * min}
+    if (options.server === 'combine') serverData.needsCombine = true
+  }
+  if (options.serverNotOn) serverData.notOnServer = [{item: 'Harbour Lights (live).flac', message: 'Only on this PC · no room on the server'}, {item: 'Night Ferry.mp4', message: 'Only on this PC · no room on the server'}]
+  const serverView = () => clone(serverData)
+  const serverPush = () => push({type: 'server', state: serverView()})
+  fake.serverSet = (patch) => {
+    Object.assign(serverData, patch)
+    serverPush()
+  }
+  async function serverHandle(req) {
+    if (!req.op.startsWith('server')) return NOT_HANDLED
+    const args = req.server || {}
+    switch (req.op) {
+      case 'serverState':
+        await wait(20)
+        return serverView()
+      case 'serverConnect': {
+        await wait(60)
+        if (args.password === 'wrong') throw new Error('The name or password is not right.')
+        if (String(args.url).includes('unreachable')) throw new Error('Keepfin could not reach that server. Check the address and that the server is turned on.')
+        serverData.connection = {url: args.url, personName: args.person, libraryId: 'lib-server'}
+        serverData.status = {state: 'connected', lastSyncAt: Date.now()}
+        if (args.person === 'newpc') return {state: serverView(), joining: true}
+        if (args.person === 'busy') {
+          serverData.needsCombine = true
+          serverData.status = {state: 'idle'}
+          serverPush()
+          return {state: serverView(), needsCombine: true}
+        }
+        serverPush()
+        return {state: serverView()}
+      }
+      case 'serverSyncNow':
+        serverData.status = {...serverData.status, state: 'syncing'}
+        serverPush()
+        setTimeout(() => {
+          serverData.status = {state: 'connected', lastSyncAt: Date.now()}
+          serverPush()
+        }, 150 * options.latency)
+        return serverView()
+      case 'serverDisconnect':
+        Object.assign(serverData, {connection: undefined, status: {state: 'idle'}, notOnServer: [], needsCombine: undefined})
+        serverPush()
+        return serverView()
+      case 'serverCombinePreview':
+      case 'serverCombineStart':
+      case 'serverCombineCancel': {
+        const out = await combineHandle({op: req.op.replace('serverC', 'c'), combine: {...req.combine, deviceId: 'server'}})
+        // done: the server's library is this PC's too
+        if (req.op === 'serverCombineStart')
+          combineAfter(430, () => {
+            Object.assign(serverData, {needsCombine: undefined, status: {state: 'connected', lastSyncAt: Date.now()}})
+            serverPush()
+          })
+        return out
+      }
+      default:
+        return NOT_HANDLED
+    }
+  }
   // ---------------------------------------------------------------- request handler
   async function handle(req) {
     const stored = await storageHandle(req)
@@ -2617,6 +2688,8 @@
     if (deviced !== NOT_HANDLED) return deviced
     const combined = await combineHandle(req)
     if (combined !== NOT_HANDLED) return combined
+    const served = await serverHandle(req)
+    if (served !== NOT_HANDLED) return served
     const handled = await libraryHandle(req)
     if (handled !== NOT_HANDLED) return handled
     // History removal sent with an undoId: the finished entries come back as they were, each where it stood (main keeps the records)

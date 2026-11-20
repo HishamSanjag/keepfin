@@ -8,6 +8,7 @@ import {serverMode} from '../bridge'
 import {navigate, useNav} from '../nav'
 import {Icon} from '../ui/Icon'
 import {Activity} from './Activity'
+import {ServerChip} from './ServerChip'
 import {UpdateIndicator} from './UpdateIndicator'
 
 export const SEARCH_ID = 'app-search'
@@ -82,6 +83,7 @@ export function AppBar({search}: {search: boolean}) {
     <div className="app-bar">
       {search ? <GlobalSearch /> : <span className="app-bar-fill" />}
       <div className="app-bar-end">
+        {!serverMode && <ServerChip />}
         {!serverMode && <UpdateIndicator />}
         <Activity />
       </div>

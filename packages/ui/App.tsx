@@ -48,6 +48,7 @@ import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
 import {onFollowFound, onReveal, requestGroupFocus, useMeta} from './store'
 import {reportCheck} from './library/collectionActions'
+import {startServerLink} from './serverLink'
 import {startUpdates} from './updates'
 import {Mark} from './ui/Icon'
 import {setCardScale, stepCardScale, getCardPrefs} from './media/layoutStore'
@@ -225,6 +226,7 @@ export function App() {
   const nowPanel = !phone && libraryOn && hasSong && panels.nowPlaying
   useMe() // who is signed in, loaded once on the server
   useEffect(() => startUpdates(), [])
+  useEffect(() => startServerLink(), [])
   useEffect(() => startActivity(), [])
   // Mouse back/forward side buttons and Alt+Left/Right step through the pages visited.
   useEffect(() => installHistory(), [])

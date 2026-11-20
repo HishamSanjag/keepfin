@@ -4,14 +4,14 @@ import {deriveAttention} from './attention'
 import {categories, resolveSection, visibleCategories} from './sections'
 import {entryPath, searchSettings, settingsIndex} from './searchIndex'
 
-test('the rail has the nine categories in the planned order, with the same icons as the phone', () => {
+test('the rail has the ten categories in the planned order, with the same icons as the phone', () => {
   assert.deepEqual(
     categories.map((item) => item.label),
-    ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Appearance', 'Notifications', 'Help', 'Support Keepfin', 'About Keepfin'],
+    ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Server', 'Appearance', 'Notifications', 'Help', 'Support Keepfin', 'About Keepfin'],
   )
   assert.deepEqual(
     categories.map((item) => item.icon),
-    ['download', 'video-library', 'folder', 'devices', 'palette', 'bell', 'help', 'heart', 'info'],
+    ['download', 'video-library', 'folder', 'devices', 'server', 'palette', 'bell', 'help', 'heart', 'info'],
   )
   assert.equal(new Set(categories.map((item) => item.icon)).size, categories.length, 'an icon each')
 })
@@ -24,7 +24,7 @@ test('old section ids redirect to their new category and group', () => {
   assert.deepEqual(resolveSection('updates'), {category: 'about', anchor: 'updates'})
   assert.deepEqual(resolveSection('guide'), {category: 'help', anchor: 'guide'})
   assert.deepEqual(resolveSection('support'), {category: 'support', anchor: undefined})
-  for (const id of ['downloads', 'library', 'storage', 'devices', 'notifications', 'help', 'support', 'about']) assert.equal(resolveSection(id).category, id)
+  for (const id of ['downloads', 'library', 'storage', 'devices', 'server', 'notifications', 'help', 'support', 'about']) assert.equal(resolveSection(id).category, id)
   assert.equal(resolveSection('nonsense').category, 'downloads')
   assert.equal(resolveSection('constructor').category, 'downloads')
 })
