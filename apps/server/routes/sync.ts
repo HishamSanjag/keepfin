@@ -190,7 +190,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
     const size = Number(req.headers['content-length'] ?? -1)
     if (!Number.isSafeInteger(size) || size < 0) throw new HttpError(411, 'The size of the file is needed.')
     const rel = new URL(req.url ?? '/', 'http://local').searchParams.get('path')
-    const target = targetInside(mine.lib.root, await mine.ownedRoots(), rel)
+    const target = targetInside(mine.lib.root, await mine.ownedRoots(), rel, mine.reserved)
     if (!target) {
       ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} named a path outside its spaces`)
       throw new HttpError(400, 'That path is not inside one of your spaces.')

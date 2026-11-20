@@ -18,6 +18,8 @@ export type PartitionOptions = {
   beforeMovesWritten?(): void | Promise<void>
   /** Called once both libraries of every move have been written. */
   movesDone?(): void | Promise<void>
+  /** A library shows a space (each time the union is rebuilt): the host records its owner when the space has none yet. */
+  spaceSeen?(spaceId: string, personId: string): void
 }
 
 /** What one library last showed: what the union is rebuilt from, and what its remote changes update. */
@@ -118,6 +120,11 @@ export class PartitionedPersistence implements LibraryPersistence {
     return this.options.ownerOf(id)
   }
 
+  /** The library that holds a space right now. */
+  holderOfSpace(id: string): string | undefined {
+    return this.spaceHolder.get(id)
+  }
+
   /** The person a collection belongs to (see collectionPerson). */
   personOfCollection(collection: Collection): string {
     return this.collectionPerson(collection)
@@ -150,8 +157,7 @@ export class PartitionedPersistence implements LibraryPersistence {
 
   /** The union of every library's last model; an id held twice goes to its proper owner's copy. */
   private union(): PersistedLibrary {
-    const items = this.pick((snap) => snap.items, (entry) => this.options.ownerOf(entry.space), this.itemHolder, this.stale)
-    const collections = this.pick((snap) => snap.collections, (collection) => this.collectionPerson(collection), this.collectionHolder)
+    // the spaces first: a space nobody recorded belongs to the library that holds it, and the items are sorted by their space's owner
     const spaces = new Map<string, Space>()
     this.spaceHolder.clear()
     for (const part of this.parts) {
@@ -159,8 +165,11 @@ export class PartitionedPersistence implements LibraryPersistence {
         if (spaces.has(space.id)) continue
         spaces.set(space.id, space)
         this.spaceHolder.set(space.id, part.personId)
+        this.options.spaceSeen?.(space.id, part.personId)
       }
     }
+    const items = this.pick((snap) => snap.items, (entry) => this.options.ownerOf(entry.space), this.itemHolder, this.stale)
+    const collections = this.pick((snap) => snap.collections, (collection) => this.collectionPerson(collection), this.collectionHolder)
     return {items, collections, spaces: [...spaces.values()], routes: this.snaps.get(this.options.primary)?.routes}
   }
 

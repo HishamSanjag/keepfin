@@ -95,15 +95,17 @@ export const upload = async (s: Site, who: Caller, name: string, fill: number) =
 export const favorite = (s: Site, who: Caller, id: string, on: boolean) => s.host!.handle({op: 'libraryFavorite', ids: [id], favorite: on}, who)
 export const playlistsOf = async (s: Site, who: Caller) => (await library(s, who)).collections.filter((list) => list.kind === 'own').map((list) => list.name).sort()
 
-type Record_ = {libraryId: string; replicaId: string; actorId: string; records: string; removedAt?: string}
+type Record_ = {libraryId: string; replicaId: string; actorId: string; records: string; removedAt?: string; root?: string; format?: number}
 export type Registry = {libraries: Record<string, Record_>; primarySanitized?: boolean; retired?: (Record_ & {reason: string})[]}
 export const registryOf = (s: Site): Registry => JSON.parse(fs.readFileSync(s.registry, 'utf8')) as Registry
 
 /** What a library holds, read straight from its records (the host must be closed). */
-export async function storedAt(s: Site, record: {libraryId: string; replicaId: string; actorId: string; records: string}, foreign = false): Promise<PersistedLibrary> {
-  const opened = await openKeepfinFolder(s.media)
+export async function storedAt(s: Site, record: {libraryId: string; replicaId: string; actorId: string; records: string; root?: string}, foreign = false): Promise<PersistedLibrary> {
+  // a member's library is the Keepfin folder at record.root (below the media folder); the first build's lived in the media folder's records
+  const base = record.root ? path.join(s.media, ...record.root.split('/')) : s.media
+  const opened = await openKeepfinFolder(base)
   assert.ok(opened.ok)
-  const folder: KeepfinFolder = {root: s.media, format: opened.folder.format, createdAt: opened.folder.createdAt, libraryId: record.libraryId, replicaId: record.replicaId, records: record.records}
+  const folder: KeepfinFolder = {root: base, format: opened.folder.format, createdAt: opened.folder.createdAt, libraryId: record.libraryId, replicaId: record.replicaId, records: record.records}
   const session = await LibrarySession.open(folder, record.actorId, {deviceDir: s.config, newId: randomUUID, now: Date.now})
   if (foreign) session.keepForeign()
   try {

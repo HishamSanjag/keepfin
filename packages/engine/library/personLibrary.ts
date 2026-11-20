@@ -91,10 +91,20 @@ export async function removeLibrary(deps: PersonLibraryDeps, personId: string, c
   if (owned.length) await deps.manager.updateSettings({library: {spaces: settings.spaces.filter((space) => !ids.has(space.id))}})
   if (root) {
     for (const space of owned) if (space.folder && insideTheirs(root, personId, space.folder)) await fs.rm(space.folder, {recursive: true, force: true})
-    await fs.rm(personFolder(root, personId), {recursive: true, force: true})
+    await clearPersonFolder(root, personId)
   }
   deps.access.release(personId)
   deps.audit(`library of "${who}" deleted: ${owned.length} spaces, ${items.length} items`)
   deps.changed()
   return {spaces: owned.length, items: items.length}
 }
+
+/** Empties a person's folder but leaves their library's own records (`.keepfin`), which an open library may still write to; forgetPersonFolder removes the rest. */
+async function clearPersonFolder(root: string, personId: string): Promise<void> {
+  const base = personFolder(root, personId)
+  for (const name of await fs.readdir(base).catch(() => [] as string[])) if (name !== '.keepfin') await fs.rm(path.join(base, name), {recursive: true, force: true})
+  await fs.rmdir(base).catch(() => undefined)
+}
+
+/** Removes a person's folder for good, once their library is closed. */
+export const forgetPersonFolder = (root: string, personId: string): Promise<void> => fs.rm(personFolder(root, personId), {recursive: true, force: true})

@@ -11,6 +11,8 @@ export interface PersonSyncLibrary {
   lib: NetLibrary
   /** The absolute folders of the spaces this person owns: a file a device uploads must land inside one. */
   ownedRoots(): Promise<string[]> | string[]
+  /** Folders no upload may land in, whatever a space says (the first owner's library never takes the people folder of the members). */
+  reserved?: string[]
   /** A file of [contentId] now lies at [rel] (relative to the root): the items with that content get this library's own placement. */
   placed?(contentId: string, rel: string): Promise<void>
 }
@@ -24,7 +26,7 @@ export type PersonLibraryParts = {libraryId: string; root: string; records?: str
 type PlacingStore = {applyExternal(drafts: readonly OpDraft[]): Promise<void>}
 
 /** Builds the source from the host's sessions: [libraryOf] finds a person's open store and where its records live. */
-export function personSyncSource(options: {libraryOf(personId: string): Promise<PersonLibraryParts | undefined>; ownedRoots(personId: string): Promise<string[]> | string[]}): PersonSyncSource {
+export function personSyncSource(options: {libraryOf(personId: string): Promise<PersonLibraryParts | undefined>; ownedRoots(personId: string): Promise<string[]> | string[]; reserved?(personId: string): string[]}): PersonSyncSource {
   const cache = new Map<string, {store: StoreLike; value: PersonSyncLibrary}>()
   return {
     async libraryFor(personId) {
@@ -36,6 +38,7 @@ export function personSyncSource(options: {libraryOf(personId: string): Promise<
         libraryId: parts.libraryId,
         lib: netLibraryFor(parts.store, {libraryId: parts.libraryId, name: parts.libraryId, root: parts.root, records: parts.records}),
         ownedRoots: () => options.ownedRoots(personId),
+        reserved: options.reserved?.(personId),
         placed: parts.replicaId && parts.store.applyExternal ? placer(parts.store, parts.replicaId) : undefined,
       }
       cache.set(personId, {store: parts.store, value})
@@ -58,12 +61,12 @@ export async function vectorText(lib: Pick<NetLibrary, 'root' | 'records'>): Pro
 }
 
 /** The absolute place a device's relative [rel] names, only when it stays inside one of [roots] (and inside [root]). */
-export function targetInside(root: string, roots: readonly string[], rel: unknown): string | undefined {
+export function targetInside(root: string, roots: readonly string[], rel: unknown, reserved: readonly string[] = []): string | undefined {
   if (typeof rel !== 'string' || rel === '' || rel.length > 1000 || rel.includes('\0') || path.isAbsolute(rel) || /^[a-zA-Z]:/.test(rel)) return undefined
   const target = path.resolve(root, rel)
   const within = (base: string) => {
     const relative = path.relative(path.resolve(base), target)
     return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative)
   }
-  return within(root) && roots.some(within) ? target : undefined
+  return within(root) && roots.some(within) && !reserved.some(within) ? target : undefined
 }

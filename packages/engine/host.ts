@@ -38,9 +38,10 @@ import {guardRequest, NOT_ALLOWED} from './library/guard.js'
 import {mayOpenMedia} from './library/mediaGuard.js'
 import {SpaceAccessStore} from './library/spaceAccess.js'
 import {cleanSettingsPatch, reorderSpaces, saveSpace, shareSpace} from './library/spaceRules.js'
-import {removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
+import {forgetPersonFolder, removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
 import {ownedSpaces} from './library/spaceRules.js'
 import {PersonLibraries} from './library/personLibraries.js'
+import {convertMembers} from './library/convertMembers.js'
 import {hostSync, type HostSync} from './library/hostSync.js'
 import type {LibrarySession} from './store/persistence.js'
 import {personalCarry} from './library/carry.js'
@@ -255,6 +256,17 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     }
     // a server keeps a library per person in the Keepfin folder; the index reads and writes them all as one
     if (options.libraries && options.people && folderBoot?.persistence && folderBoot.folder) {
+      // a member's library from the first build moves into a folder of its own once (files stay where they are)
+      await convertMembers({
+        deviceDir: userData,
+        media: folderBoot.folder.root,
+        registryFile: options.libraries.registryFile,
+        journalFile: path.join(path.dirname(options.libraries.registryFile), 'members-conversion.jsonl'),
+        store: {newId: randomUUID, now: Date.now, appVersion: platform.appVersion},
+        nameOf: options.personName,
+        log: libraryLog,
+        fault: options.libraries.fault && ((point) => options.libraries!.fault!(`member:${point}`)),
+      })
       personLibraries = await PersonLibraries.open(
         {
           file: options.libraries.registryFile,
@@ -265,6 +277,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           primaryId: primaryPersonId,
           carry,
           ownerOf: (spaceId) => spaceAccess.ownerOf(spaceId as string),
+          hasOwner: (spaceId) => spaceAccess.hasOwner(spaceId as string),
+          claim: (spaceId, personId) => spaceAccess.adopt(spaceId, personId),
           nameOf: options.personName,
           log: options.log,
         },
@@ -942,7 +956,12 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           // what their library still holds (their own playlists) goes with them; then it is closed and marked removed (its records stay on disk)
           for (const list of index.collectionList()) if (personLibraries.ownsList(personId, list)) index.deleteCollection(list.id)
           await index.flush()
-          await personLibraries.retire(personId)
+          const closed = await personLibraries.retire(personId)
+          // their folder held their library's records, which are gone with it when the files are
+          if (closed && choice === 'delete') {
+            const media = folderBoot?.root
+            if (media) await forgetPersonFolder(media, personId)
+          }
           everyoneAgain()
         }
         return removed

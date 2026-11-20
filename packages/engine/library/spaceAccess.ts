@@ -68,9 +68,14 @@ export class SpaceAccessStore {
     return this.spaces.get(spaceId)?.access
   }
 
-  /** True when any space has a record (an owner other than the primary person, or sharing). */
+  /** True when the space has a recorded owner (the primary person only when a space was handed back to them): else the library that holds it decides. */
+  hasOwner(spaceId: string): boolean {
+    return this.spaces.get(spaceId)?.owner !== undefined
+  }
+
+  /** True when any space has a record that matters (an owner other than the primary person, or sharing). */
   get any(): boolean {
-    return this.spaces.size > 0
+    return [...this.spaces.values()].some((entry) => entry.access || (entry.owner && entry.owner !== this.primary()))
   }
 
   /** True when any space belongs to someone other than the primary person (so a library with one person does no filtering). */
@@ -101,7 +106,8 @@ export class SpaceAccessStore {
   /** Gives every space of [from] to [to], shared with nobody; returns their ids. */
   transfer(from: string, to: string): string[] {
     const moved = this.ownedBy(from)
-    for (const id of moved) this.update(id, () => (to === this.primary() ? {} : {owner: to}))
+    // handed to the primary person it is recorded, so the library that still holds it knows to give it up
+    for (const id of moved) this.update(id, () => ({owner: to}))
     return moved
   }
 

@@ -224,9 +224,9 @@ async function copyMovedArt(folder: KeepfinFolder, libs: PersonLibraries, moved:
     const name = names.get(entry.id)
     const owner = libs.partition.ownerOfItem(entry.id)
     if (!name || !owner || owner === PRIMARY_PART) continue
-    const to = libs.recordsOf(owner)
+    const to = libs.recordsDirOf(owner)
     if (!to) continue
-    const target = path.join(recordsPath(folder.root, to), 'art', name)
+    const target = path.join(to, 'art', name)
     await fs.mkdir(path.dirname(target), {recursive: true})
     await fs.copyFile(path.join(from, name), target).catch(() => undefined)
   }
@@ -269,7 +269,7 @@ async function write(deps: ConvertDeps, folder: KeepfinFolder, start: Extract<Li
 }
 
 /** Each item's recorded content (hash and size) goes into the fresh library, so nothing is hashed again. */
-async function revisionsOf(old: LibrarySession, ids: string[]): Promise<OpDraft[]> {
+export async function revisionsOf(old: LibrarySession, ids: string[]): Promise<OpDraft[]> {
   const drafts: OpDraft[] = []
   for (let from = 0; from < ids.length; from += 1000) {
     const part = await old.store.viewsFor({all: false, items: ids.slice(from, from + 1000), playlists: [], spaces: [], sets: [], places: [], profile: false, findings: false})
@@ -278,7 +278,7 @@ async function revisionsOf(old: LibrarySession, ids: string[]): Promise<OpDraft[
   return drafts
 }
 
-async function copyArt(from: KeepfinFolder, to: KeepfinFolder, ids: string[]): Promise<void> {
+export async function copyArt(from: KeepfinFolder, to: KeepfinFolder, ids: string[]): Promise<void> {
   const source = path.join(recordsDir(from), 'art')
   const wanted = new Set(ids)
   for (const name of await fs.readdir(source).catch(() => [] as string[])) {
@@ -290,7 +290,7 @@ async function copyArt(from: KeepfinFolder, to: KeepfinFolder, ids: string[]): P
 }
 
 /** The fresh library is read back and must hold exactly what was described. Anything else and nothing is switched. */
-async function verify(target: KeepfinFolder, actorId: string, storeDeps: StoreLibraryDeps, part: PersistedLibrary, ids: string[]): Promise<void> {
+export async function verify(target: KeepfinFolder, actorId: string, storeDeps: StoreLibraryDeps, part: PersistedLibrary, ids: string[]): Promise<void> {
   const record = await LibrarySession.open(target, actorId, storeDeps)
   try {
     const read = await record.model()

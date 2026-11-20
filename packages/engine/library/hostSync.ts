@@ -1,5 +1,6 @@
 // What a server hands to its sync routes (apps/server/routes/sync.ts): each person's open library, the folders they own, how much they
 // hold and whether a file of a given size still fits. Built from the host's own pieces so the routes know nothing of the index.
+import path from 'node:path'
 import type {Space} from '../../shared/library.js'
 import type {LibrarySession} from '../store/persistence.js'
 import {personSyncSource, type PersonSyncSource} from './personSync.js'
@@ -37,6 +38,7 @@ export function hostSync(deps: HostSyncDeps): HostSync {
       return {libraryId, root, records, store: session.store, replicaId: session.folder.replicaId}
     },
     // a space's folder is absolute; files a device uploads must land inside a space its person owns
+    reserved: (personId) => (deps.isPrimary(personId) ? [path.join(deps.primary.folder.root, 'people')] : []),
     ownedRoots: (personId) => deps.spaces().filter((space) => space.folder && deps.ownerOf(space.id) === personId).map((space) => space.folder!),
   })
   const source: PersonSyncSource = {

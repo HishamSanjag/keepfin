@@ -79,3 +79,16 @@ test('where a person\'s downloads go is remembered', () => {
   assert.deepEqual(open(where).routesOf('bob'), {music: 'a', other: 'b'})
   assert.equal(open(where).welcomed('bob'), true)
 })
+
+test('an owner is "recorded" only when someone owns the space on purpose: handing a space back to the primary person records it, adopting for them does not', () => {
+  const store = open(file())
+  store.adopt('bob-music', 'bob')
+  assert.equal(store.hasOwner('bob-music'), true)
+  assert.equal(store.hasOwner('music'), false)
+  store.adopt('mine', 'olga')
+  assert.equal(store.hasOwner('mine'), false)
+  store.transfer('bob', 'olga')
+  assert.equal(store.hasOwner('bob-music'), true, 'the library that still holds it is told to give it up')
+  assert.equal(store.ownerOf('bob-music'), 'olga')
+  assert.equal(store.any, false, 'and nothing is filtered for it')
+})

@@ -68,7 +68,7 @@ test('a device of a member syncs their library both ways, files included', async
     ])
     await until(async () => (await web()).some((item) => item.title === 'From the PC'), 'the device item in the web view')
     // the file follows the library change: it is uploaded after the sync pass that carried the item
-    await until(() => fs.existsSync(path.join(stack.media, rel)), 'its file on the server')
+    await until(() => fs.existsSync(path.join(stack.media, 'people', stack.bob.id, rel)), 'its file on the server, in his own folder')
     const owner = (await stack.host.handle({op: 'libraryState'}, {personId: stack.owner.id, role: 'owner'})) as LibrarySnapshot
     assert.ok(!owner.items.some((item) => item.title === 'From the PC'), 'the owner does not get it')
 

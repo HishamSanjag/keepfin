@@ -2,8 +2,9 @@
 // everyone else gets a library of their own in the same Keepfin folder (`libraries/<id>`), listed in a small registry file.
 // The index reads and writes all of them through one PartitionedPersistence, so each space's things land with the space's owner.
 import {randomUUID} from 'node:crypto'
+import path from 'node:path'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
-import {ensureRecordsTree, recordsPath, type KeepfinFolder} from '../store/keepfinFolder.js'
+import {createKeepfinFolder, ensureRecordsTree, openKeepfinFolder, recordsDir, recordsPath, type KeepfinFolder} from '../store/keepfinFolder.js'
 import {LibrarySession, type StoreLibraryDeps} from '../store/persistence.js'
 import type {Collection} from '../../shared/library.js'
 import type {LibraryEntry, LibraryPersistence} from './index.js'
@@ -13,10 +14,16 @@ import {PartitionedPersistence} from './partition.js'
 /** The part that holds the first owner's library, whoever the first owner turns out to be. */
 export const PRIMARY_PART = 'primary'
 
-/** One person's library as the registry keeps it: enough to open it again. A removed person's record stays on disk, never opened again. */
-export type PersonLibraryRecord = {libraryId: string; replicaId: string; actorId: string; records: string; createdAt: string; removedAt?: string}
-/** A library that is kept but never used again: the first owner's from before the split, or a removed person's replaced by a new one. */
-export type RetiredLibrary = {libraryId: string; replicaId: string; actorId: string; records: string; retiredAt: string; reason: 'sanitized' | 'replaced'; personId?: string}
+/**
+ * One person's library as the registry keeps it: enough to open it again. A removed person's record stays on disk, never opened again.
+ * Format 2 (
+oot set) is a Keepfin folder of its own at <media>/<root> (people/<id>); a record without 
+oot is the first build's,
+ * a library in the media folder's records (libraries/<id>) that convertMembers.ts moves once.
+ */
+export type PersonLibraryRecord = {libraryId: string; replicaId: string; actorId: string; records: string; createdAt: string; removedAt?: string; root?: string; format?: 2}
+/** A library that is kept but never used again: the first owner's from before the split, a removed person's replaced by a new one, or a member's from before it had its own folder. */
+export type RetiredLibrary = {libraryId: string; replicaId: string; actorId: string; records: string; retiredAt: string; reason: 'sanitized' | 'replaced' | 'rerooted'; personId?: string}
 export type Registry = {version: 1; libraries: Record<string, PersonLibraryRecord>; /** The first owner's library was rebuilt from their part only (convert.ts). */ primarySanitized?: boolean; retired?: RetiredLibrary[]}
 
 export type PersonLibrariesDeps = {
@@ -34,6 +41,10 @@ export type PersonLibrariesDeps = {
   carry?: PersonalCarry
   /** Who owns a space (the first owner when it has no record). */
   ownerOf(spaceId: string | undefined): string
+  /** Whether the space has a recorded owner. Absent: every space does (the library that holds it never decides). */
+  hasOwner?(spaceId: string): boolean
+  /** Records the owner of a space that arrived in a person's library without one. */
+  claim?(spaceId: string, personId: string): void
   nameOf?(personId: string): string | undefined
   log?(level: 'info' | 'warn' | 'error', area: 'library', line: string): void
 }
@@ -70,7 +81,8 @@ export class PersonLibraries implements LibraryOwnership {
     const personOf = (part: string) => (part === PRIMARY_PART ? deps.primaryId() : part)
     this.partition = new PartitionedPersistence({
       parts: [{personId: PRIMARY_PART, persistence: deps.primary}, ...[...sessions].map(([personId, persistence]) => ({personId, persistence}))],
-      ownerOf: (spaceId) => this.keyOf(deps.ownerOf(spaceId)),
+      ownerOf: (spaceId) => this.partOfSpace(spaceId),
+      spaceSeen: (spaceId, part) => this.claimIfNew(spaceId, part),
       primary: PRIMARY_PART,
       collectionOwner: (collection) => this.listOwners.get(collection.id),
       onMove: deps.carry && ((entry, from, to) => deps.carry!.move(entry, personOf(from), personOf(to))),
@@ -88,7 +100,7 @@ export class PersonLibraries implements LibraryOwnership {
     for (const id of wanted) {
       if (live(id)) continue
       retireRecord(registry, id)
-      registry.libraries[id] = newRecord()
+      registry.libraries[id] = newMemberRecord(id)
       created = true
       deps.log?.('info', 'library', `library created for "${deps.nameOf?.(id) ?? id}"`)
     }
@@ -101,6 +113,19 @@ export class PersonLibraries implements LibraryOwnership {
 
   private keyOf(personId: string): string {
     return this.deps.isPrimary(personId) ? PRIMARY_PART : personId
+  }
+
+  /** The part a space belongs to: its recorded owner's, else the one that holds it, else the first owner's. */
+  private partOfSpace(spaceId: string | undefined): string {
+    if (spaceId === undefined || !this.deps.hasOwner || this.deps.hasOwner(spaceId)) return this.keyOf(this.deps.ownerOf(spaceId))
+    return this.partition.holderOfSpace(spaceId) ?? PRIMARY_PART
+  }
+
+  /** A space that showed up in a member's library with no owner recorded (a device made it) is theirs from now on, so sharing works. */
+  private claimIfNew(spaceId: string, part: string): void {
+    if (part === PRIMARY_PART || !this.deps.claim || !this.deps.hasOwner || this.deps.hasOwner(spaceId)) return
+    this.deps.claim(spaceId, part)
+    this.deps.log?.('info', 'library', `space ${spaceId} arrived in the library of "${this.deps.nameOf?.(part) ?? part}": recorded as theirs`)
   }
 
   /** Makes (or reopens) a person's library the first time they are seen; safe to call on every request. */
@@ -119,7 +144,7 @@ export class PersonLibraries implements LibraryOwnership {
     const fresh = !record || !!record.removedAt
     if (fresh) {
       retireRecord(this.registry, key)
-      record = this.registry.libraries[key] = newRecord()
+      record = this.registry.libraries[key] = newMemberRecord(key)
       await writeJsonAtomic(this.deps.file, this.registry)
     }
     const session = await openSession(this.deps, record)
@@ -157,9 +182,11 @@ export class PersonLibraries implements LibraryOwnership {
     this.deps.log?.('info', 'library', `moved ${left.items} items, ${left.collections} collections, ${left.spaces} spaces to their owners' libraries`)
   }
 
-  /** The records root of a part's library (below .keepfin/). */
-  recordsOf(part: string): string | undefined {
-    return part === PRIMARY_PART ? this.deps.folder.records : this.registry.libraries[part]?.records
+  /** The folder a part's library keeps its records (ops, art, ...) in. */
+  recordsDirOf(part: string): string | undefined {
+    if (part === PRIMARY_PART) return recordsDir(this.deps.folder)
+    const record = this.registry.libraries[part]
+    return record && recordsPath(rootOfRecord(this.deps.folder.root, record) ?? this.deps.folder.root, record.records)
   }
 
   /** A person's open library (not the first owner's: that is the folder's own session). */
@@ -176,21 +203,22 @@ export class PersonLibraries implements LibraryOwnership {
    * A removed person's library is closed and marked removed (its records stay on disk and are never opened again). Their things were
    * deleted or moved to someone else and written already ([flush] before this); a library that still holds something stays open.
    */
-  async retire(personId: string): Promise<void> {
+  async retire(personId: string): Promise<boolean> {
     const key = this.keyOf(personId)
     const record = this.registry.libraries[key]
     const session = this.sessions.get(key)
-    if (key === PRIMARY_PART || !record || record.removedAt) return
+    if (key === PRIMARY_PART || !record || record.removedAt) return false
     const name = this.deps.nameOf?.(personId) ?? personId
     if (!this.partition.removePart(key)) {
       this.deps.log?.('warn', 'library', `the library of "${name}" still holds ${JSON.stringify(this.partition.holding(key))}, so it stays open`)
-      return
+      return false
     }
     this.sessions.delete(key)
     await session?.close().catch((error) => this.deps.log?.('error', 'library', `the library of "${name}" did not close cleanly: ${error instanceof Error ? error.message : String(error)}`))
     record.removedAt = new Date().toISOString()
     await writeJsonAtomic(this.deps.file, this.registry)
     this.deps.log?.('info', 'library', `library of "${name}" closed after their removal (its records are kept)`)
+    return true
   }
 
   /** Closes everyone's library but the first owner's (the folder closes that one). */
@@ -213,7 +241,28 @@ export const newRecord = (): PersonLibraryRecord => {
   return {libraryId, replicaId: randomUUID(), actorId: randomUUID(), records: `libraries/${libraryId}`, createdAt: new Date().toISOString()}
 }
 
+/** A member's library in the format with a folder of its own: `<media>/people/<id>` holds its files and its records. */
+export const newMemberRecord = (personId: string): PersonLibraryRecord => ({...newRecord(), records: '', root: `people/${personId}`, format: 2})
+
+/** The absolute folder of a format-2 record. */
+export const rootOfRecord = (media: string, record: {root?: string}): string | undefined => (record.root ? path.join(media, ...record.root.split('/')) : undefined)
+
+/** Opens (and the first time creates) the Keepfin folder of a format-2 record. */
+async function openOwnFolder(root: string, record: PersonLibraryRecord): Promise<KeepfinFolder> {
+  let opened = await openKeepfinFolder(root)
+  if (!opened.ok && (opened.reason === 'missing' || opened.reason === 'not-a-keepfin-folder')) {
+    await createKeepfinFolder(root, {libraryId: record.libraryId, replicaId: record.replicaId, now: record.createdAt})
+    opened = await openKeepfinFolder(root)
+  }
+  if (!opened.ok) throw new Error(`the folder ${root} cannot be used as a library (${opened.reason})`)
+  if (opened.folder.libraryId !== record.libraryId) throw new Error(`the folder ${root} belongs to another library`)
+  await ensureRecordsTree(recordsDir(opened.folder))
+  return opened.folder
+}
+
 export async function openSession(deps: PersonLibrariesDeps, record: PersonLibraryRecord): Promise<LibrarySession> {
+  const own = rootOfRecord(deps.folder.root, record)
+  if (own) return LibrarySession.open(await openOwnFolder(own, record), record.actorId, deps.store)
   const {root, format, createdAt} = deps.folder
   await ensureRecordsTree(recordsPath(root, record.records))
   const folder: KeepfinFolder = {root, format, createdAt, libraryId: record.libraryId, replicaId: record.replicaId, records: record.records}

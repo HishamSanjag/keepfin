@@ -84,7 +84,7 @@ export class Scanner {
     }
     if (!space.scanFolder && !missing.length) return
     const candidates: {path: string; size: number; mtimeMs: number}[] = []
-    for (const file of await walkMedia(space.folder, {ignore: space.ignore})) {
+    for (const file of await walkMedia(space.folder, {ignore: space.ignore, skip: (folder) => this.isAnotherArea(space, folder)})) {
       if (this.core.byPath().has(keyOf(file))) continue
       const stat = await fs.stat(file).catch(() => undefined)
       if (stat?.isFile()) candidates.push({path: file, size: stat.size, mtimeMs: stat.mtimeMs})
@@ -101,6 +101,14 @@ export class Scanner {
       } else unmatched.push(candidate)
     }
     if (space.scanFolder) for (const candidate of unmatched) await this.core.addFile(candidate.path, {space: space.id, managed: false})
+  }
+
+  /** A folder that is another space's own, or the people folder of a server (each member's library is a folder of its own there): never listed as this space's. */
+  private isAnotherArea(space: Space, folder: string): boolean {
+    const key = keyOf(folder)
+    if (this.core.spaces().some((other) => other.id !== space.id && other.folder && keyOf(other.folder) === key)) return true
+    const root = this.core.options.device?.keepfinRoot?.()
+    return !!root && key === keyOf(path.join(root, 'people'))
   }
 
   syncWatchers() {
