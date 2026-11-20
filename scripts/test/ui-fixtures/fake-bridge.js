@@ -2610,11 +2610,14 @@
   // options.server seeds a connection that is already there: 'connected', 'offline', 'syncing', 'removed', 'signedOut', 'combine' (needs the Combine review);
   // options.serverNotOn adds items the server had no room for. window.__fake.serverSet(patch) merges into the state and pushes `server`.
   // serverConnect answers by the name: password 'wrong' is refused, an address with 'unreachable' cannot be reached, name 'newpc' joins (empty library).
-  const serverConn = {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib-server'}
+  const GBYTES = 1024 ** 3
+  const serverConn = {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib-server', addresses: ['http://192.168.1.10:8420']}
+  const keepSeed = () => ({mode: 'auto', chosen: true, capBytes: 20 * GBYTES, usedBytes: Math.round(8.4 * GBYTES), alwaysBytes: Math.round(3.2 * GBYTES), always: {spaces: [{id: 'sp-gym', name: 'Gym'}], playlists: [{id: 'pl-run', name: 'Running'}], items: []}})
   const serverData = {status: {state: 'idle'}, notOnServer: []}
   const serverSeeds = {connected: 'connected', offline: 'offline', syncing: 'syncing', removed: 'removed', signedOut: 'signedOut', combine: 'idle'}
   if (serverSeeds[options.server]) {
     serverData.connection = {...serverConn}
+    serverData.keep = options.serverKeep === 'everything' ? {mode: 'everything', chosen: false, capBytes: 0, usedBytes: 12 * GBYTES, alwaysBytes: 0, always: {spaces: [], playlists: [], items: []}} : keepSeed()
     serverData.status = {state: serverSeeds[options.server], lastSyncAt: Date.now() - 5 * min}
     if (options.server === 'combine') serverData.needsCombine = true
   }
@@ -2636,7 +2639,8 @@
         await wait(60)
         if (args.password === 'wrong') throw new Error('The name or password is not right.')
         if (String(args.url).includes('unreachable')) throw new Error('Keepfin could not reach that server. Check the address and that the server is turned on.')
-        serverData.connection = {url: args.url, personName: args.person, libraryId: 'lib-server'}
+        serverData.connection = {url: args.url, personName: args.person, libraryId: 'lib-server', addresses: [args.url]}
+        serverData.keep = keepSeed()
         serverData.status = {state: 'connected', lastSyncAt: Date.now()}
         if (args.person === 'newpc') return {state: serverView(), joining: true}
         if (args.person === 'busy') {
@@ -2647,6 +2651,34 @@
         }
         serverPush()
         return {state: serverView()}
+      }
+      case 'serverAddressAdd': {
+        await wait(40)
+        if (String(args.address).includes('unreachable')) throw new Error('Nothing answered at that address, so it was not added. Check it, and that Tailscale is on if it is a Tailscale address.')
+        serverData.connection = {...serverData.connection, addresses: [...serverData.connection.addresses, args.address]}
+        serverPush()
+        return serverView()
+      }
+      case 'serverAddressRemove': {
+        const rest = serverData.connection.addresses.filter((a) => a !== args.address)
+        if (!rest.length) throw new Error('The last address cannot be removed.')
+        serverData.connection = {...serverData.connection, addresses: rest, url: rest.includes(serverData.connection.url) ? serverData.connection.url : rest[0]}
+        serverPush()
+        return serverView()
+      }
+      case 'serverKeepSet': {
+        const keep = args.keep
+        serverData.keep = {...serverData.keep, mode: keep.mode, chosen: true, capBytes: keep.mode === 'auto' ? keep.capBytes || 20 * GBYTES : 0}
+        serverPush()
+        return serverView()
+      }
+      case 'serverAlwaysSet': {
+        const {kind, id, on} = args.always
+        const list = {space: 'spaces', playlist: 'playlists', item: 'items'}[kind]
+        const rest = serverData.keep.always[list].filter((entry) => entry.id !== id)
+        serverData.keep = {...serverData.keep, always: {...serverData.keep.always, [list]: on ? [...rest, {id, name: id}] : rest}}
+        serverPush()
+        return serverView()
       }
       case 'serverSyncNow':
         serverData.status = {...serverData.status, state: 'syncing'}

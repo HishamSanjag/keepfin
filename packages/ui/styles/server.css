@@ -85,3 +85,77 @@
   align-items: center;
   gap: 8px;
 }
+
+/* Addresses and what this PC keeps (Settings › Server). */
+/* inside a settings card each block brings its own spacing (settings.css .settings-rows) */
+.settings-rows > .server-addresses {
+  margin: 0;
+  padding: 14px 0 12px;
+}
+.settings-rows > .server-form {
+  padding: 12px 2px 16px;
+}
+.settings-rows > .server-addresses + .server-form {
+  border-top: 1px solid var(--line);
+}
+.server-addresses {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.server-addresses li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.server-addresses code {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+.server-using {
+  font-size: 12px;
+  color: var(--accent, inherit);
+}
+.server-keep-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 8px;
+}
+.server-keep-modes label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.server-keep-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.server-keep-size .input {
+  width: 88px;
+}
+.server-keep-bar {
+  height: 6px;
+  max-width: 420px;
+  border-radius: 3px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.18));
+  overflow: hidden;
+}
+.server-keep-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent, currentColor);
+}
+.server-keep-head {
+  margin: 16px 0 6px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

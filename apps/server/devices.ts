@@ -13,19 +13,35 @@ const SAVE_SEEN_EVERY_MS = 60_000
 
 export class Devices {
   readonly serverId: string
+  /** New at every start: a device that sees it change knows the server restarted (maybe from a backup) and asks again what the server holds. */
+  readonly bootId = randomUUID()
   private readonly file: string
   private readonly now: () => number
+  private readonly mirror: string | undefined
   private items: Stored[]
   private seenSaved = 0
   private readonly listeners = new Set<(device: DeviceInfo) => void>()
 
-  constructor({dir, now}: {dir: string; now?: () => number}) {
+  /**
+   * [mirror] is a second file for the revocations, kept in the media folder: a config folder restored from an older backup would otherwise
+   * bring back a device that was revoked since (spec 1.5). A revocation is never undone, so merging it back in is always right.
+   */
+  constructor({dir, now, mirror}: {dir: string; now?: () => number; mirror?: string}) {
     this.file = path.join(dir, 'devices.json')
+    this.mirror = mirror
     this.now = now ?? Date.now
     const saved = readJson<{serverId?: string; devices?: Stored[]}>(this.file, {})
     this.items = saved.devices ?? []
     this.serverId = saved.serverId ?? randomUUID()
-    if (!saved.serverId) this.save()
+    const revoked = mirror ? readJson<Record<string, number>>(mirror, {}) : {}
+    let changed = !saved.serverId
+    for (const device of this.items) {
+      if (!device.revokedAt && revoked[device.id]) {
+        device.revokedAt = revoked[device.id]
+        changed = true
+      }
+    }
+    if (changed) this.save()
   }
 
   enroll(personId: string, input: {name: string; platform: string; publicKey?: string}): {device: DeviceInfo; token: string} {
@@ -95,6 +111,7 @@ export class Devices {
 
   private markRevoked(device: Stored) {
     device.revokedAt = this.now()
+    if (this.mirror) writeJsonAtomic(this.mirror, {...readJson<Record<string, number>>(this.mirror, {}), [device.id]: device.revokedAt})
     for (const listener of [...this.listeners]) listener(publicOf(device))
   }
 

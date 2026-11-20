@@ -303,10 +303,18 @@
         {
           "id": "server",
           "title": "Use a Keepfin Server",
-          "summary": "A Keepfin Server can be the main home of your library. This PC keeps a full copy of the library and every file you saved, so it keeps working when the server is off, and catches up when the server is back.",
-          "steps": ["Settings › Server.", "Type the server address, your name and password, then click Connect.", "If this PC already has a library, review how the two combine, then click Combine.", "A note in the header shows when the server is offline or syncing. Click Sync now in Settings › Server to catch up at once."],
+          "summary": "A Keepfin Server can be the main home of your library. This PC keeps a full copy of the library list and the files you choose to keep, so it keeps working when the server is off, and catches up when the server is back.",
+          "steps": ["Settings › Server.", "Type the server address, your name and password, then click Connect.", "If this PC already has a library, review how the two combine, then click Combine.", "A note in the header shows when the server is offline or syncing. Click Sync now in Settings › Server to catch up at once.", "Away from home: add the server's Tailscale address or name under Addresses; this PC uses whichever address answers first, and you can add several.", "Under On this PC, choose Keep everything or Automatic with a size, and mark the spaces and playlists that must always stay on this PC."],
           "platforms": ["desktop"],
-          "notes": {"desktop": "To stop, open Settings › Server and click Stop using the server. This PC keeps its library and every file; changes just stop going to the server."}
+          "notes": {"desktop": "A file leaves this PC only when it is in the automatic part and the server is confirmed to hold it; a file only this PC has is never removed. To stop, open Settings › Server and click Stop using the server. This PC keeps its library and every file; changes just stop going to the server."}
+        },
+        {
+          "id": "server-phone",
+          "title": "Use a Keepfin Server",
+          "summary": "A Keepfin Server can be the main home of your library. This phone keeps the whole library list and the files you choose, plays the rest from the server, and keeps working when the server is off.",
+          "steps": ["Settings › Server.", "Type the server address, your name and password, then tap Connect.", "If this phone already has a library, review how the two combine, then tap Combine.", "Under On this phone, mark spaces, playlists or items as Always on this phone, and set how much more the phone keeps by itself.", "Away from home: add the server's Tailscale address or name under Addresses."],
+          "platforms": ["android"],
+          "notes": {"android": "A note at the bottom of the screen shows when the server is offline. Files the phone does not keep show On the server and play when it can be reached. Stop using the server keeps the phone's library and every file."}
         }
       ]
     },

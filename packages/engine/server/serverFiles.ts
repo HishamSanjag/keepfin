@@ -1,23 +1,33 @@
-// Files between this computer and the server, the "keep everything" slice: after the segments, every file the library's items need and
-// this computer lacks comes down (hash-checked, resumable), and every file the server lacks goes up. Nothing local is ever deleted.
+// Files between this computer and the server, what this PC keeps: after the segments, the files the keep rules want (all of them, or the always-kept ones plus the
+// automatic part) come down (hash-checked, resumable), and every file the server lacks goes up. A file is removed only by the core's
+// eviction order and only when the server is confirmed to hold it.
 import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type {SyncViews} from '../../shared/core/sync.js'
+import {evictionOrder} from '../../shared/core/copies.js'
+import type {ServerKeepState} from '../../shared/serverMode.js'
 import {renameWithRetry} from '../fsutil.js'
 import {PeerTransport, PeerTransportError} from '../net/peerTransport.js'
 import {collect} from '../net/client.js'
 import type {NetLibrary} from '../net/types.js'
 import {resolvePlacement} from '../store/device.js'
 import type {ServerClient} from './serverClient.js'
+import {emptyKeep, resolveKeep, type KeepStore} from './serverKeep.js'
+import {chooseKept, keepState, type ItemInfo, type KeepPlan} from './serverKeepPlan.js'
 
 type Maybe<T> = T | Promise<T>
 const CONTENT = /^sha256:([0-9a-f]{64})$/
 
 export interface ServerFilesDeps {
-  client: Pick<ServerClient, 'request' | 'asPeer'>
+  client: Pick<ServerClient, 'request' | 'asPeer'> & Partial<Pick<ServerClient, 'json'>>
   lib: Pick<NetLibrary, 'root' | 'libraryId'>
-  store: {views(): Maybe<Pick<SyncViews, 'items' | 'placements' | 'spaces'>>}
+  store: {views(): Maybe<Pick<SyncViews, 'items' | 'placements' | 'spaces' | 'playlists' | 'sets'>>}
+  /** What this PC keeps (serverKeep.ts). */
+  keep?: Pick<KeepStore, 'read' | 'noteDownloadedHere'>
+  /** Free bytes on the disk of the Keepfin folder. */
+  freeBytes?: () => Promise<number>
+  now?: () => number
   /** Files moved at once. */
   concurrency?: number
 }
@@ -36,20 +46,36 @@ export class ServerFiles {
   private readonly known = new Set<string>() // content the server was seen to hold
   private readonly refused = new Set<string>() // content the server refused for a reason that will not change
   private readonly noRoom = new Map<string, NoRoom>()
+  private readonly madeHere = new Set<string>() // items made on this PC (the server lacked their file): they come first in the automatic part
+  private readonly fetched = new Set<string>() // content this process took from the server: not made here, even if the server loses it
+  private bootId: string | undefined
+  private kept: ServerKeepState | undefined
 
-  constructor(private readonly deps: ServerFilesDeps) {}
+  private readonly keep: NonNullable<ServerFilesDeps['keep']>
+
+  constructor(private readonly deps: ServerFilesDeps) {
+    this.keep = deps.keep ?? {read: async () => emptyKeep(), noteDownloadedHere: async () => undefined} // no saved choice: keep everything
+  }
 
   /** The items that are "not on the server: no room". */
   notOnServer(): NoRoom[] {
     return [...this.noRoom.values()]
   }
 
+  /** What this PC keeps, as of the last pass. */
+  keepState(): ServerKeepState | undefined {
+    return this.kept
+  }
+
   async run(signal: AbortSignal): Promise<FilesReport> {
+    await this.noticeRestart(signal)
     const {root} = this.deps.lib
     const views = await this.deps.store.views()
-    const downloads: {hex: string; target: string}[] = []
+    const settings = await this.keep.read()
+    const infos: ItemInfo[] = []
     const uploads: {item: string; hex: string; size: number; file: string; placement: string}[] = []
     const present = new Set<string>()
+    const targets = new Map<string, string>() // where a missing file goes
     const spaceFolders = new Map(views.spaces.map((space) => [space.id, typeof space.fields.folder === 'string' ? space.fields.folder : '']))
     for (const item of views.items) {
       const head = item.status === 'present' ? item.heads[0] : undefined
@@ -59,7 +85,7 @@ export class ServerFiles {
       const placements = Object.values(views.placements[item.id] ?? {}).filter((p): p is string => typeof p === 'string')
       const where = placements.map((placement) => ({placement, file: resolvePlacement(placement, root, [])})).filter((w): w is {placement: string; file: string} => !!w.file)
       if (!where.length) continue
-      let local: {placement: string; file: string; size: number} | undefined
+      let local: ItemInfo['local']
       for (const w of where) {
         const stat = await fs.stat(w.file).catch(() => undefined)
         if (stat?.isFile()) {
@@ -67,20 +93,67 @@ export class ServerFiles {
           break
         }
       }
-      if (!local) downloads.push({hex, target: where[0].file})
+      const played = typeof item.fields.lastPlayedAt === 'number' ? item.fields.lastPlayedAt : null
+      infos.push({id: item.id, hex, size: head.size, space: String(item.fields.space), played, local})
+      if (!local) targets.set(item.id, where[0].file)
       else if (local.size === head.size && !this.known.has(hex) && !this.refused.has(hex)) uploads.push({item: item.id, hex, size: local.size, file: local.file, placement: serverPlacement(local.placement, spaceFolders.get(String(item.fields.space)))})
     }
     for (const id of this.noRoom.keys()) if (!present.has(id)) this.noRoom.delete(id)
+
+    const missing = infos.reduce((n, i) => (i.local ? n : n + i.size), 0)
+    const resolved = resolveKeep(settings.choice, await (this.deps.freeBytes?.() ?? Number.MAX_SAFE_INTEGER), missing)
+    const plan = chooseKept(infos, views, settings, resolved.mode, resolved.capBytes, (this.deps.now ?? Date.now)(), this.madeHere)
+    const downloads = infos.filter((i) => !i.local && plan.wanted.has(i.id)).map((i) => ({info: i, hex: i.hex, target: targets.get(i.id) as string}))
 
     let downloaded = 0
     let uploaded = 0
     let left = 0
     const transport = new PeerTransport({client: this.deps.client.asPeer(), libraryId: this.deps.lib.libraryId, device: 'this device'})
-    await pool(this.deps.concurrency ?? 2, [...downloads.map((d) => async () => ((await this.download(transport, d.hex, d.target, signal)) ? downloaded++ : left++)), ...uploads.map((u) => async () => ((await this.upload(u, signal)) === 'sent' ? uploaded++ : void 0))], signal)
+    await pool(this.deps.concurrency ?? 2, [...downloads.map((d) => async () => ((await this.download(transport, d.hex, d.target, signal)) ? (downloaded++, this.fetched.add(d.hex), (d.info.local = {placement: '', file: d.target, size: d.info.size})) : left++)), ...uploads.map((u) => async () => {
+      const result = await this.upload(u, signal)
+      if (result === 'sent') uploaded++
+      if (result !== 'have' && !this.fetched.has(u.hex)) this.madeHere.add(u.item)
+    })], signal)
     left += uploads.filter((u) => !this.known.has(u.hex) && !this.refused.has(u.hex) && !this.noRoom.has(u.item)).length
+    await this.keep.noteDownloadedHere([...this.madeHere])
+    const removed = resolved.mode === 'auto' ? await this.evict(infos, plan, resolved.capBytes, signal) : new Set<string>()
+    for (const info of infos) if (removed.has(info.id)) info.local = undefined
+    this.kept = keepState(infos, views, settings, resolved, plan)
     return {downloaded, uploaded, pending: left}
   }
 
+  /** A server that started again (maybe from an older backup) may have lost files it held before: ask again instead of trusting what was seen. */
+  private async noticeRestart(signal: AbortSignal): Promise<void> {
+    const hello = await this.deps.client.json?.<{bootId?: string}>('GET', '/api/v1/sync/hello', {timeoutMs: 5000, signal}).catch(() => undefined)
+    if (typeof hello?.bootId !== 'string') return
+    if (this.bootId && hello.bootId !== this.bootId) this.known.clear()
+    this.bootId = hello.bootId
+  }
+
+  /** Removes automatic files over the size (the core's order), and only ones the server is confirmed to hold. Returns the items it removed. */
+  private async evict(infos: ItemInfo[], plan: KeepPlan, capBytes: number, signal: AbortSignal): Promise<Set<string>> {
+    const kept = infos.filter((i) => i.local && !plan.always.has(i.id))
+    // the picked ones count as protected, so what is left of the size is for the rest
+    const room = Math.max(0, capBytes - infos.reduce((n, i) => (plan.picked.has(i.id) ? n + i.size : n), 0))
+    const loose = kept.filter((i) => !plan.picked.has(i.id))
+    if (loose.reduce((n, i) => n + (i.local?.size ?? 0), 0) <= room) return new Set()
+    await pool(this.deps.concurrency ?? 2, loose.filter((i) => !this.known.has(i.hex) && i.local?.size === i.size).map((i) => () => this.confirm(i.hex, signal)), signal)
+    const files = kept.map((i) => ({path: (i.local as {file: string}).file, itemId: i.id, contentId: `sha256:${i.hex}`, bytes: (i.local as {size: number}).size, tier: plan.picked.has(i.id) ? ('always' as const) : ('auto' as const), lastPlayedAt: i.played}))
+    const confirmed = new Set(kept.filter((i) => this.known.has(i.hex) && i.local?.size === i.size).map((i) => `sha256:${i.hex}`))
+    const removed = new Set<string>()
+    for (const file of evictionOrder(files, room, confirmed)) {
+      await fs.rm(file.path, {force: true})
+      removed.add(file.itemId)
+    }
+    return removed
+  }
+
+  /** The server holds this content (a HEAD on the revision). */
+  private async confirm(hex: string, signal: AbortSignal): Promise<void> {
+    const head = await this.deps.client.request('HEAD', `/v1/revisions/${hex}`, {signal})
+    head.res.resume()
+    if (head.status === 200) this.known.add(hex)
+  }
   /** True when the file is now in place. A file the server does not have yet is left for a later pass. */
   private async download(transport: PeerTransport, hex: string, target: string, signal: AbortSignal): Promise<boolean> {
     const staged = path.join(this.deps.lib.root, '.keepfin', 'server-parts', `${hex}.part`)

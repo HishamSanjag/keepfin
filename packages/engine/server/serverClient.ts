@@ -35,26 +35,80 @@ export function normalizeServerUrl(text: string): string | undefined {
   }
 }
 
+export const HTTPS_NEEDED = 'This address needs https. Use https://, a home-network address, or a Tailscale address.'
+
+/** Plain http carries a token or a password: allowed only on the home network, this computer or Tailscale (spec S12). */
+export function isPrivateHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  if (host === 'localhost' || host === '::1' || host.endsWith('.local') || host.endsWith('.ts.net')) return true
+  const v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host)
+  if (!v4) return false
+  const [a, b] = [Number(v4[1]), Number(v4[2])]
+  return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254) || (a === 100 && b >= 64 && b <= 127)
+}
+
+/** Why this address must not be used (plain words), or undefined when it may be: https always; http only to a private or Tailscale address. */
+export function transportProblem(url: string): string | undefined {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === 'https:') return undefined
+    return parsed.protocol === 'http:' && isPrivateHost(parsed.hostname) ? undefined : HTTPS_NEEDED
+  } catch {
+    return HTTPS_NEEDED
+  }
+}
+
 export type ServerRequestOptions = {json?: unknown; body?: Buffer | string | Readable; contentLength?: number; headers?: Record<string, string>; timeoutMs?: number; signal?: AbortSignal}
 
 /** `/v1/...` of the device protocol becomes the server's `/api/v1/sync/...`; other paths are used as they are. */
 export const serverPath = (p: string) => (p.startsWith('/v1/') ? `/api/v1/sync/${p.slice(4)}` : p)
 
+const newAgent = (base: URL) => new (base.protocol === 'https:' ? https.Agent : http.Agent)({keepAlive: true, maxSockets: 4, keepAliveMsecs: 15_000})
+
 export class ServerClient {
-  private readonly base: URL
-  private readonly agent: http.Agent | https.Agent
+  private base: URL
+  private agent: http.Agent | https.Agent
 
   constructor(
     url: string,
     private readonly token: string | undefined,
   ) {
     this.base = new URL(url)
-    const Agent = this.base.protocol === 'https:' ? https.Agent : http.Agent
-    this.agent = new Agent({keepAlive: true, maxSockets: 4, keepAliveMsecs: 15_000})
+    this.agent = newAgent(this.base)
+  }
+
+  /** The address requests go to now. */
+  get url(): string {
+    return `${this.base.origin}${this.base.pathname.replace(/\/$/, '')}`
+  }
+
+  /** Later requests go to another address of the same server (what is already running ends on the old one). */
+  use(url: string): void {
+    if (url === this.url) return
+    const old = this.agent
+    this.base = new URL(url)
+    this.agent = newAgent(this.base)
+    setTimeout(() => old.destroy(), 30_000).unref?.()
+  }
+
+  /** The id of the server that answers at [url] with this device's token; undefined when nothing answers there in time. */
+  async probe(url: string, timeoutMs: number, signal?: AbortSignal): Promise<string | undefined> {
+    const other = new ServerClient(url, this.token)
+    try {
+      const hello = await other.json<{serverId?: string}>('GET', '/api/v1/sync/hello', {timeoutMs, signal})
+      return typeof hello.serverId === 'string' ? hello.serverId : ''
+    } catch (error) {
+      if (error instanceof NotSignedIn || error instanceof DeviceRemoved) throw error
+      return undefined
+    } finally {
+      other.close()
+    }
   }
 
   /** Sends a request; 401 throws NotSignedIn and 410 throws DeviceRemoved, other statuses are the caller's to read. */
   request(method: string, p: string, options: ServerRequestOptions = {}): Promise<ClientResponse> {
+    const refused = transportProblem(this.url)
+    if (refused) return Promise.reject(new Error(refused))
     return new Promise((resolve, reject) => {
       const headers: Record<string, string | number> = {...options.headers}
       if (this.token) headers.authorization = `Bearer ${this.token}`
@@ -102,6 +156,7 @@ export class ServerClient {
 
   /** The WebSocket of change notices; [onClose] runs when it ends for any reason. */
   events(onMessage: (value: unknown) => void, onClose: () => void): WebSocket {
+    if (transportProblem(this.url)) throw new Error(HTTPS_NEEDED)
     const url = new URL(`${this.base.pathname.replace(/\/$/, '')}/api/v1/sync/events`, this.base)
     url.protocol = this.base.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = new WebSocket(url, {headers: this.token ? {authorization: `Bearer ${this.token}`} : {}, perMessageDeflate: false, maxPayload: 256 * 1024, handshakeTimeout: 10_000})

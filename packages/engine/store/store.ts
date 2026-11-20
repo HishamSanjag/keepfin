@@ -108,6 +108,8 @@ export interface StoreOptions {
   watchDebounceMs?: number
   /** The first retry delay for a segment that cannot be decoded yet (default 500 ms, doubling up to 30 s). */
   retryMs?: number
+  /** Start every open with a new actor: a server whose folders were restored together cannot tell, and must never reuse operation numbers. */
+  freshActor?: boolean
   /** The actor was retired (a restored or cloned install was detected): the profile must record the new id. */
   onRotate?(oldActor: string, newActor: string): Promise<void> | void
   /** For the note in `.keepfin\actors\<actor>.json`. */
@@ -412,7 +414,7 @@ export class KeepfinStore {
     const localLast = Math.max(typeof seqState?.lastSeq === 'number' ? seqState.lastSeq : 0, ...own, 0)
     const folderLast = Math.max(this.flushedLast.get(this.actor) ?? 0, coverage[this.actor] ?? 0)
     let rotated = false
-    if (folderLast > localLast) {
+    if (folderLast > localLast || this.options.freshActor) {
       const retired = this.actor
       this.actor = this.options.newId()
       rotated = true

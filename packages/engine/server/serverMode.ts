@@ -2,6 +2,7 @@
 // server, the files that go with it, and the way in (a computer with no library just takes the server's; one with a library goes through
 // the Combine review with the server as the other device). Free of Electron; keepfinBoot gives it the live pieces.
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import type {RemoteJobRow} from '../../shared/devices.js'
 import type {CombineArgs, CombineState} from '../../shared/combine.js'
@@ -10,8 +11,11 @@ import type {SecretBox} from '../cloud/accounts.js'
 import type {MergeNet} from '../merge/types.js'
 import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
 import {ServerAccount, type ServerConnection} from './serverAccount.js'
+import {normalizeServerUrl, transportProblem} from './serverClient.js'
 import type {ServerClient} from './serverClient.js'
+import {pickAddress} from './serverAddresses.js'
 import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
+import {KeepStore} from './serverKeep.js'
 import {ServerJobs, type ServerDownload} from './serverJobs.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
 import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
@@ -46,6 +50,12 @@ export interface ServerModeDeps {
   /** Tests poll quickly. */
   jobsPollMs?: number
   log?(level: 'info' | 'warn' | 'error', line: string): void
+  /** Free bytes on the disk that holds [root] (tests set it). */
+  freeBytes?(root: string): Promise<number>
+  /** How often the network is looked at for a change (10 s). */
+  networkWatchMs?: number
+  /** Tests make the address check quick. */
+  addresses?: {timeoutMs?: number; staggerMs?: number}
   /** Tests make the link quick. */
   link?: Pick<ServerLinkDeps, 'helloTimeoutMs' | 'heartbeatMs' | 'backoffMinMs' | 'backoffMaxMs'>
 }
@@ -62,6 +72,8 @@ export class ServerMode {
   private files: ServerFiles | undefined
   private reachable = false
   private jobs: ServerJobs | undefined
+  private netTimer: NodeJS.Timeout | undefined
+  private keep: KeepStore | undefined
 
   constructor(private readonly deps: ServerModeDeps) {
     this.account = new ServerAccount({dir: deps.deviceDir, box: deps.box, platform: deps.platform})
@@ -82,7 +94,8 @@ export class ServerMode {
     if (!conn) return idleServerState
     const status = this.link?.current() ?? {state: 'idle' as const}
     return {
-      connection: {url: conn.url, personName: conn.personName, libraryId: conn.libraryId},
+      connection: {url: this.client?.url ?? conn.url, personName: conn.personName, libraryId: conn.libraryId, addresses: conn.addresses},
+      keep: this.files?.keepState(),
       status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined},
       notOnServer: (this.files?.notOnServer() ?? []).map(({item, message}) => ({item, message})),
       ...(this.link ? {} : {needsCombine: true}),
@@ -101,6 +114,14 @@ export class ServerMode {
         return this.state()
       case 'serverDisconnect':
         return this.disconnect()
+      case 'serverKeepSet':
+        return this.keepSet(args)
+      case 'serverAlwaysSet':
+        return this.alwaysSet(args)
+      case 'serverAddressAdd':
+        return this.addressAdd(args.address)
+      case 'serverAddressRemove':
+        return this.addressRemove(args.address)
       case 'serverCombinePreview':
         return this.combineOp('combinePreview', keep, true)
       case 'serverCombineStart':
@@ -151,6 +172,8 @@ export class ServerMode {
     await this.link?.stop()
     this.link = undefined
     this.files = undefined
+    this.keep = undefined
+    this.stopWatching()
     this.jobs?.close()
     this.jobs = undefined
     await fs.rm(this.jobsFile(), {force: true}).catch(() => undefined)
@@ -178,6 +201,7 @@ export class ServerMode {
   }
 
   async close(): Promise<void> {
+    this.stopWatching()
     this.jobs?.close()
     await this.link?.stop()
     this.client?.close()
@@ -207,12 +231,14 @@ export class ServerMode {
     const library = await this.deps.library()
     if (!library || library.libraryId !== conn.libraryId) return
     const net = netLibraryFor(library.store, {libraryId: library.libraryId, name: library.name, root: library.root, records: library.records})
-    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store})
+    this.keep = new KeepStore(this.deps.deviceDir, library.libraryId)
+    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, keep: this.keep, freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
     this.files = files
     this.link = new ServerLink({
       client,
       library: () => net,
       serverId: conn.serverId,
+      resolveAddress: (signal) => this.resolveAddress(signal),
       afterPass: async (signal) => {
         const report = await files.run(signal)
         if (report.downloaded > 0) this.deps.filesArrived?.()
@@ -223,6 +249,84 @@ export class ServerMode {
       ...this.deps.link,
     })
     this.link.start()
+    this.watchNetwork()
+  }
+
+  /** The address that answers now (the one used last is asked first); true when it changed. */
+  private async resolveAddress(signal: AbortSignal): Promise<boolean> {
+    const {conn, client} = this
+    if (!conn || !client) throw new Error('Not connected.')
+    const url = await pickAddress(client, conn.addresses, {last: client.url, serverId: conn.serverId, signal, ...this.deps.addresses})
+    if (url === client.url) return false
+    client.use(url)
+    await this.account.setUrl(url)
+    this.conn = {...conn, url}
+    this.deps.log?.('info', `the server answers at ${new URL(url).host} now`)
+    return true
+  }
+
+  /** A change of network (Wi-Fi switched, Tailscale came up) makes the link look at every address again at once. */
+  private watchNetwork(): void {
+    const signature = () => JSON.stringify(Object.entries(os.networkInterfaces()).map(([name, list]) => [name, (list ?? []).filter((a) => !a.internal).map((a) => a.address).sort()]).sort())
+    let last = signature()
+    this.netTimer = setInterval(() => {
+      const now = signature()
+      if (now === last) return
+      last = now
+      this.link?.syncNow()
+    }, this.deps.networkWatchMs ?? 10_000)
+    this.netTimer.unref?.()
+  }
+
+  private stopWatching(): void {
+    clearInterval(this.netTimer)
+    this.netTimer = undefined
+  }
+
+  private async keepSet(args: ServerConnectArgs): Promise<ServerModeState> {
+    const choice = args.keep
+    if (!this.keep || (choice?.mode !== 'everything' && choice?.mode !== 'auto')) return fail('Connect to a server first.')
+    const cap = typeof choice.capBytes === 'number' && Number.isFinite(choice.capBytes) && choice.capBytes > 0 ? Math.trunc(choice.capBytes) : undefined
+    await this.keep.setChoice({mode: choice.mode, ...(choice.mode === 'auto' && cap ? {capBytes: cap} : {})})
+    this.deps.log?.('info', `this PC keeps ${choice.mode === 'auto' ? 'the files it uses most' : 'every file'}`)
+    this.link?.syncNow()
+    return this.state()
+  }
+
+  private async alwaysSet(args: ServerConnectArgs): Promise<ServerModeState> {
+    const a = args.always
+    if (!this.keep || !a || typeof a.id !== 'string' || !a.id || !['space', 'playlist', 'item'].includes(a.kind)) return fail('Connect to a server first.')
+    await this.keep.setAlways(a.kind, a.id, a.on === true)
+    this.deps.log?.('info', `${a.kind} ${a.on === true ? 'is' : 'is no longer'} always kept on this PC`)
+    this.link?.syncNow()
+    return this.state()
+  }
+
+  /** Adds another address of the server (home network, Tailscale address or name) once the server answers there as itself. */
+  private async addressAdd(address: string | undefined): Promise<ServerModeState> {
+    const {conn, client} = this
+    if (!conn || !client) return fail('Connect to a server first.')
+    const url = normalizeServerUrl(typeof address === 'string' ? address : '')
+    if (!url) return fail('That is not an address of a server. Use something like http://my-server:8080.')
+    const refused = transportProblem(url)
+    if (refused) return fail(refused)
+    if (conn.addresses.includes(url)) return fail('That address is already in the list.')
+    const id = await client.probe(url, 5000)
+    if (id === undefined) return fail('Nothing answered at that address, so it was not added. Check it, and that Tailscale is on if it is a Tailscale address.')
+    if (conn.serverId && id !== conn.serverId) return fail('That address is a different server, so it was not added.')
+    await this.account.addAddress(url)
+    this.conn = await this.account.connection()
+    this.deps.log?.('info', `server address added: ${new URL(url).host}`)
+    return this.emit()
+  }
+
+  private async addressRemove(address: string | undefined): Promise<ServerModeState> {
+    if (!this.conn || typeof address !== 'string') return fail('Connect to a server first.')
+    await this.account.removeAddress(address)
+    this.conn = await this.account.connection()
+    // the one in use went: the next pass picks another
+    if (this.client?.url === address) this.link?.syncNow()
+    return this.emit()
   }
 
   private onStatus(status: ServerStatus): void {
@@ -267,6 +371,11 @@ export class ServerMode {
     this.deps.push({type: 'server', state})
     return state
   }
+}
+
+async function freeBytesOf(root: string): Promise<number> {
+  const stat = await fs.statfs(root)
+  return Number(stat.bavail) * Number(stat.bsize)
 }
 
 /** A library with no items at all (a fresh one): joining the server's loses nothing and needs no review. */

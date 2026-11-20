@@ -138,7 +138,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const carry = options.people && options.libraries ? personalCarry((personId) => options.people!.forPerson(personId).state) : undefined
     const libraryLog = (level: 'info' | 'warn' | 'error', line: string) => options.log?.(level, 'library', line)
     // a server's devices hear of a change made on the web within about a second (the desktop publishes after 30 s of quiet)
-    const promptStore = options.libraries ? {flushIdleMs: 1000} : undefined
+    const promptStore = options.libraries ? {flushIdleMs: 1000, freshActor: true} : undefined
     // The Keepfin folder is on from 1.0.0; KEEPFIN_FOLDER=0 starts the app without it (the earlier, folder-less behaviour, kept for tests).
     if (process.env.KEEPFIN_FOLDER !== '0') {
       folderBoot = await bootKeepfinFolder({

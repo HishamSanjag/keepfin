@@ -705,6 +705,10 @@ export type Operation =
   | 'serverCombinePreview'
   | 'serverCombineStart'
   | 'serverCombineCancel'
+  | 'serverKeepSet'
+  | 'serverAlwaysSet'
+  | 'serverAddressAdd'
+  | 'serverAddressRemove'
   // where your files are (packages/shared/where.ts): the places and the files only one place holds; the places one file is on (`id` is the item)
   | 'whereState'
   | 'whereItem'

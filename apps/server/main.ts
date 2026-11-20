@@ -104,7 +104,7 @@ async function run() {
   })
   activity.seed(host.snapshot().jobs)
   // apps sign in as a person and sync that person's library; removing the person ends their devices at once
-  const devices = new Devices({dir: dataDir})
+  const devices = new Devices({dir: dataDir, mirror: path.join(media, '.keepfin', 'revoked-devices.json')})
   const forgetPerson = host.forgetPerson
   host.forgetPerson = async (id) => {
     const revoked = devices.revokePerson(id)

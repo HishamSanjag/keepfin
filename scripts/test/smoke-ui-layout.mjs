@@ -835,6 +835,7 @@ const screens = [
   ...[
     {name: 'settings-server-form', fake: {}, wait: 'Connect to a server'},
     {name: 'settings-server-connected', fake: {server: 'offline', serverNotOn: true}, wait: 'Your server'},
+    {name: 'settings-server-keep-everything', fake: {server: 'connected', serverKeep: 'everything'}, wait: 'Your server'},
     {name: 'settings-server-removed', fake: {server: 'removed'}, wait: 'Removed from the server'},
     {name: 'settings-server-signedout', fake: {server: 'signedOut'}, wait: 'Sign in to the server again'},
     {name: 'settings-server-combine', fake: {server: 'combine'}, wait: 'Combine with the server'},

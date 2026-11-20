@@ -56,7 +56,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
 
     if (ctx.method === 'GET' && parts[0] === 'hello' && parts.length === 1) {
       const mine = own(handle?.libraryId)
-      return ctx.json(200, {serverId: deps.devices.serverId, libraryId: mine.libraryId, personId: person.id, limits: deps.limits(person.id), time: Date.now()}), true
+      return ctx.json(200, {serverId: deps.devices.serverId, bootId: deps.devices.bootId, libraryId: mine.libraryId, personId: person.id, limits: deps.limits(person.id), time: Date.now()}), true
     }
 
     if (parts[0] === 'libraries' && parts[2] === 'segments' && parts.length === 3) {

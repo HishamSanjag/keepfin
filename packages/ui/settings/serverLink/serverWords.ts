@@ -1,4 +1,4 @@
-import type {ServerModeState} from '../../../shared/serverMode'
+import type {ServerKeepState, ServerModeState} from '../../../shared/serverMode'
 import {plural, relativeTime} from '../../format'
 
 /** The pure words of the Server page and the header chip. */
@@ -47,3 +47,9 @@ export function stateLine(state: ServerModeState): string {
 }
 
 export const lastSynced = (state: ServerModeState): string => (state.status.lastSyncAt ? relativeTime(state.status.lastSyncAt) : 'Not yet')
+
+/** One plain line about what the automatic part is doing. */
+export function keepWords(keep: ServerKeepState): string {
+  if (keep.mode === 'everything') return keep.chosen ? 'Every file in your library comes down to this PC.' : 'Every file comes down to this PC, because it has plenty of room. It switches to Automatic if the room runs short.'
+  return 'Your downloads on this PC, favourites and what you played lately. The oldest make room; what you chose below never does.'
+}

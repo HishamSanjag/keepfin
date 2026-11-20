@@ -52,6 +52,7 @@ export function ConnectForm({url = '', person = '', again = false}: {url?: strin
       <Field label="Server address" htmlFor="srv-address">
         <input id="srv-address" className="input" type="text" inputMode="url" autoComplete="off" spellCheck={false} placeholder="http://192.168.1.10:8420" value={address} onChange={(event) => setAddress(event.target.value)} />
       </Field>
+      <p className="muted small">Use https://, a home-network address or a Tailscale address. Keepfin sends your password only to those.</p>
       <Field label="Your name" htmlFor="srv-person">
         <input id="srv-person" className="input" type="text" autoComplete="username" value={name} onChange={(event) => setName(event.target.value)} />
       </Field>

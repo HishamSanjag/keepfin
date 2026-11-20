@@ -6,6 +6,8 @@ import {leaveServer, syncServerNow} from '../../serverLink'
 import {Button, InlineAlert} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {Group} from '../../ui/SettingCard'
+import {ServerAddresses} from './ServerAddresses'
+import {ServerKeep} from './ServerKeep'
 import {lastSynced, stateLine} from './serverWords'
 
 /** Connected, syncing or offline: who and where, how it is going, Sync now, and Stop using the server (after a question). */
@@ -63,6 +65,8 @@ export function ServerConnected({state}: {state: ServerModeState}) {
           </Button>
         </div>
       </Group>
+      <ServerAddresses addresses={conn.addresses} using={conn.url} />
+      <ServerKeep keep={state.keep} />
       {state.notOnServer.length > 0 && (
         <Group id="server-not-there" title={`${plural(state.notOnServer.length, 'item')} ${state.notOnServer.length === 1 ? 'is' : 'are'} only on this PC`}>
           <ul className="server-only" aria-label="Only on this PC">

@@ -23,6 +23,8 @@ export interface ServerLinkDeps {
   library: () => NetLibrary
   /** The server this device enrolled with: a hello from another one is not trusted. */
   serverId?: string
+  /** Replaces the hello: picks the address that answers (and checks the server's id); true when the address changed. Throws when none answers. */
+  resolveAddress?: (signal: AbortSignal) => Promise<boolean>
   /** After the segments are exchanged: the files (serverFiles.ts). Its failure is a note, not an offline server. */
   afterPass?: (signal: AbortSignal) => Promise<{pending?: number} | void>
   onStatus?: (status: ServerStatus) => void
@@ -113,6 +115,11 @@ export class ServerLink {
   }
 
   private async hello(signal: AbortSignal): Promise<void> {
+    if (this.deps.resolveAddress) {
+      // several addresses: the one that answers is picked, and the change socket moves with it
+      if (await this.deps.resolveAddress(signal)) this.closeSocket()
+      return
+    }
     const answer = await this.deps.client.json<{serverId?: string}>('GET', '/api/v1/sync/hello', {timeoutMs: this.deps.helloTimeoutMs ?? 5000, signal})
     if (this.deps.serverId && answer.serverId !== this.deps.serverId) throw new Error('This address is a different server from the one this device joined.')
   }

@@ -6,7 +6,7 @@ export type ServerLinkState = 'idle' | 'connected' | 'offline' | 'syncing' | 're
 
 export interface ServerModeState {
   /** The server this computer is signed in to (absent when none). */
-  connection?: {url: string; personName?: string; libraryId: string}
+  connection?: {url: string; personName?: string; libraryId: string; /** Every address kept for the server; `url` is the one in use now. */ addresses: string[]}
   status: {
     state: ServerLinkState
     lastSyncAt?: number
@@ -17,11 +17,41 @@ export interface ServerModeState {
   }
   /** Items whose file the server had no room for: "Only on this PC · no room on the server". */
   notOnServer: {item: string; message: string}[]
+  /** What this computer keeps of the server's files (absent until a server is connected). */
+  keep?: ServerKeepState
   /** The library this computer holds is not the server's yet: show the Combine review (serverCombinePreview) to join it. */
   needsCombine?: boolean
 }
 
+/** One thing marked "Always on this PC". */
+export interface KeptName {
+  id: string
+  name: string
+}
+
+export interface ServerKeepState {
+  /** 'everything': every file comes down. 'auto': the always-kept ones plus what this PC uses most, up to capBytes. */
+  mode: 'everything' | 'auto'
+  /** False while the choice is the default (it follows the free space on the disk). */
+  chosen: boolean
+  /** The size of the automatic part (in 'auto'); 0 in 'everything'. */
+  capBytes: number
+  /** Bytes of the automatic files on this PC now. */
+  usedBytes: number
+  /** Bytes of the always-kept files on this PC now. */
+  alwaysBytes: number
+  always: {spaces: KeptName[]; playlists: KeptName[]; items: KeptName[]}
+}
+
+export type AlwaysKind = 'space' | 'playlist' | 'item'
+
 export interface ServerConnectArgs {
+  /** serverAddressAdd and serverAddressRemove. */
+  address?: string
+  /** serverKeepSet. */
+  keep?: {mode: 'everything' | 'auto'; capBytes?: number}
+  /** serverAlwaysSet: mark or unmark a space, playlist or item as always kept on this PC. */
+  always?: {kind: AlwaysKind; id: string; on: boolean}
   url?: string
   person?: string
   password?: string
@@ -39,6 +69,6 @@ export interface ServerConnectResult {
 }
 
 /** The server* operations of the request contract (packages/shared/contracts.ts). */
-export const SERVER_OPS = ['serverConnect', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel'] as const
+export const SERVER_OPS = ['serverConnect', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove'] as const
 
 export const idleServerState: ServerModeState = {status: {state: 'idle'}, notOnServer: []}

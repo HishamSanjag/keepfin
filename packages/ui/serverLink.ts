@@ -2,7 +2,7 @@
 import {useSyncExternalStore} from 'react'
 import type {CombineArgs, CombineState} from '../shared/combine'
 import type {Operation} from '../shared/contracts'
-import {idleServerState, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../shared/serverMode'
+import {idleServerState, type AlwaysKind, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../shared/serverMode'
 import {native, onPush, request, serverMode} from './bridge'
 import type {CombineOps} from './settings/devices/combineApi'
 
@@ -64,3 +64,10 @@ export const serverCombineOps: CombineOps = {
   cancel: () => request<CombineState>({op: 'serverCombineCancel', combine: {keep: 'theirs'}}),
 }
 export const SERVER_COMBINE_ID = 'server'
+
+/** Addresses of the server and what this PC keeps (Settings > Server). */
+export const addServerAddress = async (address: string) => set({state: await request<ServerModeState>({op: 'serverAddressAdd', server: {address}})})
+export const removeServerAddress = async (address: string) => set({state: await request<ServerModeState>({op: 'serverAddressRemove', server: {address}})})
+export const setServerKeep = async (keep: NonNullable<ServerConnectArgs['keep']>) => set({state: await request<ServerModeState>({op: 'serverKeepSet', server: {keep}})})
+/** Marks a space, playlist or item "Always on this PC" (or lets it go); the library screens call this too. */
+export const setAlwaysOnThisPc = async (kind: AlwaysKind, id: string, on: boolean) => set({state: await request<ServerModeState>({op: 'serverAlwaysSet', server: {always: {kind, id, on}}})})

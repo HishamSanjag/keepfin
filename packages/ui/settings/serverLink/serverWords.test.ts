@@ -4,7 +4,7 @@ import {idleServerState, type ServerModeState} from '../../../shared/serverMode'
 import {checkAddress, chipFor, stateLine} from './serverWords'
 
 const linked = (state: ServerModeState['status']['state'], extra: Partial<ServerModeState['status']> = {}): ServerModeState => ({
-  connection: {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib'},
+  connection: {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib', addresses: ['http://192.168.1.10:8420']},
   status: {state, ...extra},
   notOnServer: [],
 })
