@@ -85,6 +85,12 @@ fun State.isPlaylistPresent(p: String): Boolean = playlists[p]?.exists?.present 
 
 fun State.isSpacePresent(s: String): Boolean = spaces[s]?.exists?.present == true
 
+/** This library holds no record of [item]; an empty one, as a delete that observed nothing leaves, counts as none. */
+fun State.neverSaw(item: String): Boolean {
+    val s = items[item] ?: return true
+    return s.exists.adds.isEmpty() && s.exists.removes.isEmpty() && s.fields.isEmpty() && s.revisions.isEmpty() && s.deletedHeads.isEmpty()
+}
+
 /** [foreign]: this library has never seen the item (it belongs to another library); readers resolve it elsewhere. */
 data class PlaylistSong(val entry: String, val item: String, val key: String, val foreign: Boolean = false)
 
@@ -98,7 +104,7 @@ fun State.playlistSongs(playlist: String): List<PlaylistSong> {
     val out = ArrayList<PlaylistSong>()
     for ((entry, facts) in entries) {
         if (facts.playlist != playlist || entry in removedEntries) continue
-        val foreign = items[facts.item] == null
+        val foreign = neverSaw(facts.item)
         val status = itemStatus(facts.item)
         if (!foreign && status != ItemStatus.Present && status != ItemStatus.DeleteConflict) continue
         val key = (entryKey[entry]?.value as? JStr)?.value ?: ""

@@ -76,6 +76,26 @@ export class PersonState {
     return {favorite: this.favorites.has(id), plays: fields?.plays ?? 0, lastPlayedAt: fields?.lastPlayedAt, position: fields?.position, watched: fields?.watched}
   }
 
+  /** Keeps what an item's library said about it (the first owner's favorite on a member's item moves here); what is already here stays. */
+  adoptOverlay(id: string, fields: Partial<ItemOverlay>) {
+    if (!isId(id)) throw new Error('Choose an item.')
+    if (fields.favorite) this.favorites.add(id)
+    const kept = this.items.get(id) ?? {}
+    if (fields.plays && !kept.plays) kept.plays = fields.plays
+    if (fields.lastPlayedAt !== undefined && kept.lastPlayedAt === undefined) kept.lastPlayedAt = fields.lastPlayedAt
+    if (fields.position !== undefined && kept.position === undefined) kept.position = fields.position
+    if (fields.watched && !kept.watched) kept.watched = true
+    if (Object.keys(kept).length) this.items.set(id, kept)
+    this.touch()
+  }
+
+  /** The item is in this person's own library now: the favorite and playback fields kept here are dropped. */
+  dropOverlay(id: string) {
+    const had = [this.favorites.delete(id), this.items.delete(id)].some(Boolean)
+    this.counted.delete(id)
+    if (had) this.touch()
+  }
+
   playlists(): Collection[] {
     return [...this.lists.values()].map((list) => ({...list, itemIds: [...list.itemIds]}))
   }

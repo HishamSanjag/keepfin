@@ -17,7 +17,7 @@ const CONTENT = /^sha256:([0-9a-f]{64})$/
 export interface ServerFilesDeps {
   client: Pick<ServerClient, 'request' | 'asPeer'>
   lib: Pick<NetLibrary, 'root' | 'libraryId'>
-  store: {views(): Maybe<Pick<SyncViews, 'items' | 'placements'>>}
+  store: {views(): Maybe<Pick<SyncViews, 'items' | 'placements' | 'spaces'>>}
   /** Files moved at once. */
   concurrency?: number
 }
@@ -50,6 +50,7 @@ export class ServerFiles {
     const downloads: {hex: string; target: string}[] = []
     const uploads: {item: string; hex: string; size: number; file: string; placement: string}[] = []
     const present = new Set<string>()
+    const spaceFolders = new Map(views.spaces.map((space) => [space.id, typeof space.fields.folder === 'string' ? space.fields.folder : '']))
     for (const item of views.items) {
       const head = item.status === 'present' ? item.heads[0] : undefined
       const hex = head && CONTENT.exec(head.content)?.[1]
@@ -67,7 +68,7 @@ export class ServerFiles {
         }
       }
       if (!local) downloads.push({hex, target: where[0].file})
-      else if (local.size === head.size && !this.known.has(hex) && !this.refused.has(hex)) uploads.push({item: item.id, hex, size: local.size, file: local.file, placement: local.placement})
+      else if (local.size === head.size && !this.known.has(hex) && !this.refused.has(hex)) uploads.push({item: item.id, hex, size: local.size, file: local.file, placement: serverPlacement(local.placement, spaceFolders.get(String(item.fields.space)))})
     }
     for (const id of this.noRoom.keys()) if (!present.has(id)) this.noRoom.delete(id)
 
@@ -117,6 +118,12 @@ export class ServerFiles {
     else if (response.status !== 429 && response.status < 500) this.refused.add(u.hex)
     return 'no'
   }
+}
+
+/** Where the server keeps a file: inside the folder of the item's space there (it takes nothing outside its person's spaces). */
+export function serverPlacement(placement: string, folder: string | undefined): string {
+  if (!folder || placement === folder || placement.startsWith(`${folder}/`)) return placement
+  return `${folder}/${placement.split('/').pop()}`
 }
 
 async function pool(size: number, jobs: (() => Promise<unknown>)[], signal: AbortSignal): Promise<void> {

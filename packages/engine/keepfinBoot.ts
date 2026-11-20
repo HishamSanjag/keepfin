@@ -22,6 +22,8 @@ import type {LibraryPersistence} from './library/index.js'
 import type {PlayFromOutcome} from './library/ops.js'
 import {playFromItem} from './net/playFromItem.js'
 import {combineSupport} from './merge/support.js'
+import {ServerMode} from './server/serverMode.js'
+import {idleServerState, type ServerConnectArgs, type ServerModeState} from '../shared/serverMode.js'
 import {emptyCombineState, type CombineArgs, type CombineState} from '../shared/combine.js'
 import {emptyWhere, type WhereItemView, type WhereState} from '../shared/where.js'
 import {WhereHost} from './whereHost.js'
@@ -55,7 +57,9 @@ export type KeepfinBootDeps = {
   cloud?: {box: SecretBox; openExternal(url: string): Promise<void>}
   /** Devices on the network: the secure storage that wraps this install's device key (Electron's safeStorage), and the queue behind "Download on…". */
   devices?: {box: KeyBox; jobs?: JobPort; checkUrl?: (url: string) => Promise<string>; firewall?: FirewallPort}
-  push(event: {type: 'storage'; state: StorageState} | {type: 'setup'; progress: SetupProgress} | {type: 'storageMove'; progress: MoveProgress} | {type: 'copies'; state: CopiesState} | {type: 'devices'; state: DevicesState} | {type: 'combine'; state: CombineState} | {type: 'where'; state: WhereState}): void
+  push(event: {type: 'storage'; state: StorageState} | {type: 'setup'; progress: SetupProgress} | {type: 'storageMove'; progress: MoveProgress} | {type: 'copies'; state: CopiesState} | {type: 'devices'; state: DevicesState} | {type: 'combine'; state: CombineState} | {type: 'where'; state: WhereState} | {type: 'server'; state: ServerModeState}): void
+  /** A server rebuilds the first owner's library here: after the device key is loaded and a stopped combine is finished, before any library opens. */
+  beforeOpen?(): Promise<void>
   /** Fences the writers while the migration runs (the queue, follow checks). */
   pause(): void | Promise<void>
   resume(): void | Promise<void>
@@ -84,6 +88,10 @@ export type KeepfinBoot = {
   handleWhere(op: string, id?: string): Promise<WhereState | WhereItemView>
   /** The combine* requests (combining two libraries: packages/shared/combine.ts). */
   handleCombine(op: string, args: CombineArgs): Promise<CombineState>
+  /** The server* requests (this computer and a Keepfin Server: packages/shared/serverMode.ts). */
+  handleServer(op: string, args: ServerConnectArgs, combine?: CombineArgs): Promise<unknown>
+  /** What to do when files came down from the server: the library looks again for what its folders hold. */
+  onServerFiles(listener: () => void): void
   /** The device that asked for a download (survives restarts), for the queue to mark and to check its link. */
   jobOrigin(jobId: string): {device: string} | undefined
   /** The source behind a `keepfin-media://peer/<token>` URL, or undefined. */
@@ -137,6 +145,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
   // it may switch the folder's pointer and the profile, so nothing may be reading them yet. Steps that need the other device wait.
   const merging = await combineSupport(deps)
   await merging.recover()
+  await deps.beforeOpen?.()
   const profiles = await loadProfiles(deviceDir)
   const profile = profiles?.profiles.find((entry) => entry.id === profiles.current)
   const library = new StoreLibrary({
@@ -271,6 +280,26 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     void session.ready.then(() => session.store.onEvent((event) => event.name === 'change' && host.noteLibraryChanged())).catch(() => undefined)
   }
 
+  // Server mode (the desktop app only: a server has no sign-in to another server). It uses the Combine of the next block for its way in.
+  let serverMode: ServerMode | undefined
+  let serverFiles: (() => void) | undefined
+  if (live && profile && opened_ && deps.cloud && !deps.beforeOpen) {
+    const session = library.persistence
+    const folder = opened_
+    serverMode = new ServerMode({
+      deviceDir,
+      box: deps.cloud.box,
+      deviceName: os.hostname().slice(0, 40) || 'This PC',
+      library: async () => (await session.ready, {libraryId: folder.libraryId, name: profile.name, root: folder.root, records: folder.records, store: session.store}),
+      combine: (op, args) => merging.service.handle(op, args),
+      holds: (libraryId) => profileList.find((p) => p.libraryId === libraryId)?.name,
+      push: deps.push,
+      filesArrived: () => serverFiles?.(),
+      log: (level, line) => console[level === 'info' ? 'log' : level](`Server mode: ${line}`),
+    })
+    void serverMode.start().catch((error) => console.error('Server mode could not start:', error))
+  }
+
   // Combining two libraries: the engine gets the live pieces now that the library is open.
   if (live && profile && opened_) {
     const folder = opened_
@@ -278,10 +307,12 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       profile: {profileId: profile.id, folder: folder.root, libraryId: folder.libraryId, replicaId: folder.replicaId, actorId: profile.actorId, profileDir: profileDir(deviceDir, profile.id), name: profile.name},
       persistence: () => library.persistence,
       devices: () => devices,
+      server: () => serverMode?.mergeNet(),
       held: () => profileList.map((p) => ({libraryId: p.libraryId, name: p.name})),
       copies: () => copies,
       holdSync(on) {
         syncHeld = on
+        serverMode?.hold(on)
         if (on) return
         // sync picks up where it stopped
         for (const peer of devices?.state().paired ?? []) {
@@ -390,6 +421,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
   const closeOwn = () =>
     (closing ??= (async () => {
       where?.close()
+      await serverMode?.close().catch(() => undefined)
       await devices?.close().catch(() => undefined)
       await copies?.close().catch(() => undefined)
       await library.close().catch(() => undefined)
@@ -504,6 +536,11 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       if (!live || !deps.devices) return emptyCombineState('Combining libraries needs the Keepfin folder and devices on the network.')
       return merging.service.handle(op, args)
     },
+    async handleServer(op, args, combine) {
+      if (!serverMode) return op === 'serverState' ? idleServerState : Promise.reject(new Error('Connecting to a server needs the Keepfin folder first.'))
+      return serverMode.handle(op, args, combine)
+    },
+    onServerFiles: (listener) => void (serverFiles = listener),
     jobOrigin: (jobId) => devices?.jobsHost?.originOf(jobId),
     peerSource: (token) => devices?.peerSource(token),
     async playFromItem(itemId, fileName) {

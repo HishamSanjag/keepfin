@@ -30,7 +30,7 @@ export type WorkerStoreOptions = {
   customRotate: boolean
 }
 
-export type ProjectArgs = {replicaId: string; root: string; linked: Record<string, string>; batch?: number}
+export type ProjectArgs = {replicaId: string; root: string; linked: Record<string, string>; batch?: number; foreign?: boolean}
 
 let store: KeepfinStore | undefined
 const port = parentPort
@@ -184,9 +184,13 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
     const field = `plays@${store!.actorId}`
     const own: Record<string, number> = {}
     const present = new Set<string>()
+    const deleted = new Set<string>()
     let items: unknown[] = []
     for (const {item: view, placements} of sql.iterateViews()) {
-      if (view.status === 'deleted') continue
+      if (view.status === 'deleted') {
+        if (args.foreign) deleted.add(view.id)
+        continue
+      }
       present.add(view.id)
       items.push(projectItem(view, placements, favourites.has(view.id), tagSets.get(`tags:${view.id}`), env))
       const mine = view.fields[field]
@@ -203,7 +207,7 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
     let collections: unknown[] = []
     for (const row of sql.containers('playlist')) {
       const playlist = {id: row.id, present: row.present, fields: row.fields, songs: row.present ? sql.songs(row.id) : []}
-      const collection = projectCollection(playlist, {seen: seen.get(`seen:${row.id}`) ?? [], news: news.get(`new:${row.id}`) ?? [], removed: removed.get(`removed:${row.id}`) ?? []}, (itemId) => present.has(itemId), env)
+      const collection = projectCollection(playlist, {seen: seen.get(`seen:${row.id}`) ?? [], news: news.get(`new:${row.id}`) ?? [], removed: removed.get(`removed:${row.id}`) ?? []}, (itemId) => present.has(itemId), env, args.foreign ? (itemId) => !deleted.has(itemId) : undefined)
       if (collection) collections.push(collection)
       if (collections.length >= batch) {
         post({type: 'batch', id, kind: 'collections', data: collections})

@@ -96,12 +96,16 @@ object SqlState {
         "viewDrop" to "DELETE FROM item_view WHERE id = ?",
         "playlistPresent" to "SELECT EXISTS (SELECT 1 FROM tags a WHERE a.scope = 'playlist' AND a.k1 = ? AND a.k2 = '' AND a.kind = 'a' " +
             "AND NOT EXISTS (SELECT 1 FROM tags r WHERE r.scope = 'playlist' AND r.k1 = a.k1 AND r.k2 = '' AND r.kind = 'r' AND r.actor = a.actor AND r.seq = a.seq)) AS present",
-        // a present playlist's songs: live entries whose item is present or in a delete conflict, ordered by (key, entry)
+        // a present playlist's songs: live entries whose item is present, in a delete conflict, or never seen here (foreign: no record of it at all)
         "songs" to "SELECT e.entry AS entry, e.item AS item, " +
             "COALESCE(CASE WHEN json_type(k.value) = 'text' THEN json_extract(k.value, '$') END, '') AS key " +
-            "FROM entries e JOIN item_view v ON v.id = e.item AND v.status IN ('present', 'deleteConflict') " +
+            "FROM entries e LEFT JOIN item_view v ON v.id = e.item " +
             "LEFT JOIN regs k ON k.scope = 'entryKey' AND k.k1 = e.entry AND k.k2 = '' " +
-            "WHERE e.playlist = ? AND NOT EXISTS (SELECT 1 FROM removed_entries r WHERE r.entry = e.entry) ORDER BY key, e.entry",
+            "WHERE e.playlist = ? AND (v.status IN ('present', 'deleteConflict') OR (v.id IS NULL " +
+            "AND NOT EXISTS (SELECT 1 FROM tags t WHERE t.scope = 'item' AND t.k1 = e.item) " +
+            "AND NOT EXISTS (SELECT 1 FROM regs r WHERE r.scope = 'item' AND r.k1 = e.item) " +
+            "AND NOT EXISTS (SELECT 1 FROM revisions x WHERE x.item = e.item))) " +
+            "AND NOT EXISTS (SELECT 1 FROM removed_entries r WHERE r.entry = e.entry) ORDER BY key, e.entry",
     )
 
     private const val REG_TIE = "(excluded.wall, excluded.counter, excluded.hactor, excluded.oactor, excluded.oseq)"

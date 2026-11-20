@@ -189,7 +189,8 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
     const {req, auth} = ctx
     const size = Number(req.headers['content-length'] ?? -1)
     if (!Number.isSafeInteger(size) || size < 0) throw new HttpError(411, 'The size of the file is needed.')
-    const target = targetInside(mine.lib.root, await mine.ownedRoots(), new URL(req.url ?? '/', 'http://local').searchParams.get('path'))
+    const rel = new URL(req.url ?? '/', 'http://local').searchParams.get('path')
+    const target = targetInside(mine.lib.root, await mine.ownedRoots(), rel)
     if (!target) {
       ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} named a path outside its spaces`)
       throw new HttpError(400, 'That path is not inside one of your spaces.')
@@ -206,6 +207,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
     const release = begin(auth.sessionId)
     try {
       await receiveFile(req, target, hex, size)
+      await mine.placed?.(`sha256:${hex}`, path.relative(mine.lib.root, target).split(path.sep).join('/'))
     } catch (error) {
       if (error instanceof HttpError) ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} upload not kept: ${error.message}`)
       throw error

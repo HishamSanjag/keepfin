@@ -37,7 +37,7 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
     startOver startOverResult signInOpen remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide libraryHide`),
 ])
 /** Operation names that begin with these belong to the owner. */
-export const OWNER_PREFIXES = ['storage', 'setup', 'devices', 'copies', 'combine'] as const
+export const OWNER_PREFIXES = ['storage', 'setup', 'devices', 'copies', 'combine', 'server'] as const
 
 export function classOf(op: string): OpClass {
   if (Object.hasOwn(OP_CLASSES, op)) return OP_CLASSES[op]

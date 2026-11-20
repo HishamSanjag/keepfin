@@ -12,10 +12,11 @@ import type {LibrarySession} from '../store/persistence.js'
 import {loadProfiles, profileDir, setProfileLibrary} from '../store/profiles.js'
 import {StoreClient} from '../store/storeClient.js'
 import {netPortFor} from './netPort.js'
+import {splitNet} from './splitNet.js'
 import {CombineService} from './service.js'
 import {SeparateEngine} from './separate.js'
 import {clientStore} from './stores.js'
-import type {MergeDeps, MergeFences, MergeStore, ProfileInfo} from './types.js'
+import type {MergeDeps, MergeFences, MergeNet, MergeStore, ProfileInfo} from './types.js'
 
 export interface CombineBase {
   deviceDir: string
@@ -32,6 +33,8 @@ export interface LiveCombine {
   profile: ProfileInfo
   persistence(): LibrarySession
   devices(): NetService | undefined
+  /** The Keepfin Server as the other device of a Combine (device id 'server'), while this computer is signed in to one. */
+  server?(): MergeNet | undefined
   held(): {libraryId: string; name: string}[]
   copies(): CopiesHost | undefined
   /** Sync with other devices is held while a merge writes (the network service serves no library). */
@@ -120,7 +123,7 @@ export async function combineSupport(base: CombineBase): Promise<CombineSupport>
       resolve: (placement) => live?.persistence().resolvePath(placement),
     },
     setProfileLibrary: async (id, library) => void (await setProfileLibrary(base.deviceDir, id, library)),
-    net: netPortFor(() => live?.devices(), () => live?.held() ?? []),
+    net: splitNet(netPortFor(() => live?.devices(), () => live?.held() ?? []), () => live?.server?.(), 'server'),
     fences,
     artDir: path.join(base.deviceDir, 'library-art'),
     relaunch: base.relaunch,

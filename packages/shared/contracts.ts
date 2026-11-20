@@ -6,6 +6,7 @@ import type {ActivityList} from './activity.js'
 import type {NotificationPreferences} from './notifications.js'
 import type {CopiesArgs, CopiesState} from './copies.js'
 import type {CombineArgs, CombineState} from './combine.js'
+import type {ServerConnectArgs, ServerModeState} from './serverMode.js'
 import type {DevicesArgs, DevicesState} from './devices.js'
 import type {WhereState} from './where.js'
 import type {MoveProgress, SetupProgress, StorageArgs, StorageState} from './storage.js'
@@ -694,6 +695,14 @@ export type Operation =
   | 'combineSeparatePreview'
   | 'combineSeparate'
   | 'combineKeep'
+  // this computer and a Keepfin Server (packages/shared/serverMode.ts)
+  | 'serverConnect'
+  | 'serverState'
+  | 'serverSyncNow'
+  | 'serverDisconnect'
+  | 'serverCombinePreview'
+  | 'serverCombineStart'
+  | 'serverCombineCancel'
   // where your files are (packages/shared/where.ts): the places and the files only one place holds; the places one file is on (`id` is the item)
   | 'whereState'
   | 'whereItem'
@@ -818,6 +827,8 @@ export type Request = {
   devices?: DevicesArgs
   /** combine* operations. */
   combine?: CombineArgs
+  /** serverConnect. serverCombine* take combine.keep as combine* does (the device is always the server). */
+  server?: ServerConnectArgs
   info?: {title?: string; artist?: string; album?: string; albumArtist?: string; track?: number; disc?: number; year?: number; genre?: string; cover?: string}
 }
 
@@ -873,6 +884,8 @@ export type PushEvent =
   | {type: 'devices'; state: DevicesState}
   /** Progress and state of combining two libraries (the combine* operations answer the same shape). */
   | {type: 'combine'; state: CombineState}
+  /** The connection to a Keepfin Server changed (connected, offline, syncing, files moving, removed). */
+  | {type: 'server'; state: ServerModeState}
   /** The places that hold the library, or the files only one holds, changed (a library change, a copy or a device moved on). At most 2 per second. */
   | {type: 'where'; state: WhereState}
   /** Windows app icon applied; `shortcutsFailed` when a Keepfin shortcut could not be updated. */

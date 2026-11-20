@@ -6,7 +6,7 @@ import type {SecretBox} from '../cloud/accounts.js'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import {ServerClient, enrollDevice, normalizeServerUrl} from './serverClient.js'
 
-export type ServerConnection = {url: string; serverId: string; personId: string; libraryId: string; deviceId: string}
+export type ServerConnection = {url: string; serverId: string; personId: string; libraryId: string; deviceId: string; /** What the person typed to sign in (shown as who is connected). */ personName?: string}
 type Stored = ServerConnection & {v: 1; token: string}
 
 export class ServerAccountError extends Error {
@@ -29,7 +29,7 @@ export class ServerAccount {
     if (!base) throw new ServerAccountError('That is not an address of a server. Use something like http://192.168.1.20:8080.')
     if (!this.options.box.available()) throw new ServerAccountError('This computer cannot keep the sign-in safe, so the server was not connected.')
     const enrolled = await enrollDevice(base, {name: deviceName, platform: this.options.platform ?? 'windows', person, password})
-    const connection: ServerConnection = {url: base, serverId: enrolled.serverId, personId: enrolled.personId, libraryId: enrolled.libraryId, deviceId: enrolled.deviceId}
+    const connection: ServerConnection = {url: base, serverId: enrolled.serverId, personId: enrolled.personId, libraryId: enrolled.libraryId, deviceId: enrolled.deviceId, personName: person}
     await writeJsonAtomic(this.file, {v: 1, ...connection, token: this.options.box.encrypt(enrolled.token).toString('base64')} satisfies Stored)
     return connection
   }

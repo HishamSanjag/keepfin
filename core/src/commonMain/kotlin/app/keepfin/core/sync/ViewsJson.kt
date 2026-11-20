@@ -121,16 +121,17 @@ private fun StringBuilder.item(id: String, item: ItemState): Boolean {
     return true
 }
 
-/** A present playlist's songs from the ids of its entries: live entries whose item is present or in a delete conflict. */
+/** A present playlist's songs from the ids of its entries: live entries whose item is present, in a delete conflict, or never seen here (foreign). */
 internal fun State.songsOf(playlist: String, entryIds: Collection<String>): List<PlaylistSong> {
     val out = ArrayList<PlaylistSong>()
     for (entry in entryIds) {
         if (entry in removedEntries) continue
         val facts = entries[entry] ?: continue
         if (facts.playlist != playlist) continue
+        val foreign = neverSaw(facts.item)
         val status = itemStatus(facts.item)
-        if (status != ItemStatus.Present && status != ItemStatus.DeleteConflict) continue
-        out.add(PlaylistSong(entry, facts.item, (entryKey[entry]?.value as? JStr)?.value ?: ""))
+        if (!foreign && status != ItemStatus.Present && status != ItemStatus.DeleteConflict) continue
+        out.add(PlaylistSong(entry, facts.item, (entryKey[entry]?.value as? JStr)?.value ?: "", foreign))
     }
     if (out.size > 1) {
         out.sortWith { a, b ->

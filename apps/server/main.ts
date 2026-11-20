@@ -10,6 +10,7 @@ import {People} from './people/registry.js'
 import {Accounts} from './accounts.js'
 import {runCommand} from './cli.js'
 import {ActivityLog} from './activity-log.js'
+import {Devices} from './devices.js'
 import {createServer} from './http.js'
 import {errorText, loggerFromEnv} from './log.js'
 import {ensureMediaFolder, serverPlatform} from './platform.js'
@@ -102,6 +103,14 @@ async function run() {
     log: (level, area, line) => log[level](area, line),
   })
   activity.seed(host.snapshot().jobs)
+  // apps sign in as a person and sync that person's library; removing the person ends their devices at once
+  const devices = new Devices({dir: dataDir})
+  const forgetPerson = host.forgetPerson
+  host.forgetPerson = async (id) => {
+    const revoked = devices.revokePerson(id)
+    if (revoked) log.info('auth', `revoked ${revoked} device(s) of a removed person`)
+    await forgetPerson(id)
+  }
   const limitGb =Number(process.env.KEEPFIN_UPLOAD_LIMIT_GB)
   const uploads = new Uploads({dir: path.join(dataDir, 'uploads'), host, mediaRoot: media, logger: log, personName, limitBytes: limitGb > 0 ? limitGb * 1024 ** 3 : undefined})
   stopSweeping = uploads.startSweeping()
@@ -113,6 +122,8 @@ async function run() {
     host,
     accounts,
     sessions,
+    devices,
+    sync: host.sync,
     primary,
     people,
     throttle: new Throttle(),

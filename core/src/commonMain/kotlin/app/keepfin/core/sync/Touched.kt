@@ -175,6 +175,7 @@ internal class Tracker {
         playlistEntries.clear()
         itemPlaylists.clear()
         cycleItems.clear()
+        firstSeen.clear()
         for ((e, f) in live.entries) index(e, f)
         for ((id, s) in live.items) if (s.revisions.isNotEmpty() && live.hasRevisionCycle(id)) cycleItems.add(id)
     }
@@ -202,9 +203,14 @@ internal class Tracker {
 
     private val metaBit = 1 shl META_SHARD
 
+    // items this library sees for the first time: a playlist keeps such an entry as foreign until then
+    private val firstSeen = HashSet<String>()
+
     /** Called before [delta] is added: an entry about to be overwritten tells which playlist it leaves. */
     fun beforeAdd(delta: State, live: State) {
-        if (delta.entries.isEmpty() || all) return
+        if (all) return
+        for (k in delta.items.keys) if (live.neverSaw(k) && itemPlaylists.containsKey(k)) firstSeen.add(k)
+        if (delta.entries.isEmpty()) return
         for (e in delta.entries.keys) {
             val old = live.entries[e] ?: continue
             playlists.add(old.playlist)
@@ -216,7 +222,7 @@ internal class Tracker {
         for ((k, i) in delta.items) {
             if (!all) items.add(k)
             dirtyId(k)
-            val moves = i.exists.adds.isNotEmpty() || i.exists.removes.isNotEmpty() || i.revisions.isNotEmpty() || i.deletedHeads.isNotEmpty()
+            val moves = firstSeen.remove(k) || i.exists.adds.isNotEmpty() || i.exists.removes.isNotEmpty() || i.revisions.isNotEmpty() || i.deletedHeads.isNotEmpty()
             if (moves && !all) {
                 val ps = itemPlaylists[k]
                 if (ps is String) {

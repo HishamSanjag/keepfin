@@ -23,7 +23,7 @@ function fake(who: string, initial: PersistedLibrary, calls: Log[]) {
     fetchRemote: async () => persistence.remote ?? {items: [], removedItems: [], collections: [], removedCollections: []},
     applyRemote: (fetched) => fetched as PersistedDelta | PersistedLibrary,
     save: async (model) => {
-      const log: Log = {who, model: {items: model.items, collections: model.collections, spaces: model.spaces, routes: model.routes}}
+      const log: Log = {who, model: {items: model.items, collections: model.collections, spaces: model.spaces, routes: model.routes, foreign: model.foreign}}
       if (model.touched) {
         log.ids = [...model.touched.ids]
         log.entries = new Map(model.touched.ids.map((id) => [id, model.touched!.entry(id)]))
@@ -60,6 +60,22 @@ test('load: the union of every library, routes from the primary, personal fields
   assert.deepEqual(model.collections.map((c) => c.id), ['c1', 'own1', 'c2'])
   assert.deepEqual(model.spaces!.map((s) => s.id), ['a1', 'b1'])
   assert.deepEqual(model.routes, {music: 'a1', other: 'a1'})
+})
+
+test('each library is told what the other libraries hold, so its playlists can keep entries for those items', async () => {
+  const {partition, calls, ann, bob} = setup()
+  let told = 0
+  ann.keepForeign = () => void told++
+  bob.keepForeign = () => void told++
+  const again = new PartitionedPersistence({parts: [{personId: 'ann', persistence: ann}, {personId: 'bob', persistence: bob}], ownerOf, primary: 'ann'})
+  assert.equal(told, 2, 'both are told they are part of a union')
+  const model = await partition.load()
+  await partition.save({items: model.items, collections: model.collections, spaces: model.spaces, routes: model.routes})
+  const annSaw = calls.find((c) => c.who === 'ann')!.model.foreign!
+  const bobSaw = calls.find((c) => c.who === 'bob')!.model.foreign!
+  assert.deepEqual(['i1', 'j1', 'nope'].map((id) => annSaw.has(id)), [false, true, false], 'ann: bob\'s item is foreign, her own and unknown ones are not')
+  assert.deepEqual(['i1', 'j1', 'nope'].map((id) => bobSaw.has(id)), [true, false, false])
+  assert.ok(again)
 })
 
 test('ownership lookups follow load', async () => {

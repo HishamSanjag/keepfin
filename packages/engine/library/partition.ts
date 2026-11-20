@@ -12,6 +12,12 @@ export type PartitionOptions = {
   primary: string
   /** Who a collection belongs to, when the host knows (a new own playlist). Asked first. */
   collectionOwner?(collection: Collection): string | undefined
+  /** An item changes owner: its personal fields change hands. Called once per moved entry, before anything is written. */
+  onMove?(entry: LibraryEntry, from: string, to: string): void
+  /** Called after the moves of a save are decided and before the first write: what they changed outside the libraries is made durable. */
+  beforeMovesWritten?(): void | Promise<void>
+  /** Called once both libraries of every move have been written. */
+  movesDone?(): void | Promise<void>
 }
 
 /** What one library last showed: what the union is rebuilt from, and what its remote changes update. */
@@ -45,6 +51,7 @@ export class PartitionedPersistence implements LibraryPersistence {
 
   private attach(part: PartitionPart) {
     this.snaps.set(part.personId, {items: new Map(), collections: new Map(), spaces: []})
+    part.persistence.keepForeign?.()
   }
 
   /** Each part tells the listeners while there are any. */
@@ -62,6 +69,25 @@ export class PartitionedPersistence implements LibraryPersistence {
     this.setSnap(part.personId, model)
     this.parts.push(part)
     if (this.listeners.size) this.subscribe(part)
+  }
+
+  /** What a library holds right now (a library that holds anything cannot leave). */
+  holding(personId: string): {items: number; collections: number; spaces: number} {
+    const snap = this.snaps.get(personId)
+    return {items: snap?.items.size ?? 0, collections: snap?.collections.size ?? 0, spaces: snap?.spaces.length ?? 0}
+  }
+
+  /** A library that leaves while the host runs (its person was removed): false while it still holds anything, so nothing is lost with it. */
+  removePart(personId: string): boolean {
+    const snap = this.snaps.get(personId)
+    if (!snap || personId === this.options.primary) return false
+    if (snap.items.size || snap.collections.size || snap.spaces.length) return false
+    this.unsubscribers.get(personId)?.()
+    this.unsubscribers.delete(personId)
+    this.snaps.delete(personId)
+    const at = this.parts.findIndex((part) => part.personId === personId)
+    if (at >= 0) this.parts.splice(at, 1)
+    return true
   }
 
   /** How many things a library other than their owner's still holds (what a start-up move will take). */
@@ -270,10 +296,14 @@ export class PartitionedPersistence implements LibraryPersistence {
     const to = (person: string) => (final.has(person) ? person : this.options.primary)
     const touched = model.touched
     const entries = new Map<string, LibraryEntry | undefined>()
+    let moved = 0
+    // where an item is stored after this save (items added by it are not in itemHolder yet)
+    const placed = new Map<string, string>()
 
     const placeItem = (entry: LibraryEntry) => {
       const owner = to(this.options.ownerOf(entry.space))
       const held = this.itemHolder.get(entry.id)
+      placed.set(entry.id, owner)
       final.get(owner)!.items.push(entry)
       final.get(owner)!.ids?.push(entry.id)
       retained.get(owner)!.items.push(entry)
@@ -281,9 +311,15 @@ export class PartitionedPersistence implements LibraryPersistence {
       if (held !== undefined && held !== owner && final.has(held)) {
         gaining.add(owner)
         losing.add(held)
+        // the old owner's copy is written as it was; the new owner's copy carries the new owner's own fields
+        const before = this.options.onMove ? {...entry} : entry
+        if (this.options.onMove) {
+          this.options.onMove(entry, held, owner)
+          moved++
+        }
         // Pass 1: the old owner still keeps it (untouched when only ids are sent). Pass 2: no entry for the id there = removed.
         if (touched) final.get(held)!.ids!.push(entry.id)
-        else retained.get(held)!.items.push(entry)
+        else retained.get(held)!.items.push(before)
       }
     }
 
@@ -350,6 +386,8 @@ export class PartitionedPersistence implements LibraryPersistence {
 
     const request = (person: string, payload: Payload): PersistedLibrary => {
       const out: PersistedLibrary = {items: touched ? [] : payload.items, collections: payload.collections, spaces: payload.spaces, routes: payload.routes}
+      // an item another library of the union holds: this library's playlists may keep entries for it
+      out.foreign = {has: (id) => (placed.get(id) ?? this.itemHolder.get(id) ?? person) !== person}
       if (touched && payload.ids) {
         const ids = [...new Set(payload.ids)]
         const mine = new Map(payload.items.map((entry) => [entry.id, entry]))
@@ -362,8 +400,10 @@ export class PartitionedPersistence implements LibraryPersistence {
     const pass2 = persons.filter((p) => losing.has(p))
     const calls1 = pass1.map((p) => request(p, losing.has(p) ? retained.get(p)! : final.get(p)!))
     const calls2 = pass2.map((p) => request(p, final.get(p)!))
+    if (moved) await this.options.beforeMovesWritten?.()
     await Promise.all(pass1.map((p, i) => this.part(p).persistence.save(calls1[i])))
     await Promise.all(pass2.map((p, i) => this.part(p).persistence.save(calls2[i])))
+    if (moved) await this.options.movesDone?.()
 
     this.afterSave(model, touched, entries, collectionPlaces, spacePlaces)
   }

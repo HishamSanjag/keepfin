@@ -100,6 +100,7 @@ export type PersistedLibrary = {
   /** The store also carries the spaces and routes (store mode only). */
   spaces?: Space[]
   routes?: LibrarySettings['routes']
+  foreign?: {has(id: string): boolean} // items of another library of the same union that a playlist here may name
   /**
    * Save only: when present, `items` is empty and only these entries may have changed (an id with no entry was
    * removed). Collections and spaces are always complete.
@@ -141,6 +142,7 @@ export interface LibraryPersistence {
   noteArt?(id: string, has: boolean): void
   /** The item's art in the Keepfin folder (.keepfin/art), for art this device has not saved itself. */
   folderArt?(id: string): Promise<string | undefined>
+  keepForeign?(): void // this is one library of a union: entries for items of the others are kept and projected
 }
 
 export type LibraryOptions = {

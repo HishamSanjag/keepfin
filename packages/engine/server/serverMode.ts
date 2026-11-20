@@ -1,0 +1,228 @@
+// The Windows app's server mode: the saved sign-in, the link that keeps this computer's copy of the person's library in step with the
+// server, the files that go with it, and the way in (a computer with no library just takes the server's; one with a library goes through
+// the Combine review with the server as the other device). Free of Electron; keepfinBoot gives it the live pieces.
+import type {CombineArgs, CombineState} from '../../shared/combine.js'
+import {idleServerState, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../../shared/serverMode.js'
+import type {SecretBox} from '../cloud/accounts.js'
+import type {MergeNet} from '../merge/types.js'
+import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
+import {ServerAccount, type ServerConnection} from './serverAccount.js'
+import type {ServerClient} from './serverClient.js'
+import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
+import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
+import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
+
+export type ServerStore = StoreLike & ServerFilesDeps['store']
+
+/** The library this computer has open. */
+export interface ActiveServerLibrary {
+  libraryId: string
+  name: string
+  root: string
+  records?: string
+  store: ServerStore
+}
+
+export interface ServerModeDeps {
+  /** %APPDATA%\Keepfin: server.json lives here. */
+  deviceDir: string
+  box: SecretBox
+  deviceName: string
+  platform?: string
+  library(): Promise<ActiveServerLibrary | undefined>
+  /** The combine* operations of the app (the server is the device 'server'). */
+  combine(op: string, args: CombineArgs): Promise<CombineState>
+  /** The name under which this computer already holds [libraryId] as another library, if it does. */
+  holds(libraryId: string): string | undefined
+  push(event: {type: 'server'; state: ServerModeState}): void
+  /** Files came down: the library looks again for what is in its folders. */
+  filesArrived?(): void
+  log?(level: 'info' | 'warn' | 'error', line: string): void
+  /** Tests make the link quick. */
+  link?: Pick<ServerLinkDeps, 'helloTimeoutMs' | 'heartbeatMs' | 'backoffMinMs' | 'backoffMaxMs'>
+}
+
+const fail = (message: string): never => {
+  throw new Error(message)
+}
+
+export class ServerMode {
+  private readonly account: ServerAccount
+  private conn: ServerConnection | undefined
+  private client: ServerClient | undefined
+  private link: ServerLink | undefined
+  private files: ServerFiles | undefined
+  private reachable = false
+
+  constructor(private readonly deps: ServerModeDeps) {
+    this.account = new ServerAccount({dir: deps.deviceDir, box: deps.box, platform: deps.platform})
+  }
+
+  /** On app start: resumes a saved sign-in when the open library is the server's. */
+  async start(): Promise<void> {
+    this.conn = await this.account.connection()
+    this.client = await this.account.client()
+    if (this.conn && !this.client) this.deps.log?.('warn', 'the saved server sign-in could not be read')
+    await this.linkUp()
+    this.emit()
+  }
+
+  state(): ServerModeState {
+    const conn = this.conn
+    if (!conn) return idleServerState
+    const status = this.link?.current() ?? {state: 'idle' as const}
+    return {
+      connection: {url: conn.url, personName: conn.personName, libraryId: conn.libraryId},
+      status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined},
+      notOnServer: (this.files?.notOnServer() ?? []).map(({item, message}) => ({item, message})),
+      ...(this.link ? {} : {needsCombine: true}),
+    }
+  }
+
+  handle(op: string, args: ServerConnectArgs, combine?: CombineArgs): Promise<unknown> | unknown {
+    const keep = combine?.keep === 'mine' ? 'mine' : 'theirs'
+    switch (op) {
+      case 'serverConnect':
+        return this.connect(args)
+      case 'serverState':
+        return this.state()
+      case 'serverSyncNow':
+        this.link?.syncNow()
+        return this.state()
+      case 'serverDisconnect':
+        return this.disconnect()
+      case 'serverCombinePreview':
+        return this.combineOp('combinePreview', keep, true)
+      case 'serverCombineStart':
+        return this.combineOp('combineStart', keep, true)
+      case 'serverCombineCancel':
+        return this.combineOp('combineCancel', keep, false)
+      default:
+        throw new Error('Unknown request.')
+    }
+  }
+
+  async connect(args: ServerConnectArgs): Promise<ServerConnectResult> {
+    if (this.conn) fail('This computer is already connected to a server. Disconnect it first.')
+    const {url, person, password} = args
+    if (typeof url !== 'string' || typeof person !== 'string' || typeof password !== 'string' || !url || !person || !password) fail('Enter the server address, your name and your password.')
+    const name = typeof args.deviceName === 'string' && args.deviceName.trim() ? args.deviceName.trim().slice(0, 40) : this.deps.deviceName
+    const conn = await this.account.connect(url!, name, person!, password!)
+    this.conn = conn
+    this.client = await this.account.client()
+    this.reachable = true
+    this.deps.log?.('info', `signed in to the server at ${new URL(conn.url).host} as this computer`)
+    const library = await this.deps.library()
+    if (!library) {
+      await this.disconnect()
+      return fail('Open your Keepfin folder first, then connect to the server.')
+    }
+    if (library.libraryId === conn.libraryId) {
+      await this.linkUp()
+      return {state: this.emit()}
+    }
+    const held = this.deps.holds(conn.libraryId)
+    if (held) {
+      await this.disconnect()
+      return fail(`This computer already has that library as "${held}". Open it from Settings, Devices, then connect.`)
+    }
+    if (await isEmpty(library.store)) {
+      // nothing here to lose or to merge: the server's library becomes this computer's (the app restarts into it)
+      this.deps.log?.('info', 'this computer has no library items: taking the server library as its own')
+      await this.deps.combine('combineStart', {deviceId: SERVER_DEVICE_ID, keep: 'theirs'})
+      return {state: this.emit(), joining: true}
+    }
+    return {state: this.emit(), needsCombine: true}
+  }
+
+  /** Stops the link and forgets the sign-in; the library and its files stay as this computer's own. */
+  async disconnect(): Promise<ServerModeState> {
+    await this.link?.stop()
+    this.link = undefined
+    this.files = undefined
+    this.client?.close()
+    this.client = undefined
+    this.conn = undefined
+    this.reachable = false
+    await this.account.disconnect()
+    this.deps.log?.('info', 'disconnected from the server; the library stays on this computer')
+    return this.emit()
+  }
+
+  /** The server as the other device of a Combine, while signed in. */
+  mergeNet(): MergeNet | undefined {
+    const {conn, client} = this
+    if (!conn || !client) return undefined
+    return serverMergeNet({client, libraryId: conn.libraryId, serverName: 'Your Keepfin Server', holds: this.deps.holds, online: () => this.reachable, syncNow: () => this.link?.syncNow()})
+  }
+
+  /** A merge is writing: the link rests until it is done. */
+  hold(on: boolean): void {
+    if (on) void this.link?.stop()
+    else this.link?.start()
+  }
+
+  async close(): Promise<void> {
+    await this.link?.stop()
+    this.client?.close()
+  }
+
+  private async combineOp(op: 'combinePreview' | 'combineStart' | 'combineCancel', keep: 'mine' | 'theirs', probe: boolean): Promise<CombineState> {
+    if (!this.conn) fail('Connect to a server first.')
+    if (probe) await this.probe()
+    return this.deps.combine(op, {deviceId: SERVER_DEVICE_ID, keep})
+  }
+
+  /** Asks the server to say hello, so the Combine knows whether it is reachable now. */
+  private async probe(): Promise<void> {
+    try {
+      const hello = await this.client!.json<{serverId?: string}>('GET', '/api/v1/sync/hello', {timeoutMs: 5000})
+      this.reachable = !this.conn?.serverId || hello.serverId === this.conn.serverId
+    } catch {
+      this.reachable = false
+    }
+    if (!this.reachable) fail('The server cannot be reached right now. Check that it is on and try again.')
+  }
+
+  /** Starts the link when the open library is the server's. */
+  private async linkUp(): Promise<void> {
+    const {conn, client} = this
+    if (!conn || !client || this.link) return
+    const library = await this.deps.library()
+    if (!library || library.libraryId !== conn.libraryId) return
+    const net = netLibraryFor(library.store, {libraryId: library.libraryId, name: library.name, root: library.root, records: library.records})
+    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store})
+    this.files = files
+    this.link = new ServerLink({
+      client,
+      library: () => net,
+      serverId: conn.serverId,
+      afterPass: async (signal) => {
+        const report = await files.run(signal)
+        if (report.downloaded > 0) this.deps.filesArrived?.()
+        return {pending: report.pending}
+      },
+      onStatus: (status) => this.onStatus(status),
+      log: (line) => this.deps.log?.('info', line),
+      ...this.deps.link,
+    })
+    this.link.start()
+  }
+
+  private onStatus(status: ServerStatus): void {
+    this.reachable = status.state === 'connected' || status.state === 'syncing'
+    if (status.state === 'removed' || status.state === 'signedOut') this.deps.log?.('warn', `the server sign-in ended (${status.state}); the library stays on this computer`)
+    this.emit()
+  }
+
+  private emit(): ServerModeState {
+    const state = this.state()
+    this.deps.push({type: 'server', state})
+    return state
+  }
+}
+
+/** A library with no items at all (a fresh one): joining the server's loses nothing and needs no review. */
+async function isEmpty(store: ServerStore): Promise<boolean> {
+  return (await store.views()).items.length === 0
+}

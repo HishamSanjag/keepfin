@@ -15,6 +15,7 @@ import {companionField, companionsOf, companionSuffix} from '../../shared/core/c
 import {sanitizeCollection, type LibraryEntry, type LibraryPersistence, type PersistedDelta, type PersistedLibrary} from '../library/index.js'
 import {CACHE_FORMAT, collectionLine, entryLine, ProjectionCache, removedCollectionLine, removedItemLine, type CacheMeta, type CacheRead} from './cache.js'
 import {CollectionTracker, ItemTracker} from './dirty.js'
+import {ForeignRefs} from './foreignRefs.js'
 import {StringPool} from './intern.js'
 import {Slicer} from './slices.js'
 import {isUuid} from './mapping.js'
@@ -244,10 +245,16 @@ export class LibrarySession implements LibraryPersistence {
   }
 
   private projectArgs() {
-    return {replicaId: this.folder.replicaId, root: this.folder.root, linked: this.device.linked}
+    return {replicaId: this.folder.replicaId, root: this.folder.root, linked: this.device.linked, foreign: this.foreign.on}
   }
 
-  /** Lays this device's own data over a projected entry (the store thread knows nothing of it). */
+  private readonly foreign = new ForeignRefs()
+  /** Playlist entries for items of other libraries stay. A first projection made before this call did not keep them: it is made again by load(). */
+  keepForeign() {
+    this.foreign.on = true
+    this.firstModel = undefined
+  }
+
   /** A string pool for one load, seeded with the ids of this device's records so that the entries share their copies. */
   private newPool(): StringPool {
     const pool = new StringPool()
@@ -423,7 +430,7 @@ export class LibrarySession implements LibraryPersistence {
     const rels = this.baseline.rels
     // Only the collections, spaces and routes are kept as a baseline. The items are not: what an item looked like when it was
     // last saved is in the tracker, and the tracker hands the old values to the save that changes them (a few entries).
-    this.baselineReady = this.trackersReady.then(() => snapshotFrozen(model, {root: this.folder.root, rels}, this.itemTracker)).then((baseline) => {
+    this.baselineReady = this.trackersReady.then(() => snapshotFrozen(model, {root: this.folder.root, rels, foreign: this.foreign.projected}, this.itemTracker)).then((baseline) => {
       this.baseline = baseline
     })
     this.baselineReady.catch(() => undefined)
@@ -538,6 +545,7 @@ export class LibrarySession implements LibraryPersistence {
     }
     const projected = new Set(items.map((entry) => entry.id))
     const present = (id: string) => projected.has(id) || (this.itemTracker.has(id) && !removedItems.has(id))
+    const foreign = this.foreign.keep(removedItems, views.values())
 
     const collections: Collection[] = []
     const removedCollections: string[] = []
@@ -548,6 +556,7 @@ export class LibrarySession implements LibraryPersistence {
         {seen: sets[`seen:${playlist.id}`] ?? saved.seen, news: sets[`new:${playlist.id}`] ?? saved.news, removed: sets[`removed:${playlist.id}`] ?? saved.removed},
         present,
         env,
+        foreign,
       )
       if (collection) collections.push(collection)
       else if (this.collectionTracker.has(playlist.id)) removedCollections.push(playlist.id)
@@ -569,7 +578,7 @@ export class LibrarySession implements LibraryPersistence {
     }
     for (const collection of collections) {
       this.collectionTracker.adopt(collection)
-      this.baseline.collections.set(collection.id, collectionSnap(collection, this.itemTracker))
+      this.baseline.collections.set(collection.id, collectionSnap(collection, this.itemTracker, this.foreign.projected))
       journal.push(collectionLine(collection))
     }
     for (const id of removedCollections) {
@@ -677,7 +686,7 @@ export class LibrarySession implements LibraryPersistence {
       job.journal.push(removedItemLine(id))
     }
     for (const collection of [...cscan.added, ...cscan.changed]) {
-      job.collections.set(collection.id, collectionSnap(collection, this.itemTracker))
+      job.collections.set(collection.id, collectionSnap(collection, this.itemTracker, data.foreign))
       job.deviceCollections.set(collection.id, deviceCollectionOf(collection) ?? null)
       job.journal.push(collectionLine(collection))
     }
@@ -691,7 +700,7 @@ export class LibrarySession implements LibraryPersistence {
   /** The spaces changed (or a save failed): everything is compared again. */
   private saveFull(data: PersistedLibrary, spaces: Space[], routes: Routes, key: string): Promise<void> {
     const model: Model = {items: data.items, collections: data.collections, spaces, routes}
-    const after = snapshot(model, {root: this.folder.root, rels: this.baseline.rels})
+    const after = snapshot(model, {root: this.folder.root, rels: this.baseline.rels, foreign: data.foreign})
     const items = new Map<string, DeviceItem>()
     for (const entry of data.items) if (entry.managed !== false && after.items.has(entry.id)) items.set(entry.id, deviceItemOf(entry))
     const collections: Record<string, DeviceCollection> = {}

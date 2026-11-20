@@ -23,6 +23,12 @@ export interface PersonStateLike {
   addToPlaylist(id: string, ids: string[], at?: number): void
   removeFromPlaylist(id: string, ids: string[]): void
   reorderPlaylist(id: string, ids: string[]): void
+  /** An item moves into someone else's library: what this person's own library said about it becomes theirs in the state file. */
+  adoptOverlay?(id: string, fields: Partial<ItemOverlay>): void
+  /** The item is in this person's library now: what the state file said about it is dropped. */
+  dropOverlay?(id: string): void
+  /** Writes the state file now. */
+  flush?(): void
 }
 
 export type PersonView = {

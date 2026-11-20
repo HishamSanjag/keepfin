@@ -6,7 +6,7 @@ import type {Collection, CollectionFollow, LibraryItemKind, Space} from '../../s
 import {SyncLog, hlcTick, makeOp, type SyncViews} from '../../shared/core/sync.js'
 import type {LibraryEntry} from '../library/index.js'
 import {DEVICE_ITEM_KEYS, type DeviceData} from './device.js'
-import {BUILTIN_SPACE_IDS, deviceCollectionOf, diff, emptySnapshot, isUuid, project, snapshot, spaceRels, spaceRoots, spaceWireId, type Model, type OpDraft} from './mapping.js'
+import {BUILTIN_SPACE_IDS, deviceCollectionOf, diff, emptySnapshot, diffSnaps, isUuid, project, projectCollection, projectEnv, snapshot, spaceRels, spaceRoots, spaceWireId, type Model, type OpDraft} from './mapping.js'
 
 // ---------------------------------------------------------------------------------------------------------------------
 // A tiny deterministic writer: the mapping's output goes straight into a SyncLog.
@@ -601,4 +601,44 @@ test('extra fields written by a newer app are ignored on projection', () => {
   mini.apply(diff(empty, model, mini.ctx(ROOT)))
   mini.apply([{kind: 'item.set', body: {item: model.items[0].id, field: 'futureField', value: {a: 1}}}])
   assertSame(project(mini.views(), deviceFor(model)), model, 'future field')
+})
+
+test('a playlist keeps entries for items of another library: kept, inserted, removed, and dropped when gone', () => {
+  const rng = prng(31)
+  const {model, mini} = withPlaylist(rng, 3)
+  const other = uuid(rng)
+  const present = new Set(model.items.map((item) => item.id))
+  const holds = (id: string) => id === other
+  const withOther = structuredClone(model)
+  withOther.collections[0].itemIds.splice(1, 0, other)
+
+  // inserted: an item the library does not hold becomes an entry when the union says it exists
+  const none = diff(model, withOther, mini.ctx(ROOT))
+  assert.equal(entryOps(none).length, 0, 'without foreign the entry is dropped as before')
+  const ctx = {...mini.ctx(ROOT), foreign: {has: holds}}
+  const inserted = diff(model, withOther, ctx)
+  assert.deepStrictEqual(entryOps(inserted).map((draft) => draft.kind), ['entry.insert'])
+  mini.apply(inserted)
+
+  // projected back: the entry is in its place (the core's views hand the entry over as a song of the playlist)
+  const own = mini.views().playlists[0]
+  const songs = withOther.collections[0].itemIds.map((item, at) => ({entry: 'e' + at, item, key: String.fromCharCode(97 + at)}))
+  const playlist = {...own, songs}
+  const withEntry = {...ctx, songs: () => songs}
+  const env = projectEnv(mini.views(), deviceFor(model))
+  const projected = projectCollection(playlist, {seen: [], news: [], removed: []}, (id) => present.has(id), env, () => true)
+  assert.deepStrictEqual(projected!.itemIds, withOther.collections[0].itemIds)
+  assert.deepStrictEqual(projectCollection(playlist, {seen: [], news: [], removed: []}, (id) => present.has(id), env)!.itemIds, model.collections[0].itemIds, 'a library that is not part of a union projects only its own')
+
+  // kept: saving the same model again writes nothing about the entry
+  assert.equal(entryOps(diff(withOther, structuredClone(withOther), withEntry)).length, 0)
+
+  // removed: taking the item out of the playlist removes its entry
+  assert.deepStrictEqual(entryOps(diff(withOther, model, withEntry)).map((draft) => draft.kind), ['entry.remove'])
+
+  // dropped when gone: the item no longer exists anywhere, so the entry goes at the next save
+  const roots = {root: ROOT}
+  const was = snapshot(withOther, {...roots, foreign: {has: holds}})
+  const now = snapshot(withOther, {...roots, rels: was.rels, foreign: {has: () => false}})
+  assert.deepStrictEqual(entryOps(diffSnaps(was, now, withEntry)).map((draft) => draft.kind), ['entry.remove'])
 })

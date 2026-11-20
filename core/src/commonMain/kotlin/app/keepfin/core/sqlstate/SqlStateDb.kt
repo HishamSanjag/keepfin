@@ -283,7 +283,8 @@ class SqlStateDb(
 
     // ---- tracking which keys a statement list changes ----------------------------------------------------------------
 
-    private class After(val entries: MutableList<String> = ArrayList(), val moved: MutableList<String> = ArrayList())
+    // fieldsOnly: items that only got a field written; one may be seen here for the first time, leaving its playlists' foreign entries
+    private class After(val entries: MutableList<String> = ArrayList(), val moved: MutableList<String> = ArrayList(), val fieldsOnly: MutableList<String> = ArrayList())
 
     private fun scan(statements: List<SqlStatement>, after: After) {
         val t = tracker
@@ -298,7 +299,7 @@ class SqlStateDb(
                         "item" -> {
                             dirtyShards = dirtyShards or shardBit(k1)
                             if (track) t.items.add(k1)
-                            if (call.id == 1) after.moved.add(k1)
+                            if (call.id == 1) after.moved.add(k1) else if (call.id == 2) after.fieldsOnly.add(k1)
                         }
                         "placement" -> {
                             dirtyShards = dirtyShards or shardBit(k1)
@@ -375,6 +376,10 @@ class SqlStateDb(
             if (row != null) t.playlists.add(row[0] as String)
         }
         for (item in after.moved) {
+            for (row in prep("SELECT DISTINCT playlist FROM entries WHERE item = ?").rows(listOf(item))) t.playlists.add(row[0] as String)
+        }
+        for (item in after.fieldsOnly) {
+            if (prep("SELECT 1 FROM tags WHERE scope = 'item' AND k1 = ? LIMIT 1").first(listOf(item)) != null) continue
             for (row in prep("SELECT DISTINCT playlist FROM entries WHERE item = ?").rows(listOf(item))) t.playlists.add(row[0] as String)
         }
     }

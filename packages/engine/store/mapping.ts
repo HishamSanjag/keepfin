@@ -168,6 +168,8 @@ export type SnapContext = {
   root: string
   /** Virtual folder names already given to linked spaces. */
   rels?: ReadonlyMap<string, string>
+  /** Items of other libraries of the same union: a playlist keeps its entries for them (partition.ts). */
+  foreign?: {has(id: string): boolean}
 }
 
 const cleanName = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().replace(/^\.+/, '') || 'Space'
@@ -297,7 +299,7 @@ function followWire(follow: CollectionFollow): SyncJson {
   return out
 }
 
-export function collectionSnap(collection: Collection, itemIds: {has(id: string): boolean}): CollectionSnap {
+export function collectionSnap(collection: Collection, itemIds: {has(id: string): boolean}, foreign?: {has(id: string): boolean}): CollectionSnap {
   const own = collection.kind === 'own'
   const fields: Record<string, SyncJson> = {kind: own ? 'playlist' : 'collection'}
   if (!own) fields.collectionKind = collection.kind
@@ -316,7 +318,8 @@ export function collectionSnap(collection: Collection, itemIds: {has(id: string)
   const seen = [...new Set(collection.seen)].filter((value) => value.length > 0).sort()
   const news = known(collection.newItemIds)
   const removed = known(collection.removedItemIds)
-  const members = [...new Set(collection.itemIds)].filter((id) => itemIds.has(id))
+  // an entry for an item of another library stays while that item exists there; one that is gone is dropped like a deleted item
+  const members = [...new Set(collection.itemIds)].filter((id) => itemIds.has(id) || foreign?.has(id))
   return {id: collection.id, fields, itemIds: members, seen, news, removed, key: JSON.stringify([fields, seen, news, removed])}
 }
 
@@ -362,7 +365,7 @@ export function snapshot(model: Model, context: SnapContext): ModelSnap {
       skipped.push(collection.id)
       continue
     }
-    collections.set(collection.id, collectionSnap(collection, known))
+    collections.set(collection.id, collectionSnap(collection, known, context.foreign))
   }
   const spaces = new Map<string, SpaceSnap>()
   model.spaces.forEach((space, order) => spaces.set(space.id, spaceSnap(space, order, rootById)))
@@ -389,7 +392,7 @@ export async function snapshotInChunks(model: Model, context: SnapContext, chunk
   const collections = new Map<string, CollectionSnap>()
   for (const collection of model.collections) {
     if (!isUuid(collection.id)) skipped.push(collection.id)
-    else collections.set(collection.id, collectionSnap(collection, items))
+    else collections.set(collection.id, collectionSnap(collection, items, context.foreign))
   }
   const spaces = new Map<string, SpaceSnap>()
   model.spaces.forEach((space, order) => spaces.set(space.id, spaceSnap(space, order, rootById)))
@@ -407,7 +410,7 @@ export async function snapshotFrozen(model: Pick<Model, 'collections' | 'spaces'
   const rootById = new Map(roots.map((r) => [r.id, r]))
   const base = emptySnapshot()
   base.rels = new Map(roots.map((r) => [r.id, r.rel]))
-  for (const collection of model.collections) if (isUuid(collection.id)) base.collections.set(collection.id, collectionSnap(collection, known))
+  for (const collection of model.collections) if (isUuid(collection.id)) base.collections.set(collection.id, collectionSnap(collection, known, context.foreign))
   model.spaces.forEach((space, order) => base.spaces.set(space.id, spaceSnap(space, order, rootById)))
   const routes = {value: {music: spaceWireId(model.routes.music), other: spaceWireId(model.routes.other)} as SyncJson, key: ''}
   routes.key = JSON.stringify(routes.value)
@@ -647,8 +650,8 @@ export function spaceRels(views: Pick<SyncViews, 'spaces'>): Map<string, string>
 
 /** The operations that turn `before` into `after`. */
 export function diff(before: Model, after: Model, context: SnapContext & DiffContext): OpDraft[] {
-  const was = snapshot(before, {root: context.root, rels: context.rels})
-  const now = snapshot(after, {root: context.root, rels: was.rels})
+  const was = snapshot(before, {root: context.root, rels: context.rels, foreign: context.foreign})
+  const now = snapshot(after, {root: context.root, rels: was.rels, foreign: context.foreign})
   return diffSnaps(was, now, context)
 }
 
@@ -767,7 +770,7 @@ export function projectItem(view: SyncItem, placements: Record<string, string | 
 }
 
 /** One playlist as a collection; undefined when it is not present or not one this app knows. */
-export function projectCollection(playlist: SyncPlaylist, sets: {seen: readonly string[]; news: readonly string[]; removed: readonly string[]}, present: (id: string) => boolean, env: ProjectEnv): Collection | undefined {
+export function projectCollection(playlist: SyncPlaylist, sets: {seen: readonly string[]; news: readonly string[]; removed: readonly string[]}, present: (id: string) => boolean, env: ProjectEnv, foreign?: (id: string) => boolean): Collection | undefined {
   if (!playlist.present) return undefined
   const f = playlist.fields
   const own = f.kind === 'playlist'
@@ -776,7 +779,8 @@ export function projectCollection(playlist: SyncPlaylist, sets: {seen: readonly 
   const itemIds: string[] = []
   const seenItems = new Set<string>()
   for (const song of playlist.songs) {
-    if (!present(song.item) || seenItems.has(song.item)) continue
+    // foreign: an entry of an item this library never held is kept (it belongs to another library of the union)
+    if (!(present(song.item) || foreign?.(song.item)) || seenItems.has(song.item)) continue
     seenItems.add(song.item)
     itemIds.push(song.item)
   }

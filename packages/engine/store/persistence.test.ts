@@ -229,3 +229,32 @@ test('modelFromPlan uses the old settings for space layout and naming', async ()
     await world.cleanup()
   }
 })
+
+test('a library that keeps foreign entries holds a playlist entry for an item it never saw, and a restart still shows it', async () => {
+  const t = await temp()
+  try {
+    const foreignItem = randomUUID()
+    const first = t.library()
+    await first.create(t.folder, A)
+    await first.open(t.folder, A)
+    first.persistence.keepForeign()
+    const loaded = await first.persistence.reload()
+    const list = {id: randomUUID(), name: 'Mixed', kind: 'own' as const, space: 'music', itemIds: [foreignItem], seen: [], createdAt: 1, updatedAt: 1}
+    await first.persistence.save({items: [], collections: [list], spaces: loaded.spaces, routes: loaded.routes, foreign: {has: (id) => id === foreignItem}})
+    await first.close()
+
+    // opened again, the first projection is made before the library is told to keep them: load() makes it again
+    const second = t.library()
+    await second.open(t.folder, A)
+    second.persistence.keepForeign()
+    assert.deepEqual((await second.persistence.load()).collections.find((one) => one.id === list.id)?.itemIds, [foreignItem])
+    await second.close()
+    // a library that does not keep them shows the playlist without it
+    const third = t.library()
+    await third.open(t.folder, A)
+    assert.deepEqual((await third.persistence.load()).collections.find((one) => one.id === list.id)?.itemIds, [])
+    await third.close()
+  } finally {
+    await t.cleanup()
+  }
+})

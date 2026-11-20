@@ -3,6 +3,7 @@ import path from 'node:path'
 import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
 import {formatVector, listSegments, vectorOf} from '../net/segments.js'
 import type {NetLibrary} from '../net/types.js'
+import type {OpDraft} from '../store/mapping.js'
 
 export interface PersonSyncLibrary {
   libraryId: string
@@ -10,6 +11,8 @@ export interface PersonSyncLibrary {
   lib: NetLibrary
   /** The absolute folders of the spaces this person owns: a file a device uploads must land inside one. */
   ownedRoots(): Promise<string[]> | string[]
+  /** A file of [contentId] now lies at [rel] (relative to the root): the items with that content get this library's own placement. */
+  placed?(contentId: string, rel: string): Promise<void>
 }
 
 export interface PersonSyncSource {
@@ -17,7 +20,8 @@ export interface PersonSyncSource {
   libraryFor(personId: string): Promise<PersonSyncLibrary | undefined>
 }
 
-export type PersonLibraryParts = {libraryId: string; root: string; records?: string; store: StoreLike}
+export type PersonLibraryParts = {libraryId: string; root: string; records?: string; store: StoreLike & Partial<PlacingStore>; /** This library's replica id here: the place its own files are recorded under. */ replicaId?: string}
+type PlacingStore = {applyExternal(drafts: readonly OpDraft[]): Promise<void>}
 
 /** Builds the source from the host's sessions: [libraryOf] finds a person's open store and where its records live. */
 export function personSyncSource(options: {libraryOf(personId: string): Promise<PersonLibraryParts | undefined>; ownedRoots(personId: string): Promise<string[]> | string[]}): PersonSyncSource {
@@ -32,10 +36,19 @@ export function personSyncSource(options: {libraryOf(personId: string): Promise<
         libraryId: parts.libraryId,
         lib: netLibraryFor(parts.store, {libraryId: parts.libraryId, name: parts.libraryId, root: parts.root, records: parts.records}),
         ownedRoots: () => options.ownedRoots(personId),
+        placed: parts.replicaId && parts.store.applyExternal ? placer(parts.store, parts.replicaId) : undefined,
       }
       cache.set(personId, {store: parts.store, value})
       return value
     },
+  }
+}
+
+/** Records the file a device uploaded as this library's own copy: a device cannot know this library's replica id, only the server can. */
+function placer(store: StoreLike & Partial<PlacingStore>, replicaId: string): (contentId: string, rel: string) => Promise<void> {
+  return async (contentId, rel) => {
+    const drafts: OpDraft[] = (await store.contentItems(contentId)).filter((item) => !item.placements[replicaId]).map((item) => ({kind: 'item.place', body: {item: item.id, place: replicaId, path: rel}}))
+    await store.applyExternal!(drafts)
   }
 }
 

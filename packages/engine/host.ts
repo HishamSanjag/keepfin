@@ -41,6 +41,11 @@ import {cleanSettingsPatch, reorderSpaces, saveSpace, shareSpace} from './librar
 import {removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
 import {ownedSpaces} from './library/spaceRules.js'
 import {PersonLibraries} from './library/personLibraries.js'
+import {hostSync, type HostSync} from './library/hostSync.js'
+import type {LibrarySession} from './store/persistence.js'
+import {personalCarry} from './library/carry.js'
+import {sanitizePrimary} from './library/convert.js'
+import {moveLegacyPlaylists} from './library/legacyLists.js'
 import {randomUUID} from 'node:crypto'
 import {routesFor} from './library/personSpaces.js'
 import {supportLink} from '../shared/support.js'
@@ -89,6 +94,8 @@ export type Host = {
   forgetPerson(personId: string): Promise<void>
   /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
   personalize<T>(value: T, caller: Caller): T | undefined
+  /** A server only: what the sync routes read of each person's library (apps/server/routes/sync.ts). */
+  sync?: HostSync
   /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
   start(): void
   close(): Promise<void>
@@ -130,7 +137,7 @@ export type HostOptions = {
   /** A line for the server's log. */
   log?: (level: 'info' | 'warn' | 'error', area: 'people' | 'download' | 'upload' | 'library', line: string) => void
   /** A server only: everyone has a library of their own in the Keepfin folder; this file lists them (person to library). */
-  libraries?: {registryFile: string}
+  libraries?: {registryFile: string; /** Tests stop the first owner's rebuild at a named point, as a crash would. */ fault?(point: string): void | Promise<void>}
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -184,10 +191,33 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const thumbnails = new ThumbnailStore(path.join(userData, 'thumbnails-v1'), {frame: thumbnailFrame, resize: platform.resizeImage})
     // Downloads other devices ask for ("Download on…") reach the queue through this port; it is attached once the queue exists.
     const jobPort = new QueueJobPort()
+    // who owns each space and who else gets in (the desktop never has more than its own person)
+    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'), primaryPersonId)
+    // a person's favorites and plays follow an item when it changes library (a server with a library per person)
+    const carry = options.people && options.libraries ? personalCarry((personId) => options.people!.forPerson(personId).state) : undefined
+    const libraryLog = (level: 'info' | 'warn' | 'error', line: string) => options.log?.(level, 'library', line)
     // The Keepfin folder is on from 1.0.0; KEEPFIN_FOLDER=0 starts the app without it (the earlier, folder-less behaviour, kept for tests).
     if (process.env.KEEPFIN_FOLDER !== '0') {
       folderBoot = await bootKeepfinFolder({
         deviceDir: userData,
+        // the first owner's library is rebuilt from their part only before anything opens it (once; a stopped run is picked up again)
+        beforeOpen: options.libraries
+          ? async () => {
+              await sanitizePrimary({
+                deviceDir: userData,
+                registryFile: options.libraries!.registryFile,
+                journalFile: path.join(path.dirname(options.libraries!.registryFile), 'conversion.jsonl'),
+                store: {newId: randomUUID, now: Date.now, appVersion: platform.appVersion},
+                primaryId: primaryPersonId,
+                ownerOf: (spaceId) => spaceAccess.ownerOf(spaceId as string),
+                others: () => spaceAccess.owners().filter((id) => id !== primaryPersonId()),
+                nameOf: options.personName,
+                carry,
+                log: libraryLog,
+                fault: options.libraries!.fault,
+              })
+            }
+          : undefined,
         userMusicDir: platform.paths.music,
         ffmpeg: ffmpegPath,
         appVersion: platform.appVersion,
@@ -223,8 +253,6 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         },
       })
     }
-    // who owns each space and who else gets in (the desktop never has more than its own person)
-    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'), primaryPersonId)
     // a server keeps a library per person in the Keepfin folder; the index reads and writes them all as one
     if (options.libraries && options.people && folderBoot?.persistence && folderBoot.folder) {
       personLibraries = await PersonLibraries.open(
@@ -234,6 +262,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           primary: folderBoot.persistence,
           store: {deviceDir: userData, newId: randomUUID, now: Date.now, appVersion: platform.appVersion},
           isPrimary: (id) => id === primaryPersonId(),
+          primaryId: primaryPersonId,
+          carry,
           ownerOf: (spaceId) => spaceAccess.ownerOf(spaceId as string),
           nameOf: options.personName,
           log: options.log,
@@ -260,12 +290,27 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
     })
     library = index
+    // files that came down from a Keepfin Server are found by the same scan that finds any new file
+    folderBoot?.onServerFiles(() => void index.scan().catch(() => undefined))
     playCache = new PlayCache(path.join(userData, 'play-cache'), ffmpegPath)
     const cache = playCache
     browserPlayback = options.playback?.({cache, ffmpeg: ffmpegPath, lookup: (id) => index.lookup(id)})
     await index.init()
     // a server from before libraries were split: what a member's space holds in the first owner's library moves to its owner's
     await personLibraries?.moveToOwners(() => index.flush())
+    // a person's own playlists kept in their state file (before libraries were split) go into their library
+    if (personLibraries && options.people) {
+      const lists = personLibraries
+      await moveLegacyPlaylists({
+        index,
+        people: () => lists.people(),
+        stateOf: (personId) => options.people!.forPerson(personId).state,
+        spaceOf: (personId) => index.spaces().find((space) => spaceAccess.ownerOf(space.id) === personId)?.id,
+        adopt: (personId, listId) => lists.adoptList(personId, listId),
+        nameOf: options.personName,
+        log: options.log,
+      }).catch((error) => options.log?.('error', 'library', `moving playlists into their libraries failed: ${error instanceof Error ? error.message : String(error)}`))
+    }
     // Keepfin's own sign-ins: encrypted with the OS, decrypted into a private temp file only for the length of one engine run.
     const signInStore = new SignInStore({dir: path.join(userData, 'signin'), vault: platform.signInVault})
     void signInStore.sweepTemp()
@@ -603,6 +648,10 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         if (folderBoot) return folderBoot.handleWhere(request.op, request.id)
         return request.op === 'whereItem' ? {places: []} : {available: false, places: [], singles: []}
       }
+      if (request.op.startsWith('server')) {
+        if (folderBoot && !options.libraries) return folderBoot.handleServer(request.op, request.server ?? {}, request.combine)
+        throw unavailable()
+      }
       if (request.op.startsWith('combine')) {
         if (folderBoot) return folderBoot.handleCombine(request.op, request.combine ?? {})
         return emptyCombineState('Combining libraries needs the Keepfin folder.')
@@ -887,11 +936,19 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       removeLibrary: async (personId, choice, to) => {
         await personLibraries?.ensure(to)
         const removed = await removeLibrary(ruleDeps, personId, choice, to)
-        // the spaces now belong to [to]: what they hold moves to [to]'s library
-        if (choice === 'move') await personLibraries?.moveToOwners(() => index.flush())
+        if (personLibraries) {
+          // the spaces now belong to [to]: what they hold moves to [to]'s library
+          if (choice === 'move') await personLibraries.moveToOwners(() => index.flush())
+          // what their library still holds (their own playlists) goes with them; then it is closed and marked removed (its records stay on disk)
+          for (const list of index.collectionList()) if (personLibraries.ownsList(personId, list)) index.deleteCollection(list.id)
+          await index.flush()
+          await personLibraries.retire(personId)
+          everyoneAgain()
+        }
         return removed
       },
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
+      sync: personLibraries && folderBoot?.persistence ? hostSync({libraries: personLibraries, primary: folderBoot.persistence as LibrarySession, isPrimary: (id) => id === primaryPersonId(), spaces: () => index.spaces(), ownerOf: (id) => spaceAccess.ownerOf(id), limitOf: options.limitOf, usedBy, flush: () => index.flush()}) : undefined,
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {
         // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.
