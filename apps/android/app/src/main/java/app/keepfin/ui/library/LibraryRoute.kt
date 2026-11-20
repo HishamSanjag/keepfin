@@ -16,6 +16,8 @@ sealed interface LibraryRoute {
     data object Manage : LibraryRoute
     /** The Keepfin trash: files deleted from the Keepfin folder, kept for 30 days. */
     data object Trash : LibraryRoute
+    /** A space another person shared with this one (Keepfin Server): its items read-only, with "Keep on this phone". */
+    data class Shared(val id: String) : LibraryRoute
     data class Album(val space: String, val key: String) : LibraryRoute
     data class Artist(val space: String, val name: String) : LibraryRoute
     data class UserPlaylist(val id: String) : LibraryRoute

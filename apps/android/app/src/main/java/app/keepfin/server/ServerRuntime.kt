@@ -59,6 +59,7 @@ object ServerRuntime {
         )
         mode = created
         merge = ServerMergeNet(created, { id -> profiles.load().profiles.firstOrNull { it.libraryId == id }?.name }, { id -> NetRuntime.libraries().firstOrNull { it.libraryId == id } })
+        SharedPlayback.store = created.sharedModel()
         ServerPlayback.streamer = { created.liveClient()?.let { ServerStreamer(it) } }
         ServerPlayback.connected = { created.state.value.let { it.canStream && !it.needsCombine } }
         ServerPlayback.configured = { created.connection() != null }

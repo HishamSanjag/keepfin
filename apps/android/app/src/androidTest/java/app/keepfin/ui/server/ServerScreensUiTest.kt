@@ -78,6 +78,19 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
     override fun setItemAlways(itemId: String, always: Boolean) { calls += "item:$itemId:$always" }
     override fun setDownloadHere(on: Boolean) { calls += "here:$on"; flow.value = flow.value.copy(downloadHere = on) }
     override fun dismissJob(requestId: String) { calls += "dismiss:$requestId" }
+
+    val sharedFlow = MutableStateFlow(app.keepfin.server.SharedState())
+    var sharedRows = emptyList<app.keepfin.server.SharedItem>()
+    var sharedFails: Throwable? = null
+    override val shared: StateFlow<app.keepfin.server.SharedState> get() = sharedFlow
+    override fun sharedItems(spaceId: String, after: String?, limit: Int) = sharedRows.filter { it.spaceId == spaceId && (after == null || it.id > after) }.take(limit)
+    override fun setSharedKeep(spaceId: String, on: Boolean) {
+        calls += "keep:$spaceId:$on"
+        sharedFlow.value = sharedFlow.value.copy(spaces = sharedFlow.value.spaces.map { if (it.id == spaceId) it.copy(keep = on) else it })
+    }
+    override fun sharedFavorite(itemId: String, on: Boolean) { sharedFails?.let { throw it }; calls += "favorite:$itemId:$on" }
+    override fun sharedAddToPlaylist(itemId: String, playlistId: String) { sharedFails?.let { throw it }; calls += "playlist:$itemId:$playlistId" }
+    override fun sharedArt(itemId: String): java.io.File? = null
 }
 
 @RunWith(AndroidJUnit4::class)

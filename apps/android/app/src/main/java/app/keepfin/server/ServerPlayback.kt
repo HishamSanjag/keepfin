@@ -12,18 +12,19 @@ import java.io.IOException
 /** Reads one revision of the server with Range requests. */
 internal class ServerStreamer(private val client: PeerHttp) {
     /** The file's size from the server, or null when it does not hold the file. */
-    fun source(hex: String, name: String): NetService.PeerSource? {
+    fun source(hex: String, name: String, item: String? = null): NetService.PeerSource? {
+        val path = "/v1/revisions/$hex" + (item?.let { "?item=${java.net.URLEncoder.encode(it, "UTF-8")}" } ?: "")
         val size = try {
-            client.request("HEAD", "/v1/revisions/$hex", timeoutMs = 10_000).use { if (it.code == 200) it.header("content-length")?.toLongOrNull() else null }
+            client.request("HEAD", path, timeoutMs = 10_000).use { if (it.code == 200) it.header("content-length")?.toLongOrNull() else null }
         } catch (e: IOException) {
             null
         } ?: return null
-        return NetService.PeerSource(size, name) { range -> open(hex, range) }
+        return NetService.PeerSource(size, name) { range -> open(path, range) }
     }
 
-    private fun open(hex: String, range: LongRange?): NetService.PeerStream {
+    private fun open(path: String, range: LongRange?): NetService.PeerStream {
         val headers = if (range != null) mapOf("range" to "bytes=${range.first}-${range.last}") else emptyMap()
-        val response = client.request("GET", "/v1/revisions/$hex", headers = headers, timeoutMs = 60_000)
+        val response = client.request("GET", path, headers = headers, timeoutMs = 60_000)
         return NetService.PeerStream(response.code, response.body?.contentLength() ?: -1, response.header("content-range"), response.body!!.byteStream()) { response.close() }
     }
 }
@@ -38,7 +39,7 @@ object ServerPlayback {
     @Volatile internal var lastSeen: () -> Long? = { null }
 
     /** A source for a file of the library that is not on this phone; null when the server is not reachable now or does not hold it. */
-    fun source(hex: String, name: String): NetService.PeerSource? = streamer?.invoke()?.source(hex, name)
+    fun source(hex: String, name: String, item: String? = null): NetService.PeerSource? = streamer?.invoke()?.source(hex, name, item)
 
     /**
      * Where an item that is not on this phone plays from, given what paired devices offer: the server when it is reachable, else a paired

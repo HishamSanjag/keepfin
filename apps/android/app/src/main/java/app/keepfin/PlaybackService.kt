@@ -82,7 +82,7 @@ class PlaybackService : MediaLibraryService() {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = effects.attach(audioSessionId)
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // The previous item finished when playback moved on by itself.
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !onMusicVideo) lastRecordedId?.let { library.recordPlayback(it, null, true) }
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && !onMusicVideo) lastRecordedId?.takeIf { !app.keepfin.server.SharedPlayback.isShared(it) }?.let { library.recordPlayback(it, null, true) }
                 lastRecordedId = mediaItem?.mediaId
                 onMusicVideo = isMusicVideo(mediaItem)
                 applyGain(mediaItem)
@@ -104,7 +104,7 @@ class PlaybackService : MediaLibraryService() {
                     val song = resolve(current.mediaId)
                     if (song != null) { player.replaceMediaItem(player.currentMediaItemIndex, song); player.prepare(); return }
                 }
-                val missing = !current.mediaId.startsWith("keepfin:") && library.item(current.mediaId) == null
+                val missing = !current.mediaId.startsWith("keepfin:") && !app.keepfin.server.SharedPlayback.isShared(current.mediaId) && library.item(current.mediaId) == null
                 if (missing || error.errorCode == androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
                     Log.w(TAG, "skipping an unplayable queue item: ${error.errorCodeName}")
                     player.removeMediaItem(player.currentMediaItemIndex)
@@ -182,7 +182,7 @@ class PlaybackService : MediaLibraryService() {
 
     private fun recordProgress(finished: Boolean) {
         val id = player.currentMediaItem?.mediaId ?: return
-        if (id.startsWith("keepfin:") || isMusicVideo(player.currentMediaItem)) return
+        if (id.startsWith("keepfin:") || app.keepfin.server.SharedPlayback.isShared(id) || isMusicVideo(player.currentMediaItem)) return
         val seconds = player.currentPosition.coerceAtLeast(0L) / 1000.0
         try { library.recordPlayback(id, if (finished) null else seconds, finished) } catch (error: Exception) { Log.w(TAG, "progress not recorded", error) }
     }
@@ -206,6 +206,7 @@ class PlaybackService : MediaLibraryService() {
      * file is missing on this device plays as the song.
      */
     private fun resolve(id: String, watch: Boolean = false, video: Boolean = false): MediaItem? {
+        if (app.keepfin.server.SharedPlayback.isShared(id)) return app.keepfin.server.SharedPlayback.mediaItem(id) // a space shared with this person, not in the library
         val item = library.item(id) ?: return null
         val musicVideo = if (video && item.musicVideo && item.kind == LibraryItemKind.AUDIO) try { library.musicVideoUri(id) } catch (error: Exception) { null } else null
         return PlaybackItems.toMediaItem(this, item, if (item.kind == LibraryItemKind.VIDEO) library.subtitles(id) else emptyList(), asSong = !watch && isVideoSong(item), musicVideoUri = musicVideo)

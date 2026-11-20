@@ -36,7 +36,9 @@ class PeerDataSource : BaseDataSource(true) {
             // an item of the library that is not on this phone: the server is asked first, then the device that holds it (queues, resumption and
             // Auto hold only this address), and the person asked to play it, so mobile data is allowed
             val hex = dataSpec.uri.lastPathSegment.orEmpty()
-            served = app.keepfin.server.ServerPlayback.source(hex, dataSpec.uri.getQueryParameter("name") ?: "media")
+            val shared = dataSpec.uri.getQueryParameter("item") // an item of a space shared with this person: only the server can serve it
+            served = app.keepfin.server.ServerPlayback.source(hex, dataSpec.uri.getQueryParameter("name") ?: "media", shared)
+            if (served == null && shared != null) fail("This shared file needs the server, and it is not reachable now.")
             if (served != null) {
                 device = app.keepfin.server.ServerPlayback.NAME
             } else {

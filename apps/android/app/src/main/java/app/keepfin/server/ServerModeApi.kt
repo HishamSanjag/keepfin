@@ -69,4 +69,22 @@ interface ServerModeApi {
 
     /** Removes a finished or refused download row. */
     fun dismissJob(requestId: String)
+
+    /** The spaces other people shared with this person: the last list from the server, readable offline. */
+    val shared: StateFlow<SharedState>
+
+    /** Items of a shared space after [after] (item id order), from the snapshot: never waits for the network. */
+    fun sharedItems(spaceId: String, after: String? = null, limit: Int = 200): List<SharedItem>
+
+    /** "Keep on this phone" for a shared space: its files come to a private cache here. Off removes them at once. */
+    fun setSharedKeep(spaceId: String, on: Boolean)
+
+    /** Favourite a shared item. Blocks (network): call off the main thread. Throws [SharedNeedsServer] while the server is not reachable. */
+    fun sharedFavorite(itemId: String, on: Boolean)
+
+    /** Adds a shared item to one of the person's own playlists. Same rules as [sharedFavorite]. */
+    fun sharedAddToPlaylist(itemId: String, playlistId: String)
+
+    /** The cover of a shared item: the cached file, else fetched when the server answers. Blocks; null when there is none. */
+    fun sharedArt(itemId: String): java.io.File?
 }

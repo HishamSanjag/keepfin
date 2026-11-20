@@ -65,9 +65,11 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     @Volatile private var reachable = false
     @Volatile private var token: String? = null
     private var downloadHere = readDownloadHere()
+    private val sharedStore = ServerShared(File(deps.dir, "shared"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log)
 
     override val state: StateFlow<ServerModeState> get() = flow
     override val jobs: StateFlow<List<OutgoingJob>> get() = jobsFlow
+    override val shared: StateFlow<SharedState> get() = sharedStore.state
 
     /** On app start: resumes a saved sign-in. */
     @Synchronized fun start() {
@@ -123,6 +125,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         filesPortOf = null
         serverJobs?.close()
         serverJobs = null
+        sharedStore.clear()
         File(deps.dir, "server-jobs.json").delete()
         jobsFlow.value = emptyList()
         conn = null
@@ -157,14 +160,16 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
 
     override fun keepUsage(): KeepUsage {
         val c = conn ?: return KeepUsage()
-        val port = deps.filesPort(c.libraryId) ?: return KeepUsage()
+        val sharedBytes = sharedStore.keptBytes()
+        val port = deps.filesPort(c.libraryId) ?: return KeepUsage(chosenBytes = sharedBytes)
         val rules = keepStore.get()
         val free = port.folder.freeBytes()
         val holds = rules.holds(free)
         val always = port.desired(holds.copy(auto = null), KeepContext(nowMs = deps.now())).mapTo(HashSet()) { it.itemId }
         val held = port.held()
         val chosen = held.filter { it.itemId in always }.sumOf { it.bytes }
-        return KeepUsage(chosen, held.sumOf { it.bytes } - chosen, rules.autoCapBytes ?: defaultAutoCap(free), free)
+        // kept shared files count as chosen: they are never removed by the automatic tier
+        return KeepUsage(chosen + sharedBytes, held.sumOf { it.bytes } - chosen, rules.autoCapBytes ?: defaultAutoCap(free), free)
     }
 
     override fun keepRules(): KeepRules = keepStore.get()
@@ -188,6 +193,23 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     override fun dismissJob(requestId: String) {
         serverJobs?.dismiss(requestId)
     }
+
+    override fun sharedItems(spaceId: String, after: String?, limit: Int): List<SharedItem> = sharedStore.items(spaceId, after, limit)
+
+    override fun setSharedKeep(spaceId: String, on: Boolean) {
+        sharedStore.setKeep(spaceId, on)
+        if (on) link?.syncNow()
+    }
+
+    override fun sharedFavorite(itemId: String, on: Boolean) =
+        sharedStore.request(liveClient(), JSONObject().put("op", "libraryFavorite").put("id", itemId).put("favorite", on))
+
+    override fun sharedAddToPlaylist(itemId: String, playlistId: String) =
+        sharedStore.request(liveClient(), JSONObject().put("op", "collectionAdd").put("id", playlistId).put("ids", org.json.JSONArray().put(itemId)))
+
+    override fun sharedArt(itemId: String): File? = sharedStore.art(itemId, liveClient())
+
+    internal fun sharedModel(): ServerShared = sharedStore
 
     /** The server's connection when it answered hello a moment ago (jobs and streaming use it). */
     internal fun liveClient(): PeerHttp? = if (reachable) clientNow() else null
@@ -241,7 +263,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
                 clientFor = { url -> deps.clientFor(url, token) },
                 library = { deps.netLibrary(c.libraryId) },
                 sync = deps.sync,
-                afterPass = { client, cancelled -> filesPass(c.libraryId, client, cancelled) },
+                afterPass = { client, cancelled -> afterPass(c.libraryId, client, cancelled) },
                 answered = { url -> account.prefer(url) },
                 onStatus = { status -> onStatus(status) },
                 networkUp = deps.networkUp,
@@ -254,6 +276,22 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
                 libraryWaitMs = deps.tuning.libraryWaitMs,
             ),
         ).also { it.start() }
+    }
+
+    /** The files step, then the shared spaces; a failure of the shared step is a note, never an offline server. */
+    private fun afterPass(libraryId: String, client: PeerHttp, cancelled: () -> Boolean): Int? {
+        val files = filesPass(libraryId, client, cancelled)
+        val sharedLeft = try {
+            sharedStore.pass(client, cancelled)
+        } catch (e: ServerRemoved) {
+            throw e
+        } catch (e: ServerSignedOut) {
+            throw e
+        } catch (e: Exception) {
+            deps.log("shared spaces not refreshed: ${e.message}")
+            0
+        }
+        return if (sharedLeft > 0) (files ?: 0) + sharedLeft else files
     }
 
     private fun filesPass(libraryId: String, client: PeerHttp, cancelled: () -> Boolean): Int? {
@@ -274,6 +312,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     private fun onStatus(status: ServerStatus) {
         val was = reachable
         reachable = status.state == ServerLinkState.Connected || status.state == ServerLinkState.Syncing
+        sharedStore.setOnline(reachable)
         if (reachable && !was) serverJobs?.resume()
         if (status.state == ServerLinkState.Removed || status.state == ServerLinkState.SignedOut) deps.log("the server sign-in ended (${status.state}); the library stays on this phone")
         emit()

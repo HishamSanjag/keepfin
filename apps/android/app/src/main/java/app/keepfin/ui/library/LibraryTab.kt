@@ -196,6 +196,7 @@ private fun RouteBody(ui: LibraryUi, route: LibraryRoute, spaces: List<Space>, p
         LibraryRoute.Playlists -> CollectionsScreen(ui, spaces, padding)
         LibraryRoute.Manage -> HubEditScreen(ui, spaces, padding)
         LibraryRoute.Trash -> TrashScreen(ui, padding)
+        is LibraryRoute.Shared -> app.keepfin.ui.server.SharedSpaceRoute(ui.vm, route.id)
         LibraryRoute.AllSpaces -> AllSpacesScreen(ui, spaces, padding)
         LibraryRoute.Collections -> CollectionsScreen(ui, spaces, padding)
         LibraryRoute.MusicVideos -> MusicVideosScreen(ui, padding)

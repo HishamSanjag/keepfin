@@ -77,6 +77,9 @@ internal fun pickAddress(urls: List<String>, serverId: String?, timeoutMs: Long,
     }
 }
 
+/** Change notices that start a pass: the library changed, or what is shared with this person did. */
+private val WAKE_EVENTS = setOf("segments", "shared")
+
 class ServerLink(private val deps: ServerLinkDeps) {
     @Volatile private var status = ServerStatus()
     @Volatile private var stopped = true
@@ -239,7 +242,7 @@ class ServerLink(private val deps: ServerLinkDeps) {
     private fun openSocket(client: PeerHttp) {
         if (socket != null) return
         socket = client.events(
-            { text -> if (try { JSONObject(text).optString("t") } catch (e: Exception) { "" } == "segments") syncNow() },
+            { text -> if ((try { JSONObject(text).optString("t") } catch (e: Exception) { "" }) in WAKE_EVENTS) syncNow() },
             { socket = null },
         )
     }

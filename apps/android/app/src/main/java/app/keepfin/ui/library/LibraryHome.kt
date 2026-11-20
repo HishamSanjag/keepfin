@@ -80,6 +80,8 @@ fun HomeScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
         ) {
             // not read yet: the spaces show, the sections follow (never the empty state first)
             editor.sections.forEach { pref -> if (pref.id == "spaces" || (total ?: 0) > 0) librarySection(content, pref, editor.edit(pref)) }
+            // spaces other people shared with this person (only while the server lists some or a snapshot is held)
+            item("shared", contentType = "shared") { app.keepfin.ui.server.SharedWithYouSection(app.keepfin.ui.server.rememberServerApi()) { id -> ui.vm.openLibraryDetail(LibraryRoute.Shared(id)) } }
             if (total == 0) item("empty", contentType = "empty") { LibraryEmptyState(ui, spaces) }
         }
         if (editor.editing) EditBar(ui.vm.prefs, editor)
