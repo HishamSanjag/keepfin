@@ -9,6 +9,9 @@ import type {ServerClient} from './serverClient.js'
 
 export const SERVER_JOBS_DEVICE = 'server'
 
+/** One download for the server: the link, how to save it, and what goes with it. */
+export type ServerDownload = {url: string; format: unknown; options?: unknown; space?: string; musicVideo?: boolean; joinPlaylist?: string}
+
 type Answer = {view?: RemoteJobView; refused?: {error: string; message: string}}
 
 export interface ServerJobsDeps {
@@ -59,12 +62,13 @@ export class ServerJobs {
   }
 
   /** Written to disk first, then sent. */
-  async send(input: {url: string; format: unknown; options?: unknown; space?: string}): Promise<void> {
-    const job = await this.out.create({deviceId: SERVER_JOBS_DEVICE, deviceName: this.deps.serverName, ...input})
-    this.deps.log?.('info', 'a download was sent to the server')
+  async send(inputs: ServerDownload | ServerDownload[]): Promise<void> {
+    const sent: string[] = []
+    for (const input of Array.isArray(inputs) ? inputs : [inputs]) sent.push((await this.out.create({deviceId: SERVER_JOBS_DEVICE, deviceName: this.deps.serverName, ...input})).requestId)
+    this.deps.log?.('info', sent.length === 1 ? 'a download was sent to the server' : `${sent.length} downloads were sent to the server`)
     this.deps.changed()
     this.arm()
-    void this.deliver(job.requestId)
+    for (const id of sent) void this.deliver(id)
   }
 
   /** The server is reachable (again): what was not answered yet is sent or asked about. */
@@ -133,7 +137,7 @@ export class ServerJobs {
         }
       }
       const answer = await this.deps.client.json<{view?: RemoteJobView}>('POST', '/v1/jobs', {
-        json: {requestId, url: job.url, format: job.format, ...(job.options !== undefined ? {options: job.options} : {}), ...(job.space ? {space: job.space} : {})},
+        json: {requestId, url: job.url, format: job.format, ...(job.options !== undefined ? {options: job.options} : {}), ...(job.space ? {space: job.space} : {}), ...(job.musicVideo ? {musicVideo: true} : {}), ...(job.joinPlaylist ? {joinPlaylist: job.joinPlaylist} : {})},
         timeoutMs: 60_000,
       })
       this.unsure.delete(requestId)

@@ -78,9 +78,9 @@ test('a device of a member syncs their library both ways, files included', async
     const music = ((await stack.host.handle({op: 'state'}, bob)) as Snapshot).settings.library.spaces.find((entry) => entry.type === 'folder' && entry.kind === 'music' && !entry.from)!.id
     await stack.host.importUploaded(music, file, '', bob)
     await until(() => store.views().items.length >= 2, 'the web item on the device')
-    // the server records the new file's content a moment later and sends its change notice once its outbox is flushed (30 s idle by default):
-    // a device that asks sooner is given it at once, so the test asks every second
-    await until(() => (link.syncNow(), fs.readdirSync(root, {recursive: true}).some((name) => String(name).endsWith('upload.wav'))), 'the uploaded file on the device')
+    // the server records the new file's content a moment later and sends its change notice a second after that (not the desktop's 30 s idle),
+    // so the device is told without asking
+    await until(() => fs.readdirSync(root, {recursive: true}).some((name) => String(name).endsWith('upload.wav')), 'the uploaded file on the device', 12_000)
   } finally {
     await link.stop()
     client.close()

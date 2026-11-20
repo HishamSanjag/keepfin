@@ -202,3 +202,26 @@ test('a received audio request with musicVideo true and the library on looks for
     await fs.rm(dir, {recursive: true, force: true})
   }
 })
+test('a song queued as a person (the server) with the video look-up asked for looks for its video; without it, it does not', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-enqueue-video-'))
+  const library = new LibraryIndex({file: path.join(dir, 'library.json'), artDir: path.join(dir, 'art'), ffmpeg: () => undefined, saveDelay: 10, pushDelay: 5, watch: false, analyse: false})
+  await library.init()
+  const manager = new DownloadManager({
+    store: path.join(dir, 'queue.json'), defaultOutDir: path.join(dir, 'downloads'), libraryFolders: {music: path.join(dir, 'music'), videos: path.join(dir, 'videos')},
+    engine: new FakeEngine(), library, snapshotDelay: 5, progressInterval: 20,
+  })
+  await manager.init()
+  const audio: FormatRequest = {type: 'audio', target: 'mp3', quality: 'best'}
+  try {
+    for (const [id, ask] of [['fffffffffff', true], ['ggggggggggg', undefined]] as const) {
+      const url = `https://music.youtube.com/watch?v=${id}`
+      await manager.inspect(url)
+      await manager.enqueue(url, audio, undefined, undefined, undefined, undefined, id, ask)
+      assert.equal(manager.snapshot().jobs.find((job) => job.id === id)?.findVideo, ask)
+    }
+  } finally {
+    await manager.close()
+    await library.close()
+    await fs.rm(dir, {recursive: true, force: true})
+  }
+})

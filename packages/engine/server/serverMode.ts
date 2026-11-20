@@ -12,7 +12,7 @@ import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
 import {ServerAccount, type ServerConnection} from './serverAccount.js'
 import type {ServerClient} from './serverClient.js'
 import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
-import {ServerJobs} from './serverJobs.js'
+import {ServerJobs, type ServerDownload} from './serverJobs.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
 import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
 
@@ -246,10 +246,10 @@ export class ServerMode {
     return this.jobs?.dismiss(requestId) ?? Promise.resolve()
   }
 
-  /** Sends a download to the server when it is reachable and the person did not ask for this computer to download; false: download here. */
-  async enqueueOnServer(input: {url: string; format: unknown; options?: unknown; space?: string}, downloadHere: boolean): Promise<boolean> {
+  /** Sends downloads to the server (each with a request id of its own) when it is reachable and the person did not ask for this computer to download; false: download here. */
+  async enqueueOnServer(inputs: ServerDownload | ServerDownload[], downloadHere: boolean): Promise<boolean> {
     if (!this.jobs?.usable(downloadHere)) return false
-    await this.jobs.send(input)
+    await this.jobs.send(Array.isArray(inputs) ? inputs : [inputs])
     return true
   }
 

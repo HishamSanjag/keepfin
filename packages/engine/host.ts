@@ -10,7 +10,7 @@ import {asPerson} from './manager/actor.js'
 import {assertMayAct} from './ownership.js'
 import {mayActOn, ownerOf, stampFor} from '../shared/jobsFor.js'
 import {splitPatch} from '../shared/personalSettings.js'
-import {createPersonalizer, type PeopleLike} from './personalize.js'
+import {createPersonalizer} from './personalize.js'
 import {guardUrl} from './net/guard.js'
 import {guardRequestLinks} from './net/request-links.js'
 import {StudioEngine} from './engine/index.js'
@@ -20,15 +20,14 @@ import {ActivityRecorder, ActivityStore} from './activity.js'
 import {DesktopNotifications} from './notifications.js'
 import {ThumbnailStore} from './thumbnails.js'
 import {thumbnailFrame} from './thumbnail-frame.js'
-import {emptyCombineState} from '../shared/combine.js'
 import {isActive} from '../shared/contracts.js'
 import {LibraryIndex} from './library/index.js'
 import {PlayCache} from './library/prepare.js'
-import {HLS_PREFIX, type BrowserPlayback, type BrowserPlaybackFactory} from './library/browserPlayback.js'
+import {HLS_PREFIX, type BrowserPlayback} from './library/browserPlayback.js'
 import {handleLibraryRequest, importUpload, libraryOperations, type LibraryDeps} from './library/ops.js'
 import {purgeKeepfinTrash} from './library/files.js'
 import {FollowEngine} from './library/follow.js'
-import {ArtistFollowing, artistHost, type ArtistHost} from './library/artists.js'
+import {ArtistFollowing, artistHost} from './library/artists.js'
 import {Personal, sharedFetchers} from './personal.js'
 import {fetchArtistReleases, findArtistChannel} from './engine/music.js'
 import {prefersAudio} from '../shared/providers.js'
@@ -38,12 +37,12 @@ import {guardRequest, NOT_ALLOWED} from './library/guard.js'
 import {mayOpenMedia} from './library/mediaGuard.js'
 import {SpaceAccessStore} from './library/spaceAccess.js'
 import {cleanSettingsPatch, reorderSpaces, saveSpace, shareSpace} from './library/spaceRules.js'
-import {forgetPersonFolder, removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
+import {usageByPerson, welcome, type PersonLibraryDeps} from './library/personLibrary.js'
 import {ownedSpaces} from './library/spaceRules.js'
 import {PersonLibraries} from './library/personLibraries.js'
 import {convertMembers} from './library/convertMembers.js'
-import {hostSync, type HostSync} from './library/hostSync.js'
-import {hostJobs, type HostJobs} from './server/hostJobs.js'
+import {hostSync} from './library/hostSync.js'
+import {hostJobs} from './server/hostJobs.js'
 import type {LibrarySession} from './store/persistence.js'
 import {personalCarry} from './library/carry.js'
 import {sanitizePrimary} from './library/convert.js'
@@ -53,59 +52,22 @@ import {routesFor} from './library/personSpaces.js'
 import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
 import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
-import {bootKeepfinFolder, flagOffState, type KeepfinBoot} from './keepfinBoot.js'
+import {bootKeepfinFolder, type KeepfinBoot} from './keepfinBoot.js'
 import {findSignIns} from './signin/auto.js'
 import {SignInStore} from './signin/store.js'
 import {handleSignIn} from './signin/ops.js'
 import {PersonalSignIns} from './signin/personal.js'
 import {refusal} from './library/storageLimit.js'
 import {siteByKey} from '../shared/core/signin.js'
-import {unavailableState} from './net/ops.js'
 import type {Platform} from './platform.js'
 import type {PushEvent, Request, SignInState, Snapshot} from '../shared/contracts.js'
-import type {LibraryImportResult, LibrarySnapshot} from '../shared/library.js'
-import type {StorageArgs} from '../shared/storage.js'
+import type {LibrarySnapshot} from '../shared/library.js'
+import type {Caller, Host, HostOptions} from './hostTypes.js'
+import {folderRequest} from './hostFolderRequests.js'
+import {removePersonLibrary} from './hostRemovePerson.js'
+import {sendToServer} from './server/serverEnqueue.js'
 
-/** Who is asking: the desktop app is always its owner. */
-export type Caller = {personId: string; role: 'owner' | 'person'}
-
-export type Host = {
-  handle(request: Request, caller: Caller): Promise<unknown>
-  /** [caller]: a person gets a 404 for anything hidden from them, the same as for an unknown id. */
-  media(request: MediaRequest, caller?: Caller): Promise<Response>
-  /** The real file name behind a media id, for a download's Content-Disposition. */
-  mediaName(kind: string, id: string): Promise<string | undefined>
-  /** Imports a cookies file the server itself wrote (never a path a browser chose) as [caller]'s own sign-ins. */
-  importCookiesFile(file: string, caller?: Caller): Promise<Snapshot | SignInState>
-  /** The server's sign-ins, or whether members may use them, changed: nobody's earlier answers are kept. */
-  signInsChanged(): void
-  /** Throws, in plain words, when adding to this space would go over its owner's storage limit (an upload asks before it starts). */
-  checkRoom(space: string, caller: Caller, bytes?: number): void
-  snapshot(): Snapshot
-  /** The folder of a space that stores files (undefined for an unknown or smart space); the server checks uploads against it. */
-  spaceFolder(spaceId: string, caller?: Caller): string | undefined
-  /** Moves a file the server itself received into a space, as [caller]. Never takes a path from a browser. */
-  importUploaded(space: string, file: string, subfolder: string, caller: Caller): Promise<LibraryImportResult>
-  /** Makes a person's own default spaces the first time they are seen (safe to call again). */
-  welcome(personId: string): Promise<void>
-  /** How many items and bytes each person owns (people with nothing are missing). */
-  libraryUsage(): Record<string, Usage>
-  /** Takes a person's library away: [choice] 'delete' removes their items and folders, 'move' gives their spaces to [to]. */
-  removeLibrary(personId: string, choice: RemoveChoice, to: string): Promise<{spaces: number; items: number}>
-  /** Closes a removed person's open stores so nothing rewrites their folder once it is deleted. */
-  forgetPerson(personId: string): Promise<void>
-  /** The value as [caller] may see it (a person's own view, no server paths), or undefined when they are sent nothing. */
-  personalize<T>(value: T, caller: Caller): T | undefined
-  /** A server only: what the sync routes read of each person's library (apps/server/routes/sync.ts). */
-  sync?: HostSync
-  /** A server only: the queue as a person, for downloads an app asks for. */
-  jobs?: HostJobs
-  /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
-  start(): void
-  close(): Promise<void>
-}
-
-export type {MediaRequest}
+export type {Caller, Host, HostOptions, MediaRequest}
 
 const unavailable = () => new Error('This is not available on the server.')
 const need = <T>(member: T | undefined): T => {
@@ -117,31 +79,6 @@ const noShortcuts = {
   readShortcutLink: (): never => {
     throw new Error('No shortcuts here.')
   },
-}
-
-export type HostOptions = {
-  /** The person whose downloads carry no owner stamp (the desktop's own person; the server sets its first owner). */
-  primaryPersonId?: string | (() => string)
-  /** Each person's own stores (a Keepfin Server); the desktop has none and only ever has its primary person. */
-  people?: PeopleLike
-  /** How an artist's channel and releases are found (tests supply stubs; the engine's own by default). */
-  artistFetch?: Pick<ArtistHost, 'resolveChannel' | 'listReleases'>
-  /** A server's conversion for browsers that cannot play a file as it is; the desktop app passes none. */
-  playback?: BrowserPlaybackFactory
-  /** True for an id that is a real person (a space is shared only with people); absent: every id counts. */
-  knownPerson?: (personId: string) => boolean
-  /** A person's name, for "from <name>" on a shared space and for the log. */
-  personName?: (personId: string) => string | undefined
-  /** One plain line about who owns or shares what, for the server's log. */
-  audit?: (line: string) => void
-  /** A person's storage limit in bytes (absent: none). */
-  limitOf?: (personId: string) => number | undefined
-  /** Whether members may use the first person's site sign-ins when they have none of their own for a site. */
-  sharedSignIns?: () => boolean
-  /** A line for the server's log. */
-  log?: (level: 'info' | 'warn' | 'error', area: 'people' | 'download' | 'upload' | 'library', line: string) => void
-  /** A server only: everyone has a library of their own in the Keepfin folder; this file lists them (person to library). */
-  libraries?: {registryFile: string; /** Tests stop the first owner's rebuild at a named point, as a crash would. */ fault?(point: string): void | Promise<void>}
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -200,10 +137,13 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     // a person's favorites and plays follow an item when it changes library (a server with a library per person)
     const carry = options.people && options.libraries ? personalCarry((personId) => options.people!.forPerson(personId).state) : undefined
     const libraryLog = (level: 'info' | 'warn' | 'error', line: string) => options.log?.(level, 'library', line)
+    // a server's devices hear of a change made on the web within about a second (the desktop publishes after 30 s of quiet)
+    const promptStore = options.libraries ? {flushIdleMs: 1000} : undefined
     // The Keepfin folder is on from 1.0.0; KEEPFIN_FOLDER=0 starts the app without it (the earlier, folder-less behaviour, kept for tests).
     if (process.env.KEEPFIN_FOLDER !== '0') {
       folderBoot = await bootKeepfinFolder({
         deviceDir: userData,
+        store: promptStore,
         // the first owner's library is rebuilt from their part only before anything opens it (once; a stopped run is picked up again)
         beforeOpen: options.libraries
           ? async () => {
@@ -275,7 +215,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
           file: options.libraries.registryFile,
           folder: folderBoot.folder,
           primary: folderBoot.persistence,
-          store: {deviceDir: userData, newId: randomUUID, now: Date.now, appVersion: platform.appVersion},
+          store: {deviceDir: userData, newId: randomUUID, now: Date.now, appVersion: platform.appVersion, store: promptStore},
           isPrimary: (id) => id === primaryPersonId(),
           primaryId: primaryPersonId,
           carry,
@@ -483,6 +423,9 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       await welcome(ruleDeps, personId)
     }
     const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
+    /** Hands a download (or each entry of a collection) to the connected Keepfin Server; false: it is downloaded here. */
+    const toServer = (request: Request, caller: Caller) =>
+      folderBoot ? sendToServer(request, {send: (downloads, here) => folderBoot!.serverEnqueue(downloads, here), downloadHere: queue.getSettings().downloadHereWithServer === true, defaults: defaultsOf(caller), defaultPreset: queue.getSettings().defaultPreset}) : Promise.resolve(false)
     /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
     const defaultsOf = (caller: Caller) => (isPrimary(caller) ? undefined : personalizer.prefs(caller).get().settings)
     // storage limits: what a person holds is counted once per tick, so a batch of links does not walk the library for each one
@@ -650,35 +593,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new Error('Invalid request.')
       if (platform.guardLinks) await guardRequestLinks(request)
       assertMayAct(request, caller, primaryPersonId(), queue)
-      if (request.op.startsWith('copies')) {
-        if (folderBoot) return folderBoot.handleCopies(request.op, request.copies ?? {})
-        if (request.op === 'copiesState') return {available: false, places: [], rows: [], review: [], reviewMore: 0, syncing: false}
-        throw new Error('Unknown operation.')
-      }
-      if (request.op.startsWith('devices')) {
-        if (folderBoot) return folderBoot.handleDevices(request.op, request.devices ?? {})
-        return unavailableState('Devices need the Keepfin folder.')
-      }
-      if (request.op === 'whereState' || request.op === 'whereItem') {
-        // the places list counts the whole library and names its spaces: a member gets the "nothing here" answer
-        if (request.op === 'whereState' && caller.role !== 'owner') return {available: false, places: [], singles: []}
-        if (folderBoot) return folderBoot.handleWhere(request.op, request.id)
-        return request.op === 'whereItem' ? {places: []} : {available: false, places: [], singles: []}
-      }
-      if (request.op.startsWith('server')) {
-        if (folderBoot && !options.libraries) return folderBoot.handleServer(request.op, request.server ?? {}, request.combine)
-        throw unavailable()
-      }
-      if (request.op.startsWith('combine')) {
-        if (folderBoot) return folderBoot.handleCombine(request.op, request.combine ?? {})
-        return emptyCombineState('Combining libraries needs the Keepfin folder.')
-      }
-      if (request.op.startsWith('storage') || request.op.startsWith('setup')) {
-        // The renderer nests the arguments in `storage`; the desktop smoke sends them flat. Both reach the service.
-        if (folderBoot) return folderBoot.handle(request.op, {...(request as unknown as StorageArgs), ...(request.storage ?? {})})
-        if (request.op === 'storageState') return flagOffState
-        throw new Error('Unknown operation.')
-      }
+      const folderAnswer = folderRequest(request, caller, folderBoot, !!options.libraries)
+      if (folderAnswer) return folderAnswer.answer
       switch (request.op) {
         case 'thumbnail':
           return thumbnails.get(queue.thumbnailSource(request.id, request.url), request.id)
@@ -781,8 +697,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'cancelInspection':
           return queue.cancelInspection(String(request.inspectionId))
         case 'enqueue':
-          // connected to a server: it downloads while it is reachable (a music video or playlist add stays here)
-          if (!request.videoId && !request.joinPlaylist && (await folderBoot?.serverEnqueue({url: String(request.url), format: request.format, options: request.options ?? defaultsOf(caller)?.options, space: request.space}, queue.getSettings().downloadHereWithServer === true))) return queue.snapshot()
+          // connected to a server: it downloads while it is reachable
+          if (await toServer(request, caller)) return queue.snapshot()
           return queue.enqueue(request.url, request.format, request.options ?? defaultsOf(caller)?.options, request.space, request.videoId, request.joinPlaylist)
         case 'findMusicVideo':
           return queue.findMusicVideoOf(request.url)
@@ -811,6 +727,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'cancelDiscovery':
           return queue.cancelDiscovery(request.inspectionId)
         case 'enqueueDiscovered':
+          if (await toServer(request, caller)) return queue.snapshot()
           return queue.enqueueDiscovered(
             request.inspectionId,
             request.urls,
@@ -953,25 +870,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       },
       welcome: welcomeTo,
       libraryUsage: () => Object.fromEntries(usageByPerson(ruleDeps)),
-      removeLibrary: async (personId, choice, to) => {
-        await personLibraries?.ensure(to)
-        const removed = await removeLibrary(ruleDeps, personId, choice, to)
-        if (personLibraries) {
-          // the spaces now belong to [to]: what they hold moves to [to]'s library
-          if (choice === 'move') await personLibraries.moveToOwners(() => index.flush())
-          // what their library still holds (their own playlists) goes with them; then it is closed and marked removed (its records stay on disk)
-          for (const list of index.collectionList()) if (personLibraries.ownsList(personId, list)) index.deleteCollection(list.id)
-          await index.flush()
-          const closed = await personLibraries.retire(personId)
-          // their folder held their library's records, which are gone with it when the files are
-          if (closed && choice === 'delete') {
-            const media = folderBoot?.root
-            if (media) await forgetPersonFolder(media, personId)
-          }
-          everyoneAgain()
-        }
-        return removed
-      },
+      removeLibrary: (personId, choice, to) => removePersonLibrary({rules: ruleDeps, index, libraries: personLibraries, mediaRoot: () => folderBoot?.root, changed: everyoneAgain}, personId, choice, to),
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
       sync: personLibraries && folderBoot?.persistence ? hostSync({libraries: personLibraries, primary: folderBoot.persistence as LibrarySession, isPrimary: (id) => id === primaryPersonId(), spaces: () => index.spaces(), ownerOf: (id) => spaceAccess.ownerOf(id), limitOf: options.limitOf, usedBy, flush: () => index.flush()}) : undefined,
       personalize: (value, caller) => personalizer.personalize(value, caller),

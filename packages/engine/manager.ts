@@ -590,7 +590,7 @@ export class DownloadManager {
   }
 
   /** [videoInput]: the music video the find step offered for a song downloaded as audio, or the YouTube link's own video; it is queued after the song, linked to it. */
-  async enqueue(input: unknown, formatInput: unknown, optionsInput?: unknown, spaceInput?: unknown, videoInput?: unknown, playlistInput?: unknown, idInput?: string) {
+  async enqueue(input: unknown, formatInput: unknown, optionsInput?: unknown, spaceInput?: unknown, videoInput?: unknown, playlistInput?: unknown, idInput?: string, findVideoInput?: boolean) {
     const url = validateUrl(input)
     const media = this.inspectedMedia(url)
     if (!media) throw new Error('Inspect the link and choose a format first.')
@@ -630,7 +630,7 @@ export class DownloadManager {
       expectedCount: format.type === 'gallery' && format.items ? format.items.length : media.gallery?.count,
       space,
       playlist: space ? playlistOf(playlistInput) : undefined,
-      signIn: this.inspectedSignIn(url),
+      signIn: this.inspectedSignIn(url), findVideo: findVideoInput === true && format.type === 'audio' && !!this.options.library && this.settings.library.enabled ? true : undefined,
       createdAt: this.now(),
       ...joins,
     }

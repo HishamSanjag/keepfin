@@ -84,3 +84,65 @@ test('a space made on a member\'s device stays in their library, is theirs, and 
     client.close()
   }
 })
+
+test('a space and an item in it made on a device in one pass show in the person\'s web view right after', async () => {
+  const bob = {personId: stack.bob.id, role: 'person' as const}
+  const web = async () => ((await stack.host.handle({op: 'libraryState'}, bob)) as LibrarySnapshot).items
+  const account = new ServerAccount({dir: path.join(stack.root, 'app-one-pass'), box})
+  const connection = await account.connect(stack.url, 'Bob PC 2', stack.bob.name, stack.bob.password)
+  const client = (await account.client())!
+  const root = path.join(stack.root, 'pc-one-pass', 'Keepfin')
+  const store = await openDeviceStore(root, connection.libraryId, path.join(stack.root, 'pc-one-pass-state'))
+  stores.push(store)
+  const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'Bob', root})
+  const link = new ServerLink({client, library: () => lib, serverId: connection.serverId, backoffMinMs: 50, backoffMaxMs: 200})
+  link.start()
+  try {
+    await until(() => store.views().spaces.length > 0, 'the spaces on the device')
+    const music = store.views().spaces.find((row) => row.fields.kind === 'music')!
+    const {legacyId: _legacy, ...fields} = music.fields
+    const extra = '00000000-0000-4000-8000-0000000000c2'
+    const id = '00000000-0000-4000-8000-000000000c01'
+    await store.apply([
+      {kind: 'space.add', body: {space: extra, fields: {...fields, name: 'Together', folder: 'Together-dir', order: 10}}},
+      {kind: 'item.add', body: {item: id, fields: {media: 'audio', title: 'Made with its space', space: extra}}},
+      {kind: 'item.place', body: {item: id, place: '00000000-0000-4000-8000-000000000902', path: 'Together-dir/t.wav'}},
+    ])
+    await until(async () => (await web()).some((item) => item.title === 'Made with its space'), 'the item in his web view')
+  } finally {
+    await link.stop()
+    client.close()
+  }
+})
+
+test('a space made on the web, then an item a device puts in it, show in the person\'s web view without another change', async () => {
+  const bob = {personId: stack.bob.id, role: 'person' as const}
+  const web = async () => ((await stack.host.handle({op: 'libraryState'}, bob)) as LibrarySnapshot).items
+  const account = new ServerAccount({dir: path.join(stack.root, 'app-web-space'), box})
+  const connection = await account.connect(stack.url, 'Bob PC 3', stack.bob.name, stack.bob.password)
+  const client = (await account.client())!
+  const root = path.join(stack.root, 'pc-web-space', 'Keepfin')
+  const store = await openDeviceStore(root, connection.libraryId, path.join(stack.root, 'pc-web-space-state'))
+  stores.push(store)
+  const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'Bob', root})
+  const link = new ServerLink({client, library: () => lib, serverId: connection.serverId, backoffMinMs: 50, backoffMaxMs: 200})
+  link.start()
+  try {
+    await until(() => store.views().spaces.length > 0, 'the spaces on the device')
+    const before = new Set(((await stack.host.handle({op: 'state'}, bob)) as Snapshot).settings.library.spaces.map((space) => space.id))
+    await stack.host.handle({op: 'spaceSave', spaceDef: {id: 'fresh', name: 'Fresh', kind: 'music', layout: 'flat', naming: 'title', skipExisting: false, type: 'folder', folder: 'Fresh-dir'}}, bob)
+    const made = ((await stack.host.handle({op: 'state'}, bob)) as Snapshot).settings.library.spaces.find((space) => !before.has(space.id) && space.name === 'Fresh')!
+    assert.ok(made, 'the web made the space')
+    await until(() => store.views().spaces.some((one) => one.fields.name === 'Fresh'), 'the new space on the device')
+    const row = store.views().spaces.find((one) => one.fields.name === 'Fresh')!
+    const id = '00000000-0000-4000-8000-000000000d01'
+    await store.apply([
+      {kind: 'item.add', body: {item: id, fields: {media: 'audio', title: 'In the web space', space: row.id}}},
+      {kind: 'item.place', body: {item: id, place: '00000000-0000-4000-8000-000000000903', path: `${String(row.fields.folder)}/w.wav`}},
+    ])
+    await until(async () => (await web()).some((item) => item.title === 'In the web space'), 'the item in his web view')
+  } finally {
+    await link.stop()
+    client.close()
+  }
+})

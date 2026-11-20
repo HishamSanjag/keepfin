@@ -144,3 +144,15 @@ test('a member over their storage limit is refused with the server\'s words, sho
     limit = undefined
   }
 })
+
+test('a collection goes to the server as one request per entry; each is its own job, and nothing is queued twice', async () => {
+  const pc = await connectedPc('collection-pc')
+  const entries = ['https://video.example/watch?v=c1', 'https://video.example/watch?v=c2', 'https://video.example/watch?v=c3']
+  assert.equal(await pc.mode.enqueueOnServer(entries.map((url) => ({url, format: video})), false), true)
+  assert.equal(pc.mode.jobRows().length, 3)
+  assert.equal(new Set(pc.mode.jobRows().map((row) => row.requestId)).size, 3, 'a request id of its own each')
+  await until(() => pc.mode.jobRows().every((row) => row.state === 'completed'), 'every entry to finish on the server')
+  const theirs = (await jobsOf(bob())).filter((job) => /v=c[123]$/.test(job.url))
+  assert.equal(theirs.length, 3)
+  assert.ok(theirs.every((job) => job.owner === stack.bob.id))
+})

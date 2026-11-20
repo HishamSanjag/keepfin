@@ -470,8 +470,6 @@ export class LibrarySession implements LibraryPersistence {
   /**
    * What other devices changed, fetched from the store thread (the core reports the keys touched and gives partial
    * views for them). A whole projection when the change is wide: spaces, places, the profile, a rebuild or a restart.
-   */
-  /**
    * [previous] is a fetch that was not applied (a local edit arrived while it was fetched): its keys are fetched again
    * with any new ones, since the store reports each remote change once.
    */
@@ -747,6 +745,8 @@ export class LibrarySession implements LibraryPersistence {
       itemChanges = {changed, removed: scan.removed}
     }
     this.collectionTracker.rebuild(data.collections)
+    // the space ids the projection maps are stale now: the next remote change projects everything again
+    if (key !== this.spacesKey) this.forceAll = true
     this.spacesKey = key
     this.lastSpaces = spaces
     this.lastRoutes = routes

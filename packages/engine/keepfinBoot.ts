@@ -23,6 +23,7 @@ import type {PlayFromOutcome} from './library/ops.js'
 import {playFromItem} from './net/playFromItem.js'
 import {combineSupport} from './merge/support.js'
 import {ServerMode} from './server/serverMode.js'
+import type {ServerDownload} from './server/serverJobs.js'
 import {idleServerState, type ServerConnectArgs, type ServerModeState} from '../shared/serverMode.js'
 import {emptyCombineState, type CombineArgs, type CombineState} from '../shared/combine.js'
 import {emptyWhere, type WhereItemView, type WhereState} from '../shared/where.js'
@@ -32,7 +33,7 @@ import {acquireFolderLock, createKeepfinFolder, defaultFolderPath, openKeepfinFo
 import {readJournal} from './store/migration/journal.js'
 import type {Plan} from './store/migration/types.js'
 import {syncMusicShortcut, type ShortcutShell} from './store/musicShortcut.js'
-import {importPlan, StoreLibrary} from './store/persistence.js'
+import {importPlan, StoreLibrary, type StoreLibraryDeps} from './store/persistence.js'
 import {addProfile, createFirstProfile, defaultProfileName, ensureProfileDir, loadProfiles, pickColor, profileDir, setCurrentProfile} from './store/profiles.js'
 import {finishMove, forgetMove, forgetPendingBackup, moveProblem, readMove, readPendingBackup, requestMove, runMove} from './store/folderMove.js'
 import {StorageService} from './store/service.js'
@@ -42,6 +43,8 @@ import {createSetupPort} from './store/setupPort.js'
 export type KeepfinBootDeps = {
   /** %APPDATA%\Keepfin */
   deviceDir: string
+  /** Store options for the library this opens (a server publishes changes sooner than a desktop). */
+  store?: StoreLibraryDeps['store']
   userMusicDir: string
   appVersion: string
   pickFolder(defaultPath: string): Promise<string | undefined>
@@ -93,7 +96,7 @@ export type KeepfinBoot = {
   /** What to do when files came down from the server: the library looks again for what its folders hold. */
   onServerFiles(listener: () => void): void
   /** Sends a download to the server when it is reachable and the person did not choose this computer; false: the caller downloads here. */
-  serverEnqueue(input: {url: string; format: unknown; options?: unknown; space?: string}, downloadHere: boolean): Promise<boolean>
+  serverEnqueue(input: ServerDownload | ServerDownload[], downloadHere: boolean): Promise<boolean>
   /** The device that asked for a download (survives restarts), for the queue to mark and to check its link. */
   jobOrigin(jobId: string): {device: string} | undefined
   /** The source behind a `keepfin-media://peer/<token>` URL, or undefined. */
@@ -157,6 +160,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     now: Date.now,
     appVersion: deps.appVersion,
     deferStore: true,
+    store: deps.store,
   })
   let release: (() => Promise<void>) | undefined
   let opened_: {root: string; records?: string; replicaId: string; libraryId: string} | undefined
