@@ -202,6 +202,26 @@ class ScenarioTest {
     }
 
     @Test
+    fun aNeverSeenItemEntryIsKeptAsForeignAndADeletedItemEntryIsDropped() {
+        val other = "99999999-9999-9999-9999-999999999999"
+        val E1 = "e1000000-0000-0000-0000-000000000001"
+        val E2 = "e2000000-0000-0000-0000-000000000002"
+        fun insert(seq: Long, entry: String, item: String) =
+            op(A, seq, seq, "entry.insert", "playlist" to JStr(PL), "entry" to JStr(entry), "item" to JStr(item), "key" to JStr("a$seq"))
+        val addOp = add(A, 1)
+        val ops = listOf(
+            addOp, op(A, 2, 2, "playlist.add", "playlist" to JStr(PL)),
+            insert(3, E1, ITEM), insert(4, E2, other),
+        )
+        val songs = stateOf(ops).playlistSongs(PL)
+        assertEquals(listOf(E1, E2), songs.map { it.entry })
+        assertEquals(listOf(false, true), songs.map { it.foreign })
+        val gone = stateOf(ops + delete(A, 5, listOf(addOp.id), emptyList()))
+        assertEquals(listOf(E2), gone.playlistSongs(PL).map { it.entry })
+        assertEquals(listOf("x"), stateOf(listOf(op(A, 6, 6, "set.add", "set" to JStr("favourites"), "element" to JStr("x")))).setMembers("favourites"))
+    }
+
+    @Test
     fun aFieldEditConcurrentWithADeleteIsNotAConflictAndIsKept() {
         val addOp = add(A, 1)
         val del = delete(A, 2, listOf(addOp.id), emptyList())

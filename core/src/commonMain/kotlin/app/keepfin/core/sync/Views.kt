@@ -85,21 +85,24 @@ fun State.isPlaylistPresent(p: String): Boolean = playlists[p]?.exists?.present 
 
 fun State.isSpacePresent(s: String): Boolean = spaces[s]?.exists?.present == true
 
-data class PlaylistSong(val entry: String, val item: String, val key: String)
+/** [foreign]: this library has never seen the item (it belongs to another library); readers resolve it elsewhere. */
+data class PlaylistSong(val entry: String, val item: String, val key: String, val foreign: Boolean = false)
 
 /**
- * A present playlist's songs: live entries whose item is present or in a delete conflict, ordered by
- * (key, entry id). A deleted or unknown playlist has none (its entries return if it is restored).
+ * A present playlist's songs: live entries whose item is present, in a delete conflict, or never seen here
+ * (foreign), ordered by (key, entry id). Entries of known deleted items are dropped. A deleted or unknown
+ * playlist has none (its entries return if it is restored).
  */
 fun State.playlistSongs(playlist: String): List<PlaylistSong> {
     if (!isPlaylistPresent(playlist)) return emptyList()
     val out = ArrayList<PlaylistSong>()
     for ((entry, facts) in entries) {
         if (facts.playlist != playlist || entry in removedEntries) continue
+        val foreign = items[facts.item] == null
         val status = itemStatus(facts.item)
-        if (status != ItemStatus.Present && status != ItemStatus.DeleteConflict) continue
+        if (!foreign && status != ItemStatus.Present && status != ItemStatus.DeleteConflict) continue
         val key = (entryKey[entry]?.value as? JStr)?.value ?: ""
-        out.add(PlaylistSong(entry, facts.item, key))
+        out.add(PlaylistSong(entry, facts.item, key, foreign))
     }
     return out.sortedWith(Comparator { a, b ->
         val c = a.key.compareTo(b.key)
