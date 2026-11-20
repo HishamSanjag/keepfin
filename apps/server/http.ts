@@ -24,6 +24,9 @@ import type {PlaybackStore} from './stream/settings.js'
 import {uploadRoutes} from './routes/uploads.js'
 import type {Uploads} from './uploads.js'
 import type {Primary} from './primary.js'
+import type {Devices} from './devices.js'
+import {deviceRoutes, enrollDevice} from './routes/devices.js'
+import {createSyncRoutes, watchLibrary, type SyncDeps} from './routes/sync.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
@@ -57,6 +60,9 @@ export type ServerOptions = {
   signInPolicy?: SignInPolicy
   /** Resumable uploads into the library (Add files in the browser). */
   uploads?: Uploads
+  /** Apps that sync with this server (bearer tokens) and what their sync routes read from the libraries. */
+  devices?: Devices
+  sync?: Omit<SyncDeps, 'devices'>
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
   dataDir: string
   /** The built renderer (build/web). */
@@ -149,6 +155,68 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     return person ? {person, sessionId: found.id, token} : undefined
   }
 
+  const syncRoutes = options.devices && options.sync ? createSyncRoutes({devices: options.devices, ...options.sync}) : undefined
+  const deviceSockets = new Map<string, Set<WebSocket>>()
+  options.devices?.onRevoked((device) => {
+    for (const ws of deviceSockets.get(device.id) ?? []) ws.close(4410, 'removed')
+    deviceSockets.delete(device.id)
+  })
+
+  const bearerOf = (req: http.IncomingMessage) => /^Bearer ([\w-]{1,128})$/.exec(first(req.headers.authorization) ?? '')?.[1]
+
+  /** Who a bearer token is: 401 for an unknown one, 410 for a removed device or person (the app then forgets this server). */
+  function bearerAuth(req: http.IncomingMessage, token: string): {person: PublicPerson; sessionId: string; token: string} {
+    const key = `bearer:${clientAddress(req)}`
+    if (throttle.retryAfterMs(key) > 0) throw new HttpError(429, 'Too many attempts. Try again later.')
+    const found = options.devices?.lookup(token)
+    if (!found) {
+      throttle.fail(key)
+      log.warn('auth', `unknown device token from ${clientAddress(req)}`)
+      throw new HttpError(401, 'This device is not known here.')
+    }
+    const person = accounts.get(found.device.personId)
+    if (found.state === 'revoked' || !person) {
+      if (!person && options.devices!.revokePerson(found.device.personId)) log.info('auth', `devices of a removed person were revoked`)
+      throw new HttpError(410, 'This device was removed.')
+    }
+    return {person, sessionId: found.device.id, token}
+  }
+
+  async function bearerApi(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, token: string) {
+    const auth = bearerAuth(req, token)
+    const ctx: RouteContext = {req, res, auth, pathname, method: req.method ?? 'GET', json: (status, value, extra) => json(res, status, value, extra), readJson: () => readBody(req), readText: () => readText(req), clientAddress: () => clientAddress(req), secure: () => isSecure(req), log}
+    if (syncRoutes && (await syncRoutes(ctx))) return
+    throw new HttpError(404, 'Not found.')
+  }
+
+  /** POST /api/v1/devices: a signed-in browser, or a name and password (throttled like sign-in). */
+  async function enroll(req: http.IncomingMessage, res: http.ServerResponse) {
+    const body = await readBody(req)
+    const address = clientAddress(req)
+    let person: PublicPerson | undefined = authenticate(req)?.person
+    if (!person) {
+      // the body's `name` is the device's; the person signs in as `person` with `password`
+      const name = typeof body.person === 'string' && typeof body.password === 'string' ? body.person : ''
+      const keys = [`addr:${address}`, `name:${name.trim().toLowerCase()}|${address}`]
+      const wait = Math.max(...keys.map((key) => throttle.retryAfterMs(key)))
+      if (wait > 0) {
+        log.warn('auth', `device enrollment throttled for "${name.slice(0, 64)}" from ${address}`)
+        return json(res, 429, {error: 'Too many attempts. Try again later.'}, {'Retry-After': String(Math.ceil(wait / 1000))})
+      }
+      for (const key of keys) throttle.fail(key)
+      const known = name ? await verifies.run(() => accounts.verify(name, String(body.password))) : undefined
+      if (!known) {
+        log.warn('auth', `device enrollment refused for "${name.slice(0, 64)}" from ${address}: the name or password is not right`)
+        return json(res, 401, {error: 'The name or password is not right.'})
+      }
+      throttle.forgive(keys[0])
+      throttle.succeed(keys[1])
+      await host.welcome?.(known.id)
+      person = accounts.get(known.id)!
+    }
+    json(res, 200, await enrollDevice({devices: options.devices!, source: options.sync?.source}, person, body, address, log))
+  }
+
   function secureHeaders(res: http.ServerResponse) {
     res.setHeader('Content-Security-Policy', CSP)
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -222,7 +290,11 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     if (method === 'GET' && pathname === '/api/v1/hello') {
       return json(res, 200, {product: 'Keepfin Server', version, api: 1, setup: accounts.needsSetup()})
     }
-    if (method !== 'GET' && method !== 'HEAD' && !sameOrigin(req)) throw new HttpError(403, 'This request did not come from this page.')
+    const bearer = bearerOf(req)
+    if (bearer) return bearerApi(req, res, pathname, bearer)
+    // no cookie, no forgery: enrolling with a name and password is the one request a page may not have sent
+    const enrolling = method === 'POST' && pathname === '/api/v1/devices' && !!options.devices
+    if (method !== 'GET' && method !== 'HEAD' && !sameOrigin(req) && !(enrolling && !readCookie(first(req.headers.cookie)))) throw new HttpError(403, 'This request did not come from this page.')
 
     if (method === 'POST' && pathname === '/api/v1/setup') {
       if (!accounts.needsSetup()) throw new HttpError(409, 'Keepfin Server is already set up.')
@@ -270,6 +342,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       return startSession(req, res, person.id, accounts.get(person.id)!)
     }
 
+    if (enrolling) return enroll(req, res)
     const auth = authenticate(req)
     if (method === 'POST' && pathname === '/api/v1/signout') {
       if (auth) {
@@ -299,6 +372,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       if (await prefsRoutes(ctx, {people: options.people})) return
       if (await playbackRoutes(ctx, {playback: options.playback})) return
       if (await uploadRoutes(ctx, {uploads: options.uploads})) return
+      if (await deviceRoutes(ctx, {devices: options.devices, source: options.sync?.source})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') {
       const body = await readBody(req)
@@ -449,7 +523,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       if (status === 500) log.error('server', `${req.method} ${(req.url ?? '').split('?')[0]}: ${errorText(error)}`)
       if (res.headersSent) return void res.destroy()
       const message = status === 500 ? 'Something went wrong.' : error.message
-      json(res, status, {error: message})
+      json(res, status, status === 410 ? {error: message, reason: 'removed'} : {error: message})
     })
   })
 
@@ -458,8 +532,29 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     socket.destroy()
   }
 
+  /** An app's change notices: {t:'segments', library, vector} whenever its library publishes new segments. */
+  async function syncSocket(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
+    const token = bearerOf(req)
+    if (!token || !options.devices || !options.sync) throw new HttpError(401, 'Unauthorized')
+    const auth = bearerAuth(req, token)
+    const mine = await options.sync.source.libraryFor(auth.person.id)
+    if (!mine) throw new HttpError(404, 'No library')
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      const open = deviceSockets.get(auth.sessionId) ?? new Set<WebSocket>()
+      deviceSockets.set(auth.sessionId, open)
+      for (const old of [...open].slice(0, Math.max(0, open.size - 3))) old.close(1008, 'too many connections')
+      open.add(ws)
+      const stop = watchLibrary(mine, (text) => ws.readyState === WebSocket.OPEN && ws.send(text))
+      log.info('library', `sync events opened for ${auth.person.name}`)
+      const done = () => (stop(), open.delete(ws))
+      ws.on('close', done)
+      ws.on('error', done)
+    })
+  }
+
   server.on('upgrade', (req, socket, head) => {
     const pathname = new URL(req.url ?? '/', 'http://local').pathname
+    if (pathname === '/api/v1/sync/events') return void syncSocket(req, socket, head).catch((error) => reject(socket, error instanceof HttpError ? error.status : 500, 'Refused'))
     if (pathname !== '/api/v1/events') return reject(socket, 404, 'Not Found')
     if (!sameOrigin(req)) return reject(socket, 403, 'Forbidden')
     const auth = authenticate(req)
@@ -507,6 +602,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   async function close() {
     for (const ws of sockets.keys()) ws.terminate()
     sockets.clear()
+    for (const open of deviceSockets.values()) for (const ws of open) ws.terminate()
+    deviceSockets.clear()
     wss.close()
     await new Promise<void>((resolve) => {
       server.close(() => resolve())

@@ -1,0 +1,243 @@
+// What an app (a device with a bearer token) does with its library on this server: the segment exchange, files, and change notices.
+// The answers match the device protocol of packages/engine/net/server.ts so the app's own sync code runs against them unchanged.
+import {createReadStream} from 'node:fs'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import {DEFAULT_LIMITS, AttemptLimiter, type Limits} from '../../../packages/engine/net/limits.js'
+import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorOf} from '../../../packages/engine/net/segments.js'
+import {targetInside, vectorText, type PersonSyncLibrary, type PersonSyncSource} from '../../../packages/engine/library/personSync.js'
+import type {Devices} from '../devices.js'
+import {HttpError, type RouteContext} from './context.js'
+import {receiveFile, sendFile} from './syncFiles.js'
+
+const BASE = '/api/v1/sync'
+const SHA = /^[0-9a-f]{64}$/
+
+export type SyncDeps = {
+  devices: Devices
+  source: PersonSyncSource
+  /** What the person may hold and what they hold now. */
+  limits(personId: string): {storageLimit?: number; used: number}
+  /** The plain-words refusal when [bytes] more would not fit in the person's library, else undefined. */
+  room?(personId: string, bytes: number): string | undefined
+  limitOverrides?: Partial<Limits>
+  now?: () => number
+}
+
+/** The handler for `/api/v1/sync/*`; true when it answered. Only called for bearer requests. */
+export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise<boolean> {
+  const limits = {...DEFAULT_LIMITS, ...deps.limitOverrides}
+  const verifies = new AttemptLimiter(limits.verifiesPerMinute, 60_000, deps.now ?? Date.now)
+  const transfers = new Map<string, number>()
+
+  const begin = (deviceId: string) => {
+    const have = transfers.get(deviceId) ?? 0
+    if (have >= limits.transfersPerPeer) throw new HttpError(429, 'Too many transfers at once.')
+    transfers.set(deviceId, have + 1)
+    return () => void transfers.set(deviceId, Math.max(0, (transfers.get(deviceId) ?? 1) - 1))
+  }
+
+  return async (ctx) => {
+    if (!ctx.pathname.startsWith(`${BASE}/`)) return false
+    const parts = ctx.pathname.slice(BASE.length + 1).split('/')
+    const person = ctx.auth.person
+    const deviceName = deps.devices.get(ctx.auth.sessionId)?.name ?? 'a device'
+    const handle = await deps.source.libraryFor(person.id)
+    const refuse = (status: number, message: string): never => {
+      ctx.log.warn('library', `sync refused for ${deviceName} of ${person.name}: ${message}`)
+      throw new HttpError(status, message)
+    }
+    const own = (id: string | undefined): PersonSyncLibrary => {
+      if (!handle) return refuse(404, 'You have no library here yet.')
+      if (id !== handle.libraryId) return refuse(403, 'That is not your library.')
+      return handle
+    }
+
+    if (ctx.method === 'GET' && parts[0] === 'hello' && parts.length === 1) {
+      const mine = own(handle?.libraryId)
+      return ctx.json(200, {serverId: deps.devices.serverId, libraryId: mine.libraryId, personId: person.id, limits: deps.limits(person.id), time: Date.now()}), true
+    }
+
+    if (parts[0] === 'libraries' && parts[2] === 'segments' && parts.length === 3) {
+      const mine = own(parts[1])
+      if (ctx.method === 'GET') return await pull(ctx, mine, deviceName), true
+      if (ctx.method === 'POST') return await push(ctx, mine, deviceName), true
+    }
+
+    if (parts[0] === 'libraries' && parts[2] === 'checkpoint' && parts.length === 3 && ctx.method === 'GET') {
+      own(parts[1])
+      // TODO: the store does not hand out its checkpoint parts yet; a new device pulls segments instead.
+      throw new HttpError(404, 'No checkpoint is offered yet.')
+    }
+
+    if (parts[0] === 'libraries' && parts[2] === 'join' && parts.length === 3 && ctx.method === 'POST') {
+      const mine = own(parts[1])
+      const body = await ctx.readJson()
+      if (typeof body.actor !== 'string' || body.actor.length < 8 || body.actor.length > 64) throw new HttpError(400, 'The actor is not valid.')
+      ctx.log.info('library', `${deviceName} of ${person.name} joined its library`)
+      return ctx.json(200, {ok: true, actor: mine.lib.actor()}), true // a server library does not sign members: the actor is only named
+    }
+
+    if (parts[0] === 'libraries' && parts[2] === 'inventory' && parts.length === 3 && ctx.method === 'GET') {
+      const mine = own(parts[1])
+      const release = begin(ctx.auth.sessionId)
+      try {
+        return await sendInventory(ctx, mine), true
+      } finally {
+        release()
+      }
+    }
+    if (parts[0] === 'revisions' && parts.length === 2) {
+      const hex = parts[1]
+      if (!SHA.test(hex)) throw new HttpError(400, 'The content id is not valid.')
+      const mine = own(handle?.libraryId)
+      if (ctx.method === 'GET' || ctx.method === 'HEAD') {
+        const file = await mine.lib.findContent(`sha256:${hex}`)
+        if (!file) throw new HttpError(404, 'This file is not in your library.')
+        const release = begin(ctx.auth.sessionId)
+        try {
+          return await sendFile(ctx.req, ctx.res, file, `"sha256:${hex}"`, limits.maxRangeBytes), true
+        } finally {
+          release()
+        }
+      }
+      if (ctx.method === 'PUT') return await putFile(ctx, mine, hex, deviceName), true
+    }
+    throw new HttpError(404, 'Not found.')
+  }
+
+  /** GET segments: the files the device lacks, framed, with this library's vector in a header. */
+  async function pull(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string): Promise<void> {
+    const text = new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('vector') ?? ''
+    if (text.length > limits.maxVectorChars) throw new HttpError(414, 'The version vector is too long.')
+    const vector = parseVector(text)
+    if (!vector) throw new HttpError(400, 'The version vector is not valid.')
+    const release = begin(ctx.auth.sessionId)
+    let hold = () => {}
+    try {
+      await mine.lib.flush()
+      hold = (await mine.lib.hold?.()) ?? hold // compaction removes no file while they are listed and sent
+      const list = await listSegments(mine.lib.root, mine.lib.records)
+      const missing = missingFor(list, vector)
+      const {res, req} = ctx
+      res.writeHead(200, {'content-type': 'application/x-keepfin-segments', 'cache-control': 'no-store', 'x-keepfin-vector': formatVector(vectorOf(list)).slice(0, 8192)})
+      let closed = false
+      req.on('close', () => (closed = true))
+      let sent = 0
+      for (const segment of missing) {
+        if (closed || res.destroyed) break
+        const bytes = await fs.readFile(segment.file).catch(() => undefined)
+        if (!bytes || bytes.length > limits.maxSegmentBytes) continue
+        if (!res.write(frame(bytes))) await new Promise<void>((resolve) => res.once('drain', resolve).once('close', resolve))
+        sent++
+      }
+      res.end()
+      if (sent) ctx.log.info('library', `sync: ${deviceName} of ${ctx.auth.person.name} pulled ${sent} segments`)
+    } finally {
+      hold()
+      release()
+    }
+  }
+
+  /** POST segments: each checked and stored, the live library told; refused ones are named, never dropped silently. */
+  async function push(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string): Promise<void> {
+    const {req} = ctx
+    if (Number(req.headers['content-length'] ?? 0) > limits.maxPushBytes) throw new HttpError(413, 'The push is too large.')
+    const release = begin(ctx.auth.sessionId)
+    const result = {stored: 0, have: 0, accepted: 0, refused: [] as {segment: number; reason: string}[]}
+    let index = 0
+    let total = 0
+    try {
+      const reader = frameReader(limits.maxSegmentBytes, limits.maxPushSegments, async (bytes) => {
+        const at = index++
+        if (!verifies.take(ctx.auth.sessionId)) throw new HttpError(429, 'Too many segments to check right now.')
+        const outcome = await ingestSegment(mine.lib.root, mine.libraryId, bytes, mine.lib.records)
+        if (outcome.status === 'rejected') result.refused.push({segment: at, reason: outcome.reason})
+        else result[outcome.status]++
+      })
+      reader.on('data', () => undefined)
+      try {
+        await new Promise<void>((resolve, reject) => {
+          req.on('data', (chunk: Buffer) => {
+            total += chunk.length
+            if (total > limits.maxPushBytes) {
+              reject(new HttpError(413, 'The push is too large.'))
+              req.destroy()
+            }
+          })
+          req.on('error', reject)
+          reader.on('error', (error) => reject(error instanceof FrameError ? new HttpError(413, error.message) : error))
+          reader.on('end', resolve)
+          req.pipe(reader)
+        })
+      } finally {
+        if (result.stored) await mine.lib.rescan() // what arrived is admitted even when the stream broke
+      }
+    } finally {
+      release()
+    }
+    result.accepted = result.stored + result.have
+    const who = `${deviceName} of ${ctx.auth.person.name}`
+    if (result.refused.length) ctx.log.warn('library', `sync: ${who} pushed ${result.accepted} segments, ${result.refused.length} refused (${[...new Set(result.refused.map((r) => r.reason))].join(', ')})`)
+    else if (result.accepted) ctx.log.info('library', `sync: ${who} pushed ${result.stored} new segments`)
+    ctx.json(200, result)
+  }
+
+  /** PUT revision: a file a device made, kept only when its hash is right, it fits, and it lands inside the person's own space. */
+  async function putFile(ctx: RouteContext, mine: PersonSyncLibrary, hex: string, deviceName: string): Promise<void> {
+    const {req, auth} = ctx
+    const size = Number(req.headers['content-length'] ?? -1)
+    if (!Number.isSafeInteger(size) || size < 0) throw new HttpError(411, 'The size of the file is needed.')
+    const target = targetInside(mine.lib.root, await mine.ownedRoots(), new URL(req.url ?? '/', 'http://local').searchParams.get('path'))
+    if (!target) {
+      ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} named a path outside its spaces`)
+      throw new HttpError(400, 'That path is not inside one of your spaces.')
+    }
+    const message = deps.room?.(auth.person.id, size)
+    if (message) {
+      ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} upload refused, no room`)
+      throw new HttpError(507, message)
+    }
+    if (await mine.lib.findContent(`sha256:${hex}`)) {
+      req.resume()
+      return ctx.json(200, {stored: false, have: true})
+    }
+    const release = begin(auth.sessionId)
+    try {
+      await receiveFile(req, target, hex, size)
+    } catch (error) {
+      if (error instanceof HttpError) ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} upload not kept: ${error.message}`)
+      throw error
+    } finally {
+      release()
+    }
+    ctx.log.info('library', `sync: ${deviceName} of ${auth.person.name} uploaded a file (${size} bytes)`)
+    ctx.json(200, {stored: true, have: false, size})
+  }
+}
+
+/** GET inventory: the folder listing as JSON lines, like the device protocol. */
+async function sendInventory(ctx: RouteContext, mine: PersonSyncLibrary): Promise<void> {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'kf-sync-inv-'))
+  try {
+    const done = await mine.lib.scanInventory(path.join(tmp, 'inventory.jsonl'), tmp)
+    ctx.res.writeHead(200, {'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-keepfin-complete': done.complete ? '1' : '0', 'x-keepfin-count': String(done.count)})
+    const stream = createReadStream(done.file)
+    ctx.res.on('close', () => stream.destroy())
+    await new Promise<void>((resolve) => {
+      stream.on('error', () => (ctx.res.destroy(), resolve()))
+      stream.on('end', resolve)
+      stream.pipe(ctx.res)
+    })
+  } finally {
+    await fs.rm(tmp, {recursive: true, force: true}).catch(() => undefined)
+  }
+}
+/** Change notices for one socket: the vector now and whenever the library's segments change. Returns how to stop. */
+export function watchLibrary(mine: PersonSyncLibrary, send: (text: string) => void): () => void {
+  const tell = () => void vectorText(mine.lib).then((vector) => send(JSON.stringify({t: 'segments', library: mine.libraryId, vector})), () => undefined)
+  const off = mine.lib.onChange(tell)
+  tell()
+  return off
+}
