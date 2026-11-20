@@ -43,6 +43,7 @@ import {ownedSpaces} from './library/spaceRules.js'
 import {PersonLibraries} from './library/personLibraries.js'
 import {convertMembers} from './library/convertMembers.js'
 import {hostSync, type HostSync} from './library/hostSync.js'
+import {hostJobs, type HostJobs} from './server/hostJobs.js'
 import type {LibrarySession} from './store/persistence.js'
 import {personalCarry} from './library/carry.js'
 import {sanitizePrimary} from './library/convert.js'
@@ -97,6 +98,8 @@ export type Host = {
   personalize<T>(value: T, caller: Caller): T | undefined
   /** A server only: what the sync routes read of each person's library (apps/server/routes/sync.ts). */
   sync?: HostSync
+  /** A server only: the queue as a person, for downloads an app asks for. */
+  jobs?: HostJobs
   /** Starts the background work (library scan, follow checks, the saved icon); call once the shell's window exists. */
   start(): void
   close(): Promise<void>
@@ -778,6 +781,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'cancelInspection':
           return queue.cancelInspection(String(request.inspectionId))
         case 'enqueue':
+          // connected to a server: it downloads while it is reachable (a music video or playlist add stays here)
+          if (!request.videoId && !request.joinPlaylist && (await folderBoot?.serverEnqueue({url: String(request.url), format: request.format, options: request.options ?? defaultsOf(caller)?.options, space: request.space}, queue.getSettings().downloadHereWithServer === true))) return queue.snapshot()
           return queue.enqueue(request.url, request.format, request.options ?? defaultsOf(caller)?.options, request.space, request.videoId, request.joinPlaylist)
         case 'findMusicVideo':
           return queue.findMusicVideoOf(request.url)
@@ -912,6 +917,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     return {
       handle,
+      jobs: options.people ? hostJobs({queue, as: (personId, work) => asPerson(stampFor(personId, primaryPersonId()), work), defaultOptions: (personId) => defaultsOf({personId, role: 'person'})?.options}) : undefined,
       media: (request, caller) => {
         const allowed = !caller || mayOpenMedia(request.url, {visibility: personalizer.visibility(caller), caller, primaryPersonId: primaryPersonId(), job: (id) => queue.snapshot().jobs.find((one) => one.id === id)})
         if (!allowed) return Promise.resolve(notFound())

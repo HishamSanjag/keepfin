@@ -56,7 +56,7 @@ export async function startStack(options: {limitOf?: (personId: string) => numbe
   const web = path.join(root, 'web')
   fs.mkdirSync(web)
   fs.writeFileSync(path.join(web, 'index.html'), '<html></html>')
-  const app = createServer({host, accounts, sessions: new Sessions({dir: dataDir}), devices, sync: host.sync, webRoot: web, dataDir, version: '1.0.0', logger: quietLogger})
+  const app = createServer({host, accounts, sessions: new Sessions({dir: dataDir}), devices, sync: host.sync, jobs: host.jobs, checkJobUrl: async (url) => url, webRoot: web, dataDir, version: '1.0.0', logger: quietLogger})
   await new Promise<void>((resolve) => app.server.listen(0, '127.0.0.1', resolve))
   return {
     root,

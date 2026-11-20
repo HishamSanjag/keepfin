@@ -63,6 +63,7 @@ export function defaultSettings(
     newReleasesOnHome: true,
     appIcon: '',
     turbo: {enabled: false, connections: 8},
+    downloadHereWithServer: false,
     library: defaultLibrarySettings({downloads: outDir, ...folders}),
   }
 }
@@ -210,6 +211,7 @@ export function mergeSettings(current: Settings, input: unknown): Settings {
       ['downloads', 'library', 'last'] as const,
       current.startPage,
     )
+  if (typeof patch.downloadHereWithServer === 'boolean') next.downloadHereWithServer = patch.downloadHereWithServer
   if (patch.turbo !== undefined) {
     const turbo = patch.turbo as Record<string, unknown>
     if (!turbo || typeof turbo !== 'object')

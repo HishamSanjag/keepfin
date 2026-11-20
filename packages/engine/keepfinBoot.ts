@@ -92,6 +92,8 @@ export type KeepfinBoot = {
   handleServer(op: string, args: ServerConnectArgs, combine?: CombineArgs): Promise<unknown>
   /** What to do when files came down from the server: the library looks again for what its folders hold. */
   onServerFiles(listener: () => void): void
+  /** Sends a download to the server when it is reachable and the person did not choose this computer; false: the caller downloads here. */
+  serverEnqueue(input: {url: string; format: unknown; options?: unknown; space?: string}, downloadHere: boolean): Promise<boolean>
   /** The device that asked for a download (survives restarts), for the queue to mark and to check its link. */
   jobOrigin(jobId: string): {device: string} | undefined
   /** The source behind a `keepfin-media://peer/<token>` URL, or undefined. */
@@ -229,6 +231,8 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
   const withProfiles = (state: DevicesState): DevicesState => ({
     ...state,
     profiles: profileList.map((p): LibraryProfile => ({id: p.id, name: p.name, libraryId: p.libraryId, current: p.id === profile?.id})),
+    // downloads the server is making for this computer show with the other devices' downloads
+    remoteJobs: [...state.remoteJobs, ...(serverMode?.jobRows() ?? [])],
   })
   let devicesReady: Promise<void> = Promise.resolve()
   let syncHeld = false
@@ -295,6 +299,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       holds: (libraryId) => profileList.find((p) => p.libraryId === libraryId)?.name,
       push: deps.push,
       filesArrived: () => serverFiles?.(),
+      jobsChanged: () => deps.push({type: 'devices', state: withProfiles(devices ? devices.state() : unavailableState(''))}),
       log: (level, line) => console[level === 'info' ? 'log' : level](`Server mode: ${line}`),
     })
     void serverMode.start().catch((error) => console.error('Server mode could not start:', error))
@@ -523,6 +528,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
         profileList = (await loadProfiles(deviceDir))?.profiles ?? profileList
         return withProfiles(devices ? devices.state() : unavailableState(''))
       }
+      if (op === 'devicesJobDismiss' && typeof args.requestId === 'string' && serverMode?.ownsJob(args.requestId)) await serverMode.dismissJob(args.requestId)
       const out = await handleDevices(devices, op, args, deviceKeyProblem || (live ? 'Devices are not available in this build.' : 'Devices need the Keepfin folder first.'))
       return 'url' in out ? out : withProfiles(out)
     },
@@ -541,6 +547,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       return serverMode.handle(op, args, combine)
     },
     onServerFiles: (listener) => void (serverFiles = listener),
+    serverEnqueue: async (input, downloadHere) => (await serverMode?.enqueueOnServer(input, downloadHere)) ?? false,
     jobOrigin: (jobId) => devices?.jobsHost?.originOf(jobId),
     peerSource: (token) => devices?.peerSource(token),
     async playFromItem(itemId, fileName) {

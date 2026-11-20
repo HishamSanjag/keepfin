@@ -124,6 +124,7 @@ async function run() {
     sessions,
     devices,
     sync: host.sync,
+    jobs: host.jobs,
     primary,
     people,
     throttle: new Throttle(),

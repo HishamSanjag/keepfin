@@ -1,6 +1,9 @@
 // The Windows app's server mode: the saved sign-in, the link that keeps this computer's copy of the person's library in step with the
 // server, the files that go with it, and the way in (a computer with no library just takes the server's; one with a library goes through
 // the Combine review with the server as the other device). Free of Electron; keepfinBoot gives it the live pieces.
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import type {RemoteJobRow} from '../../shared/devices.js'
 import type {CombineArgs, CombineState} from '../../shared/combine.js'
 import {idleServerState, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../../shared/serverMode.js'
 import type {SecretBox} from '../cloud/accounts.js'
@@ -9,6 +12,7 @@ import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
 import {ServerAccount, type ServerConnection} from './serverAccount.js'
 import type {ServerClient} from './serverClient.js'
 import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
+import {ServerJobs} from './serverJobs.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
 import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
 
@@ -37,6 +41,10 @@ export interface ServerModeDeps {
   push(event: {type: 'server'; state: ServerModeState}): void
   /** Files came down: the library looks again for what is in its folders. */
   filesArrived?(): void
+  /** The rows of downloads sent to the server changed. */
+  jobsChanged?(): void
+  /** Tests poll quickly. */
+  jobsPollMs?: number
   log?(level: 'info' | 'warn' | 'error', line: string): void
   /** Tests make the link quick. */
   link?: Pick<ServerLinkDeps, 'helloTimeoutMs' | 'heartbeatMs' | 'backoffMinMs' | 'backoffMaxMs'>
@@ -53,6 +61,7 @@ export class ServerMode {
   private link: ServerLink | undefined
   private files: ServerFiles | undefined
   private reachable = false
+  private jobs: ServerJobs | undefined
 
   constructor(private readonly deps: ServerModeDeps) {
     this.account = new ServerAccount({dir: deps.deviceDir, box: deps.box, platform: deps.platform})
@@ -64,6 +73,7 @@ export class ServerMode {
     this.client = await this.account.client()
     if (this.conn && !this.client) this.deps.log?.('warn', 'the saved server sign-in could not be read')
     await this.linkUp()
+    await this.jobsUp()
     this.emit()
   }
 
@@ -111,6 +121,7 @@ export class ServerMode {
     this.conn = conn
     this.client = await this.account.client()
     this.reachable = true
+    await this.jobsUp()
     this.deps.log?.('info', `signed in to the server at ${new URL(conn.url).host} as this computer`)
     const library = await this.deps.library()
     if (!library) {
@@ -140,6 +151,10 @@ export class ServerMode {
     await this.link?.stop()
     this.link = undefined
     this.files = undefined
+    this.jobs?.close()
+    this.jobs = undefined
+    await fs.rm(this.jobsFile(), {force: true}).catch(() => undefined)
+    this.deps.jobsChanged?.()
     this.client?.close()
     this.client = undefined
     this.conn = undefined
@@ -163,6 +178,7 @@ export class ServerMode {
   }
 
   async close(): Promise<void> {
+    this.jobs?.close()
     await this.link?.stop()
     this.client?.close()
   }
@@ -210,9 +226,40 @@ export class ServerMode {
   }
 
   private onStatus(status: ServerStatus): void {
+    const was = this.reachable
     this.reachable = status.state === 'connected' || status.state === 'syncing'
+    if (this.reachable && !was) void this.jobs?.resume().catch(() => undefined)
     if (status.state === 'removed' || status.state === 'signedOut') this.deps.log?.('warn', `the server sign-in ended (${status.state}); the library stays on this computer`)
     this.emit()
+  }
+
+  /** Rows for the downloads this computer sent to the server. */
+  jobRows(): RemoteJobRow[] {
+    return this.jobs?.rows() ?? []
+  }
+
+  ownsJob(requestId: string): boolean {
+    return !!this.jobs?.owns(requestId)
+  }
+
+  dismissJob(requestId: string): Promise<void> {
+    return this.jobs?.dismiss(requestId) ?? Promise.resolve()
+  }
+
+  /** Sends a download to the server when it is reachable and the person did not ask for this computer to download; false: download here. */
+  async enqueueOnServer(input: {url: string; format: unknown; options?: unknown; space?: string}, downloadHere: boolean): Promise<boolean> {
+    if (!this.jobs?.usable(downloadHere)) return false
+    await this.jobs.send(input)
+    return true
+  }
+
+  private jobsFile(): string {
+    return path.join(this.deps.deviceDir, 'server-jobs.json')
+  }
+
+  private async jobsUp(): Promise<void> {
+    if (this.jobs || !this.conn || !this.client) return
+    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs})
   }
 
   private emit(): ServerModeState {

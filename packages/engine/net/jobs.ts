@@ -119,6 +119,13 @@ export class JobsHost {
     return entry && !entry.refused ? {device: entry.peerName} : undefined
   }
 
+  /** What is known of one request of a device: its job's view, or why it was refused (undefined: never seen). */
+  statusOf(peerId: string, requestId: string): {view?: RemoteJobView; refused?: {error: string; message: string}} | undefined {
+    const entry = this.entries.get(`${peerId}:${requestId.toLowerCase()}`)
+    if (!entry) return undefined
+    return entry.refused ? {refused: entry.refused} : {view: this.options.port.view(entry.jobId)}
+  }
+
   get size(): number {
     return this.entries.size
   }

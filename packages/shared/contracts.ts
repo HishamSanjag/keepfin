@@ -445,6 +445,8 @@ export type Settings = {
   appIcon: string
   /** Parallel range-request transfer for direct https streams. */
   turbo: {enabled: boolean; connections: number}
+  /** Connected to a Keepfin Server: download on this computer even while the server is reachable (off: the server downloads). Missing means off. */
+  downloadHereWithServer?: boolean
   /** Spaces, gallery and player. Downloads space mirrors outDir/organization/filenameStyle. */
   library: LibrarySettings
 }

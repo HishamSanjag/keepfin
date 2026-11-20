@@ -27,6 +27,7 @@ import type {Primary} from './primary.js'
 import type {Devices} from './devices.js'
 import {deviceRoutes, enrollDevice} from './routes/devices.js'
 import {createSyncRoutes, watchLibrary, type SyncDeps} from './routes/sync.js'
+import {createJobRoutes} from './routes/syncJobs.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
@@ -63,6 +64,10 @@ export type ServerOptions = {
   /** Apps that sync with this server (bearer tokens) and what their sync routes read from the libraries. */
   devices?: Devices
   sync?: Omit<SyncDeps, 'devices'>
+  /** The queue as a person: downloads an app asks for run here (routes/syncJobs.ts). */
+  jobs?: import('../../packages/engine/server/hostJobs.js').HostJobs
+  /** Tests replace the link check of those requests. */
+  checkJobUrl?: (url: string) => Promise<string>
   /** The server's data folder (`<config>/server`); private cookie-import files go in its `tmp` folder. */
   dataDir: string
   /** The built renderer (build/web). */
@@ -156,6 +161,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   }
 
   const syncRoutes = options.devices && options.sync ? createSyncRoutes({devices: options.devices, ...options.sync}) : undefined
+  const jobRoutes = options.jobs ? createJobRoutes({jobs: options.jobs, dir: options.dataDir, checkUrl: options.checkJobUrl}) : undefined
   const deviceSockets = new Map<string, Set<WebSocket>>()
   options.devices?.onRevoked((device) => {
     for (const ws of deviceSockets.get(device.id) ?? []) ws.close(4410, 'removed')
@@ -185,6 +191,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   async function bearerApi(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, token: string) {
     const auth = bearerAuth(req, token)
     const ctx: RouteContext = {req, res, auth, pathname, method: req.method ?? 'GET', json: (status, value, extra) => json(res, status, value, extra), readJson: () => readBody(req), readText: () => readText(req), clientAddress: () => clientAddress(req), secure: () => isSecure(req), log}
+    if (jobRoutes && (await jobRoutes(ctx))) return
     if (syncRoutes && (await syncRoutes(ctx))) return
     throw new HttpError(404, 'Not found.')
   }

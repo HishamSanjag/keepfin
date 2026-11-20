@@ -103,6 +103,7 @@ async function bootPc(deviceDir: string, root: string, clock: {t: number}, relau
     holds: () => undefined,
     push: (event) => void pushes.push(event.state),
     link: {backoffMinMs: 50, backoffMaxMs: 200, heartbeatMs: 60_000},
+    jobsPollMs: 100,
   })
   // a stopped combine is finished before the library opens (it switches the profile), exactly as keepfinBoot does
   await engine.recover()

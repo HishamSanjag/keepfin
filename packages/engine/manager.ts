@@ -590,7 +590,7 @@ export class DownloadManager {
   }
 
   /** [videoInput]: the music video the find step offered for a song downloaded as audio, or the YouTube link's own video; it is queued after the song, linked to it. */
-  async enqueue(input: unknown, formatInput: unknown, optionsInput?: unknown, spaceInput?: unknown, videoInput?: unknown, playlistInput?: unknown) {
+  async enqueue(input: unknown, formatInput: unknown, optionsInput?: unknown, spaceInput?: unknown, videoInput?: unknown, playlistInput?: unknown, idInput?: string) {
     const url = validateUrl(input)
     const media = this.inspectedMedia(url)
     if (!media) throw new Error('Inspect the link and choose a format first.')
@@ -609,7 +609,7 @@ export class DownloadManager {
     // a video of a song you have joins that song instead of becoming a second item
     const joins = this.musicExtras.joinSong(url, media, format, options)
     const song: StoredJob = {
-      id: randomUUID(),
+      id: idInput ?? randomUUID(),
       owner: currentOwner(),
       url,
       title: media.title || url,
