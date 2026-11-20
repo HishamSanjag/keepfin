@@ -15,7 +15,7 @@ class PullResult(val stored: Int, val rejected: Int, val remote: Map<String, Lon
 
 object Sync {
     /** Pulls the segments the peer has and we lack. */
-    fun pull(client: PeerClient, lib: NetLibrary, cancelled: () -> Boolean = { false }, onStored: ((Int) -> Unit)? = null): PullResult {
+    fun pull(client: PeerHttp, lib: NetLibrary, cancelled: () -> Boolean = { false }, onStored: ((Int) -> Unit)? = null): PullResult {
         lib.flush()
         val vector = SegmentFiles.vectorOf(lib.segments())
         client.request("GET", "/v1/libraries/${lib.libraryId}/segments?vector=${java.net.URLEncoder.encode(SegmentFiles.formatVector(vector), "UTF-8")}", timeoutMs = 120_000).use { response ->
@@ -45,7 +45,7 @@ object Sync {
     }
 
     /** Pushes the segments [remote] (the peer's vector) lacks. */
-    fun push(client: PeerClient, lib: NetLibrary, remote: Map<String, Long>): Pair<Int, Boolean> {
+    fun push(client: PeerHttp, lib: NetLibrary, remote: Map<String, Long>): Pair<Int, Boolean> {
         lib.flush()
         // The lease: while files are listed, measured and sent, compaction removes none of them (a file that vanished would break the
         // announced length of the body).
@@ -68,7 +68,7 @@ object Sync {
     }
 
     /** One full pass for one library: pull, then push what the peer lacks. */
-    fun library(client: PeerClient, lib: NetLibrary, cancelled: () -> Boolean = { false }): SyncReport {
+    fun library(client: PeerHttp, lib: NetLibrary, cancelled: () -> Boolean = { false }): SyncReport {
         val pulled = pull(client, lib, cancelled)
         var pushed = 0
         var denied: String? = if (pulled.denied) "read" else null

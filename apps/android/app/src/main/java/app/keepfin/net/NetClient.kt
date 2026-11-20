@@ -42,7 +42,19 @@ class ClientOptions(
     val pinBits: Int? = null,
 )
 
-class PeerClient(private val options: ClientOptions) {
+/** What the sync, join and transfer code needs of a connection: a paired device (mTLS) or a Keepfin Server (bearer token) both give it. */
+interface PeerHttp {
+    /** Sends a request; the caller closes the response. [body] may be a stream with a known [contentLength]. */
+    fun request(method: String, path: String, json: JSONObject? = null, body: InputStream? = null, contentLength: Long = -1, headers: Map<String, String> = emptyMap(), timeoutMs: Long = 30_000): Response
+
+    /** A request whose answer is JSON; any status of 400 or more throws [PeerHttpError]. */
+    fun json(method: String, path: String, json: JSONObject? = null, timeoutMs: Long = 30_000): JSONObject
+
+    /** The WebSocket of change notices. */
+    fun events(onMessage: (String) -> Unit, onClose: () -> Unit): WebSocket
+}
+
+class PeerClient(private val options: ClientOptions) : PeerHttp {
     private val trust = PinTrust(options.pin, options.pinBits)
     private val ssl = Tls.clientContext(options.identity, trust)
     private val http: OkHttpClient = OkHttpClient.Builder()
@@ -86,14 +98,14 @@ class PeerClient(private val options: ClientOptions) {
     }
 
     /** Sends a request; the caller closes the response. [body] may be a stream with a known [contentLength]. */
-    fun request(
+    override fun request(
         method: String,
         path: String,
-        json: JSONObject? = null,
-        body: InputStream? = null,
-        contentLength: Long = -1,
-        headers: Map<String, String> = emptyMap(),
-        timeoutMs: Long = 30_000,
+        json: JSONObject?,
+        body: InputStream?,
+        contentLength: Long,
+        headers: Map<String, String>,
+        timeoutMs: Long,
     ): Response {
         val payload: RequestBody? = when {
             json != null -> json.toString().toRequestBody("application/json".toMediaType())
@@ -114,7 +126,7 @@ class PeerClient(private val options: ClientOptions) {
     }
 
     /** A request whose answer is JSON; any status of 400 or more throws [PeerHttpError] with the peer's words. */
-    fun json(method: String, path: String, json: JSONObject? = null, timeoutMs: Long = 30_000): JSONObject {
+    override fun json(method: String, path: String, json: JSONObject?, timeoutMs: Long): JSONObject {
         request(method, path, json = json, timeoutMs = timeoutMs).use { response ->
             val bytes = guard { readLimited(response.body!!.byteStream(), 4 * 1024 * 1024) }
             val parsed = try {
@@ -130,7 +142,7 @@ class PeerClient(private val options: ClientOptions) {
     }
 
     /** The WebSocket of change notices. */
-    fun events(onMessage: (String) -> Unit, onClose: () -> Unit): WebSocket {
+    override fun events(onMessage: (String) -> Unit, onClose: () -> Unit): WebSocket {
         val client = http.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(30, TimeUnit.SECONDS).build()
         val request = Request.Builder().url(url("/v1/events")).build()
         return client.newWebSocket(request, object : WebSocketListener() {

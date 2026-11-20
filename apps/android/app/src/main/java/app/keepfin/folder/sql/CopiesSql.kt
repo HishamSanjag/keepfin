@@ -3,6 +3,9 @@ package app.keepfin.folder.sql
 import app.keepfin.core.copies.COMPANION_FIELD
 import app.keepfin.core.copies.DesiredEntry
 import app.keepfin.core.copies.Holds
+import app.keepfin.core.copies.KeepCandidate
+import app.keepfin.core.copies.Tier
+import app.keepfin.core.copies.autoPicks
 import app.keepfin.core.copies.Names
 import app.keepfin.core.copies.companionCandidate
 import app.keepfin.core.copies.companionKey
@@ -12,10 +15,16 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
+/** What the automatic tier needs besides the holds: items downloaded on this device, the clock, and whether an item another replica placed may be given that path. */
+class KeepContext(val downloadedHere: Set<String> = emptySet(), val nowMs: Long, val anyPlacement: Boolean = false)
+
 /** A present item whose revisions are in a content conflict (more than one head). */
 class ConflictRow(val id: String, val title: String, val heads: List<HeadRow>)
 
 class HeadRow(val op: String, val content: String, val size: Long)
+
+/** A file this device placed: the item, where, its first head, the space it is in and when it was last played. */
+class PlacedRow(val id: String, val path: String, val content: String, val size: Long, val space: String?, val lastPlayedAtMs: Long?)
 
 /** What one replica holds of the library: items and bytes, and the actors that wrote its placements. */
 class WhereHolding(val replica: String, val actors: Set<String>, val items: Long, val bytes: Long)
@@ -59,46 +68,75 @@ class CopiesSql(private val query: QueryFn) {
      * `keptCompanionIndices`). A music video (`Song.video.mp4`) follows with [musicVideos], its own option (the place's effective value: what the person
      * chose, else a copy that holds everything has them and a part copy does not; dev-docs/plans/MUSIC-VIDEOS.md, decision 5).
      */
-    fun desiredEntries(mainReplica: String, holds: Holds, companions: Boolean = true, musicVideos: Boolean = holds.all, smart: Set<String> = emptySet()): Sequence<DesiredEntry> = sequence {
-        val favourites = if (holds.favourites) setMembers("favourites").toHashSet() else emptySet()
+    fun desiredEntries(mainReplica: String, holds: Holds, companions: Boolean = true, musicVideos: Boolean = holds.all, smart: Set<String> = emptySet(), keep: KeepContext? = null): Sequence<DesiredEntry> = sequence {
+        val auto = if (keep != null) holds.auto else null
+        val favouriteSet = if (holds.favourites || auto != null) setMembers("favourites").toHashSet() else emptySet()
+        val favourites = if (holds.favourites) favouriteSet else emptySet()
         val inPlaylists = HashSet<String>()
         for (pl in holds.playlists) inPlaylists.addAll(playlistItems(pl))
         // the fields only of an item that records a companion (most have none)
         val withCompanions = companions || musicVideos
         val companionSql = if (withCompanions) "CASE WHEN instr(v.fields, '\"companion:') > 0 THEN v.fields END" else "NULL"
+        val own = "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '\$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?1)"
+        // a device that did not place an item itself (it came with the library) may take the path another replica gave it
+        val any = "(SELECT json_extract(q.value, '\$') FROM regs q WHERE q.scope = 'placement' AND q.k1 = v.id AND json_type(q.value) = 'text' ORDER BY q.k2 LIMIT 1)"
+        val pathSql = if (keep?.anyPlacement == true) "COALESCE($own, $any)" else own
         val mediaKeys = HashSet<String>()
         val candidates = ArrayList<DesiredEntry>()
+        val autoIds = HashSet<String>()
+        val alwaysIds = HashSet<String>()
+        val pool = HashMap<String, PoolRow>()
+        val poolInfo = ArrayList<KeepCandidate>()
+        fun media(id: String, path: String, headsText: String, fields: String?, tier: Tier): List<DesiredEntry> {
+            val heads = heads(headsText)
+            val out = ArrayList<DesiredEntry>()
+            for ((i, h) in heads.withIndex()) {
+                val p = if (i == 0) path else Names.conflictPath(path, h.content)
+                if (withCompanions) mediaKeys.add(companionKey(p))
+                out.add(DesiredEntry(p, id, h.op, h.content, h.size, tier))
+            }
+            fields?.let { candidates.addAll(companionsIn(id, path, heads.size, it, musicVideos, companions).map { c -> if (tier == Tier.Auto) c.copy(tier = tier) else c }) }
+            return out
+        }
         var after = ""
         while (true) {
             val rows = query(
-                "SELECT v.id, json_extract(v.fields, '\$.space'), v.heads, " +
-                    "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '\$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?1), " +
-                    "$companionSql FROM item_view v WHERE v.status = 'present' AND v.id > ?2 ORDER BY v.id LIMIT $PAGE",
+                "SELECT v.id, json_extract(v.fields, '\$.space'), v.heads, $pathSql, $companionSql, json_extract(v.fields, '\$.lastPlayedAt') " +
+                    "FROM item_view v WHERE v.status = 'present' AND v.id > ?2 ORDER BY v.id LIMIT $PAGE",
                 listOf(mainReplica, after),
             )
             if (rows.isEmpty()) break
             for (r in rows) {
                 val id = r[0] as String
                 val space = r[1] as? String
-                val path = r[3] as? String
-                val selected = holds.all || (space != null && space in holds.spaces) || id in favourites || id in inPlaylists || id in smart
-                if (!selected || path == null) continue
-                val heads = heads(r[2] as String)
-                for ((i, h) in heads.withIndex()) {
-                    val p = if (i == 0) path else Names.conflictPath(path, h.content)
-                    if (withCompanions) mediaKeys.add(companionKey(p))
-                    yield(DesiredEntry(p, id, h.op, h.content, h.size))
+                val path = r[3] as? String ?: continue
+                val selected = holds.all || (space != null && space in holds.spaces) || id in favourites || id in inPlaylists || id in holds.items || id in smart
+                if (selected) {
+                    alwaysIds.add(id)
+                    for (e in media(id, path, r[2] as String, r[4] as? String, Tier.Always)) yield(e)
+                } else if (auto != null) {
+                    val heads = heads(r[2] as String)
+                    val extra = (r[4] as? String)?.let { companionsIn(id, path, heads.size, it, musicVideos, companions).sumOf { c -> c.bytes } } ?: 0L
+                    pool[id] = PoolRow(path, r[2] as String, r[4] as? String)
+                    poolInfo.add(KeepCandidate(id, heads.sumOf { it.size } + extra, id in favouriteSet, (r[5] as? Number)?.toLong()))
                 }
-                (r[4] as? String)?.let { candidates.addAll(companionsIn(id, path, heads.size, it, musicVideos, companions)) }
             }
             after = rows.last()[0] as String
             if (rows.size < PAGE) break
+        }
+        if (auto != null && keep != null) {
+            for (id in autoPicks(poolInfo, alwaysIds, keep.downloadedHere, auto, keep.nowMs)) {
+                val row = pool.getValue(id)
+                autoIds.add(id)
+                for (e in media(id, row.path, row.heads, row.fields, Tier.Auto)) yield(e)
+            }
         }
         if (candidates.isNotEmpty()) {
             for (i in keptCompanionIndices(candidates.map { it.path }, candidates.map { it.itemId }) { it in mediaKeys }) yield(candidates[i])
         }
     }
 
+    private class PoolRow(val path: String, val heads: String, val fields: String?)
     /** The companion entries an item's fields (JSON text) record, read by the core's rules. */
     private fun companionsIn(id: String, path: String, heads: Int, fields: String, videos: Boolean, others: Boolean): List<DesiredEntry> = try {
         val o = JSONObject(fields)
@@ -111,6 +149,27 @@ class CopiesSql(private val query: QueryFn) {
         emptyList()
     }
 
+    /** Every present item this device placed itself, with its first head: what the device holds (the server keep rules upload and evict from it). */
+    fun placedFiles(replica: String): List<PlacedRow> {
+        val out = ArrayList<PlacedRow>()
+        var after = ""
+        while (true) {
+            val rows = query(
+                "SELECT v.id, (SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '\$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?1), " +
+                    "v.heads, json_extract(v.fields, '\$.space'), json_extract(v.fields, '\$.lastPlayedAt') FROM item_view v WHERE v.status = 'present' AND v.id > ?2 ORDER BY v.id LIMIT $PAGE",
+                listOf(replica, after),
+            )
+            if (rows.isEmpty()) break
+            for (r in rows) {
+                val path = r[1] as? String ?: continue
+                val head = heads(r[2] as String).firstOrNull() ?: continue
+                out.add(PlacedRow(r[0] as String, path, head.content, head.size, r[3] as? String, (r[4] as? Number)?.toLong()))
+            }
+            after = rows.last()[0] as String
+            if (rows.size < PAGE) break
+        }
+        return out
+    }
     /** Item ids an `item.delete` removed (status deleted): the planner's `deleted` set. */
     fun deletedItems(): Set<String> {
         val out = HashSet<String>()

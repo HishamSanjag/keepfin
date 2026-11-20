@@ -162,6 +162,7 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         app.keepfin.merge.MergeFence.onRelease { pump() }
         folderLibrary?.start()
         app.keepfin.merge.MergeRuntime.afterOpen(context)
+        (context.applicationContext as? android.app.Application)?.let { app.keepfin.server.ServerRuntime.attach(it, this) }
         background.execute { try { repairGallery() } catch (error: Exception) { Log.w(TAG, "gallery repair", error) } }
         background.execute { settleVideos() }
         background.execute { resumeVideoLooks() }
@@ -563,6 +564,8 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         val source = match?.let { SourceTags(media.music?.track ?: media.title, media.music?.artist ?: media.uploader, media.music?.album, null, media.music?.releaseYear) }
         // a video of a song you have joins that song (any space) instead of becoming a second item
         val join = songJoin(media, format, options)
+        // a connected, reachable server makes the download (spec S4); a song's own video, a playlist join and a song join stay on this phone
+        if (join == null && musicVideo == null && playlist == null && app.keepfin.server.ServerRuntime.enqueue(url, format, options, spaceFor(space, media.url, media.uploader))) return
         val job = newJob(downloadUrl, media.title, media.thumbnail, media.uploader, media.duration, media.provider, join?.format ?: format, media, match)
             .copy(space = join?.space ?: spaceFor(space, media.url, media.uploader), signedIn = media.signedIn)
         add(listOf(JobRecord(job, join?.format ?: format, join?.options ?: options, source = source, attachTo = join?.itemId, joinPlaylist = playlist.takeIf { settingsFlow.value.library.enabled })))

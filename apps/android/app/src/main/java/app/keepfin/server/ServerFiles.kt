@@ -1,0 +1,223 @@
+package app.keepfin.server
+
+import app.keepfin.core.copies.DesiredEntry
+import app.keepfin.core.copies.Holds
+import app.keepfin.core.copies.KeptFile
+import app.keepfin.core.copies.Tier
+import app.keepfin.core.copies.companionOfEntry
+import app.keepfin.core.copies.evictionOrder
+import app.keepfin.folder.FolderAccess
+import app.keepfin.folder.FolderError
+import app.keepfin.folder.parentOf
+import app.keepfin.folder.sql.KeepContext
+import app.keepfin.net.PeerHttp
+import app.keepfin.net.PeerHttpError
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.net.URLEncoder
+import java.security.MessageDigest
+import org.json.JSONObject
+
+// Files between this phone and the server, after the segments: what the keep rules want comes down (hash-checked, resumable), what only
+// this phone holds goes up (507: no room on the server), and automatic files over the cap are removed least recently played first, but only
+// when the server confirms it holds the same content. Nothing the person chose to keep, and nothing only this phone holds, is ever removed.
+// Which items to keep and in which order to remove them is the core's (Holds, autoPicks via CopiesSql, evictionOrder).
+
+private const val SPARE_BYTES = 256L * 1024 * 1024
+private val CONTENT = Regex("^sha256:([0-9a-f]{64})$")
+
+/** A file this phone holds under its own placement. */
+internal class HeldFile(val itemId: String, val path: String, val contentId: String, val bytes: Long, val space: String?, val lastPlayedAtMs: Long?)
+
+/** What the files step needs of the open library; the repository fills it on the phone, tests fill it in memory. */
+internal interface ServerFilesPort {
+    val folder: FolderAccess
+
+    /** The keep set for [holds]: every wanted file and the path it goes to (an item this phone did not place takes another replica's path). */
+    fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry>
+    fun held(): List<HeldFile>
+    fun spaceFolders(): Map<String, String>
+
+    /** Items made by downloads on this phone: the automatic tier ranks them first. */
+    fun downloadedHere(): Set<String>
+
+    /** Sets, or with null takes away, this phone's placement of [itemId]. */
+    fun place(itemId: String, path: String?)
+}
+
+class FilesOutcome(val downloaded: Int, val uploaded: Int, val evicted: Int, val pending: Int)
+
+/** An item whose file the server would not take for lack of room. */
+class NoRoom(val itemId: String, val message: String)
+
+internal class ServerFiles(
+    private val port: ServerFilesPort,
+    private val keep: () -> KeepRules,
+    private val partsDir: File,
+    /** False while files should wait (mobile data the person did not allow). */
+    private val canMoveFiles: () -> Boolean = { true },
+    private val now: () -> Long = System::currentTimeMillis,
+    private val log: (String) -> Unit = {},
+) {
+    private val known = HashSet<String>() // content the server was seen to hold
+    private val refused = HashSet<String>() // content the server refused for a reason that will not change
+    private val noRoom = LinkedHashMap<String, NoRoom>()
+
+    fun notOnServer(): List<NoRoom> = synchronized(noRoom) { noRoom.values.toList() }
+
+    fun run(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome {
+        val rules = keep()
+        val holds = rules.holds(port.folder.freeBytes())
+        var held = port.held()
+        val heldIds = held.mapTo(HashSet()) { it.itemId }
+        val wanted = port.desired(holds, KeepContext(port.downloadedHere(), now(), anyPlacement = true))
+        var downloaded = 0
+        var left = 0
+        val move = canMoveFiles()
+        val placed = HashSet<String>()
+        for (e in wanted) {
+            if (cancelled()) break
+            val hex = CONTENT.matchEntire(e.contentId)?.groupValues?.get(1) ?: continue
+            if (port.folder.stat(e.path)?.isDirectory == false) continue
+            val free = port.folder.freeBytes()
+            if (!move || (free != null && free - SPARE_BYTES < e.bytes)) { left++; continue }
+            if (download(client, hex, e.bytes, e.path, cancelled)) {
+                downloaded++
+                if (e.itemId !in heldIds && companionOfEntry(e.revisionOp) == null && placed.add(e.itemId)) port.place(e.itemId, e.path)
+            } else left++
+        }
+        if (downloaded > 0) held = port.held()
+
+        var uploaded = 0
+        if (move) {
+            val folders = port.spaceFolders()
+            for (h in held) {
+                if (cancelled()) break
+                val hex = CONTENT.matchEntire(h.contentId)?.groupValues?.get(1) ?: continue
+                if (hex in known || hex in refused) continue
+                val stat = port.folder.stat(h.path)
+                if (stat == null || stat.isDirectory || stat.size != h.bytes) continue
+                when (upload(client, h, hex, serverPlacement(h.path, folders[h.space.orEmpty()]))) {
+                    Upload.Sent -> uploaded++
+                    Upload.Have, Upload.NoRoom, Upload.Refused -> {}
+                    Upload.Later -> {}
+                }
+            }
+        }
+        left += held.count { h -> CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)?.let { it !in known && it !in refused && !noRoom.containsKey(h.itemId) } == true }
+
+        val evicted = if (cancelled()) 0 else evict(client, holds, held)
+        synchronized(noRoom) { noRoom.keys.retainAll(held.mapTo(HashSet()) { it.itemId }) }
+        return FilesOutcome(downloaded, uploaded, evicted, left)
+    }
+
+    /** Automatic files over the cap go, least recently played first, and only those whose content the server confirms. */
+    private fun evict(client: PeerHttp, holds: Holds, held: List<HeldFile>): Int {
+        val auto = holds.auto ?: return 0
+        if (holds.all) return 0
+        val always = port.desired(holds.copy(auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId }
+        val files = held.filter { it.itemId !in always }.map { KeptFile(it.path, it.itemId, it.contentId, it.bytes, Tier.Auto, it.lastPlayedAtMs) }
+        if (files.sumOf { it.bytes } <= auto.capBytes) return 0
+        val confirmed = HashSet<String>()
+        for (f in files) {
+            val hex = CONTENT.matchEntire(f.contentId)?.groupValues?.get(1) ?: continue
+            if (hex in known || serverHas(client, hex)) { known.add(hex); confirmed.add(f.contentId) }
+        }
+        var removed = 0
+        for (f in evictionOrder(files, auto.capBytes, confirmed)) {
+            try {
+                port.folder.remove(f.path)
+                port.place(f.itemId, null)
+                removed++
+            } catch (e: FolderError) {
+                log("a file could not be removed: ${e.message}")
+            }
+        }
+        return removed
+    }
+
+    private fun serverHas(client: PeerHttp, hex: String): Boolean = try {
+        client.request("HEAD", "/v1/revisions/$hex", timeoutMs = 15_000).use { it.code == 200 }
+    } catch (e: java.io.IOException) {
+        false
+    }
+
+    /** True when the file is now in place. A file the server does not have yet is left for a later pass. */
+    private fun download(client: PeerHttp, hex: String, bytes: Long, target: String, cancelled: () -> Boolean): Boolean {
+        partsDir.mkdirs()
+        val part = File(partsDir, "$hex.part")
+        if (part.length() > bytes) part.delete()
+        val have = part.length()
+        val headers = if (have > 0) mapOf("range" to "bytes=$have-") else emptyMap()
+        client.request("GET", "/v1/revisions/$hex", headers = headers, timeoutMs = 120_000).use { response ->
+            when (response.code) {
+                200, 206 -> FileOutputStream(part, response.code == 206).use { out ->
+                    val input = response.body!!.byteStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        if (cancelled()) return false
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                    }
+                }
+                404, 416 -> { if (response.code == 416) part.delete(); return false }
+                else -> throw PeerHttpError(response.code, "download", "The server answered ${response.code}.")
+            }
+        }
+        if (part.length() != bytes || sha256Of(part) != hex) {
+            part.delete() // a wrong file is never kept; the next pass starts again
+            return false
+        }
+        if (port.folder.stat(target) != null) {
+            part.delete() // something took the place meanwhile: never write over it
+            return true
+        }
+        port.folder.mkdirs(parentOf(target))
+        try {
+            FileInputStream(part).use { port.folder.publishFrom(target, it) }
+        } catch (e: FolderError.NameConflict) {
+            // the same: taken meanwhile
+        }
+        part.delete()
+        return true
+    }
+
+    private enum class Upload { Sent, Have, NoRoom, Refused, Later }
+
+    private fun upload(client: PeerHttp, h: HeldFile, hex: String, placement: String): Upload {
+        if (serverHas(client, hex)) return Upload.Have.also { known.add(hex); synchronized(noRoom) { noRoom.remove(h.itemId) } }
+        val response = port.folder.openRead(h.path).use { input ->
+            client.request("PUT", "/v1/revisions/$hex?path=${URLEncoder.encode(placement, "UTF-8")}", body = input, contentLength = h.bytes, timeoutMs = 10 * 60_000L)
+        }
+        response.use {
+            val text = String(it.body?.bytes() ?: ByteArray(0), Charsets.UTF_8)
+            if (it.code == 200) return Upload.Sent.also { known.add(hex); synchronized(noRoom) { noRoom.remove(h.itemId) } }
+            if (it.code == 507) {
+                val message = try { JSONObject(text).optString("error") } catch (e: Exception) { "" }
+                synchronized(noRoom) { noRoom[h.itemId] = NoRoom(h.itemId, message) }
+                return Upload.NoRoom
+            }
+            if (it.code != 429 && it.code < 500) { refused.add(hex); return Upload.Refused }
+            return Upload.Later
+        }
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+/** Where the server keeps a file: inside the folder of the item's space there (it takes nothing outside its person's spaces). */
+internal fun serverPlacement(placement: String, folder: String?): String =
+    if (folder.isNullOrEmpty() || placement == folder || placement.startsWith("$folder/")) placement else "$folder/${placement.substringAfterLast('/')}"

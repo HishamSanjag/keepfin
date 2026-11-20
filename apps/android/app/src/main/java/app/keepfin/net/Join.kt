@@ -135,7 +135,7 @@ object JoinRunner {
         return record
     }
     fun run(
-        client: PeerClient,
+        client: PeerHttp,
         peerId: String,
         libraryId: String,
         name: String,

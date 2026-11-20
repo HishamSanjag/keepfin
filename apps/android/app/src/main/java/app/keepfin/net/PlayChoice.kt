@@ -118,6 +118,10 @@ object PeerPlayback {
      */
     fun choiceFor(holderIds: Set<String>? = null): PlayChoice {
         forced?.let { return it }
+        return app.keepfin.server.ServerPlayback.choose(peerChoiceFor(holderIds))
+    }
+
+    private fun peerChoiceFor(holderIds: Set<String>?): PlayChoice {
         val service = NetRuntime.peek() ?: return PlayChoice.None
         val library = NetRuntime.libraries().firstOrNull() ?: return PlayChoice.None
         val candidates = service.playCandidates(library.libraryId).let { all -> if (holderIds == null) all else all.filter { it.deviceId in holderIds } }

@@ -13,6 +13,8 @@ import app.keepfin.folder.ProfileStore
 import app.keepfin.folder.SafFolderAccess
 import app.keepfin.folder.sql.AndroidSqlHost
 import app.keepfin.net.NetRuntime
+import app.keepfin.server.SERVER_DEVICE_ID
+import app.keepfin.server.ServerRuntime
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -33,12 +35,12 @@ class AndroidMergeEnv(private val application: Application) : MergeEnv {
     override fun currentProfile(): Profile? = profiles.current()
 
     override fun offer(deviceId: String): Pair<String, String>? =
-        NetRuntime.peek()?.computeState()?.offers?.firstOrNull { it.deviceId == deviceId }?.let { it.libraryId to it.name }
+        if (deviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.offer() else NetRuntime.peek()?.computeState()?.offers?.firstOrNull { it.deviceId == deviceId }?.let { it.libraryId to it.name }
 
     override fun connectedName(deviceId: String): String? =
-        NetRuntime.peek()?.state?.value?.paired?.firstOrNull { it.deviceId == deviceId && it.online }?.name
+        if (deviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.connectedName() else NetRuntime.peek()?.state?.value?.paired?.firstOrNull { it.deviceId == deviceId && it.online }?.name
 
-    override fun offerGap(deviceId: String): String? = NetRuntime.peek()?.offerGap(deviceId)
+    override fun offerGap(deviceId: String): String? = if (deviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.offerGap() else NetRuntime.peek()?.offerGap(deviceId)
 
     override fun openLibrary(): OpenLibrary {
         val repo = engine?.folderLibrary ?: throw MergeFailure("The library is not open.")
@@ -48,6 +50,10 @@ class AndroidMergeEnv(private val application: Application) : MergeEnv {
     }
 
     override fun join(journal: MergeJournal, progress: (String, Int) -> Unit, cancelled: () -> Boolean): JoinOutcome {
+        if (journal.peerDeviceId == SERVER_DEVICE_ID) {
+            val server = ServerRuntime.mergeNet() ?: throw MergeFailure("Server mode is not running.")
+            return server.join(journal.tLibraryId, journal.tName, folder(journal.treeUri), app.keepfin.folder.FolderLayout.forLibrary(journal.tLibraryId), cancelled, progress)
+        }
         val net = NetRuntime.peek() ?: throw MergeFailure("Devices is not running.")
         val joined = net.joinInto(
             journal.peerDeviceId, journal.tLibraryId, journal.tName, folder(journal.treeUri), app.keepfin.folder.FolderLayout.forLibrary(journal.tLibraryId), cancelled, progress,
@@ -55,7 +61,7 @@ class AndroidMergeEnv(private val application: Application) : MergeEnv {
         return JoinOutcome(joined.replicaId, joined.actor, joined.name, joined.hostActor)
     }
 
-    override fun peer(journal: MergeJournal): PeerPort? = NetRuntime.peek()?.mergePeer(journal.peerDeviceId)
+    override fun peer(journal: MergeJournal): PeerPort? = if (journal.peerDeviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.peer() else NetRuntime.peek()?.mergePeer(journal.peerDeviceId)
 
     override fun reopen() { engine?.reopenFolderLibrary() }
 

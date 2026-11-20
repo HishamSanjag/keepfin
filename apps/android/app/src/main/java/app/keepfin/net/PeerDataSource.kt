@@ -28,25 +28,34 @@ class PeerDataSource : BaseDataSource(true) {
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val service = NetRuntime.peek() ?: fail("Devices are not running. Open Settings and turn devices on.")
         var host = dataSpec.uri.host ?: dataSpec.uri.schemeSpecificPart.trimStart('/').substringBefore('/')
         var device: String? = null
+        var served: NetService.PeerSource? = null
+        var service: NetService? = null
         if (host == CONTENT_HOST) {
-            // an item of the library that is not on this phone: the device that holds it is looked for now (queues, resumption and Auto
-            // hold only this address), and the person asked to play it, so mobile data is allowed
+            // an item of the library that is not on this phone: the server is asked first, then the device that holds it (queues, resumption and
+            // Auto hold only this address), and the person asked to play it, so mobile data is allowed
             val hex = dataSpec.uri.lastPathSegment.orEmpty()
-            val library = dataSpec.uri.getQueryParameter("library") ?: NetRuntime.libraries().firstOrNull()?.libraryId ?: fail("This phone has no shared library.")
-            try {
-                val found = service.playFrom(library, "sha256:$hex", dataSpec.uri.getQueryParameter("name") ?: "media", allowMetered = true)
-                host = found.uri.removePrefix("keepfin-peer://")
-                device = found.deviceName
-            } catch (e: IllegalStateException) {
-                fail(e.message ?: "No paired device has this file right now.")
-            } catch (e: IllegalArgumentException) {
-                fail(e.message ?: "This item has no content to look for on other devices.")
+            served = app.keepfin.server.ServerPlayback.source(hex, dataSpec.uri.getQueryParameter("name") ?: "media")
+            if (served != null) {
+                device = app.keepfin.server.ServerPlayback.NAME
+            } else {
+                service = NetRuntime.peek() ?: fail("Devices are not running. Open Settings and turn devices on.")
+                val library = dataSpec.uri.getQueryParameter("library") ?: NetRuntime.libraries().firstOrNull()?.libraryId ?: fail("This phone has no shared library.")
+                try {
+                    val found = service.playFrom(library, "sha256:$hex", dataSpec.uri.getQueryParameter("name") ?: "media", allowMetered = true)
+                    host = found.uri.removePrefix("keepfin-peer://")
+                    device = found.deviceName
+                } catch (e: IllegalStateException) {
+                    fail(e.message ?: "No paired device has this file right now.")
+                } catch (e: IllegalArgumentException) {
+                    fail(e.message ?: "This item has no content to look for on other devices.")
+                }
             }
+        } else {
+            service = NetRuntime.peek() ?: fail("Devices are not running. Open Settings and turn devices on.")
         }
-        val source = service.peerSource(host) ?: fail("This file is no longer offered by the other device.")
+        val source = served ?: service!!.peerSource(host) ?: fail("This file is no longer offered by the other device.")
         transferInitializing(dataSpec)
         uri = dataSpec.uri
         val start = dataSpec.position
@@ -62,7 +71,7 @@ class PeerDataSource : BaseDataSource(true) {
             s.close()
             fail("The other device answered ${s.status}.")
         }
-        streamName = device ?: service.peerNameOf(host) ?: "another device"
+        streamName = device ?: service?.peerNameOf(host) ?: "another device"
         PeerPlayback.streaming(streamName)
         input = s.input
         remaining = if (s.contentLength >= 0) s.contentLength else if (source.size >= 0) source.size - start else C.LENGTH_UNSET.toLong()
