@@ -72,11 +72,19 @@ object ServerRuntime {
 
     /**
      * A download the engine was asked for: it goes to the server when one is connected, reachable and the person did not choose this
-     * phone; false means the phone downloads it itself (offline, or with the setting on).
+     * phone; false means the phone downloads it itself (offline, or with the setting on). [musicVideo]: also keep the song's music video;
+     * [joinPlaylist]: add the item to that playlist.
      */
-    internal fun enqueue(url: String, format: FormatRequest, options: DownloadOptions, space: String?): Boolean {
+    internal fun enqueue(url: String, format: FormatRequest, options: DownloadOptions, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): Boolean {
         val m = mode ?: return false
         if (m.connection() == null) return false
-        return runCatching { m.enqueueOnServer(url, app.keepfin.ui.devices.formatJson(format), app.keepfin.ui.devices.optionsJson(options), space) }.getOrDefault(false)
+        return runCatching { m.enqueueOnServer(url, app.keepfin.ui.devices.formatJson(format), app.keepfin.ui.devices.optionsJson(options), space, musicVideo, joinPlaylist) }.getOrDefault(false)
+    }
+
+    /** The selected entries of a collection, one request each. False: the phone downloads them itself. */
+    internal fun enqueueMany(downloads: List<ServerDownload>): Boolean {
+        val m = mode ?: return false
+        if (m.connection() == null) return false
+        return runCatching { m.enqueueOnServer(downloads) }.getOrDefault(false)
     }
 }

@@ -268,6 +268,8 @@ fun DownloadsScreen(
         item("engine", contentType = "engine") { app.keepfin.ui.EngineNotice(vm) }
         // Download on...: what other devices asked of this phone and what this phone sent them (shows nothing without any)
         item("device-jobs", contentType = "device-jobs") { app.keepfin.ui.devices.DeviceJobsHost(vm) }
+        // what this phone asked its server to download (shows nothing without any)
+        item("server-jobs", contentType = "server-jobs") { app.keepfin.ui.server.ServerJobsHost() }
         item("collection", contentType = "collection-summary") {
             val review = vm.collection
             if (review != null && !vm.collectionOpen) {

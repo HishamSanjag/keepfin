@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.DriveFileRenameOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.FindInPage
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -122,6 +123,10 @@ fun itemActions(ui: LibraryUi, item: LibraryItem, from: OwnCollection? = null): 
         if (song && artist != null) {
             val followed = vm.engine.following.value.isFollowing(artist)
             add(ItemAction("follow", if (followed) "Unfollow $artist" else "Follow $artist", if (followed) Icons.Outlined.PersonRemove else Icons.Outlined.PersonAdd) { vm.following.toggle(artist) })
+        }
+        if (app.keepfin.ui.server.ServerKeepActions.available()) {
+            val kept = app.keepfin.ui.server.ServerKeepActions.isKept(app.keepfin.ui.server.KeepKind.Item, item.id)
+            add(ItemAction("always", app.keepfin.ui.server.ServerKeepActions.label(kept), Icons.Outlined.DownloadForOffline) { app.keepfin.ui.server.ServerKeepActions.set(app.keepfin.ui.server.KeepKind.Item, item.id, !kept) })
         }
         add(ItemAction("showfile", "Show file", Icons.Outlined.FindInPage) { ui.sheet(LibrarySheet.Info(item)) })
         add(ItemAction("edit", "Edit info", Icons.Outlined.Edit, enabled = sound, why = "Photos and other files have no tags to edit. Use Rename for the file name.".takeIf { !sound }) { ui.sheet(LibrarySheet.EditInfo(item)) })

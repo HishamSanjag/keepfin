@@ -1,6 +1,7 @@
 package app.keepfin.server
 
 import app.keepfin.cloud.SecretBox
+import app.keepfin.folder.sql.KeepContext
 import app.keepfin.folder.writeLocalAtomic
 import app.keepfin.merge.CombinePreview
 import app.keepfin.net.NetLibrary
@@ -154,6 +155,18 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
 
     override fun combineCancel() = deps.combineCancel()
 
+    override fun keepUsage(): KeepUsage {
+        val c = conn ?: return KeepUsage()
+        val port = deps.filesPort(c.libraryId) ?: return KeepUsage()
+        val rules = keepStore.get()
+        val free = port.folder.freeBytes()
+        val holds = rules.holds(free)
+        val always = port.desired(holds.copy(auto = null), KeepContext(nowMs = deps.now())).mapTo(HashSet()) { it.itemId }
+        val held = port.held()
+        val chosen = held.filter { it.itemId in always }.sumOf { it.bytes }
+        return KeepUsage(chosen, held.sumOf { it.bytes } - chosen, rules.autoCapBytes ?: defaultAutoCap(free), free)
+    }
+
     override fun keepRules(): KeepRules = keepStore.get()
 
     override fun setKeepRules(rules: KeepRules) {
@@ -192,10 +205,14 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     internal fun syncPass(): ServerLink? = link
 
     /** Sends one download to the server when it is reachable and the person did not ask for this phone to download; false: download here. */
-    fun enqueueOnServer(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false): Boolean {
+    fun enqueueOnServer(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): Boolean =
+        enqueueOnServer(listOf(ServerDownload(url, format, options, space, musicVideo, joinPlaylist)))
+
+    /** The same for several links (a collection): one request per link, each with its own request id; all or none go to the server. */
+    fun enqueueOnServer(downloads: List<ServerDownload>): Boolean {
         val j = serverJobs ?: return false
-        if (!j.usable(downloadHere)) return false
-        j.send(url, format, options, space, musicVideo)
+        if (downloads.isEmpty() || !j.usable(downloadHere)) return false
+        j.sendAll(downloads)
         return true
     }
 
@@ -279,6 +296,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
                 needsCombine = deps.current()?.libraryId != c.libraryId,
                 downloadHere = downloadHere,
                 canStream = reachable,
+                waitingUpload = files?.waitingUpload().orEmpty(),
             )
         }
         flow.value = s

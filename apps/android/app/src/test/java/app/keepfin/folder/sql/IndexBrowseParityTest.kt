@@ -148,6 +148,7 @@ class IndexBrowseParityTest {
         }
         sameRows(ItemQuery(favorite = true, order = ItemOrder.ADDED), "favourites")
         sameRows(ItemQuery(unplayed = true, order = ItemOrder.ADDED), "unplayed")
+        sameRows(ItemQuery(onThisPhone = true, order = ItemOrder.ADDED), "only items whose file is on this phone")
         sameRows(ItemQuery(played = true, order = ItemOrder.MOST_PLAYED), "most played")
         sameRows(ItemQuery(everPlayed = true, order = ItemOrder.RECENT), "recent")
         sameRows(ItemQuery(resumable = true, order = ItemOrder.RECENT), "resumable")

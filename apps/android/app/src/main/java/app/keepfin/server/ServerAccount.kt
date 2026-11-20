@@ -36,6 +36,7 @@ internal class ServerAccount(
     /** Enrolls this device and keeps the connection. The password is used once and never kept. */
     fun connect(url: String, deviceName: String, person: String, password: String): ServerConnection {
         val base = normalizeServerUrl(url) ?: throw ServerAccountError("That is not an address of a server. Use something like http://192.168.1.20:8080.")
+        if (!serverAddressAllowed(base)) throw ServerAccountError(HTTPS_NEEDED)
         if (!box.available()) throw ServerAccountError("This phone cannot keep the sign-in safe, so the server was not connected.")
         val enrolled = enroll(base, deviceName, platform, person, password)
         val connection = ServerConnection(listOf(base), enrolled.serverId, enrolled.personId, enrolled.libraryId, enrolled.deviceId, person)
@@ -55,6 +56,7 @@ internal class ServerAccount(
     /** Remembers another address of the same server (home, Tailscale name); the order is kept as given, new ones last. */
     fun addAddress(url: String): Boolean {
         val base = normalizeServerUrl(url) ?: return false
+        if (!serverAddressAllowed(base)) throw ServerAccountError(HTTPS_NEEDED)
         val (conn, blob) = read() ?: return false
         if (base in conn.urls) return true
         write(ServerConnection(conn.urls + base, conn.serverId, conn.personId, conn.libraryId, conn.deviceId, conn.personName), blob)

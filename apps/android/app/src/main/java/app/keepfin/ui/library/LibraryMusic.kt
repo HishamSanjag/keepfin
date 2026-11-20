@@ -163,7 +163,8 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
     var tagAll by rememberSaveable(space.id) { mutableStateOf(false) }
     var tagSheet by rememberSaveable(space.id) { mutableStateOf(false) }
     val tagFilter = remember(tagList, tagAll) { TagFilter(tagList, tagAll) }
-    val songs = remember(base, tagFilter, query, sort) { base.withTags(tagFilter).copy(text = query, order = sort.order()) }
+    var onPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    val songs = remember(base, tagFilter, query, sort, onPhone) { base.withTags(tagFilter).copy(text = query, order = sort.order(), onThisPhone = onPhone) }
     val visibleCount by rememberCount(ui.browse, songs)
     val subtitle = remember(songCount, snapshot.collections) { songCount?.let { spaceSubtitle(it, snapshot.collections.filter { c -> c.space == space.id }, "song") } }
     val noSelection = remember { emptyList<LibraryItem>() }
@@ -185,6 +186,7 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
                 }
             }
             if (tab == MusicTab.SONGS) TagChipRow(known.tags, tagFilter, { tagList = it.tags; tagAll = it.all }) { tagSheet = true }
+            if (tab == MusicTab.SONGS) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { onPhone = it }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
@@ -665,6 +667,7 @@ fun UserPlaylistScreen(ui: LibraryUi, id: String, padding: PaddingValues) {
             IconButton(onClick = { open = true }, modifier = Modifier.testTag("playlist-menu")) { Icon(Icons.Outlined.MoreVert, contentDescription = "Playlist actions") }
             DropdownMenu(open, { open = false }) {
                 DropdownMenuItem(text = { Text("Rename playlist") }, leadingIcon = { Icon(Icons.Outlined.DriveFileRenameOutline, null) }, onClick = { open = false; ui.sheet(LibrarySheet.RenamePlaylist(playlist.id, playlist.name, playlist.itemIds)) })
+                app.keepfin.ui.server.AlwaysOnThisPhoneMenuItem(app.keepfin.ui.server.KeepKind.Playlist, playlist.id) { open = false }
                 DropdownMenuItem(text = { Text("Delete playlist") }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, onClick = { open = false; ui.sheet(LibrarySheet.DeletePlaylist(playlist.id, playlist.name)) },
                     modifier = Modifier.testTag("playlist-delete"))
             }

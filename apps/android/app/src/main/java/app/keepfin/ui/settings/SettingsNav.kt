@@ -9,6 +9,7 @@ enum class SettingsCategory(val title: String) {
     LIBRARY("Library & playback"),
     STORAGE("Storage & copies"),
     DEVICES("Devices"),
+    SERVER("Server"),
     APPEARANCE("Appearance"),
     NOTIFICATIONS("Notifications"),
     HELP("Help"),
@@ -28,6 +29,7 @@ object SettingsGroups {
     const val TRASH = "trash"
     const val DEVICES = "devices"
     const val DEVICES_ADVANCED = "devices-advanced"
+    const val SERVER = "server"
     const val APPEARANCE = "appearance"
     const val START = "start"
     const val NOTIFICATIONS = "notifications"
@@ -89,6 +91,8 @@ data class SettingsVisibility(val storage: Boolean = true, val devices: Boolean 
     fun shows(category: SettingsCategory) = when (category) {
         SettingsCategory.STORAGE -> storage
         SettingsCategory.DEVICES -> devices
+        // a server needs the Keepfin folder, like Storage
+        SettingsCategory.SERVER -> storage
         else -> true
     }
 }
@@ -131,6 +135,10 @@ object SettingsIndex {
         SettingsEntry("Paired devices", SettingsCategory.DEVICES, SettingsGroups.DEVICES, "permissions remove share library mobile data"),
         SettingsEntry("Name of this phone", SettingsCategory.DEVICES, SettingsGroups.DEVICES_ADVANCED, "rename fingerprint port advanced"),
         SettingsEntry("Turn off devices", SettingsCategory.DEVICES, SettingsGroups.DEVICES_ADVANCED, "disable sync advanced"),
+        // Server
+        SettingsEntry("Connect to a server", SettingsCategory.SERVER, SettingsGroups.SERVER, "keepfin server address sign in password home tailscale"),
+        SettingsEntry("Always on this phone", SettingsCategory.SERVER, SettingsGroups.SERVER, "server keep files offline spaces playlists automatic size"),
+        SettingsEntry("Download on this phone even when the server is reachable", SettingsCategory.SERVER, SettingsGroups.SERVER, "server downloads here"),
         // Appearance
         SettingsEntry("Theme", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "light dark system"),
         SettingsEntry("Pure black", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "oled dark amoled", "setting-pure-black"),

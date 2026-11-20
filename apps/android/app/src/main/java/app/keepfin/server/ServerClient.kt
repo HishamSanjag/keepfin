@@ -60,10 +60,16 @@ class ServerClient(
             ?: throw IllegalArgumentException("Bad path.")
     }
 
+    /** Nothing leaves this phone for a plain-http address that is not private or Tailscale (decision S12). */
+    private fun requireAllowed() {
+        if (!serverAddressAllowed(baseUrl())) throw PeerHttpError(400, "https", HTTPS_NEEDED)
+    }
+
     private fun authorized(builder: Request.Builder): Request.Builder = builder.apply { token?.let { header("authorization", "Bearer $it") } }
 
     /** Sends a request; 401 throws [ServerSignedOut] and 410 throws [ServerRemoved]; other statuses are the caller's to read. */
     override fun request(method: String, path: String, json: JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long): Response {
+        requireAllowed()
         val payload: RequestBody? = when {
             json != null -> json.toString().toRequestBody("application/json".toMediaType())
             body != null -> object : RequestBody() {
@@ -101,6 +107,7 @@ class ServerClient(
 
     /** The WebSocket of change notices; [onClose] runs when it ends for any reason. */
     override fun events(onMessage: (String) -> Unit, onClose: () -> Unit): WebSocket {
+        requireAllowed()
         val client = http.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(30, TimeUnit.SECONDS).build()
         val request = authorized(Request.Builder().url(urlOf("/v1/events"))).build()
         return client.newWebSocket(request, object : WebSocketListener() {

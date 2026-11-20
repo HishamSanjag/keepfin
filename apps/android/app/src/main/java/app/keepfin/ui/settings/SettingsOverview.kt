@@ -30,6 +30,8 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Dns
+import app.keepfin.ui.server.rememberServerApi
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
@@ -93,6 +95,7 @@ private fun SettingsCategory.icon(): ImageVector = when (this) {
     SettingsCategory.LIBRARY -> Icons.Outlined.VideoLibrary
     SettingsCategory.STORAGE -> Icons.Outlined.Folder
     SettingsCategory.DEVICES -> Icons.Outlined.Devices
+SettingsCategory.SERVER -> Icons.Outlined.Dns
     SettingsCategory.APPEARANCE -> Icons.Outlined.Palette
     SettingsCategory.NOTIFICATIONS -> Icons.Outlined.NotificationsNone
     SettingsCategory.HELP -> Icons.AutoMirrored.Outlined.HelpOutline
@@ -204,6 +207,12 @@ internal fun AttentionBlock(items: List<AttentionItem>, onFix: (AttentionItem) -
 /** What one row of the home list shows. */
 internal data class HomeRow(val category: SettingsCategory, val summary: String, val dot: Boolean = false)
 
+/** "Not connected", or who and how it is going, for the Settings home. */
+internal fun serverSummary(state: app.keepfin.server.ServerModeState?): String {
+    val conn = state?.connection ?: return "Not connected"
+    return "${conn.personName ?: "Connected"} · ${app.keepfin.ui.server.stateLine(state)}"
+}
+
 internal fun devicesSummary(state: DevicesState?): String = when {
     state == null || !state.enabled -> "Off · sync with your other devices"
     state.portError != null -> "Can't be reached · port in use"
@@ -250,8 +259,9 @@ private fun SettingsOverview(vm: StudioViewModel, contentPadding: PaddingValues)
         updateVersion = if (vm.updatesFlow.updateAvailable) vm.updateState.version.ifBlank { "update" } else null,
         pairingFrom = incoming?.takeIf { PairingNotifier.needsPerson(it) && visibility.devices }?.peerName,
     )
+    val serverState = rememberServerApi()?.state?.collectAsStateWithLifecycle()?.value
     val rows = SettingsCategory.entries.filter { visibility.shows(it) }.map { category ->
-        HomeRow(category, summary(vm, category, settings, notificationsOn, storageSummary(storage, setup?.hasFolder() == true, copies), devicesSummary(devices)), dot = category == SettingsCategory.ABOUT && vm.updatesFlow.updateAvailable)
+        HomeRow(category, summary(vm, category, settings, notificationsOn, storageSummary(storage, setup?.hasFolder() == true, copies), devicesSummary(devices), serverSummary(serverState)), dot = category == SettingsCategory.ABOUT && vm.updatesFlow.updateAvailable)
     }
     SettingsHomeContent(rows, attentionItems(facts), contentPadding, onOpen = { vm.openSettings(SettingsTarget(it)) }, onFix = { vm.openSettings(it.target) }, onSearch = { vm.searchSettings(true) })
 }
@@ -289,7 +299,7 @@ internal fun SettingsHomeContent(
     }
 }
 
-private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: EngineSettings, notificationsOn: Boolean, storage: String, devices: String): String = when (category) {
+private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: EngineSettings, notificationsOn: Boolean, storage: String, devices: String, server: String): String = when (category) {
     SettingsCategory.DOWNLOADS -> "${settings.defaultPreset.label} · YouTube Music as ${if (settings.ytMusicAudio) "audio" else "video"}"
     SettingsCategory.LIBRARY -> if (settings.library.enabled) {
         val n = settings.library.spaces.size
@@ -297,6 +307,7 @@ private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: E
     } else "Off · plain downloader"
     SettingsCategory.STORAGE -> storage
     SettingsCategory.DEVICES -> devices
+SettingsCategory.SERVER -> server
     SettingsCategory.APPEARANCE -> "${vm.prefs.theme.label} theme" + if (vm.prefs.dynamicColor) " · Material You" else ""
     SettingsCategory.NOTIFICATIONS -> if (notificationsOn) "Download alerts on" else "Download alerts off"
     SettingsCategory.HELP -> "Features & how-to"

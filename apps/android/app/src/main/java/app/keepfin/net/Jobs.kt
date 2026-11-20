@@ -86,7 +86,7 @@ class JobAnswer(val status: Int, val body: JSONObject)
 private fun answer(status: Int, body: JSONObject) = JobAnswer(status, body)
 
 /** The identity of a request's payload: the same fields in the same order give the same hash. */
-fun payloadHash(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false): String {
+fun payloadHash(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): String {
     fun canon(v: Any?): String = when (v) {
         null, JSONObject.NULL -> "null"
         is JSONObject -> v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { JSONObject.quote(it) + ":" + canon(v.get(it)) }
@@ -95,7 +95,8 @@ fun payloadHash(url: String, format: JSONObject, options: JSONObject?, space: St
         else -> v.toString()
     }
     // the music video choice joins the identity only when asked for, so a request without it hashes as it always did
-    val parts = listOf("format" to canon(format), "options" to canon(options), "space" to canon(space), "url" to JSONObject.quote(url)) + (if (musicVideo) listOf("musicVideo" to "true") else emptyList())
+    val parts = listOf("format" to canon(format), "options" to canon(options), "space" to canon(space), "url" to JSONObject.quote(url)) + (if (musicVideo) listOf("musicVideo" to "true") else emptyList()) +
+        (if (!joinPlaylist.isNullOrEmpty()) listOf("joinPlaylist" to JSONObject.quote(joinPlaylist)) else emptyList())
     val text = "{" + parts.sortedBy { it.first }.joinToString(",") { JSONObject.quote(it.first) + ":" + it.second } + "}"
     return MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }
@@ -303,12 +304,15 @@ class OutgoingJob(
     var error: String? = null,
     /** Also keep the song's music video on the other device (sent only when true). */
     val musicVideo: Boolean = false,
+    /** Also add the finished item to this playlist on the other device (sent only when set). */
+    val joinPlaylist: String? = null,
 ) {
     fun json(): JSONObject = JSONObject().put("requestId", requestId).put("deviceId", deviceId).put("deviceName", deviceName).put("url", url).put("format", format)
         .put("createdAt", createdAt).put("updatedAt", updatedAt).put("state", state).put("percent", percent).apply {
             options?.let { put("options", it) }
             space?.let { put("space", it) }
             if (musicVideo) put("musicVideo", true)
+            joinPlaylist?.let { put("joinPlaylist", it) }
             title?.let { put("title", it) }
             label?.let { put("label", it) }
             speed?.let { put("speed", it) }
@@ -322,7 +326,7 @@ class OutgoingJob(
             o.getString("requestId"), o.optString("deviceId"), o.optString("deviceName"), o.optString("url"), o.optJSONObject("format") ?: JSONObject(), o.optJSONObject("options"),
             o.optString("space").ifEmpty { null }, o.optLong("createdAt"), o.optLong("updatedAt"), o.optString("state", "sending"), o.optDouble("percent", 0.0),
             o.optString("title").ifEmpty { null }, o.optString("label").ifEmpty { null }, if (o.has("speed")) o.optLong("speed") else null, if (o.has("eta")) o.optLong("eta") else null,
-            if (o.has("totalBytes")) o.optLong("totalBytes") else null, o.optString("error").ifEmpty { null }, o.optBoolean("musicVideo", false),
+            if (o.has("totalBytes")) o.optLong("totalBytes") else null, o.optString("error").ifEmpty { null }, o.optBoolean("musicVideo", false), o.optString("joinPlaylist").ifEmpty { null },
         )
     }
 }
@@ -354,8 +358,8 @@ class OutgoingJobs private constructor(private val file: File, private val now: 
     @Synchronized fun openFor(deviceId: String): List<OutgoingJob> = list().filter { it.deviceId == deviceId && !isTerminalJob(it.state) }
 
     /** Written to disk before it is sent. */
-    @Synchronized fun create(deviceId: String, deviceName: String, url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false): OutgoingJob {
-        val job = OutgoingJob(UUID.randomUUID().toString(), deviceId, deviceName, url, format, options, space, now(), now(), "sending", musicVideo = musicVideo)
+    @Synchronized fun create(deviceId: String, deviceName: String, url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): OutgoingJob {
+        val job = OutgoingJob(UUID.randomUUID().toString(), deviceId, deviceName, url, format, options, space, now(), now(), "sending", musicVideo = musicVideo, joinPlaylist = joinPlaylist)
         jobs[job.requestId] = job
         save()
         return job

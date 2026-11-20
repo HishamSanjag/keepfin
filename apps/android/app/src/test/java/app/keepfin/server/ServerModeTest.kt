@@ -74,7 +74,7 @@ class ServerModeTest {
     @Test fun `with no Keepfin folder nothing is enrolled`() {
         current.set(null)
         val m = make()
-        val e = assertThrows(ServerAccountError::class.java) { m.connect("http://host:8080", "Sama", "pw") }
+        val e = assertThrows(ServerAccountError::class.java) { m.connect("http://host.local:8080", "Sama", "pw") }
         assertTrue(e.message!!.contains("Keepfin folder"))
         assertNull(m.state.value.connection)
         assertFalse(File(dir, "server.json").exists())
@@ -84,7 +84,7 @@ class ServerModeTest {
         current.set(CurrentLibrary("lib-server", false))
         open.set(FakeNetLibrary(libraryId = "lib-server"))
         val m = make()
-        val r = m.connect("http://host:8080", "Sama", "pw")
+        val r = m.connect("http://host.local:8080", "Sama", "pw")
         assertFalse(r.needsCombine)
         assertFalse(r.joining)
         await("connected") { m.state.value.status.state == ServerLinkState.Connected || m.state.value.status.state == ServerLinkState.Syncing }
@@ -95,7 +95,7 @@ class ServerModeTest {
     @Test fun `a phone with its own library is asked to combine, and nothing is synced into it`() {
         open.set(FakeNetLibrary(libraryId = "lib-own"))
         val m = make()
-        val r = m.connect("http://host:8080", "Sama", "pw")
+        val r = m.connect("http://host.local:8080", "Sama", "pw")
         assertTrue(r.needsCombine)
         assertTrue(m.state.value.needsCombine)
         assertTrue(combines.isEmpty())
@@ -106,7 +106,7 @@ class ServerModeTest {
     @Test fun `an empty phone library just joins without a review`() {
         current.set(CurrentLibrary("lib-own", isEmpty = true))
         val m = make()
-        val r = m.connect("http://host:8080", "Sama", "pw")
+        val r = m.connect("http://host.local:8080", "Sama", "pw")
         assertTrue(r.joining)
         assertEquals(listOf(false), combines) // the server's library, not this phone's name and places
     }
@@ -114,7 +114,7 @@ class ServerModeTest {
     @Test fun `a library this phone already holds under another name is not connected twice`() {
         held.set("Family")
         val m = make()
-        val e = assertThrows(ServerAccountError::class.java) { m.connect("http://host:8080", "Sama", "pw") }
+        val e = assertThrows(ServerAccountError::class.java) { m.connect("http://host.local:8080", "Sama", "pw") }
         assertTrue(e.message!!.contains("\"Family\""))
         assertNull(m.state.value.connection)
         assertNull(File(dir, "server.json").takeIf { it.exists() })
@@ -122,15 +122,15 @@ class ServerModeTest {
 
     @Test fun `a second connection is refused until the first is disconnected`() {
         val m = make()
-        m.connect("http://host:8080", "Sama", "pw")
-        assertThrows(ServerAccountError::class.java) { m.connect("http://other:8080", "Sama", "pw") }
+        m.connect("http://host.local:8080", "Sama", "pw")
+        assertThrows(ServerAccountError::class.java) { m.connect("http://other.local:8080", "Sama", "pw") }
     }
 
     @Test fun `disconnecting forgets the server and touches nothing of the library`() {
         current.set(CurrentLibrary("lib-server", false))
         open.set(FakeNetLibrary(libraryId = "lib-server"))
         val m = make()
-        m.connect("http://host:8080", "Sama", "pw")
+        m.connect("http://host.local:8080", "Sama", "pw")
         await("up") { m.state.value.status.state == ServerLinkState.Connected }
         m.disconnect()
         assertNull(m.state.value.connection)
@@ -143,7 +143,7 @@ class ServerModeTest {
         open.set(FakeNetLibrary(libraryId = "lib-server"))
         helloMode.set("removed")
         val m = make()
-        m.connect("http://host:8080", "Sama", "pw")
+        m.connect("http://host.local:8080", "Sama", "pw")
         await("removed") { m.state.value.status.state == ServerLinkState.Removed }
         assertNotNull(m.state.value.connection) // the screens offer "Stop using the server"
         assertNotNull(open.get())
@@ -152,7 +152,7 @@ class ServerModeTest {
     @Test fun `a saved sign-in resumes after a restart`() {
         current.set(CurrentLibrary("lib-server", false))
         open.set(FakeNetLibrary(libraryId = "lib-server"))
-        make().also { it.connect("http://host:8080", "Sama", "pw") }.close()
+        make().also { it.connect("http://host.local:8080", "Sama", "pw") }.close()
         val again = ServerMode(
             ServerModeDeps(
                 dir = dir, box = SoftwareBox(), deviceName = "Pixel", current = { current.get() }, netLibrary = { id -> open.get()?.takeIf { it.libraryId == id } }, filesPort = { null }, holds = { null },
@@ -183,7 +183,7 @@ class ServerModeTest {
         current.set(CurrentLibrary("lib-server", false))
         open.set(FakeNetLibrary(libraryId = "lib-server"))
         val m = make()
-        m.connect("http://host:8080", "Sama", "pw")
+        m.connect("http://host.local:8080", "Sama", "pw")
         await("up") { m.state.value.status.state == ServerLinkState.Connected }
         m.setDownloadHere(true)
         assertFalse(m.enqueueOnServer("https://example.com/a", JSONObject().put("type", "audio"), null, null))
@@ -197,7 +197,7 @@ class ServerModeTest {
         current.set(CurrentLibrary("lib-server", false))
         open.set(FakeNetLibrary(libraryId = "lib-server"))
         val m = make()
-        m.connect("http://host:8080", "Sama", "pw")
+        m.connect("http://host.local:8080", "Sama", "pw")
         m.syncNow()
         await("offline") { m.state.value.status.state == ServerLinkState.Offline }
         assertFalse(m.enqueueOnServer("https://example.com/a", JSONObject().put("type", "audio"), null, null))

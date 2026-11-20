@@ -49,6 +49,8 @@ data class ItemQuery(
     val favorite: Boolean = false,
     /** Songs that keep a music video beside them (their video rows, dev-docs/plans/MUSIC-VIDEOS.md). */
     val musicVideos: Boolean = false,
+    /** Only items whose file is on this phone (a library connected to a server also lists the files that live only there). */
+    val onThisPhone: Boolean = false,
     /** Never played. */
     val unplayed: Boolean = false,
     /** Played at least once. */

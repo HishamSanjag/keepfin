@@ -12,6 +12,7 @@ import okhttp3.WebSocket
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -125,5 +126,29 @@ class ServerJobsTest {
         assertTrue(jobs().usable(downloadHere = false))
         assertTrue(!jobs().usable(downloadHere = true))
         assertTrue(!jobs(up = false).usable(downloadHere = false))
+    }
+
+    @Test fun `each entry of a collection is its own request and a playlist join is sent only when set`() {
+        val j = jobs()
+        val ids = j.sendAll(listOf(
+            ServerDownload("https://example.com/1", format, null, null, joinPlaylist = "pl1"),
+            ServerDownload("https://example.com/2", format, null, null, musicVideo = true),
+        ))
+        assertEquals(2, ids.toSet().size)
+        await("both delivered") { fake.posts.size == 2 }
+        val byUrl = fake.posts.associateBy { it.getString("url") }
+        assertEquals("pl1", byUrl.getValue("https://example.com/1").getString("joinPlaylist"))
+        assertFalse(byUrl.getValue("https://example.com/1").has("musicVideo"))
+        assertTrue(byUrl.getValue("https://example.com/2").getBoolean("musicVideo"))
+        assertFalse(byUrl.getValue("https://example.com/2").has("joinPlaylist"))
+        assertEquals("pl1", JSONObject(file.readText()).getJSONArray("jobs").let { a -> (0 until a.length()).map { a.getJSONObject(it) }.first { it.getString("url").endsWith("/1") }.getString("joinPlaylist") })
+    }
+
+    @Test fun `the payload hash includes the playlist only when it is set`() {
+        val f = JSONObject().put("type", "audio")
+        val plain = app.keepfin.net.payloadHash("https://e.com/a", f, null, null)
+        assertEquals(plain, app.keepfin.net.payloadHash("https://e.com/a", f, null, null, false, null))
+        assertEquals(plain, app.keepfin.net.payloadHash("https://e.com/a", f, null, null, false, ""))
+        assertTrue(plain != app.keepfin.net.payloadHash("https://e.com/a", f, null, null, false, "pl1"))
     }
 }

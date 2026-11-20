@@ -30,19 +30,19 @@ class ServerAccountTest {
 
     @Test fun `the connection survives a restart`() {
         val box = SoftwareBox()
-        account(box).connect("http://host:8080", "Pixel", "Sama", "pw")
+        account(box).connect("http://host.local:8080", "Pixel", "Sama", "pw")
         val again = account(box)
         assertEquals("srv1", again.connection()!!.serverId)
         assertEquals("TOKEN-VALUE-1234567890", again.token())
     }
 
     @Test fun `a token the Keystore cannot read means sign in again, not a crash`() {
-        account().connect("http://host:8080", "Pixel", "Sama", "pw")
+        account().connect("http://host.local:8080", "Pixel", "Sama", "pw")
         assertNull(account(SoftwareBox()).token()) // another key
     }
 
     @Test fun `a phone that cannot keep the sign-in safe does not connect`() {
-        val e = assertThrows(ServerAccountError::class.java) { account(SoftwareBox(availableFlag = false)).connect("http://host", "Pixel", "Sama", "pw") }
+        val e = assertThrows(ServerAccountError::class.java) { account(SoftwareBox(availableFlag = false)).connect("http://host.local", "Pixel", "Sama", "pw") }
         assertTrue(e.message!!.contains("cannot keep the sign-in safe"))
         assertFalse(File(dir, "server.json").exists())
     }
@@ -70,7 +70,7 @@ class ServerAccountTest {
 
     @Test fun `disconnecting forgets the server`() {
         val a = account()
-        a.connect("http://host:8080", "Pixel", "Sama", "pw")
+        a.connect("http://host.local:8080", "Pixel", "Sama", "pw")
         a.disconnect()
         assertNull(a.connection())
         assertNull(a.token())

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Keepfin Server on the home network or a tailnet is usually plain http. The app itself refuses to send a sign-in over http to any
+     address that is not private or Tailscale (ServerAddressRules.kt). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

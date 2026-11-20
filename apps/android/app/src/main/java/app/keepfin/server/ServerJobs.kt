@@ -19,6 +19,9 @@ import org.json.JSONObject
 
 const val SERVER_DEVICE_ID = "server"
 
+/** One download for the server: a single link, or one entry of a collection (the server takes one link per request). */
+class ServerDownload(val url: String, val format: JSONObject, val options: JSONObject? = null, val space: String? = null, val musicVideo: Boolean = false, val joinPlaylist: String? = null)
+
 internal class ServerJobs(
     file: File,
     /** The server's connection when it is up now; null when there is none. */
@@ -50,9 +53,12 @@ internal class ServerJobs(
         changed()
     }
 
-    /** Written to disk first, then sent. Returns the request ids. */
-    fun send(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false): String {
-        val job = out.create(SERVER_DEVICE_ID, serverName, url, format, options, space, musicVideo)
+    /** Each download is written to disk with its own request id first, then sent: a lost answer never queues a link twice. */
+    fun sendAll(downloads: List<ServerDownload>): List<String> = downloads.map { send(it.url, it.format, it.options, it.space, it.musicVideo, it.joinPlaylist) }
+
+    /** Written to disk first, then sent. Returns the request id. */
+    fun send(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): String {
+        val job = out.create(SERVER_DEVICE_ID, serverName, url, format, options, space, musicVideo, joinPlaylist)
         log("a download was sent to the server")
         changed()
         arm()
@@ -132,6 +138,7 @@ internal class ServerJobs(
             job.options?.let { body.put("options", it) }
             job.space?.let { body.put("space", it) }
             if (job.musicVideo) body.put("musicVideo", true)
+            job.joinPlaylist?.let { body.put("joinPlaylist", it) }
             val answer = c.json("POST", "/v1/jobs", body, timeoutMs = 60_000)
             unsure.remove(requestId)
             val view = answer.optJSONObject("view")

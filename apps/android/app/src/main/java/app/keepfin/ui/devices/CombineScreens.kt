@@ -128,7 +128,12 @@ private fun background(work: () -> Unit) { CoroutineScope(Dispatchers.IO).launch
  * [onClose] runs when the person leaves or has pressed Combine.
  */
 @Composable
-fun CombineStepDialog(deviceId: String, name: String, otherIsPc: Boolean, combine: DeviceCombine, onClose: () -> Unit) {
+fun CombineStepDialog(deviceId: String, name: String, otherIsPc: Boolean, combine: DeviceCombine, onClose: () -> Unit) =
+    CombineStepDialog(deviceId, name, otherIsPc, combine, "$name’s card in Settings › Devices", onClose)
+
+/** [followAt]: where the person finds a combine that is already under way ("Ann’s card in Settings › Devices"). */
+@Composable
+fun CombineStepDialog(deviceId: String, name: String, otherIsPc: Boolean, combine: DeviceCombine, followAt: String, onClose: () -> Unit) {
     val state by combine.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var step by rememberSaveable { mutableStateOf("choose") }
@@ -169,7 +174,7 @@ fun CombineStepDialog(deviceId: String, name: String, otherIsPc: Boolean, combin
                     Text(if (step == "review" && ready) "Review · $name" else name, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     when {
                         underWay -> Text(
-                            "Combining with $name is already under way or waiting. You can follow it, or change it, on $name’s card in Settings › Devices.",
+                            "Combining with $name is already under way or waiting. You can follow it, or change it, on $followAt.",
                             fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.testTag(CombineTags.UNDER_WAY),
                         )
                         !ready && problem != null -> Text(problem, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.testTag(CombineTags.ERROR))

@@ -23,7 +23,12 @@ data class ServerModeState(
     val downloadHere: Boolean = false,
     /** Files the phone does not hold play from the server now. */
     val canStream: Boolean = false,
+    /** Items whose file only this phone holds and the server does not yet: the library marks them "waiting to upload". */
+    val waitingUpload: Set<String> = emptySet(),
 )
+
+/** What this phone keeps of the server's files: [chosenBytes] is what the person marked "Always on this phone", [autoBytes] what the automatic part holds, [capBytes] the automatic size. */
+data class KeepUsage(val chosenBytes: Long = 0, val autoBytes: Long = 0, val capBytes: Long = 0, val freeBytes: Long? = null)
 
 /** [joining]: the phone's library was empty and it is taking the server's as its own. [needsCombine]: it holds a library already; show the review. */
 data class ServerConnectResult(val state: ServerModeState, val joining: Boolean = false, val needsCombine: Boolean = false)
@@ -42,7 +47,7 @@ interface ServerModeApi {
     /** Stops using the server; the library and its files stay on this phone as its own. */
     fun disconnect()
 
-    /** Another address of the same server (home, Tailscale); the app uses whichever answers first. False when it is not an address. */
+    /** Another address of the same server (home, Tailscale); the app uses whichever answers first. False when it is not an address; throws [ServerAccountError] ([HTTPS_NEEDED]) for a plain-http address that is not private or Tailscale. */
     fun addAddress(url: String): Boolean
     fun removeAddress(url: String)
 
@@ -50,6 +55,9 @@ interface ServerModeApi {
     fun combinePreview(): CombinePreview
     fun combineStart(keepMine: Boolean = false)
     fun combineCancel()
+
+    /** What the keep rules hold now; reads the library: call off the main thread. */
+    fun keepUsage(): KeepUsage = KeepUsage()
 
     fun keepRules(): KeepRules
     fun setKeepRules(rules: KeepRules)

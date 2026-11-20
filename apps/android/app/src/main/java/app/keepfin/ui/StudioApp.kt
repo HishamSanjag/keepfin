@@ -425,6 +425,7 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
                 if (destination != Destination.LIBRARY) app.keepfin.ui.library.rememberLibraryShelves(libraryUi)
             }
             Box(Modifier.padding(inset).consumeWindowInsets(inset).imePadding().fillMaxSize()) {
+              app.keepfin.ui.server.ProvideServerMarks {
                 when (destination) {
                     Destination.HOME -> app.keepfin.ui.home.HomeTab(vm, libraryUi, bottom)
                     Destination.SEARCH -> app.keepfin.ui.search.SearchTab(vm, libraryUi, bottom)
@@ -432,6 +433,11 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
                     Destination.LIBRARY -> if (libraryOn) LibraryTab(vm, libraryUi, bottom) else LibraryScreen(vm, actions, groupActions, librarySort, bottom)
                     Destination.SETTINGS -> SettingsScreen(vm, bottom)
                 }
+              }
+              // the server's status floats above the bottom of the page, so it never moves what is under it; Settings > Server says the same itself
+              if (!(destination == Destination.SETTINGS && vm.settingsPage == app.keepfin.ui.settings.SettingsCategory.SERVER)) {
+                  app.keepfin.ui.server.ServerChipHost(vm, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 16.dp, end = 16.dp))
+              }
             }
         }
     }

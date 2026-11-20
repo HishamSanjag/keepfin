@@ -340,6 +340,7 @@ fun SpaceToolbar(
                             onClick = { overflow = false; ui.sheet(LibrarySheet.RemoveSpace(space)) }, modifier = Modifier.testTag(UiTags.LIB_SPACE_MENU_REMOVE),
                         )
                     }
+                    if (!space.smart && !space.device) app.keepfin.ui.server.AlwaysOnThisPhoneMenuItem(app.keepfin.ui.server.KeepKind.Space, space.id) { overflow = false }
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(if (compact) "Comfortable view" else "Compact view") },

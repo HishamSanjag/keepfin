@@ -565,7 +565,9 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         // a video of a song you have joins that song (any space) instead of becoming a second item
         val join = songJoin(media, format, options)
         // a connected, reachable server makes the download (spec S4); a song's own video, a playlist join and a song join stay on this phone
-        if (join == null && musicVideo == null && playlist == null && app.keepfin.server.ServerRuntime.enqueue(url, format, options, spaceFor(space, media.url, media.uploader))) return
+        // (the music video is asked of the server as a flag on the song; a video download that carries one stays here, as on Windows)
+        if (join == null && (musicVideo == null || format is FormatRequest.Audio) &&
+            app.keepfin.server.ServerRuntime.enqueue(url, format, options, spaceFor(space, media.url, media.uploader), musicVideo != null, playlist.takeIf { settingsFlow.value.library.enabled })) return
         val job = newJob(downloadUrl, media.title, media.thumbnail, media.uploader, media.duration, media.provider, join?.format ?: format, media, match)
             .copy(space = join?.space ?: spaceFor(space, media.url, media.uploader), signedIn = media.signedIn)
         add(listOf(JobRecord(job, join?.format ?: format, join?.options ?: options, source = source, attachTo = join?.itemId, joinPlaylist = playlist.takeIf { settingsFlow.value.library.enabled })))
@@ -589,7 +591,25 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
     }
 
     override fun enqueueEntries(session: String, entries: List<PlaylistEntry>, preset: DownloadPreset, options: DownloadOptions, group: JobGroup?, space: String?, sync: SyncRequest?, findVideo: Boolean, playlist: String?): Int =
-        enqueueCollectionEntries(session, entries, preset, null, options, group, space, null, sync, findVideo, playlist).size
+        // a collection kept in sync has its record in this library, so it stays here; the rest goes to a reachable server, one request per entry
+        (if (sync == null) entriesToServer(session, entries, preset, options, group, space, findVideo, playlist) else null)
+            ?: enqueueCollectionEntries(session, entries, preset, null, options, group, space, null, sync, findVideo, playlist).size
+
+    /** Sends the selected entries to the server; null when it cannot take them now (the phone queues them itself). */
+    private fun entriesToServer(session: String, entries: List<PlaylistEntry>, preset: DownloadPreset, options: DownloadOptions, group: JobGroup?, space: String?, findVideo: Boolean, playlist: String?): Int? {
+        ArgsPolicy.validate(options)
+        val authorized = inspector.authorized(session, entries.map { runCatching { Providers.validateUrl(it.url) }.getOrDefault(it.url) })
+        if (authorized.isEmpty()) return null // the local path says what is wrong with the selection
+        val library = settingsFlow.value.library
+        val downloads = authorized.sortedBy { it.entry.position }.map { (entry, source) ->
+            val format = ArgsPolicy.preset(preset).let { if (source != null && it is FormatRequest.Video) FormatRequest.Audio("mp3", "320") else it }
+            app.keepfin.server.ServerDownload(entry.url, app.keepfin.ui.devices.formatJson(format), app.keepfin.ui.devices.optionsJson(options),
+                spaceFor(space, entry.url, entry.uploader ?: entry.artist, group?.url), musicVideo = findVideo && format is FormatRequest.Audio && library.enabled, joinPlaylist = playlist.takeIf { library.enabled })
+        }
+        if (!app.keepfin.server.ServerRuntime.enqueueMany(downloads)) return null
+        inspector.consume(session, authorized.map { it.entry.url })
+        return downloads.size
+    }
 
     /**
      * Queues discovered entries. Into a folder space this also creates (or reuses, by canonical source link) the library collection: its `seen` list

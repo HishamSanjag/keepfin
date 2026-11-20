@@ -101,7 +101,8 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
     val kinds = remember(counts) { ContentFilter.entries.filter { it != ContentFilter.ALL && counts.of(it.kind()!!) > 0 } }
     val effectiveFilter = if (filter != ContentFilter.ALL && filter !in kinds) ContentFilter.ALL else filter
     val searching = query.isNotBlank()
-    val filteredBase = remember(base, effectiveFilter, tagFilter) { base.withTags(tagFilter).let { b -> effectiveFilter.kind()?.let { b.copy(kinds = setOf(it)) } ?: b } }
+    var onPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    val filteredBase = remember(base, effectiveFilter, tagFilter, onPhone) { base.withTags(tagFilter).copy(onThisPhone = onPhone).let { b -> effectiveFilter.kind()?.let { b.copy(kinds = setOf(it)) } ?: b } }
     // what is listed: with a search, every match in the page's scope; without one, the files directly in this folder
     val listed = remember(filteredBase, path, searching, query, sort) {
         if (searching) filteredBase.copy(text = query, order = sort.order()) else filteredBase.copy(subtree = null, folder = path, order = sort.order())
@@ -129,6 +130,7 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
         }
         if (kinds.size > 1 && !ui.selection.mode && tab == MusicTab.SONGS) KindChips(effectiveFilter, kinds) { filter = it }
         if (tab == MusicTab.SONGS && !ui.selection.mode && !searching) TagChipRow(known.tags, tagFilter, { tagList = it.tags; tagAll = it.all }) { tagSheet = true }
+        if (tab == MusicTab.SONGS && !ui.selection.mode && !searching) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { onPhone = it }
         val filteredEmpty = listedCount == 0 && folders.isEmpty() && continueItems.isEmpty()
         when {
             counts.total == 0 -> SpaceEmpty(ui, space, Modifier.weight(1f))

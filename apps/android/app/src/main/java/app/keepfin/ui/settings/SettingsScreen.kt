@@ -142,6 +142,7 @@ private fun CategoryPage(
             Section(SettingsGroups.START_OVER) { StartOverGroup(vm) },
         )
         SettingsCategory.DEVICES -> listOf(Section(SettingsGroups.DEVICES) { app.keepfin.ui.devices.DevicesPage(vm, openAdvanced = anchor?.target?.group == SettingsGroups.DEVICES_ADVANCED) })
+        SettingsCategory.SERVER -> listOf(Section(SettingsGroups.SERVER) { app.keepfin.ui.server.ServerPage(app.keepfin.ui.server.rememberKeepNames(vm)) })
         SettingsCategory.APPEARANCE -> listOf(
             // where the app opens comes first: it is the choice people look for most here
             Section(SettingsGroups.START) { StartGroup(vm) },

@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -368,7 +369,9 @@ fun ItemRow(
             .semantics { if (selection.mode) { selected = picked; stateDescription = if (picked) "Selected" else "Not selected" } }
             .testTag(UiTags.libItem(item.id)),
     ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 64.dp).padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // a file that lives only on the server is dimmed while the server is off: it plays when connected
+        val serverOff = item.remote && app.keepfin.ui.server.LocalServerMarks.current.let { it.connected && it.offline }
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 64.dp).padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp).alpha(if (serverOff) .55f else 1f), verticalAlignment = Alignment.CenterVertically) {
             if (selection.mode) { SelectBox(picked, Modifier.padding(end = 12.dp)) }
             if (leadingNumber != null) {
                 Text(leadingNumber, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
@@ -402,9 +405,11 @@ fun ItemRow(
                     }
                     Text(subtitle, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (item.remote) RemoteHint(item.id, ui.vm.whereSource)
+                if (app.keepfin.ui.server.LocalServerMarks.current.connected && (item.remote || item.id in app.keepfin.ui.server.LocalServerMarks.current.waitingUpload)) app.keepfin.ui.server.ServerRowLine(item.id, item.remote)
+                else if (item.remote) RemoteHint(item.id, ui.vm.whereSource)
             }
             extra()
+            app.keepfin.ui.server.ServerRowMark(item.id, item.remote)
             if (item.favorite) Icon(Icons.Filled.Favorite, contentDescription = "Favorite", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp).size(16.dp))
             if (!selection.mode) ItemMenu(item, ui) else Spacer(Modifier.width(16.dp))
         }

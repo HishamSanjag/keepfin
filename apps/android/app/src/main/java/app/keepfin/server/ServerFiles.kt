@@ -66,6 +66,11 @@ internal class ServerFiles(
 
     fun notOnServer(): List<NoRoom> = synchronized(noRoom) { noRoom.values.toList() }
 
+    /** Items this phone holds that the server does not yet (set by the last files step). */
+    @Volatile private var waiting: Set<String> = emptySet()
+
+    fun waitingUpload(): Set<String> = waiting
+
     fun run(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome {
         val rules = keep()
         val holds = rules.holds(port.folder.freeBytes())
@@ -105,6 +110,7 @@ internal class ServerFiles(
                 }
             }
         }
+        waiting = held.filter { h -> CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)?.let { it !in known && it !in refused } == true }.mapTo(HashSet()) { it.itemId }
         left += held.count { h -> CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)?.let { it !in known && it !in refused && !noRoom.containsKey(h.itemId) } == true }
 
         val evicted = if (cancelled()) 0 else evict(client, holds, held)

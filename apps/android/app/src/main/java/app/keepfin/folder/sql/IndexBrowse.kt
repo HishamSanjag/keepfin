@@ -214,6 +214,7 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
         }
         if (q.favorite) where += "i.fav = 1"
         if (q.musicVideos) where += "i.musicVideo = 1"
+        if (q.onThisPhone) where += "i.place IS NOT NULL"
         if (q.unplayed) where += "i.plays = 0"
         if (q.played) where += "i.plays > 0"
         if (q.minPlays > 0) { where += "i.plays >= ?"; params += q.minPlays.toLong() }

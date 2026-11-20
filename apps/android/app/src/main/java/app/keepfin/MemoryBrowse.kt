@@ -30,6 +30,7 @@ class MemoryBrowse(
         if (q.songs && !isSong(item)) return false
         if (q.favorite && !item.favorite) return false
         if (q.musicVideos && !item.musicVideo) return false
+        if (q.onThisPhone && item.remote) return false
         if (q.unplayed && item.plays != 0) return false
         if (q.played && item.plays <= 0) return false
         if (item.plays < q.minPlays) return false

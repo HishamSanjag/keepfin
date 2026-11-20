@@ -78,6 +78,7 @@ class SettingsCategoriesUiTest {
         // Storage and Devices (the Keepfin folder) are not listed without a real engine behind it; the others keep the plan's order.
         assertFalse(rule.exists(UiTags.settingsCategory("STORAGE")))
         assertFalse(rule.exists(UiTags.settingsCategory("DEVICES")))
+        assertFalse(rule.exists(UiTags.settingsCategory("SERVER")))
         val tops = shownOnThisBuild.map { rule.onNodeWithTag(UiTags.settingsCategory(it.name)).getUnclippedBoundsInRoot().top.value }
         assertEquals("rows run top to bottom in the plan's order", tops.sorted(), tops)
         assertEquals(tops.size, tops.toSet().size)
@@ -87,7 +88,7 @@ class SettingsCategoriesUiTest {
         val rows = SettingsCategory.entries.map { HomeRow(it, "summary of ${it.title}") }
         rule.setContent { KeepfinTheme(ThemeMode.LIGHT) { SettingsHomeContent(rows, emptyList(), PaddingValues(), {}, {}, {}) } }
         assertEquals(
-            listOf("Downloads", "Library & playback", "Storage & copies", "Devices", "Appearance", "Notifications", "Help", "Support Keepfin", "About Keepfin"),
+            listOf("Downloads", "Library & playback", "Storage & copies", "Devices", "Server", "Appearance", "Notifications", "Help", "Support Keepfin", "About Keepfin"),
             SettingsCategory.entries.map { it.title },
         )
         val tops = SettingsCategory.entries.map { rule.onNodeWithTag(UiTags.settingsCategory(it.name)).getUnclippedBoundsInRoot().top.value }
