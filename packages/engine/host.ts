@@ -40,6 +40,8 @@ import {SpaceAccessStore} from './library/spaceAccess.js'
 import {cleanSettingsPatch, reorderSpaces, saveSpace, shareSpace} from './library/spaceRules.js'
 import {removeLibrary, usageByPerson, welcome, type PersonLibraryDeps, type RemoveChoice, type Usage} from './library/personLibrary.js'
 import {ownedSpaces} from './library/spaceRules.js'
+import {PersonLibraries} from './library/personLibraries.js'
+import {randomUUID} from 'node:crypto'
 import {routesFor} from './library/personSpaces.js'
 import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
@@ -126,7 +128,9 @@ export type HostOptions = {
   /** Whether members may use the first person's site sign-ins when they have none of their own for a site. */
   sharedSignIns?: () => boolean
   /** A line for the server's log. */
-  log?: (level: 'info' | 'warn', area: 'people' | 'download' | 'upload', line: string) => void
+  log?: (level: 'info' | 'warn' | 'error', area: 'people' | 'download' | 'upload' | 'library', line: string) => void
+  /** A server only: everyone has a library of their own in the Keepfin folder; this file lists them (person to library). */
+  libraries?: {registryFile: string}
 }
 
 export async function startHost(platform: Platform, push: (event: PushEvent, to?: string) => void, options: HostOptions = {}): Promise<Host> {
@@ -144,10 +148,11 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
   let activityStore: ActivityStore | undefined
   let personal: Personal | undefined
   let folderBoot: KeepfinBoot | undefined
+  let personLibraries: PersonLibraries | undefined
   let startingOver = false
   const close = async () => {
     followEngine?.stop()
-    await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => folderBoot?.close()), activityStore?.close(), personal?.close()]).finally(() => {
+    await Promise.all([manager?.close(), (library?.close() ?? Promise.resolve()).then(() => personLibraries?.close()).then(() => folderBoot?.close()), activityStore?.close(), personal?.close()]).finally(() => {
       playCache?.close()
       browserPlayback?.close()
     })
@@ -218,10 +223,28 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         },
       })
     }
+    // who owns each space and who else gets in (the desktop never has more than its own person)
+    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'), primaryPersonId)
+    // a server keeps a library per person in the Keepfin folder; the index reads and writes them all as one
+    if (options.libraries && options.people && folderBoot?.persistence && folderBoot.folder) {
+      personLibraries = await PersonLibraries.open(
+        {
+          file: options.libraries.registryFile,
+          folder: folderBoot.folder,
+          primary: folderBoot.persistence,
+          store: {deviceDir: userData, newId: randomUUID, now: Date.now, appVersion: platform.appVersion},
+          isPrimary: (id) => id === primaryPersonId(),
+          ownerOf: (spaceId) => spaceAccess.ownerOf(spaceId as string),
+          nameOf: options.personName,
+          log: options.log,
+        },
+        spaceAccess.owners(),
+      )
+    }
     const index = new LibraryIndex({
       // Behind the first-start and setup screens the old library.json is only read (by the setup window), never written.
       file: folderBoot && !folderBoot.live ? path.join(userData, 'cache', 'library-gate.json') : path.join(userData, 'library.json'),
-      persistence: folderBoot?.persistence,
+      persistence: personLibraries?.partition ?? folderBoot?.persistence,
       // Music on this PC: the person's Music folder to begin with; files in the Keepfin folder are never listed there.
       device: {file: path.join(userData, 'device-music.json'), folders: () => [platform.paths.music], keepfinRoot: () => folderBoot?.root},
       artDir: path.join(userData, 'library-art'),
@@ -241,12 +264,12 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     const cache = playCache
     browserPlayback = options.playback?.({cache, ffmpeg: ffmpegPath, lookup: (id) => index.lookup(id)})
     await index.init()
+    // a server from before libraries were split: what a member's space holds in the first owner's library moves to its owner's
+    await personLibraries?.moveToOwners(() => index.flush())
     // Keepfin's own sign-ins: encrypted with the OS, decrypted into a private temp file only for the length of one engine run.
     const signInStore = new SignInStore({dir: path.join(userData, 'signin'), vault: platform.signInVault})
     void signInStore.sweepTemp()
     const signInWindow = platform.signInWindow?.(signInStore)
-    // who owns each space and who else gets in (the desktop never has more than its own person)
-    const spaceAccess = new SpaceAccessStore(path.join(userData, 'space-access.json'), primaryPersonId)
     const asViewer = (owner: string | undefined) => ({personId: owner ?? primaryPersonId(), role: 'person' as const})
     /** What the queue asks about people: their default spaces and what they may look at or add to. */
     const peopleRules: PeopleRules = {
@@ -369,7 +392,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       const root = folderBoot.root
       setTimeout(() => void purgeKeepfinTrash(root, Date.now(), undoShelf.held()).catch((error) => console.error('Keepfin trash purge failed:', error)), 30_000).unref()
     }
-    const personalizer = createPersonalizer({index, access: spaceAccess, people: options.people, primaryPersonId, jobOwner: (id) => queue.jobOwner(id), nameOf: options.personName})
+    const personalizer = createPersonalizer({index, access: spaceAccess, people: options.people, ownership: personLibraries, primaryPersonId, jobOwner: (id) => queue.jobOwner(id), nameOf: options.personName})
     const nameOf = (personId: string) => options.personName?.(personId) ?? 'someone'
     /** Tells everyone connected that spaces or sharing changed, so each gets their own view again. */
     const everyoneAgain = () => {
@@ -391,6 +414,11 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         for (const job of theirs) if (isActive(job.status)) await queue.cancel(job.id).catch(() => {})
         await queue.clear((job) => ownerOf(job, primaryPersonId()) === personId)
       },
+    }
+    /** A person's library and default spaces exist before anything is asked of them (the library first, so their spaces land in it). */
+    const welcomeTo = async (personId: string) => {
+      await personLibraries?.ensure(personId)
+      await welcome(ruleDeps, personId)
     }
     const isPrimary = (caller: Caller) => caller.personId === primaryPersonId()
     /** The caller's own saved defaults (a person other than the primary one); the request's own choices win over them. */
@@ -502,7 +530,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     /** Runs a request as its caller, so the downloads it creates carry the right owner, and answers with what the caller may see. */
     async function handle(request: Request, caller: Caller): Promise<unknown> {
       // a person's own spaces exist before their first request is answered
-      await welcome(ruleDeps, caller.personId)
+      await welcomeTo(caller.personId)
       // what is hidden from a person is swapped for an id that exists nowhere, so every operation answers as for an unknown one
       const see = personalizer.visibility(caller)
       const guarded = see.restricted && request && typeof request === 'object' ? guardRequest(request, {visibility: see, collection: (id) => index.collectionList().find((one) => one.id === id)}) : undefined
@@ -854,9 +882,15 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         checkRoom(caller.personId, space, 'upload')
         return asPerson(stampFor(caller.personId, primaryPersonId()), () => importUpload(libraryDeps, {space, file, subfolder}))
       },
-      welcome: (personId) => welcome(ruleDeps, personId),
+      welcome: welcomeTo,
       libraryUsage: () => Object.fromEntries(usageByPerson(ruleDeps)),
-      removeLibrary: (personId, choice, to) => removeLibrary(ruleDeps, personId, choice, to),
+      removeLibrary: async (personId, choice, to) => {
+        await personLibraries?.ensure(to)
+        const removed = await removeLibrary(ruleDeps, personId, choice, to)
+        // the spaces now belong to [to]: what they hold moves to [to]'s library
+        if (choice === 'move') await personLibraries?.moveToOwners(() => index.flush())
+        return removed
+      },
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {

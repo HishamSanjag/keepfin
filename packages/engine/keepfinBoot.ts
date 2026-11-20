@@ -26,7 +26,7 @@ import {emptyCombineState, type CombineArgs, type CombineState} from '../shared/
 import {emptyWhere, type WhereItemView, type WhereState} from '../shared/where.js'
 import {WhereHost} from './whereHost.js'
 import {readJson, writeJsonAtomic} from './store/atomic.js'
-import {acquireFolderLock, createKeepfinFolder, defaultFolderPath, openKeepfinFolder} from './store/keepfinFolder.js'
+import {acquireFolderLock, createKeepfinFolder, defaultFolderPath, openKeepfinFolder, type KeepfinFolder} from './store/keepfinFolder.js'
 import {readJournal} from './store/migration/journal.js'
 import type {Plan} from './store/migration/types.js'
 import {syncMusicShortcut, type ShortcutShell} from './store/musicShortcut.js'
@@ -68,6 +68,8 @@ export type KeepfinBootDeps = {
 export type KeepfinBoot = {
   /** The library to give the LibraryIndex; set only when a profile was opened. */
   persistence?: LibraryPersistence
+  /** The Keepfin folder (with the records the active library lives in) while live: a server opens a library of each person beside it. */
+  folder?: KeepfinFolder
   /** True when the app opened a Keepfin folder (phase 'ready'); false behind the first-start and setup screens. */
   live: boolean
   /** The open Keepfin folder's root while `live` (a deleted file inside it goes to its trash), otherwise undefined. */
@@ -458,6 +460,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
 
   return {
     persistence: live ? library.persistence : undefined,
+    folder: live ? library.persistence.folder : undefined,
     live,
     root: live ? opened_?.root : undefined,
     async handle(op, args) {

@@ -10,6 +10,8 @@ import {publicItem} from './library/parts/sanitize.js'
 import type {SpaceAccessStore} from './library/spaceAccess.js'
 import {unrestricted, visibilityFor, type LibraryVisibility} from './library/visibility.js'
 import {routesFor} from './library/personSpaces.js'
+import {hybridView} from './library/hybridView.js'
+import type {LibraryOwnership} from './library/personLibraries.js'
 import {overlayView, personalizeLibrary, primaryView, type PersonStateLike, type PersonView} from './library/personView.js'
 
 /** The part of a person's saved preferences the host uses (apps/server's PersonPrefs fits it). */
@@ -90,6 +92,8 @@ export function createPersonalizer(deps: {
   /** Who owns each space and who else gets in (the server's own file; empty on the desktop). */
   access: SpaceAccessStore
   people?: PeopleLike
+  /** Whose library each thing belongs in (a server with a library per person); without it the first person's is the only one. */
+  ownership?: LibraryOwnership
   primaryPersonId(): string
   /** Who started a download (undefined: the primary person). */
   jobOwner(id: string): string | undefined
@@ -108,7 +112,27 @@ export function createPersonalizer(deps: {
   const visibility = (caller: JobCaller): LibraryVisibility =>
     isPrimary(caller) && !deps.access.hasForeign ? unrestricted : visibilityFor(caller, {ownerOf: (space) => deps.access.ownerOf(space), accessOf: (space) => deps.access.accessOf(space), lookup: (id) => index.lookup(id)})
 
-  const view = (caller: JobCaller): PersonView => (isPrimary(caller) ? primaryView(index, visibility(caller)) : overlayView(index, stores(caller).state, undefined, visibility(caller)))
+  /** A person's view of things kept in several libraries: their own fields on what is theirs, the state file for the rest. */
+  const hybrid = (caller: JobCaller, ownership: LibraryOwnership): PersonView =>
+    hybridView(
+      index,
+      stores(caller).state,
+      {
+        mine: (entry) => ownership.ownsItem(caller.personId, entry),
+        mineList: (list) => ownership.ownsList(caller.personId, list),
+        mineSpace: (id) => deps.access.ownerOf(id) === caller.personId,
+        adopt: (id) => ownership.adoptList(caller.personId, id),
+        device: isPrimary(caller),
+      },
+      undefined,
+      visibility(caller),
+    )
+
+  const view = (caller: JobCaller): PersonView => {
+    // the first person alone has nothing of anyone else's to tell apart
+    if (deps.ownership && (!isPrimary(caller) || deps.access.hasForeign)) return hybrid(caller, deps.ownership)
+    return isPrimary(caller) ? primaryView(index, visibility(caller)) : overlayView(index, stores(caller).state, undefined, visibility(caller))
+  }
 
   /** A person's own playlists never list items that are gone from the library or hidden from them. */
   const alive = (list: Collection, see: LibraryVisibility): Collection => (list.kind === 'own' ? {...list, itemIds: list.itemIds.filter((id) => !!index.lookup(id) && see.seesId(id))} : list)

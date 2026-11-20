@@ -83,6 +83,12 @@ export class SpaceAccessStore {
     return [...this.spaces].filter(([, entry]) => entry.owner === personId).map(([id]) => id)
   }
 
+  /** Everyone but the primary person who owns a space or was welcomed (each of them keeps a library of their own). */
+  owners(): string[] {
+    const owners = [...this.spaces.values()].flatMap((entry) => (entry.owner ? [entry.owner] : []))
+    return [...new Set([...owners, ...this.persons.keys()])].filter((id) => id !== this.primary())
+  }
+
   /** Records who owns a new space (nothing is written for the primary person). */
   adopt(spaceId: string, owner: string) {
     this.update(spaceId, (entry) => (owner === this.primary() ? {...entry, owner: undefined} : {...entry, owner}))

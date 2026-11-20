@@ -28,6 +28,8 @@ export interface PersonStateLike {
 export type PersonView = {
   /** True when answers must be personalized (a person other than the owner). */
   readonly personal: boolean
+  /** True for the person whose songs from this PC the library holds (a personal view still shows them). */
+  readonly device?: boolean
   /** What this person sees of the shared library (everything, for the owner). */
   readonly visibility: LibraryVisibility
   setFavorite(ids: unknown, on: unknown): void
@@ -214,14 +216,14 @@ export function personalizeCollections(shared: readonly Collection[], own: reado
 }
 
 /** Songs from Music on this PC are the primary person's: a person's view never lists them. */
-const keeps = (item: LibraryItem, view: PersonView) => (!view.personal || !isDeviceId(item.id)) && view.visibility.sees(item)
+const keeps = (item: LibraryItem, view: PersonView) => (!view.personal || view.device || !isDeviceId(item.id)) && view.visibility.sees(item)
 
 const itemsFor = (items: readonly LibraryItem[], view: PersonView) => items.filter((item) => keeps(item, view)).map((item) => (view.personal ? personalizeItem(item, view.itemOverlay(item.id)) : item))
 
 const metaFor = <M extends {deviceMusic?: unknown; problems?: {space: string}[]}>(meta: M | undefined, view: PersonView): M | undefined => {
   if (!meta) return meta
   const out = {...meta}
-  if (view.personal) delete out.deviceMusic
+  if (view.personal && !view.device) delete out.deviceMusic
   if (out.problems) out.problems = out.problems.filter((problem) => view.visibility.seesSpace(problem.space))
   return out
 }
@@ -236,7 +238,7 @@ export function personalizeLibrary<T extends LibrarySnapshot | LibraryDeltaPush 
     if (delta.items) {
       out.items = itemsFor(delta.items, view)
       // an item that moved out of the person's sight is dropped from their view; its id says nothing else
-      const gone = delta.items.filter((item) => !keeps(item, view) && (!view.personal || !isDeviceId(item.id))).map((item) => item.id)
+      const gone = delta.items.filter((item) => !keeps(item, view) && (!view.personal || view.device || !isDeviceId(item.id))).map((item) => item.id)
       if (gone.length) out.removedItems = [...(delta.removedItems ?? []), ...gone]
     }
     if (delta.collections) out.collections = personalizeCollections(delta.collections, [], view.visibility, !view.personal)
@@ -249,7 +251,7 @@ export function personalizeLibrary<T extends LibrarySnapshot | LibraryDeltaPush 
     return out as T
   }
   const snapshot = value as LibrarySnapshot
-  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: view.personal ? undefined : snapshot.deviceMusic, problems: snapshot.problems.filter((problem) => view.visibility.seesSpace(problem.space))}
+  const out: LibrarySnapshot = {...snapshot, items: itemsFor(snapshot.items, view), deviceMusic: view.personal && !view.device ? undefined : snapshot.deviceMusic, problems: snapshot.problems.filter((problem) => view.visibility.seesSpace(problem.space))}
   // a batched answer carries no collections: the first batch brings them
   if (!snapshot.batched) out.collections = personalizeCollections(snapshot.collections, view.personal ? view.ownPlaylists() : [], view.visibility, !view.personal)
   return out as T

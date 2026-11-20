@@ -93,6 +93,7 @@ async function run() {
     // before setup nobody can ask for anything, so the placeholder is never used
     primaryPersonId: () => primary.get() ?? 'local',
     people,
+    libraries: {registryFile: path.join(dataDir, 'libraries.json')},
     knownPerson: (id) => !!accounts.get(id),
     personName: (id) => accounts.get(id)?.name,
     audit: (line) => log.info('library', line),
