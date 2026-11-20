@@ -52,7 +52,7 @@ export function formatVector(vector: ReadonlyMap<string, number>): string {
 }
 
 /** Reads `actor:seq,actor:seq`. Null for anything else (a bad vector is a bad request, never a guess). */
-export function parseVector(text: string, maxEntries = 512): Map<string, number> | null {
+export function parseVector(text: string, maxEntries = 4096): Map<string, number> | null {
   const out = new Map<string, number>()
   if (text === '') return out
   const parts = text.split(',')

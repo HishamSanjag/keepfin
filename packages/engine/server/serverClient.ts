@@ -63,6 +63,14 @@ export type ServerRequestOptions = {json?: unknown; body?: Buffer | string | Rea
 /** `/v1/...` of the device protocol becomes the server's `/api/v1/sync/...`; other paths are used as they are. */
 export const serverPath = (p: string) => (p.startsWith('/v1/') ? `/api/v1/sync/${p.slice(4)}` : p)
 
+/** The shared pull is a GET with the vector in the URL; a server takes it as a POST body, which no proxy limits like a URL. */
+const PULL = /^(\/v1\/libraries\/[^/?]+\/segments)\?vector=(.*)$/s
+export function pullAsPost(method: string, p: string, options: ServerRequestOptions): {method: string; path: string; options: ServerRequestOptions} {
+  const match = method === 'GET' ? PULL.exec(p) : null
+  if (!match) return {method, path: p, options}
+  return {method: 'POST', path: `${match[1]}/pull`, options: {...options, json: {vector: decodeURIComponent(match[2])}}}
+}
+
 const newAgent = (base: URL) => new (base.protocol === 'https:' ? https.Agent : http.Agent)({keepAlive: true, maxSockets: 4, keepAliveMsecs: 15_000})
 
 export class ServerClient {
@@ -106,7 +114,8 @@ export class ServerClient {
   }
 
   /** Sends a request; 401 throws NotSignedIn and 410 throws DeviceRemoved, other statuses are the caller's to read. */
-  request(method: string, p: string, options: ServerRequestOptions = {}): Promise<ClientResponse> {
+  request(method: string, path: string, requested: ServerRequestOptions = {}): Promise<ClientResponse> {
+    const {method: verb, path: p, options} = pullAsPost(method, path, requested)
     const refused = transportProblem(this.url)
     if (refused) return Promise.reject(new Error(refused))
     return new Promise((resolve, reject) => {
@@ -121,7 +130,7 @@ export class ServerClient {
       if (payload) headers['content-length'] = payload.length
       else if (options.body && options.contentLength !== undefined) headers['content-length'] = options.contentLength
       const lib = this.base.protocol === 'https:' ? https : http
-      const req = lib.request({agent: this.agent, host: this.base.hostname, port: this.base.port || undefined, method, path: this.base.pathname.replace(/\/$/, '') + serverPath(p), headers, signal: options.signal, timeout: options.timeoutMs ?? 30_000})
+      const req = lib.request({agent: this.agent, host: this.base.hostname, port: this.base.port || undefined, method: verb, maxHeaderSize: 256 * 1024, path: this.base.pathname.replace(/\/$/, '') + serverPath(p), headers, signal: options.signal, timeout: options.timeoutMs ?? 30_000})
       req.on('timeout', () => req.destroy(new Error('The server stopped answering.')))
       req.on('error', reject)
       req.on('response', (res) => {

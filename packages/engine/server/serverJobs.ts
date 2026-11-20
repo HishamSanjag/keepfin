@@ -20,6 +20,8 @@ export interface ServerJobsDeps {
   /** The server answered hello a moment ago. */
   reachable(): boolean
   serverName: string
+  /** A job finished here on the server: its library item is one this computer asked for (the keep rules put those first). */
+  noteItem?(itemId: string): Promise<unknown>
   /** A row changed. */
   changed(): void
   log?(level: 'info' | 'warn' | 'error', line: string): void
@@ -114,10 +116,15 @@ export class ServerJobs {
   }
 
   private async apply(requestId: string, answer: Answer | undefined): Promise<void> {
-    if (answer?.view) await this.out.applyView(requestId, answer.view)
+    if (answer?.view) await this.applyView(requestId, answer.view)
     else if (answer?.refused) await this.out.update(requestId, {state: 'refused', error: answer.refused.message})
     else if (!answer) await this.deliver(requestId) // the server has no record of it: send it
     this.deps.changed()
+  }
+
+  private async applyView(requestId: string, view: RemoteJobView): Promise<void> {
+    await this.out.applyView(requestId, view)
+    if (view.itemId) await this.deps.noteItem?.(view.itemId).catch(() => undefined)
   }
 
   private async deliver(requestId: string): Promise<void> {
@@ -141,7 +148,7 @@ export class ServerJobs {
         timeoutMs: 60_000,
       })
       this.unsure.delete(requestId)
-      if (answer.view) await this.out.applyView(requestId, answer.view)
+      if (answer.view) await this.applyView(requestId, answer.view)
       else await this.out.update(requestId, {state: 'queued'})
     } catch (error) {
       if (error instanceof PeerHttpError) {

@@ -10,6 +10,7 @@ import {StudioEngine} from '../../packages/engine/engine/index.js'
 import {FakeEngine} from '../../packages/engine/fake-engine.js'
 import {PeerHttpError} from '../../packages/engine/net/client.js'
 import {ServerClient, enrollDevice} from '../../packages/engine/server/serverClient.js'
+import {KeepStore} from '../../packages/engine/server/serverKeep.js'
 import {ServerJobs} from '../../packages/engine/server/serverJobs.js'
 import type {Snapshot} from '../../packages/shared/contracts.js'
 import {wav} from './librariesKit.js'
@@ -73,6 +74,9 @@ test('a connected computer\'s download runs on the server as its person; the ite
 
   await until(() => (void pc.mode.handle('serverSyncNow', {}), pc.titles().includes('A video')), 'the finished item on the computer')
   await until(() => (void pc.mode.handle('serverSyncNow', {}), fs.readdirSync(pc.root, {recursive: true}).some((name) => String(name).endsWith('.mp4'))), 'its file on the computer')
+  // the finished job's library item is recorded as downloaded here (the keep rules put those first in the automatic part)
+  const item = pc.store.views().items.find((entry) => entry.fields.title === 'A video')!
+  await until(async () => (await new KeepStore(pc.deviceDir, pc.library.libraryId).read()).downloadedHere.includes(item.id), 'the item in the downloaded-here list')
 })
 
 test('the same request id twice is one job; a timed-out request is asked about before it is sent again', async () => {

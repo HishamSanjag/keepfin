@@ -232,7 +232,7 @@ export class ServerMode {
     if (!library || library.libraryId !== conn.libraryId) return
     const net = netLibraryFor(library.store, {libraryId: library.libraryId, name: library.name, root: library.root, records: library.records})
     this.keep = new KeepStore(this.deps.deviceDir, library.libraryId)
-    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, keep: this.keep, freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
+    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, keep: this.keep, log: (line) => this.deps.log?.('info', line), freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
     this.files = files
     this.link = new ServerLink({
       client,
@@ -363,7 +363,7 @@ export class ServerMode {
 
   private async jobsUp(): Promise<void> {
     if (this.jobs || !this.conn || !this.client) return
-    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs})
+    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', noteItem: (id) => this.keep?.noteDownloadedHere([id]) ?? Promise.resolve(), changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs})
   }
 
   private emit(): ServerModeState {

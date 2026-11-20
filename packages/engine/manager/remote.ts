@@ -79,7 +79,12 @@ export class RemoteJobs {
       eta: job.eta,
       totalBytes: job.totalBytes ?? job.expectedSize,
       error: this.declined.has(id) ? 'Declined on the other device.' : job.error,
+      itemId: job.status === 'completed' ? this.itemOf(job) : undefined,
     }
+  }
+
+  private itemOf(job: StoredJob): string | undefined {
+    return (job.file ? this.core.options.library?.entryAt(job.file)?.id : undefined) ?? job.existing?.itemId
   }
 
   /** The person here allows a job that was waiting. */

@@ -14,6 +14,7 @@ import type {NetLibrary} from '../net/types.js'
 import {resolvePlacement} from '../store/device.js'
 import type {ServerClient} from './serverClient.js'
 import {emptyKeep, resolveKeep, type KeepStore} from './serverKeep.js'
+import {trashDeletedFiles} from './serverTrash.js'
 import {chooseKept, keepState, type ItemInfo, type KeepPlan} from './serverKeepPlan.js'
 
 type Maybe<T> = T | Promise<T>
@@ -30,6 +31,7 @@ export interface ServerFilesDeps {
   now?: () => number
   /** Files moved at once. */
   concurrency?: number
+  log?: (line: string) => void
 }
 
 export interface FilesReport {
@@ -48,6 +50,7 @@ export class ServerFiles {
   private readonly noRoom = new Map<string, NoRoom>()
   private readonly madeHere = new Set<string>() // items made on this PC (the server lacked their file): they come first in the automatic part
   private readonly fetched = new Set<string>() // content this process took from the server: not made here, even if the server loses it
+  private readonly trashed = new Set<string>() // deleted items whose file was already looked at
   private bootId: string | undefined
   private kept: ServerKeepState | undefined
 
@@ -71,6 +74,7 @@ export class ServerFiles {
     await this.noticeRestart(signal)
     const {root} = this.deps.lib
     const views = await this.deps.store.views()
+    await trashDeletedFiles(root, views, this.trashed, this.deps.log)
     const settings = await this.keep.read()
     const infos: ItemInfo[] = []
     const uploads: {item: string; hex: string; size: number; file: string; placement: string}[] = []

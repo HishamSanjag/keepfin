@@ -13,6 +13,14 @@ import {receiveFile, sendFile} from './syncFiles.js'
 
 const BASE = '/api/v1/sync'
 const SHA = /^[0-9a-f]{64}$/
+/** A vector in a request body may be long (one actor per server start that wrote); the URL form stays at the shared limit. */
+const BODY_VECTOR_CHARS = 256 * 1024
+const MAX_VECTOR_ACTORS = 4096
+/** The answer's vector as a header, cut at an entry boundary when it is huge (a shorter vector only makes the device re-send some files). */
+const vectorHeader = (vector: Map<string, number>): string => {
+  const text = formatVector(vector)
+  return text.length <= 60_000 ? text : text.slice(0, text.lastIndexOf(',', 60_000))
+}
 
 export type SyncDeps = {
   devices: Devices
@@ -61,8 +69,16 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
 
     if (parts[0] === 'libraries' && parts[2] === 'segments' && parts.length === 3) {
       const mine = own(parts[1])
-      if (ctx.method === 'GET') return await pull(ctx, mine, deviceName), true
+      if (ctx.method === 'GET') return await pull(ctx, mine, deviceName, new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('vector') ?? '', limits.maxVectorChars), true
       if (ctx.method === 'POST') return await push(ctx, mine, deviceName), true
+    }
+
+    // the same pull with the vector in the body: a vector with many actors does not fit a URL a proxy accepts
+    if (parts[0] === 'libraries' && parts[2] === 'segments' && parts[3] === 'pull' && parts.length === 4 && ctx.method === 'POST') {
+      const mine = own(parts[1])
+      const body = await ctx.readJson()
+      if (typeof body.vector !== 'string') throw new HttpError(400, 'The version vector is not valid.')
+      return await pull(ctx, mine, deviceName, body.vector, BODY_VECTOR_CHARS), true
     }
 
     if (parts[0] === 'libraries' && parts[2] === 'checkpoint' && parts.length === 3 && ctx.method === 'GET') {
@@ -108,10 +124,9 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
   }
 
   /** GET segments: the files the device lacks, framed, with this library's vector in a header. */
-  async function pull(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string): Promise<void> {
-    const text = new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('vector') ?? ''
-    if (text.length > limits.maxVectorChars) throw new HttpError(414, 'The version vector is too long.')
-    const vector = parseVector(text)
+  async function pull(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string, text: string, maxChars: number): Promise<void> {
+    if (text.length > maxChars) throw new HttpError(414, 'The version vector is too long.')
+    const vector = parseVector(text, MAX_VECTOR_ACTORS)
     if (!vector) throw new HttpError(400, 'The version vector is not valid.')
     const release = begin(ctx.auth.sessionId)
     let hold = () => {}
@@ -121,7 +136,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       const list = await listSegments(mine.lib.root, mine.lib.records)
       const missing = missingFor(list, vector)
       const {res, req} = ctx
-      res.writeHead(200, {'content-type': 'application/x-keepfin-segments', 'cache-control': 'no-store', 'x-keepfin-vector': formatVector(vectorOf(list)).slice(0, 8192)})
+      res.writeHead(200, {'content-type': 'application/x-keepfin-segments', 'cache-control': 'no-store', 'x-keepfin-vector': vectorHeader(vectorOf(list))})
       let closed = false
       req.on('close', () => (closed = true))
       let sent = 0

@@ -275,6 +275,8 @@ export interface OutgoingJob {
   eta?: number
   totalBytes?: number
   error?: string
+  /** The finished job's library item on the other device. */
+  itemId?: string
 }
 
 type OutFile = {v: 1; jobs: OutgoingJob[]}
@@ -325,7 +327,7 @@ export class OutgoingJobs {
 
   /** Applies what the other device said about the job. */
   async applyView(requestId: string, view: RemoteJobView): Promise<void> {
-    await this.update(requestId, {state: view.state, percent: view.percent, title: view.title, label: view.label, speed: view.speed, eta: view.eta, totalBytes: view.totalBytes, error: view.error})
+    await this.update(requestId, {state: view.state, percent: view.percent, title: view.title, label: view.label, speed: view.speed, eta: view.eta, totalBytes: view.totalBytes, error: view.error, ...(view.itemId ? {itemId: view.itemId} : {})})
   }
 
   async dismiss(requestId: string): Promise<void> {

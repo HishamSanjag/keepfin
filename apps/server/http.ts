@@ -521,7 +521,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     else log.debug('server', line)
   }
 
-  const server = http.createServer((req, res) => {
+  // a long version vector in a URL from an older app must still fit (default is 16 KB)
+  const server = http.createServer({maxHeaderSize: 96 * 1024}, (req, res) => {
     const started = Date.now()
     secureHeaders(res)
     res.on('close', () => logRequestEnd(req, res, started))

@@ -13,7 +13,8 @@ import {WebSocket} from 'ws'
 import {personSyncSource, type PersonSyncSource} from '../../packages/engine/library/personSync.js'
 import {noRoomMessage, refusal} from '../../packages/engine/library/storageLimit.js'
 import type {PeerClient} from '../../packages/engine/net/client.js'
-import {formatVector, frame, listSegments, vectorOf} from '../../packages/engine/net/segments.js'
+import {ServerClient, pullAsPost} from '../../packages/engine/server/serverClient.js'
+import {formatVector, frame, listSegments, parseVector, vectorOf} from '../../packages/engine/net/segments.js'
 import {netLibraryFor} from '../../packages/engine/net/storeLibrary.js'
 import {syncLibrary} from '../../packages/engine/net/sync.js'
 import {createKeepfinFolder} from '../../packages/engine/store/keepfinFolder.js'
@@ -301,4 +302,29 @@ test('the events socket tells the app when its library publishes segments, and c
   devices.revoke(mine.deviceId)
   assert.equal(await closed, 4410)
   assert.equal((await new Promise<number>((resolve) => new WebSocket(`${base.replace('http', 'ws')}/api/v1/sync/events`, {headers: {authorization: `Bearer ${mine.token}`}}).on('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0)))), 410)
+})
+
+test('a version vector with 1,000 actors pulls through POST (a URL that long is not safe), and the app client maps its GET to it', async () => {
+  const mine = await enroll('Owner', 'correct horse battery', 'Long vector laptop')
+  const vector = Array.from({length: 1000}, () => `${randomUUID()}:1`).join(',')
+  const post = await call('POST', `/api/v1/sync/libraries/${ownerLibrary}/segments/pull`, {token: mine.token, json: {vector}})
+  assert.equal(post.status, 200)
+  assert.equal(post.headers.get('content-type'), 'application/x-keepfin-segments')
+  const header = post.headers.get('x-keepfin-vector') ?? ''
+  assert.ok(parseVector(header), 'the answer carries a vector that reads')
+  await post.arrayBuffer()
+  assert.equal((await call('POST', `/api/v1/sync/libraries/${ownerLibrary}/segments/pull`, {token: mine.token, json: {vector: 'junk'}})).status, 400)
+  assert.equal((await call('POST', `/api/v1/sync/libraries/${bobLibrary}/segments/pull`, {token: mine.token, json: {vector}})).status, 403)
+  // the app's client: the shared sync code asks with a GET; the client sends it as the POST
+  const client = new ServerClient(base, mine.token)
+  try {
+    const answer = await client.request('GET', `/v1/libraries/${ownerLibrary}/segments?vector=${encodeURIComponent(vector)}`)
+    assert.equal(answer.status, 200)
+    assert.ok(parseVector(String(answer.headers['x-keepfin-vector'])), 'the client reads the vector')
+    answer.res.resume()
+  } finally {
+    client.close()
+  }
+  assert.equal(pullAsPost('GET', '/v1/libraries/abc/segments?vector=a%3A1%2Cb%3A2', {}).path, '/v1/libraries/abc/segments/pull')
+  assert.equal(pullAsPost('GET', '/v1/revisions/abc', {}).method, 'GET')
 })

@@ -1,5 +1,7 @@
 // Failure scenarios with the server OFF: devices of one person keep working and agree when the server is back (spec section 5).
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import {after, before, test} from 'node:test'
 import {keyBetween} from '../../packages/shared/core/sync.js'
 import type {LibrarySnapshot} from '../../packages/shared/library.js'
@@ -80,7 +82,8 @@ test('a song deleted on one device while another plays it offline: it is deleted
   await stack.start()
   await until(() => a.titleOf(2) === undefined && b.titleOf(2) === undefined, 'the delete on both devices', 40_000)
   await until(async () => !(await webTitles()).includes('Doomed'), 'the delete on the server')
-  assert.ok(a.hasFile('Doomed') && b.hasFile('Doomed'), 'the files are not removed by the sync')
+  // the deletion moves each device's file to its Keepfin trash (30 days); the sync never destroys a file
+  await until(() => [a, b].every((d) => fs.existsSync(path.join(d.root, '.keepfin', 'trash', itemId(2), 'Doomed.wav'))), 'both files in the trash', 40_000)
   const view = b.store.views().items.find((item) => item.id === itemId(2))!
   assert.equal(view.fields[`plays@${b.store.actorId}`], 3, 'the plays are recorded')
 })

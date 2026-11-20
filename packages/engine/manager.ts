@@ -116,8 +116,8 @@ export type RemoteJobView = {
   speed?: number
   eta?: number
   totalBytes?: number
-  /** Why it failed or was declined, in plain words. */
-  error?: string
+  error?: string // why it failed or was declined, in plain words
+  itemId?: string // the library item a completed download became (or already was)
 }
 
 /** Above this the person here is asked before a job from another device starts (1 GiB). */
