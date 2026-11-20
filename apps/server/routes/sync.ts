@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import {DEFAULT_LIMITS, AttemptLimiter, type Limits} from '../../../packages/engine/net/limits.js'
-import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorOf} from '../../../packages/engine/net/segments.js'
+import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from '../../../packages/engine/net/segments.js'
 import {targetInside, vectorText, type PersonSyncLibrary, type PersonSyncSource} from '../../../packages/engine/library/personSync.js'
 import type {Devices} from '../devices.js'
 import {HttpError, type RouteContext} from './context.js'
@@ -17,11 +17,6 @@ const SHA = /^[0-9a-f]{64}$/
 const BODY_VECTOR_CHARS = 256 * 1024
 const MAX_VECTOR_ACTORS = 4096
 /** The answer's vector as a header, cut at an entry boundary when it is huge (a shorter vector only makes the device re-send some files). */
-const vectorHeader = (vector: Map<string, number>): string => {
-  const text = formatVector(vector)
-  return text.length <= 60_000 ? text : text.slice(0, text.lastIndexOf(',', 60_000))
-}
-
 export type SyncDeps = {
   devices: Devices
   source: PersonSyncSource

@@ -62,8 +62,14 @@ object SegmentFiles {
     fun formatVector(vector: Map<String, Long>): String =
         vector.entries.filter { it.value > 0 }.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
 
+    /** The vector for an answer header, cut at an entry boundary: an actor left out is only sent again, never lost. */
+    fun vectorHeader(vector: Map<String, Long>, max: Int = 60_000): String {
+        val text = formatVector(vector)
+        return if (text.length <= max) text else text.substring(0, text.lastIndexOf(',', max).coerceAtLeast(0))
+    }
+
     /** Reads `actor:seq,actor:seq`. Null for anything else (a bad vector is a bad request, never a guess). */
-    fun parseVector(text: String, maxEntries: Int = 512): Map<String, Long>? {
+    fun parseVector(text: String, maxEntries: Int = 4096): Map<String, Long>? {
         val out = LinkedHashMap<String, Long>()
         if (text.isEmpty()) return out
         val parts = text.split(',')

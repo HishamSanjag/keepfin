@@ -51,6 +51,12 @@ export function formatVector(vector: ReadonlyMap<string, number>): string {
   return [...vector].filter(([, seq]) => seq > 0).sort(([a], [b]) => (a < b ? -1 : 1)).map(([actor, seq]) => `${actor}:${seq}`).join(',')
 }
 
+/** The vector for an answer header, cut at an entry boundary: an actor left out is only sent again, never lost. */
+export function vectorHeader(vector: ReadonlyMap<string, number>, max = 60_000): string {
+  const text = formatVector(vector)
+  return text.length <= max ? text : text.slice(0, Math.max(0, text.lastIndexOf(',', max)))
+}
+
 /** Reads `actor:seq,actor:seq`. Null for anything else (a bad vector is a bad request, never a guess). */
 export function parseVector(text: string, maxEntries = 4096): Map<string, number> | null {
   const out = new Map<string, number>()

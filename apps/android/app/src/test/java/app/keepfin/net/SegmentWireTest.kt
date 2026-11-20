@@ -46,7 +46,11 @@ class SegmentWireTest {
         for (bad in listOf("nope", "$ACTOR_A", "$ACTOR_A:", "$ACTOR_A:-1", "$ACTOR_A:1x", "$ACTOR_A:1,$ACTOR_A:2", "$ACTOR_A:${"9".repeat(16)}", "not-a-uuid:1", ",")) {
             assertNull("accepted '$bad'", SegmentFiles.parseVector(bad))
         }
-        assertNull(SegmentFiles.parseVector((1..600).joinToString(",") { "00000000-0000-4000-8000-%012d:1".format(it) }))
+        // a server's vector grows by an actor per start that writes: a thousand reads, past the limit does not
+        assertEquals(1000, SegmentFiles.parseVector((1..1000).joinToString(",") { "00000000-0000-4000-8000-%012d:1".format(it) })?.size)
+        assertNull(SegmentFiles.parseVector((1..4097).joinToString(",") { "00000000-0000-4000-8000-%012d:1".format(it) }))
+        val long = SegmentFiles.vectorHeader((1..2000).associate { "00000000-0000-4000-8000-%012d".format(it) to 1L })
+        assertTrue("cut at an entry boundary", long.length <= 60_000 && SegmentFiles.parseVector(long) != null)
     }
 
     @Test fun framesRoundTripAndBrokenStreamsAreRefused() {

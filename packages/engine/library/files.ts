@@ -433,7 +433,7 @@ async function relocateFile(from: string, to: string) {
 export const ERASE_MARK = '.erase'
 
 /** Moves an item's files into `.keepfin/trash/<id>/` (the media file must move; a sidecar that cannot move stays where it is). */
-async function toKeepfinTrash(index: LibraryIndex, entry: LibraryEntry, root: string, forGood = false, memberships: CollectionMembership[] = []): Promise<TrashedItem> {
+export async function toKeepfinTrash(index: Pick<LibraryIndex, 'artPath'>, entry: LibraryEntry, root: string, forGood = false, memberships: CollectionMembership[] = []): Promise<TrashedItem> {
   const dir = await uniquePath(keepfinTrashDir(root), entry.id)
   await fs.mkdir(dir, {recursive: true})
   // written first: if the app stops part-way, the next purge still erases what this delete put here

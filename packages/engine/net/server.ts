@@ -28,7 +28,7 @@ import {AttemptLimiter, DEFAULT_LIMITS, type Limits} from './limits.js'
 import {PairError, PairingHost, peerInfo} from './pairing.js'
 import type {PeerExecutor} from './peerExecutor.js'
 import type {Peer, PeerStore} from './peers.js'
-import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorOf} from './segments.js'
+import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from './segments.js'
 import type {NetLibrary, NetLog} from './types.js'
 
 export const PROTOCOL_VERSIONS = [1]
@@ -443,7 +443,7 @@ export class NetServer {
       hold = (await lib.hold?.()) ?? hold // while files are listed and sent, compaction removes none of them
       const list = await listSegments(lib.root, lib.records)
       const missing = missingFor(list, vector)
-      res.writeHead(200, {'content-type': 'application/x-keepfin-segments', 'cache-control': 'no-store', 'x-keepfin-vector': formatVector(vectorOf(list)).slice(0, 8192)})
+      res.writeHead(200, {'content-type': 'application/x-keepfin-segments', 'cache-control': 'no-store', 'x-keepfin-vector': vectorHeader(vectorOf(list))})
       let closed = false
       req.on('close', () => (closed = true))
       for (const segment of missing) {

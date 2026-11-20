@@ -513,7 +513,7 @@ class NetServer(private val deps: NetServerDeps) {
                 linkedMapOf(
                     "content-type" to "application/x-keepfin-segments",
                     "cache-control" to "no-store",
-                    "x-keepfin-vector" to SegmentFiles.formatVector(SegmentFiles.vectorOf(list)).take(8192),
+                    "x-keepfin-vector" to SegmentFiles.vectorHeader(SegmentFiles.vectorOf(list)),
                 ),
             )
             for (segment in missing) {
