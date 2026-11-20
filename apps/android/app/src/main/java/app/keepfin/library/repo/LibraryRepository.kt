@@ -1231,7 +1231,7 @@ internal class LibraryRepository(
     /** The pieces the copies engine stands on; blocking until the library is open. */
     internal fun copiesBackend(): CopiesBackend {
         val b = backend()
-        return CopiesBackend(b.folder, b.replicaId, b.store.libraryId) { block -> block(app.keepfin.folder.sql.CopiesSql(rd()::rows)) }
+        return CopiesBackend(b.folder, b.replicaId, b.store.libraryId, b.layout.trash) { block -> block(app.keepfin.folder.sql.CopiesSql(rd()::rows)) }
     }
 
     /** What the smart spaces [wireIds] gather (a copy that holds one): see [smartItemIdsOf]. */

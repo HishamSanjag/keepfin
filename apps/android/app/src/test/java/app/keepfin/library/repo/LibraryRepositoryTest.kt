@@ -125,9 +125,9 @@ class LibraryRepositoryTest {
 
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
-    private fun Replica.addSong(title: String, bytes: ByteArray = title.toByteArray(), space: String = "music", artist: String? = null): String {
+    private fun Replica.addSong(title: String, bytes: ByteArray = title.toByteArray(), space: String = "music", artist: String? = null, duration: Double? = null): String {
         val name = "$title.mp3"
-        return repo.addFile(space, "", name, ByteArrayInputStream(bytes), LibItem(id = "", space = space, kind = "audio", title = title, artist = artist, addedAt = (clock++).toDouble())).itemId
+        return repo.addFile(space, "", name, ByteArrayInputStream(bytes), LibItem(id = "", space = space, kind = "audio", title = title, artist = artist, duration = duration, addedAt = (clock++).toDouble())).itemId
     }
 
     private fun Op.field(name: String) = (body[name] as? JStr)?.value
@@ -589,6 +589,48 @@ class LibraryRepositoryTest {
         assertEquals("its place in the collection", listOf(one, two, three), again.repo.collection(list)!!.itemIds)
         assertTrue("nothing of it is left in the trash", folder.files.keys.none { it.startsWith(".keepfin/trash/$two") })
         assertEquals(emptyList<TrashEntry>(), again.repo.trashEntries())
+    }
+
+    @Test fun aDeletionThatArrivesFromTheServerMovesTheFileToTheTrashWithItsRecordAndRestoreBringsTheItemBack() {
+        val a = replica()
+        val one = a.addSong("One", artist = "Band", duration = 187.5)
+        a.repo.setFavorite(one, true)
+        a.repo.libraryTag(listOf(one), add = listOf("rock"))
+        a.repo.recordPlayback(one, 40.0, false)
+        val before = a.repo.allItems().single { it.id == one }
+        val bytes = folder.files.getValue("Music/One.mp3").copyOf()
+        // the deletion is another device's: an operation, with nothing of this phone's own delete path
+        val lib = app.keepfin.copies.RepoCopiesLibrary(a.repo)
+        val (tags, heads) = lib.observed(one)
+        a.store.apply(listOf(OpDraft("item.delete", mapOf("item" to JStr(one), "observedTags" to JArr(tags.map { JStr(it) }), "observedHeads" to JArr(heads.map { JStr(it) }))))).get(10, TimeUnit.SECONDS)
+        a.sync()
+        assertEquals(null, a.repo.allItems().firstOrNull { it.id == one })
+
+        val idle = object : app.keepfin.net.PeerHttp {
+            override fun request(method: String, path: String, json: org.json.JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long): okhttp3.Response = throw UnsupportedOperationException()
+            override fun json(method: String, path: String, json: org.json.JSONObject?, timeoutMs: Long): org.json.JSONObject = throw UnsupportedOperationException()
+            override fun events(onMessage: (String) -> Unit, onClose: () -> Unit): okhttp3.WebSocket = throw UnsupportedOperationException()
+        }
+        val files = app.keepfin.server.ServerFiles(app.keepfin.server.RepoFilesPort(lib, a.dir), keep = { app.keepfin.server.KeepRules() }, partsDir = File(root, "parts"))
+        assertEquals(1, files.run(idle) { false }.trashed)
+        assertFalse(folder.files.containsKey("Music/One.mp3"))
+        assertTrue(bytes.contentEquals(folder.files.getValue(".keepfin/trash/$one/One.mp3")))
+        assertTrue("restore needs a record on disk", folder.files.containsKey(".keepfin/trash/$one/item.json"))
+        assertEquals(listOf(one), a.repo.trashEntries().map { it.id })
+
+        val result = a.repo.restoreItems(listOf(one))
+        assertEquals(listOf(one), result.restored)
+        assertTrue(result.problems.toString(), result.problems.isEmpty())
+        assertTrue(bytes.contentEquals(folder.files.getValue("Music/One.mp3")))
+        val back = a.repo.allItems().single { it.id == one }
+        assertEquals("One", back.title)
+        assertEquals("Band", back.artist)
+        assertEquals("music", back.space)
+        assertEquals(187.5, back.duration!!, 0.001)
+        assertTrue(back.favorite)
+        assertEquals(setOf("rock"), back.userTags.toSet())
+        assertEquals(1, back.plays)
+        assertEquals(before, back)
     }
 
     @Test fun restoringFromTheTrashNeverReplacesAFileThatHasTakenTheNameAndTheEntryStays() {

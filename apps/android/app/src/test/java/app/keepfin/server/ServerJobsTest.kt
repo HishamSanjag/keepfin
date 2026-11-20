@@ -52,6 +52,26 @@ class ServerJobsTest {
         }
     }
 
+    @Test fun `a completed job's item is remembered as downloaded here and survives a restart`() {
+        fake.list = { ids -> JSONObject().put("requests", JSONObject().apply { ids.forEach { put(it, JSONObject().put("view", JSONObject().put("state", "completed").put("percent", 100.0).put("itemId", "item-$it"))) } }) }
+        val j = jobs()
+        val id = j.send("https://example.com/a", format, null, null)
+        await("completed") { j.rows().single().state == "completed" }
+        assertEquals(setOf("item-$id"), j.downloadedItems())
+        j.dismiss(id)
+        j.close()
+        val again = jobs(up = false)
+        assertEquals(setOf("item-$id"), again.downloadedItems())
+    }
+
+    @Test fun `a job that is not complete or names no item records nothing`() {
+        fake.list = { ids -> JSONObject().put("requests", JSONObject().apply { ids.forEach { put(it, JSONObject().put("view", JSONObject().put("state", "downloading").put("percent", 50.0).put("itemId", "early"))) } }) }
+        val j = jobs()
+        j.send("https://example.com/a", format, null, null)
+        await("downloading") { j.rows().single().state == "downloading" }
+        assertTrue(j.downloadedItems().isEmpty())
+    }
+
     @Test fun `a request is written to disk with its id before it is sent`() {
         val j = jobs(up = false)
         val id = j.send("https://example.com/a", format, null, "space1")

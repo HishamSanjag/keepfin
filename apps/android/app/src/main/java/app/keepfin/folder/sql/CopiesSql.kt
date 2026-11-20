@@ -24,6 +24,15 @@ class ConflictRow(val id: String, val title: String, val heads: List<HeadRow>)
 class HeadRow(val op: String, val content: String, val size: Long)
 
 /** A file this device placed: the item, where, its first head, the space it is in and when it was last played. */
+/** A deleted item this device still has a file for, with its first head. */
+class DeletedHeld(val id: String, val path: String, val content: String?, val size: Long?)
+
+/** The records of deleted items [ids] as the shared mapping projects them (scales, favourite, tags and plays included): what Restore needs. */
+fun CopiesSql.deletedRecords(ids: Collection<String>, replica: String): Map<String, app.keepfin.core.library.LibItem> {
+    val views = StateViews(this.queryFn())
+    return views.libItems(ids, replica, views.baseViews(), "", deleted = true).first.associateBy { it.id }
+}
+
 class PlacedRow(val id: String, val path: String, val content: String, val size: Long, val space: String?, val lastPlayedAtMs: Long?)
 
 /** What one replica holds of the library: items and bytes, and the actors that wrote its placements. */
@@ -38,6 +47,8 @@ class WhereSingleRow(val replica: String, val media: String, val space: String?,
  * connection. Items are read in keyset pages, so a library of 200,000 items is never held whole.
  */
 class CopiesSql(private val query: QueryFn) {
+    internal fun queryFn(): QueryFn = query
+
     companion object {
         private const val PAGE = 1000
 
@@ -170,6 +181,28 @@ class CopiesSql(private val query: QueryFn) {
         }
         return out
     }
+    /** Deleted items (status deleted) that [replica] still has a placement path for: (item id, path). The files are not the library's any more. */
+    fun placedDeleted(replica: String): List<DeletedHeld> {
+        val out = ArrayList<DeletedHeld>()
+        var after = ""
+        while (true) {
+            val rows = query(
+                "SELECT p.k1, CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '\$') END, (SELECT v.heads FROM item_view v WHERE v.id = p.k1) FROM regs p WHERE p.scope = 'placement' AND p.k2 = ?1 AND p.k1 > ?2 " +
+                    "AND p.k1 IN (SELECT id FROM item_view WHERE status = 'deleted') ORDER BY p.k1 LIMIT $PAGE",
+                listOf(replica, after),
+            )
+            if (rows.isEmpty()) break
+            for (r in rows) {
+                val path = r[1] as? String ?: continue
+                val head = (r[2] as? String)?.let { heads(it).firstOrNull() }
+                out.add(DeletedHeld(r[0] as String, path, head?.content, head?.size))
+            }
+            after = rows.last()[0] as String
+            if (rows.size < PAGE) break
+        }
+        return out
+    }
+
     /** Item ids an `item.delete` removed (status deleted): the planner's `deleted` set. */
     fun deletedItems(): Set<String> {
         val out = HashSet<String>()

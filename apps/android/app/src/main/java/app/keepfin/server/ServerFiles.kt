@@ -44,9 +44,18 @@ internal interface ServerFilesPort {
 
     /** Sets, or with null takes away, this phone's placement of [itemId]. */
     fun place(itemId: String, path: String?)
+
+    /** Files this phone placed for items that were deleted (a sync brought the deletion), with the paths they still stand at. */
+    fun heldDeleted(): List<HeldDeleted> = emptyList()
+
+    /** Moves the file of a deleted item to the phone's Trash (30 days), the same place a local delete puts it. Never destroys it. */
+    fun toTrash(d: HeldDeleted) {}
 }
 
-class FilesOutcome(val downloaded: Int, val uploaded: Int, val evicted: Int, val pending: Int)
+/** A file this phone holds for an item that was deleted. */
+internal class HeldDeleted(val itemId: String, val path: String, val record: ByteArray? = null)
+
+class FilesOutcome(val downloaded: Int, val uploaded: Int, val evicted: Int, val pending: Int, val trashed: Int = 0)
 
 /** An item whose file the server would not take for lack of room. */
 class NoRoom(val itemId: String, val message: String)
@@ -59,6 +68,8 @@ internal class ServerFiles(
     private val canMoveFiles: () -> Boolean = { true },
     private val now: () -> Long = System::currentTimeMillis,
     private val log: (String) -> Unit = {},
+    /** Items the server made for this phone's own download requests (they rank first in the automatic tier, with the phone's own downloads). */
+    private val downloadedOnServer: () -> Set<String> = { emptySet() },
 ) {
     private val known = HashSet<String>() // content the server was seen to hold
     private val refused = HashSet<String>() // content the server refused for a reason that will not change
@@ -72,11 +83,12 @@ internal class ServerFiles(
     fun waitingUpload(): Set<String> = waiting
 
     fun run(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome {
+        val trashed = trashDeleted(cancelled)
         val rules = keep()
         val holds = rules.holds(port.folder.freeBytes())
         var held = port.held()
         val heldIds = held.mapTo(HashSet()) { it.itemId }
-        val wanted = port.desired(holds, KeepContext(port.downloadedHere(), now(), anyPlacement = true))
+        val wanted = port.desired(holds, KeepContext(port.downloadedHere() + downloadedOnServer(), now(), anyPlacement = true))
         var downloaded = 0
         var left = 0
         val move = canMoveFiles()
@@ -115,7 +127,25 @@ internal class ServerFiles(
 
         val evicted = if (cancelled()) 0 else evict(client, holds, held)
         synchronized(noRoom) { noRoom.keys.retainAll(held.mapTo(HashSet()) { it.itemId }) }
-        return FilesOutcome(downloaded, uploaded, evicted, left)
+        return FilesOutcome(downloaded, uploaded, evicted, left, trashed)
+    }
+
+    /** A deletion a sync brought: the file this phone holds for that item goes to the Trash, whether or not the server ever had it. Nothing re-adds it. */
+    private fun trashDeleted(cancelled: () -> Boolean): Int {
+        var moved = 0
+        for (d in port.heldDeleted()) {
+            if (cancelled()) break
+            try {
+                if (port.folder.stat(d.path)?.isDirectory == false) {
+                    port.toTrash(d)
+                    moved++
+                }
+                port.place(d.itemId, null)
+            } catch (e: FolderError) {
+                log("a file of a deleted item could not be moved to the Trash: ${e.message}")
+            }
+        }
+        return moved
     }
 
     /** Automatic files over the cap go, least recently played first, and only those whose content the server confirms. */

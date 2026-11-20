@@ -100,6 +100,37 @@ class ServerClientTest {
         assertEquals("bytes=5-", server.seen.single().headers["range"])
     }
 
+    @Test fun `a pull with a long vector is a POST with the vector in the body`() {
+        val vector = (1..1000).associate { "%08x-0000-4000-8000-%012d".format(it, it) to it.toLong() }
+        val text = app.keepfin.net.SegmentFiles.formatVector(vector)
+        server.route("/api/v1/sync/libraries/lib1/segments/pull") { ok("frames", 200).let { Triple(200, "frames", mapOf("x-keepfin-vector" to "a=1")) } }
+        server.start()
+        ServerClient(server.base, "t").request("GET", "/v1/libraries/lib1/segments?vector=${java.net.URLEncoder.encode(text, "UTF-8")}").use {
+            assertEquals(200, it.code)
+            assertEquals("a=1", it.header("x-keepfin-vector"))
+        }
+        val s = server.seen.single()
+        assertEquals("POST", s.method)
+        assertEquals("/api/v1/sync/libraries/lib1/segments/pull", s.target)
+        assertEquals(text, JSONObject(s.body).getString("vector"))
+        assertEquals("Bearer t", s.headers["authorization"])
+        assertTrue(text.length > 30_000)
+    }
+
+    @Test fun `an older server without the pull route is asked with the GET and remembered`() {
+        server.route("/api/v1/sync/libraries/lib1/segments?vector=a%3D1") { ok("old") }
+        server.start()
+        val client = ServerClient(server.base, "t")
+        repeat(2) { client.request("GET", "/v1/libraries/lib1/segments?vector=a%3D1").use { assertEquals(200, it.code) } }
+        assertEquals(listOf("POST", "GET", "GET"), server.seen.map { it.method })
+    }
+
+    @Test fun `other requests are not turned into a pull`() {
+        assertNull(ServerClient.pullAsPost("GET", "/v1/libraries/lib1/segments"))
+        assertNull(ServerClient.pullAsPost("POST", "/v1/libraries/lib1/segments?vector=a"))
+        assertNull(ServerClient.pullAsPost("GET", "/v1/libraries/lib1/x/segments?vector=a"))
+        assertEquals("/v1/libraries/lib1/segments/pull" to "a=1", ServerClient.pullAsPost("GET", "/v1/libraries/lib1/segments?vector=a%3D1"))
+    }
     @Test fun `401 means signed out and 410 means removed`() {
         server.route("/api/v1/sync/hello") { ok("""{"error":"signed-out"}""", 401) }
         server.route("/api/v1/sync/libraries") { ok("""{"reason":"removed"}""", 410) }

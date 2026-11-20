@@ -8,6 +8,8 @@ internal class CopiesBackend(
     val folder: FolderAccess,
     val replicaId: String,
     val libraryId: String,
+    /** Where this library keeps what a delete moved out of the way (`trash/<item id>/`). */
+    val trashDir: String = ".keepfin/trash",
     private val reader: ((CopiesSql) -> Any?) -> Any?,
 ) {
     @Suppress("UNCHECKED_CAST")

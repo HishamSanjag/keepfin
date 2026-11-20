@@ -261,7 +261,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         val f = synchronized(this) {
             if (files == null || filesPortOf !== port) {
                 filesPortOf = port
-                files = ServerFiles(port, keep = { keepStore.get() }, partsDir = File(deps.dir, "server-parts"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log)
+                files = ServerFiles(port, keep = { keepStore.get() }, partsDir = File(deps.dir, "server-parts"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log, downloadedOnServer = { serverJobs?.downloadedItems().orEmpty() })
             }
             files!!
         }

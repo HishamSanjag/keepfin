@@ -1,5 +1,6 @@
 package app.keepfin.server
 
+import app.keepfin.folder.writeLocalAtomic
 import app.keepfin.net.OutgoingJob
 import app.keepfin.net.OutgoingJobs
 import app.keepfin.net.PeerHttp
@@ -10,6 +11,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import org.json.JSONArray
 import org.json.JSONObject
 
 // Downloads this phone asks its Keepfin Server to make: the "Download on..." request of the device protocol, sent to the server. Each
@@ -45,6 +47,25 @@ internal class ServerJobs(
     fun usable(downloadHere: Boolean): Boolean = !downloadHere && client() != null
 
     fun rows(): List<OutgoingJob> = out.list().take(100)
+
+    /** Items the server made for this phone's requests, kept after the rows are dismissed: the keep rules rank them first ("downloaded here"). */
+    fun downloadedItems(): Set<String> = synchronized(items) { items.toSet() }
+
+    private val itemsFile = File(file.parentFile, "server-job-items.json")
+    private val items: MutableSet<String> = LinkedHashSet<String>().apply {
+        try { JSONArray(itemsFile.readText(Charsets.UTF_8)).let { a -> for (i in 0 until a.length()) add(a.getString(i)) } } catch (e: Exception) { /* none yet */ }
+    }
+
+    /** A completed job names the item it became. */
+    private fun recordItem(view: JSONObject) {
+        val id = view.optString("itemId")
+        if (view.optString("state") != "completed" || id.isEmpty()) return
+        synchronized(items) {
+            if (!items.add(id)) return
+            itemsFile.parentFile?.mkdirs()
+            writeLocalAtomic(itemsFile, JSONArray(items.toList()).toString().toByteArray(Charsets.UTF_8))
+        }
+    }
 
     fun owns(requestId: String): Boolean = out.get(requestId) != null
 
@@ -108,7 +129,7 @@ internal class ServerJobs(
         val view = answer?.optJSONObject("view")
         val refused = answer?.optJSONObject("refused")
         when {
-            view != null -> out.applyView(requestId, RemoteJobView.of(view))
+            view != null -> { out.applyView(requestId, RemoteJobView.of(view)); recordItem(view) }
             refused != null -> out.update(requestId) { it.state = "refused"; it.error = refused.optString("message") }
             answer == null -> deliver(requestId) // the server has no record of it: send it
         }
@@ -142,7 +163,7 @@ internal class ServerJobs(
             val answer = c.json("POST", "/v1/jobs", body, timeoutMs = 60_000)
             unsure.remove(requestId)
             val view = answer.optJSONObject("view")
-            if (view != null) out.applyView(requestId, RemoteJobView.of(view)) else out.update(requestId) { it.state = "queued" }
+            if (view != null) { out.applyView(requestId, RemoteJobView.of(view)); recordItem(view) } else out.update(requestId) { it.state = "queued" }
         } catch (e: PeerHttpError) {
             unsure.remove(requestId)
             when {

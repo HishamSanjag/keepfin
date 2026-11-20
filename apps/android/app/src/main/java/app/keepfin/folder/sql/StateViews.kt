@@ -172,15 +172,17 @@ class StateViews(private val query: QueryFn) {
      * The library records of [ids] (unknown and deleted items are absent) as the shared mapping projects them for the replica
      * [replicaId], and the play counter of [actorField] of each. [base] is the spaces-and-profile part of the views (see [smallViews]).
      */
-    fun libItems(ids: Collection<String>, replicaId: String, base: Map<String, Jv>, actorField: String): Pair<List<app.keepfin.core.library.LibItem>, Map<String, Long>> {
+    fun libItems(ids: Collection<String>, replicaId: String, base: Map<String, Jv>, actorField: String, deleted: Boolean = false): Pair<List<app.keepfin.core.library.LibItem>, Map<String, Long>> {
         val items = ArrayList<app.keepfin.core.library.LibItem>()
         val plays = HashMap<String, Long>()
         for (chunk in ids.distinct().chunked(500)) {
             val json = idsJson(chunk)
-            val rows = query("SELECT id, status, fields, heads, plays, conflict, dch FROM item_view WHERE id IN (SELECT value FROM json_each(?1))", listOf(json))
+            val rows = query("SELECT id, status, fields, heads, plays, conflict, dch FROM item_view WHERE id IN (SELECT value FROM json_each(?1)) AND (status = 'deleted') = ?2", listOf(json, if (deleted) 1L else 0L))
             if (rows.isEmpty()) continue
             val itemRows = ArrayList<Jv>(rows.size)
-            for (r in rows) {
+            for (row in rows) {
+                // a deleted item is read as present: the projection skips deleted ones, and Restore needs the record as it was
+                val r = if (deleted) row.toMutableList().also { it[1] = "present" } else row
                 val jv = itemJv(r)
                 itemRows += jv
                 ((jv as JObj).members["fields"] as? JObj)?.members?.get(actorField)?.let { if (it is JNum) plays[r[0] as String] = it.value }

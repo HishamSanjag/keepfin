@@ -76,10 +76,24 @@ private class FakePort(val catalog: List<Catalog>, override val folder: FakeFold
     val folders = mapOf("music-space" to "Music")
     var downloaded = emptySet<String>()
     val placeCalls = ArrayList<Pair<String, String?>>()
+    val deletedHere = LinkedHashMap<String, String>() // deleted item -> the path this device still holds it at
+    var lastKeep: KeepContext? = null
 
     private fun hash(c: Catalog) = "sha256:" + sha(c.bytes)
 
+    override fun heldDeleted() = deletedHere.map { HeldDeleted(it.key, it.value) }
+    override fun toTrash(d: HeldDeleted) {
+        val itemId = d.itemId
+        val path = d.path
+        val to = ".keepfin/trash/$itemId/${path.substringAfterLast('/')}"
+        folder.mkdirs(".keepfin/trash/$itemId")
+        folder.publishFrom(to, folder.openRead(path))
+        folder.remove(path)
+        d.record?.let { folder.replace(".keepfin/trash/$itemId/item.json", it) }
+    }
+
     override fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry> = catalog.mapNotNull { c ->
+        lastKeep = keep
         val tier = when {
             holds.all || c.id in holds.items -> Tier.Always
             holds.auto != null -> Tier.Auto
@@ -105,6 +119,51 @@ class ServerFilesTest {
     private fun song(n: Int, size: Int = 100, playedAt: Long? = null, space: String = "Music") = Catalog("item-$n", "Music/Song $n.mp3", ByteArray(size) { (n + it).toByte() }, space, playedAt)
 
     private fun files(port: ServerFilesPort, rules: KeepRules = KeepRules(everything = true)) = ServerFiles(port, keep = { rules }, partsDir = parts)
+
+    @Test fun `a deletion a sync brought moves the file this phone holds to the Trash, never destroys it`() {
+        val bytes = ByteArray(50) { it.toByte() }
+        val port = FakePort(emptyList())
+        port.folder.mkdirs("Music")
+        port.folder.publishFrom("Music/Gone.mp3", bytes.inputStream())
+        port.deletedHere["item-9"] = "Music/Gone.mp3"
+        val outcome = files(port).run(server, never)
+        assertEquals(1, outcome.trashed)
+        assertNull(port.folder.stat("Music/Gone.mp3"))
+        assertArrayEquals(bytes, port.folder.files[".keepfin/trash/item-9/Gone.mp3"])
+        // a file only this phone held is not sent anywhere on its way out, and nothing comes back down
+        assertTrue(server.puts.isEmpty())
+        assertTrue(server.gets.isEmpty())
+        assertEquals(listOf("item-9" to null), port.placeCalls)
+    }
+
+    @Test fun `a deleted item whose file is already gone only loses its placement and a pass repeats nothing`() {
+        val port = FakePort(emptyList())
+        port.deletedHere["item-9"] = "Music/Missing.mp3"
+        val f = files(port)
+        assertEquals(0, f.run(server, never).trashed)
+        assertEquals(listOf("item-9" to null), port.placeCalls)
+        port.deletedHere.clear()
+        assertEquals(0, f.run(server, never).trashed)
+    }
+
+    @Test fun `a deleted item is not wanted again, so the keep step never brings its file back`() {
+        val keepSong = song(1)
+        val port = FakePort(listOf(keepSong)) // the library no longer lists the deleted item 2 (status deleted)
+        server.files[sha(keepSong.bytes)] = keepSong.bytes
+        port.folder.mkdirs("Music")
+        port.folder.publishFrom("Music/Song 2.mp3", ByteArray(10).inputStream())
+        port.deletedHere["item-2"] = "Music/Song 2.mp3"
+        files(port).run(server, never)
+        assertNull(port.folder.stat("Music/Song 2.mp3"))
+        assertEquals(1, server.gets.size) // only the wanted song was fetched
+    }
+
+    @Test fun `items the server made for this phone rank first like its own downloads`() {
+        val port = FakePort(listOf(song(1)))
+        port.downloaded = setOf("local-1")
+        ServerFiles(port, keep = { KeepRules(everything = true) }, partsDir = parts, downloadedOnServer = { setOf("server-1") }).run(server, never)
+        assertEquals(setOf("local-1", "server-1"), port.lastKeep!!.downloadedHere)
+    }
 
     @Test fun `a wanted file comes down hash-checked and gets this device's placement`() {
         val s = song(1)

@@ -12,6 +12,7 @@ import app.keepfin.folder.KeepfinStore
 import app.keepfin.folder.OpDraft
 import app.keepfin.folder.StoreOptions
 import java.io.File
+import org.json.JSONObject
 import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import org.junit.After
@@ -64,6 +65,24 @@ class CopiesSqlKeepTest {
         s.apply(drafts).get(10, TimeUnit.SECONDS)
         val reader = IndexReader(state.statePath, { state.epoch }) { JdbcHost().open(it) }
         return CopiesSql(reader::rows)
+    }
+
+    @Test fun aDeletedItemsPlacementOfThisDeviceIsListedForTheTrash() {
+        query(add(1) + add(2) + add(3, placedBy = other))
+        val s = store!!
+        for (n in listOf(1, 3)) {
+            val o = s.observed(items = listOf(item(n))).get(10, TimeUnit.SECONDS).items.getValue(item(n))
+            s.apply(listOf(draft("item.delete", "item" to JStr(item(n)), "observedTags" to JArr(o.tags.map { JStr(it.toString()) }), "observedHeads" to JArr(o.heads.map { JStr(it.toString()) })))).get(10, TimeUnit.SECONDS)
+        }
+        val state = SqlMergeState(File(root, "dev/state.db").path, library, replica, null, JdbcHost())
+        val reader = IndexReader(state.statePath, { state.epoch }) { JdbcHost().open(it) }
+        // only item 1: deleted and placed by this replica (2 is present; 3 was placed by another replica)
+        val rows = CopiesSql(reader::rows).placedDeleted(replica)
+        assertEquals(listOf(item(1) to "Music/Song 1.mp3"), rows.map { it.id to it.path })
+        assertEquals("Song 1", CopiesSql(reader::rows).deletedRecords(listOf(item(1)), replica).getValue(item(1)).title)
+        assertEquals(content(1), rows.single().content)
+        assertEquals(101L, rows.single().size)
+        reader.close()
     }
 
     @Test fun theAutomaticTierKeepsDownloadedHereFavouritesAndRecentPlaysUpToTheCap() {

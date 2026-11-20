@@ -70,6 +70,22 @@ class ServerClient(
     /** Sends a request; 401 throws [ServerSignedOut] and 410 throws [ServerRemoved]; other statuses are the caller's to read. */
     override fun request(method: String, path: String, json: JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long): Response {
         requireAllowed()
+        pullAsPost(method, path)?.let { (postPath, vector) ->
+            if (!postPullMissing) {
+                val answer = send("POST", postPath, JSONObject().put("vector", vector), null, 0, headers, timeoutMs)
+                // an older server has no such route: its GET with the vector in the address is used (and remembered)
+                if (answer.code != 404) return answer
+                answer.close()
+                postPullMissing = true
+            }
+        }
+        return send(method, path, json, body, contentLength, headers, timeoutMs)
+    }
+
+    /** True once the server answered 404 to the POST pull: it is an older server. */
+    @Volatile private var postPullMissing = false
+
+    private fun send(method: String, path: String, json: JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long): Response {
         val payload: RequestBody? = when {
             json != null -> json.toString().toRequestBody("application/json".toMediaType())
             body != null -> object : RequestBody() {
@@ -126,6 +142,17 @@ class ServerClient(
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .build()
+
+        private const val PULL_MARK = "/segments?vector="
+
+        /** The pull the device protocol issues as a GET with the whole vector in the address, as the server's POST route and its body; null for any other request. */
+        internal fun pullAsPost(method: String, path: String): Pair<String, String>? {
+            if (method != "GET" || !path.startsWith("/v1/libraries/")) return null
+            val at = path.indexOf(PULL_MARK)
+            if (at < 0 || path.indexOf('/', "/v1/libraries/".length) != at) return null
+            val vector = java.net.URLDecoder.decode(path.substring(at + PULL_MARK.length), "UTF-8")
+            return "${path.substring(0, at)}/segments/pull" to vector
+        }
 
         fun readLimited(input: InputStream, max: Int): ByteArray {
             val out = java.io.ByteArrayOutputStream()
