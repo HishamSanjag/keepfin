@@ -115,7 +115,8 @@ class StudioFlowsTest {
 
     @Test fun readingALinkOpensTheReviewSheetInItsLoadingStateThenFillsItIn() {
         h = Harness("empty")
-        h.engine.inspectDelayMs = 1_500
+        // long enough that a slow device still sees the loading state after the sheet opens
+        h.engine.inspectDelayMs = 4_000
         h.show(rule)
         rule.onNodeWithTag(UiTags.LINK_FIELD).performTextInput(link)
         rule.waitForTag(UiTags.REVIEW_SHEET)
