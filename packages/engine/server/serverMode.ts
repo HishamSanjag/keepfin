@@ -258,6 +258,7 @@ export class ServerMode {
         await shared.refresh(signal)
         return {pending: report.pending}
       },
+      onShared: (version) => void shared.noticed(version),
       onStatus: (status) => this.onStatus(status),
       log: (line) => this.deps.log?.('info', line),
       ...this.deps.link,

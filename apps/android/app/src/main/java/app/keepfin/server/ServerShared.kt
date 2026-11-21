@@ -59,6 +59,8 @@ data class SharedItem(
     val addedAt: Long = 0,
     val hasArt: Boolean = false,
     val kept: Boolean = false,
+    /** This person's own favourite, as the server last said. */
+    val favorite: Boolean = false,
 )
 
 /** What the screens show: the shared spaces, and whether the server answers now (offline, the lists are the last snapshots and only kept files play). */
@@ -98,14 +100,14 @@ internal fun parseSharedItems(o: JSONObject, spaceId: String): Pair<List<SharedI
         SharedItem(
             id, spaceId, s.optString("title", id), s.str("artist"), s.str("album"), s.str("albumArtist"), s.int("track"), s.int("disc"), s.int("year"), s.str("genre"),
             if (s.has("duration") && !s.isNull("duration")) s.optDouble("duration") else null,
-            s.optString("media", "other"), s.optString("content"), s.optLong("size"), s.optLong("addedAt"), s.optBoolean("hasArt"),
+            s.optString("media", "other"), s.optString("content"), s.optLong("size"), s.optLong("addedAt"), s.optBoolean("hasArt"), false, s.optBoolean("favorite"),
         )
     }
     return items to o.str("next")
 }
 
 private fun itemJson(i: SharedItem) = JSONObject().put("id", i.id).put("title", i.title).put("media", i.media).put("content", i.content).put("size", i.size).put("addedAt", i.addedAt)
-    .put("hasArt", i.hasArt).apply {
+    .put("hasArt", i.hasArt).put("favorite", i.favorite).apply {
         i.artist?.let { put("artist", it) }; i.album?.let { put("album", it) }; i.albumArtist?.let { put("albumArtist", it) }; i.track?.let { put("track", it) }
         i.disc?.let { put("disc", it) }; i.year?.let { put("year", it) }; i.genre?.let { put("genre", it) }; i.duration?.let { put("duration", it) }
     }
@@ -419,6 +421,13 @@ internal class ServerShared(
         } catch (e: java.io.IOException) {
             throw SharedNeedsServer()
         }
+        if (request.optString("op") == "libraryFavorite") setFavorite(request.optString("id"), request.optBoolean("favorite"))
+    }
+
+    /** The snapshot shows the new heart at once, without waiting for the next pull. */
+    private fun setFavorite(itemId: String, on: Boolean) {
+        val space = index()[itemId]?.spaceId ?: return
+        write(space, snapshot(space).map { if (it.id == itemId) it.copy(favorite = on) else it })
     }
 
     // ---- state ---------------------------------------------------------------------------------------------------

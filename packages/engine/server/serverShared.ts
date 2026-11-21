@@ -67,6 +67,12 @@ export class ServerShared {
     return this.last && {...this.last, online: this.deps.reachable()}
   }
 
+  /** A notice from the server: refreshes at once when its version is not the stored one. */
+  async noticed(version: string): Promise<void> {
+    await this.ready()
+    if (version !== this.store.record.version) await this.refresh(new AbortController().signal)
+  }
+
   /** Bytes of the kept files on this PC: they count as "Always" in what this PC keeps. */
   keptBytes(): number {
     return this.bytesOnDisk

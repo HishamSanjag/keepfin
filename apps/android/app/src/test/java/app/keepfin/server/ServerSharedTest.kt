@@ -305,6 +305,18 @@ class ServerSharedTest {
         assertEquals("libraryFavorite", net.requests.single().getString("op"))
     }
 
+    @Test fun `a favourite that succeeds shows in the snapshot at once and survives a restart`() {
+        val net = FakeShared().apply { space("sp1", "One", FakeShared.Item("a", bytes(1))) }
+        val s = make()
+        s.pass(net, never)
+        assertFalse(s.items("sp1").single().favorite)
+        s.request(net, JSONObject().put("op", "libraryFavorite").put("id", "a").put("favorite", true))
+        assertTrue(s.items("sp1").single().favorite)
+        assertTrue(make().items("sp1").single().favorite)
+        s.request(net, JSONObject().put("op", "libraryFavorite").put("id", "a").put("favorite", false))
+        assertFalse(s.items("sp1").single().favorite)
+    }
+
     @Test fun `actions refuse without a connection`() {
         val s = make()
         assertThrows(SharedNeedsServer::class.java) { s.request(null, JSONObject().put("op", "libraryFavorite")) }
@@ -342,6 +354,8 @@ class ServerSharedTest {
         val item = items.single()
         assertEquals(2, item.track); assertEquals(61.5, item.duration!!, 0.0); assertEquals("video", item.media); assertTrue(item.hasArt)
         assertNull(item.album)
+        assertFalse(item.favorite)
+        assertTrue(parseSharedItems(JSONObject("""{"items":[{"id":"i","favorite":true}]}"""), "s").first.single().favorite)
         assertEquals("a".repeat(64), contentHex(item.content))
         assertNull(contentHex("sha256:xyz"))
     }

@@ -165,7 +165,7 @@ fun SharedSpaceScreen(
     var loaded by remember(spaceId) { mutableStateOf(emptyList<SharedItem>()) }
     var more by remember(spaceId) { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
-    var favourites by remember { mutableStateOf(emptySet<String>()) }
+    var favourites by remember { mutableStateOf(emptyMap<String, Boolean>()) }
     var adding by remember { mutableStateOf<SharedItem?>(null) }
 
     // a new snapshot or new files: the same number of rows is read again, so the list never jumps back
@@ -222,14 +222,14 @@ fun SharedSpaceScreen(
                 val available = state.online || item.kept
                 val playable = SharedPlayback.playable(item)
                 SharedItemRow(
-                    api, item, dimmed = !available || !playable, online = state.online, favourite = item.id in favourites,
+                    api, item, dimmed = !available || !playable, online = state.online, favourite = favourites[item.id] ?: item.favorite,
                     onPlay = {
                         if (playable && available) {
                             val queue = loaded.filter { SharedPlayback.playable(it) && (state.online || it.kept) }
                             onPlay(queue.map { SharedPlayback.queueId(it.id) }, queue.indexOfFirst { it.id == item.id }.coerceAtLeast(0), item.media == "video")
                         }
                     },
-                    onFavourite = { on -> act(if (on) "Added to your favourites." else "Removed from your favourites.") { api.sharedFavorite(item.id, on); favourites = if (on) favourites + item.id else favourites - item.id } },
+                    onFavourite = { on -> act(if (on) "Added to your favourites." else "Removed from your favourites.") { api.sharedFavorite(item.id, on); favourites = favourites + (item.id to on) } },
                     onAddToPlaylist = { adding = item },
                 )
             }

@@ -27,6 +27,8 @@ export interface ServerLinkDeps {
   resolveAddress?: (signal: AbortSignal) => Promise<boolean>
   /** After the segments are exchanged: the files (serverFiles.ts). Its failure is a note, not an offline server. */
   afterPass?: (signal: AbortSignal) => Promise<{pending?: number} | void>
+  /** The server says what this person may see of shared spaces changed (version). */
+  onShared?: (version: string) => void
   onStatus?: (status: ServerStatus) => void
   log?: (message: string) => void
   now?: () => number
@@ -144,7 +146,9 @@ export class ServerLink {
     if (this.socket && this.socket.readyState <= 1) return
     this.socket = this.deps.client.events(
       (message) => {
-        if ((message as {t?: string})?.t === 'segments') this.syncNow()
+        const note = message as {t?: string; version?: unknown}
+        if (note?.t === 'segments') this.syncNow()
+        else if (note?.t === 'shared' && typeof note.version === 'string') this.deps.onShared?.(note.version)
       },
       () => {
         this.socket = undefined
