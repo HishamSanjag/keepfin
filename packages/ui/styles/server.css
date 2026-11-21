@@ -95,6 +95,10 @@
 .settings-rows > .server-form {
   padding: 12px 2px 16px;
 }
+/* the form's own gap spaces its fields; the settings card's block padding would double it */
+.settings-rows .server-form .field-block {
+  padding: 0;
+}
 .settings-rows > .server-addresses + .server-form {
   border-top: 1px solid var(--line);
 }
