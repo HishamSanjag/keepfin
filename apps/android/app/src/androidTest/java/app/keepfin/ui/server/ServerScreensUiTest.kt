@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -168,17 +169,20 @@ class ServerScreensUiTest {
 
     @Test fun connectedShowsWhoAndHowItIsGoing() {
         showPage(FakeServerApi(connected()))
-        rule.onNodeWithText("http://192.168.1.20:8080").assertIsDisplayed()
+        // the address in use is shown in the summary and again in the address list
+        rule.onAllNodesWithText("http://192.168.1.20:8080")[0].assertIsDisplayed()
         rule.onNodeWithText("Sama").assertIsDisplayed()
         rule.onNodeWithTag(ServerTags.STATE_LINE).assertIsDisplayed()
         rule.onNodeWithText("Connected").assertIsDisplayed()
     }
 
-    @Test fun offlineIsToldOnThePageAndInTheChip() {
-        val state = connected(ServerLinkState.Offline)
-        showPage(FakeServerApi(state))
+    @Test fun offlineIsToldOnThePage() {
+        showPage(FakeServerApi(connected(ServerLinkState.Offline)))
         rule.onNodeWithText("Server offline · working on this phone").assertIsDisplayed()
-        // the chip is quiet while connected and idle, and speaks when the server is off
+    }
+
+    @Test fun theChipIsQuietWhileConnectedAndSpeaksWhenTheServerIsOff() {
+        val state = connected(ServerLinkState.Offline)
         assertEquals(null, chipFor(connected()))
         val chip = chipFor(state)!!
         var tapped = false
