@@ -1,6 +1,8 @@
 // Library state: spaces' items and playlists as pushed by the main process. Items keep object identity when
 // nothing about them changed, and each item has its own subscription, so playback ticks, a favourite toggle or
 // a single play count re-render one row, never the gallery.
+import {isSharedItem, sharedItem, subscribeShared} from '../sharedspaces/registry'
+import {toggleSharedFavorite} from '../sharedspaces/sharedStore'
 import {useSyncExternalStore} from 'react'
 import type {LibraryBatchPush, LibraryDeltaPush} from '../../shared/contracts'
 import {deviceSpace, isSongKind, isVideoSongKind, jobFileState, type Collection, type DeviceMusicState, type LibraryItem, type LibrarySettings, type LibrarySnapshot, type Space} from '../../shared/library'
@@ -311,8 +313,9 @@ const subscribe = (listener: () => void) => {
   }
 }
 export const useLibrary = () => useSyncExternalStore(subscribe, () => data)
+const quietSubscribe = () => () => undefined
 export const getLibrary = () => data
-export const getLibItem = (id: string) => data.byId.get(id)
+export const getLibItem = (id: string) => data.byId.get(id) ?? sharedItem(id)
 
 const itemSubscribers = new Map<string, (listener: () => void) => () => void>()
 function subscribeItem(id: string) {
@@ -333,7 +336,10 @@ function subscribeItem(id: string) {
 }
 /** One item; re-renders only when that item's data changes. */
 export function useLibItem(id: string | undefined): LibraryItem | undefined {
-  return useSyncExternalStore(id ? subscribeItem(id) : subscribe, () => (id ? data.byId.get(id) : undefined))
+  const own = useSyncExternalStore(id ? subscribeItem(id) : subscribe, () => (id ? data.byId.get(id) : undefined))
+  // an item of a space someone shared is not in the library: the shared registry holds it
+  const other = useSyncExternalStore(id && !own ? subscribeShared(id) : quietSubscribe, () => (id && !own ? sharedItem(id) : undefined))
+  return own ?? other
 }
 
 /** The library entry a download became (its first file), for "Play" on finished downloads. */
@@ -456,6 +462,7 @@ export async function loadLibrary(force = false, op: 'libraryState' | 'libraryRe
 }
 
 export async function toggleFavorite(id: string) {
+  if (isSharedItem(id)) return toggleSharedFavorite(id)
   const item = data.byId.get(id)
   if (!item) return
   const favorite = !item.favorite

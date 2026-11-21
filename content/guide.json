@@ -309,6 +309,22 @@
           "notes": {"desktop": "A file leaves this PC only when it is in the automatic part and the server is confirmed to hold it; a file only this PC has is never removed. To stop, open Settings › Server and click Stop using the server. This PC keeps its library and every file; changes just stop going to the server."}
         },
         {
+          "id": "server-shared",
+          "title": "Spaces shared with you",
+          "summary": "When someone on your Keepfin Server shares a space with you, it appears under Shared with you in the sidebar, with the owner's name. You can play it, add its songs to your own playlists and mark favorites; nobody's files change.",
+          "steps": [
+            "Open the space under Shared with you.",
+            "Turn on Keep on this PC to copy its files here, so they play without the server.",
+            "Without the server, the list stays and kept songs play; the others wait until it is back."
+          ],
+          "platforms": [
+            "desktop"
+          ],
+          "notes": {
+            "desktop": "If the owner stops sharing a space, it goes from your sidebar and its kept files are removed from this PC the next time this PC reaches the server; until then this PC cannot know. Kept shared files count as Always on this PC in Settings › Server."
+          }
+        },
+        {
           "id": "server-phone",
           "title": "Use a Keepfin Server",
           "summary": "A Keepfin Server can be the main home of your library. This phone keeps the whole library list and the files you choose, plays the rest from the server, and keeps working when the server is off.",

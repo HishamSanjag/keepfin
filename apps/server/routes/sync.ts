@@ -7,6 +7,7 @@ import path from 'node:path'
 import {DEFAULT_LIMITS, AttemptLimiter, type Limits} from '../../../packages/engine/net/limits.js'
 import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from '../../../packages/engine/net/segments.js'
 import {targetInside, vectorText, type PersonSyncLibrary, type PersonSyncSource} from '../../../packages/engine/library/personSync.js'
+import type {HostShared} from '../../../packages/engine/library/hostShared.js'
 import type {Devices} from '../devices.js'
 import {HttpError, type RouteContext} from './context.js'
 import {receiveFile, sendFile} from './syncFiles.js'
@@ -24,6 +25,8 @@ export type SyncDeps = {
   limits(personId: string): {storageLimit?: number; used: number}
   /** The plain-words refusal when [bytes] more would not fit in the person's library, else undefined. */
   room?(personId: string, bytes: number): string | undefined
+  /** Spaces other people share with the person: their files are served by the revisions route with ?item=. */
+  shared?: HostShared
   limitOverrides?: Partial<Limits>
   now?: () => number
 }
@@ -102,6 +105,9 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
     if (parts[0] === 'revisions' && parts.length === 2) {
       const hex = parts[1]
       if (!SHA.test(hex)) throw new HttpError(400, 'The content id is not valid.')
+      const itemId = new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('item')
+      // an item of someone else's shared space; anything else named here is answered by the person's own library below
+      if (itemId && (ctx.method === 'GET' || ctx.method === 'HEAD') && (await sharedFile(ctx, itemId, hex))) return true
       const mine = own(handle?.libraryId)
       if (ctx.method === 'GET' || ctx.method === 'HEAD') {
         const file = await mine.lib.findContent(`sha256:${hex}`)
@@ -116,6 +122,20 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       if (ctx.method === 'PUT') return await putFile(ctx, mine, hex, deviceName), true
     }
     throw new HttpError(404, 'Not found.')
+  }
+
+  /** Sends the file of an item in a space someone shared with the person; false when it is not one they may see. */
+  async function sharedFile(ctx: RouteContext, itemId: string, hex: string): Promise<boolean> {
+    const caller = {personId: ctx.auth.person.id, role: ctx.auth.person.role}
+    const file = await deps.shared?.file(caller, itemId, hex)
+    if (!file) return false
+    const release = begin(ctx.auth.sessionId)
+    try {
+      await sendFile(ctx.req, ctx.res, file, `"sha256:${hex}"`, limits.maxRangeBytes)
+    } finally {
+      release()
+    }
+    return true
   }
 
   /** GET segments: the files the device lacks, framed, with this library's vector in a header. */

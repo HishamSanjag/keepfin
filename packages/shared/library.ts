@@ -332,9 +332,9 @@ export type MusicVideoFound = {videoId: string; title: string; channel: string; 
 export const MEDIA_SCHEME = 'keepfin-media'
 
 /** URL the renderer gives to <video>/<audio>/<img>; main resolves ids, never paths. */
-export function mediaUrl(kind: 'item' | 'art' | 'job' | 'prepared' | 'video', id: string): string
+export function mediaUrl(kind: 'item' | 'art' | 'job' | 'prepared' | 'video' | 'shared' | 'sharedart', id: string): string
 export function mediaUrl(kind: 'sub', id: string, index: number): string
-export function mediaUrl(kind: 'item' | 'art' | 'job' | 'prepared' | 'video' | 'sub', id: string, index?: number): string {
+export function mediaUrl(kind: 'item' | 'art' | 'job' | 'prepared' | 'video' | 'shared' | 'sharedart' | 'sub', id: string, index?: number): string {
   const base = `${MEDIA_SCHEME}://${kind}/${encodeURIComponent(id)}`
   return kind === 'sub' ? `${base}/${index ?? 0}` : base
 }

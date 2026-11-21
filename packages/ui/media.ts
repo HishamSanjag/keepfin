@@ -2,6 +2,7 @@
 // Desktop: keepfin-media:// ids resolved by the main process. The UI fixtures (never the real app) may
 // provide window.__KEEPFIN_MEDIA_BASE so the browser can load tiny generated files over http instead.
 import {mediaUrl} from '../shared/library'
+import {isSharedItem} from './sharedspaces/registry'
 
 declare global {
   interface Window {
@@ -14,10 +15,12 @@ function base() {
 }
 
 export function itemUrl(id: string) {
+  if (isSharedItem(id)) return mediaUrl('shared', id)
   const root = base()
   return root ? `${root}/item/${encodeURIComponent(id)}` : mediaUrl('item', id)
 }
 export function artUrl(id: string) {
+  if (isSharedItem(id)) return mediaUrl('sharedart', id)
   const root = base()
   return root ? `${root}/art/${encodeURIComponent(id)}` : mediaUrl('art', id)
 }

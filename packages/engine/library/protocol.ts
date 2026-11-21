@@ -7,7 +7,7 @@ import {extensionOf, mediaKindOf, MEDIA_SCHEME} from '../../shared/library.js'
 import {toVtt} from './subtitles.js'
 
 export type MediaTarget =
-  | {kind: 'item' | 'art' | 'job' | 'prepared' | 'peer' | 'video'; id: string}
+  | {kind: 'item' | 'art' | 'job' | 'prepared' | 'peer' | 'video' | 'shared' | 'sharedart'; id: string}
   | {kind: 'sub'; id: string; index: number}
 
 const idPattern = /^[A-Za-z0-9_-]{1,100}$/
@@ -35,7 +35,7 @@ export function parseMediaUrl(input: string): MediaTarget | undefined {
     return {kind, id, index: Number(rest)}
   }
   if (rest !== undefined) return
-  return kind === 'item' || kind === 'art' || kind === 'job' || kind === 'prepared' || kind === 'peer' || kind === 'video' ? {kind, id} : undefined
+  return kind === 'item' || kind === 'art' || kind === 'job' || kind === 'prepared' || kind === 'peer' || kind === 'video' || kind === 'shared' || kind === 'sharedart' ? {kind, id} : undefined
 }
 
 export type ByteRange = {start: number; end: number}
@@ -82,6 +82,9 @@ export type MediaResolver = {
   video?(id: string): Promise<string | undefined> | string | undefined
   /** A file that is on a paired device only: its bytes are read from there, with the same Range rules (nothing is saved here). */
   peer?(id: string): PeerMediaSource | undefined
+  /** A file (or cover) of a space shared with this person: kept on this PC, or read from the server. */
+  shared?(id: string): Promise<PeerMediaSource | undefined> | PeerMediaSource | undefined
+  sharedArt?(id: string): Promise<PeerMediaSource | undefined> | PeerMediaSource | undefined
 }
 
 /** A file on a paired device, read through the network service (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md 6, "Play from this device"). */
@@ -102,7 +105,8 @@ const baseHeaders = {
 }
 
 /** A media element's request for a file on a paired device: the same 200/206/416 answers as for a local file, the bytes fetched from the device. */
-async function respondFromPeer(request: MediaRequest, source: PeerMediaSource | undefined): Promise<Response> {
+async function respondFromPeer(request: MediaRequest, found: Promise<PeerMediaSource | undefined> | PeerMediaSource | undefined): Promise<Response> {
+  const source = await Promise.resolve(found).catch(() => undefined)
   if (!source || !mediaKindOf(source.name)) return notFound()
   const type = contentTypeOf(source.name)
   const range = parseRange(request.headers.get('range'), source.size)
@@ -134,6 +138,8 @@ export async function respondToMedia(request: MediaRequest, resolver: MediaResol
   const target = parseMediaUrl(request.url)
   if (!target) return notFound()
   if (target.kind === 'peer') return respondFromPeer(request, resolver.peer?.(target.id))
+  if (target.kind === 'shared') return respondFromPeer(request, resolver.shared?.(target.id))
+  if (target.kind === 'sharedart') return respondFromPeer(request, resolver.sharedArt?.(target.id))
   const file = await (target.kind === 'sub' ? resolver.sub(target.id, target.index) : target.kind === 'video' ? resolver.video?.(target.id) : resolver[target.kind](target.id))
   if (!file) return notFound()
   const stat = await fs.stat(file).catch(() => undefined)

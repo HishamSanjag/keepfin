@@ -6,6 +6,7 @@ import {saveItemFile} from '../server'
 import {getLibItem, isSong, libraryAct, librarySettings, setResumePosition} from '../library/libStore'
 import {playableKind} from '../library/model'
 import {toast} from '../toasts'
+import {isSharedItem} from '../sharedspaces/registry'
 import {setVideoOn} from './musicVideo'
 import {pause, playQueue, getPlayer, setExpanded} from './playerStore'
 
@@ -98,7 +99,7 @@ export const isPlayingAnything = () => getPlayer().playing
 
 const savePosition = (id: string, position: number) => {
   setResumePosition(id, position)
-  if (native) void request({op: 'libraryPlayback', id, ids: [id], position, finished: false} as never).catch(() => {})
+  if (native && !isSharedItem(id)) void request({op: 'libraryPlayback', id, ids: [id], position, finished: false} as never).catch(() => {})
 }
 /** Takes an item off Continue watching by forgetting where it stopped (it starts from the beginning next time); Undo puts it back. */
 export function removeFromContinue(item: LibraryItem) {

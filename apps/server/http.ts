@@ -28,6 +28,8 @@ import type {Devices} from './devices.js'
 import {deviceRoutes, enrollDevice} from './routes/devices.js'
 import {createSyncRoutes, watchLibrary, type SyncDeps} from './routes/sync.js'
 import {createJobRoutes} from './routes/syncJobs.js'
+import {createSharedRoutes, watchShared} from './routes/syncShared.js'
+import {DEFAULT_LIMITS} from '../../packages/engine/net/limits.js'
 
 export type HostLike = {
   handle(request: {op: string} & Record<string, unknown>, caller: {personId: string; role: 'owner' | 'person'}): Promise<unknown>
@@ -161,6 +163,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   }
 
   const syncRoutes = options.devices && options.sync ? createSyncRoutes({devices: options.devices, ...options.sync}) : undefined
+  const sharedRoutes = createSharedRoutes(options.sync?.shared, {...DEFAULT_LIMITS, ...options.sync?.limitOverrides}.maxRangeBytes)
   const jobRoutes = options.jobs ? createJobRoutes({jobs: options.jobs, dir: options.dataDir, checkUrl: options.checkJobUrl}) : undefined
   const deviceSockets = new Map<string, Set<WebSocket>>()
   options.devices?.onRevoked((device) => {
@@ -192,6 +195,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     const auth = bearerAuth(req, token)
     const ctx: RouteContext = {req, res, auth, pathname, method: req.method ?? 'GET', json: (status, value, extra) => json(res, status, value, extra), readJson: () => readBody(req), readText: () => readText(req), clientAddress: () => clientAddress(req), secure: () => isSecure(req), log}
     if (jobRoutes && (await jobRoutes(ctx))) return
+    if (ctx.method === 'POST' && pathname === '/api/v1/request') return runRequest(req, res, auth.person)
+    if (await sharedRoutes(ctx)) return
     if (syncRoutes && (await syncRoutes(ctx))) return
     throw new HttpError(404, 'Not found.')
   }
@@ -381,25 +386,27 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       if (await uploadRoutes(ctx, {uploads: options.uploads})) return
       if (await deviceRoutes(ctx, {devices: options.devices, source: options.sync?.source})) return
     }
-    if (method === 'POST' && pathname === '/api/v1/request') {
-      const body = await readBody(req)
-      const request = body.request as ({op?: unknown} & Record<string, unknown>) | undefined
-      if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
-      checkBrowserRequest(request as {op: string} & Record<string, unknown>, options.mediaRoot)
-      // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
-      if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
-      if (!authorize(auth.person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
-      logRequest(request as {op: string} & Record<string, unknown>, auth.person)
-      try {
-        const result = await host.handle(request as {op: string},{personId: auth.person.id, role: auth.person.role})
-        return json(res, 200, {result: result ?? null})
-      } catch (error) {
-        return json(res, 400, {error: error instanceof Error ? error.message : String(error)})
-      }
-    }
+    if (method === 'POST' && pathname === '/api/v1/request') return runRequest(req, res, auth.person)
     throw new HttpError(404, 'Not found.')
   }
 
+  /** One request from a signed-in person (a browser) or from the person's app (a bearer token): the same checks and the same host. */
+  async function runRequest(req: http.IncomingMessage, res: http.ServerResponse, person: PublicPerson) {
+    const body = await readBody(req)
+    const request = body.request as ({op?: unknown} & Record<string, unknown>) | undefined
+    if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
+    checkBrowserRequest(request as {op: string} & Record<string, unknown>, options.mediaRoot)
+    // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
+    if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
+    if (!authorize(person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
+    logRequest(request as {op: string} & Record<string, unknown>, person)
+    try {
+      const result = await host.handle(request as {op: string}, {personId: person.id, role: person.role})
+      return json(res, 200, {result: result ?? null})
+    } catch (error) {
+      return json(res, 400, {error: error instanceof Error ? error.message : String(error)})
+    }
+  }
   async function media(req: http.IncomingMessage, res: http.ServerResponse, pathname: string, search: string) {
     const auth = authenticate(req)
     if (!auth) throw new HttpError(401, 'Sign in first.')
@@ -554,7 +561,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       open.add(ws)
       const stop = watchLibrary(mine, (text) => ws.readyState === WebSocket.OPEN && ws.send(text))
       log.info('library', `sync events opened for ${auth.person.name}`)
-      const done = () => (stop(), open.delete(ws))
+      const stopShared = watchShared(options.sync?.shared, {personId: auth.person.id, role: auth.person.role}, (text) => ws.readyState === WebSocket.OPEN && ws.send(text))
+      const done = () => (stop(), stopShared(), open.delete(ws))
       ws.on('close', done)
       ws.on('error', done)
     })

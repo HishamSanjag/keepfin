@@ -159,3 +159,14 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.shared-keep {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 24px;
+}
+.shared-note {
+  margin: 0;
+  padding: 0 24px 8px;
+}

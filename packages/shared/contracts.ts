@@ -709,6 +709,11 @@ export type Operation =
   | 'serverAlwaysSet'
   | 'serverAddressAdd'
   | 'serverAddressRemove'
+  | 'serverSharedState'
+  | 'serverSharedItems'
+  | 'serverSharedKeep'
+  | 'serverSharedFavorite'
+  | 'serverSharedAddToPlaylist'
   // where your files are (packages/shared/where.ts): the places and the files only one place holds; the places one file is on (`id` is the item)
   | 'whereState'
   | 'whereItem'

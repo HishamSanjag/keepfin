@@ -10,6 +10,7 @@ import {saveItemFile} from '../server'
 import {getLibItem, getLibrary, isVideoSong, libraryAct, libraryRequest, librarySettings, notePlayback} from '../library/libStore'
 import {playableKind} from '../library/model'
 import {artworkSrc, itemUrl, musicVideoUrl, playbackUrl} from '../media'
+import {isSharedItem} from '../sharedspaces/registry'
 import {relativeTime} from '../format'
 import {readPreference, savePreference} from '../prefs'
 import {toast} from '../toasts'
@@ -129,7 +130,7 @@ export async function prepareItem(item: LibraryItem): Promise<Prepared> {
   const known = prepared.get(key)
   if (known) return known
   let result: Prepared = {url: itemUrl(item.id), playable: true}
-  if (native) {
+  if (native && !isSharedItem(item.id)) {
     try {
       const raw = await libraryRequest<PrepareResult>('libraryPrepare', item.id, serverMode ? {caps: browserCaps()} : {})
       if (raw && 'unsupported' in raw) result = {url: result.url, playable: false, message: raw.reason}
@@ -298,7 +299,7 @@ function report(finished: boolean) {
   // switching to the music video counts no second play of the song
   if (activeVideoFile) return
   notePlayback(id, position, finished)
-  if (native) void request({op: 'libraryPlayback', id, ids: [id], position, finished}).catch(() => {})
+  if (native && !isSharedItem(id)) void request({op: 'libraryPlayback', id, ids: [id], position, finished}).catch(() => {})
 }
 
 function onPlaying() {
@@ -863,7 +864,7 @@ export function restorePlayer() {
 /** Library content changed: drop queue entries whose files are gone. */
 export function pruneQueue() {
   if (!state.queue.length) return
-  const present = state.queue.filter((id) => getLibrary().byId.has(id))
+  const present = state.queue.filter((id) => !!getLibItem(id))
   if (present.length === state.queue.length) return
   if (!present.includes(state.currentId || '')) return stopAndClear()
   set({queue: present, order: state.order.filter((id) => present.includes(id)), index: present.indexOf(state.currentId!)})

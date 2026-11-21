@@ -830,6 +830,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       prepared: (id) => (index.lookup(id) ? cache.path(id) : undefined),
       video: (id) => index.videoFile(id),
       peer: (id) => folderBoot?.peerSource(id),
+      shared: (id) => folderBoot?.sharedSource(id, false),
+      sharedArt: (id) => folderBoot?.sharedSource(id, true),
     }
 
     return {
@@ -872,7 +874,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       libraryUsage: () => Object.fromEntries(usageByPerson(ruleDeps)),
       removeLibrary: (personId, choice, to) => removePersonLibrary({rules: ruleDeps, index, libraries: personLibraries, mediaRoot: () => folderBoot?.root, changed: everyoneAgain}, personId, choice, to),
       forgetPerson: async (personId) => void (await personal?.forget(personId)),
-      sync: personLibraries && folderBoot?.persistence ? hostSync({libraries: personLibraries, primary: folderBoot.persistence as LibrarySession, isPrimary: (id) => id === primaryPersonId(), spaces: () => index.spaces(), ownerOf: (id) => spaceAccess.ownerOf(id), limitOf: options.limitOf, usedBy, flush: () => index.flush()}) : undefined,
+      sync: personLibraries && folderBoot?.persistence ? hostSync({libraries: personLibraries, primary: folderBoot.persistence as LibrarySession, isPrimary: (id) => id === primaryPersonId(), spaces: () => index.spaces(), ownerOf: (id) => spaceAccess.ownerOf(id), limitOf: options.limitOf, usedBy, flush: () => index.flush(), shared: {visibility: (caller) => personalizer.visibility(caller), itemsOf: (id) => index.itemsOf(id), lookup: (id) => index.lookup(id), artPath: (id) => index.artPath(id), favoriteIds: (caller) => personalizer.view(caller).favoriteIds(), nameOf: options.personName ?? (() => undefined)}}) : undefined,
       personalize: (value, caller) => personalizer.personalize(value, caller),
       start: () => {
         // The window and shortcuts always carry the Keepfin icon, and an icon picked in an earlier version is put back once.

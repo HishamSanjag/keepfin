@@ -15,6 +15,7 @@ import {useDevices} from '../settings/devices/useDevices'
 import {useAggregate} from '../store'
 import {useUpdates} from '../updates'
 import {Art} from '../library/Art'
+import {SharedGroup} from '../sharedspaces/SharedGroup'
 import {DEVICE_SPACE_ID, isPinned as isSpaceShown, type Space} from '../../shared/library'
 import {ContextMenu, type MenuItem} from '../ui/Menu'
 import {Button, IconButton, Switch} from '../ui/controls'
@@ -342,6 +343,7 @@ function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openM
             {list('Playlists', shownPlaylists, undefined, 'No playlists yet.')}
           </>
         )}
+        {!editing && <SharedGroup />}
       </nav>
     </section>
   )

@@ -9,6 +9,7 @@ import {Icon} from '../ui/Icon'
 import {Menu} from '../ui/Menu'
 import {Art, Mosaic, ProgressTick} from './Art'
 import {itemMenu} from './itemMenu'
+import {isUnavailable} from '../sharedspaces/registry'
 import {useElsewhereHint} from './elsewhere'
 import {isVideoSong, toggleFavorite, useLibItem} from './libStore'
 import {songWords, type LibraryItem} from '../../shared/library'
@@ -115,7 +116,7 @@ export const SongRow = memo(function SongRow({id, state, showAlbum = true, numbe
           <span className="row-sub">
             {/* a music video kept as a song: it plays as its sound, Watch video shows the picture */}
             {isVideoSong(item) && <span className="row-tag">{songWords.videoTag}</span>}
-            {item.missing ? away ?? 'File missing' : api.removed?.has(id) ? 'Removed from the playlist · kept here' : item.artist || item.albumArtist}
+            {item.missing ? away ?? 'File missing' : api.removed?.has(id) ? (isUnavailable(id) ? 'Needs the server' : 'Removed from the playlist · kept here') : item.artist || item.albumArtist}
           </span>
         </span>
         {showAlbum && (

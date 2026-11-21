@@ -22,6 +22,8 @@ export type LibView =
   | {type: 'trash'}
   /** Every song's music video as a list (See all on the Library shelf). */
   | {type: 'musicVideos'}
+  /** A space someone shares with this person (Windows app, server mode). */
+  | {type: 'shared'; id: string}
 
 let view: LibView = {type: 'home'}
 const listeners = new Set<() => void>()

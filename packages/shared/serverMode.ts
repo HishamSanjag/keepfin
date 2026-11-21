@@ -21,6 +21,8 @@ export interface ServerModeState {
   keep?: ServerKeepState
   /** The library this computer holds is not the server's yet: show the Combine review (serverCombinePreview) to join it. */
   needsCombine?: boolean
+  /** Spaces other people share with this person (absent until the server has been asked once). */
+  shared?: SharedState
 }
 
 /** One thing marked "Always on this PC". */
@@ -52,6 +54,8 @@ export interface ServerConnectArgs {
   keep?: {mode: 'everything' | 'auto'; capBytes?: number}
   /** serverAlwaysSet: mark or unmark a space, playlist or item as always kept on this PC. */
   always?: {kind: AlwaysKind; id: string; on: boolean}
+  /** serverSharedItems (spaceId, after, limit), serverSharedKeep (spaceId, on), serverSharedFavorite (itemId, on), serverSharedAddToPlaylist (itemId, playlistId). */
+  shared?: {spaceId?: string; after?: string; limit?: number; on?: boolean; itemId?: string; playlistId?: string}
   url?: string
   person?: string
   password?: string
@@ -69,6 +73,58 @@ export interface ServerConnectResult {
 }
 
 /** The server* operations of the request contract (packages/shared/contracts.ts). */
-export const SERVER_OPS = ['serverConnect', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove'] as const
+export const SERVER_OPS = ['serverConnect', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove', 'serverSharedState', 'serverSharedItems', 'serverSharedKeep', 'serverSharedFavorite', 'serverSharedAddToPlaylist'] as const
 
+/** A space someone else shares with this person, as this PC knows it (SERVER-MODE-SPEC 4.3.1). */
+export interface SharedSpaceInfo {
+  id: string
+  name: string
+  kind: 'music' | 'video' | 'mixed'
+  ownerName: string
+  level: 'view' | 'add' | 'manage'
+  count: number
+  bytes: number
+  /** "Keep on this PC" is on: its files are copied here and play without the server. */
+  kept: boolean
+  /** Bytes of this space's files on this PC. */
+  keptBytes: number
+  /** Every file of the space is on this PC. */
+  offlineReady: boolean
+}
+
+export interface SharedState {
+  spaces: SharedSpaceInfo[]
+  /** The server answers now; when false the lists are the last copy and only kept files play. */
+  online: boolean
+  /** When the lists were last brought up to date. */
+  updatedAt?: number
+}
+
+/** One item of a shared space for the screens: never a path or a token. */
+export interface SharedItemView {
+  id: string
+  title: string
+  artist?: string
+  album?: string
+  albumArtist?: string
+  track?: number
+  disc?: number
+  year?: number
+  genre?: string
+  duration?: number
+  media: 'audio' | 'video' | 'image' | 'other'
+  size: number
+  addedAt: number
+  hasArt: boolean
+  /** Its file is on this PC. */
+  kept: boolean
+  /** Marked a favourite from this PC (a mark made on another device is not known here). */
+  favorite?: boolean
+}
+
+export interface SharedItemsPage {
+  items: SharedItemView[]
+  next?: string
+  online: boolean
+}
 export const idleServerState: ServerModeState = {status: {state: 'idle'}, notOnServer: []}

@@ -5,12 +5,15 @@ import type {Space} from '../../shared/library.js'
 import type {LibrarySession} from '../store/persistence.js'
 import {personSyncSource, type PersonSyncSource} from './personSync.js'
 import type {PersonLibraries} from './personLibraries.js'
+import {hostShared, type HostShared, type HostSharedDeps} from './hostShared.js'
 import {refusal} from './storageLimit.js'
 
 export interface HostSync {
   source: PersonSyncSource
   limits(personId: string): {storageLimit?: number; used: number}
   room(personId: string, bytes: number): string | undefined
+  /** The spaces other people share with a person. */
+  shared: HostShared
 }
 
 export interface HostSyncDeps {
@@ -24,6 +27,8 @@ export interface HostSyncDeps {
   usedBy(personId: string): number
   /** Saves what the index still holds in memory into the libraries, so a device is sent everything. */
   flush(): Promise<void>
+  /** What the index and the people rules tell about shared spaces. */
+  shared: Pick<HostSharedDeps, 'visibility' | 'itemsOf' | 'lookup' | 'artPath' | 'nameOf' | 'favoriteIds'>
 }
 
 export function hostSync(deps: HostSyncDeps): HostSync {
@@ -47,8 +52,26 @@ export function hostSync(deps: HostSyncDeps): HostSync {
       return mine && {...mine, lib: {...mine.lib, flush: async () => (await deps.flush(), mine.lib.flush())}}
     },
   }
+  const sessionOf = (personId: string) => (deps.isPrimary(personId) ? deps.primary : deps.libraries.sessionOf(personId))
+  const shared = hostShared({
+    ...deps.shared,
+    spaces: deps.spaces,
+    ownerOf: deps.ownerOf,
+    async contents(ownerId) {
+      const session = sessionOf(ownerId)
+      const found = new Map<string, {content: string; size: number}>()
+      if (!session) return found
+      await session.ready
+      for (const view of (await session.store.views()).items) if (view.status === 'present' && view.heads.length === 1) found.set(view.id, {content: view.heads[0].content, size: view.heads[0].size})
+      return found
+    },
+    async findFile(ownerId, content) {
+      return (await (await inner.libraryFor(ownerId))?.lib.findContent(content)) ?? null
+    },
+  })
   return {
     source,
+    shared,
     limits: (personId) => ({storageLimit: deps.limitOf?.(personId), used: used(personId)}),
     room: (personId, bytes) => (deps.limitOf ? refusal(personId, personId, deps.limitOf, used, bytes) : undefined),
   }

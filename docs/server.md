@@ -132,6 +132,13 @@ While this PC can reach the server, the downloads you start run on the server, a
 
 To stop, click **Stop using the server**. This PC keeps its library and every file; changes just stop going to the server. If an owner removes this PC from the server, Settings › Server says so and offers **Forget the server**: the library stays on this PC, nothing is deleted.
 
+### Shared spaces on your devices
+
+When another person shares a space with you, it shows under **Shared with you** in the Windows app's sidebar, with the owner's name and how far you can go (listen and watch, add, or manage). It is read-only here: you can play it, mark favorites, and add its songs to your own playlists. Nothing in the owner's space changes.
+
+- **Keep on this PC** (on the space's page) copies its files to this PC, so they play without the server. Kept files count as **Always on this PC** and are never part of your own library.
+- **Without the server**, the list stays and kept songs play. Songs that are not kept are dimmed and say they need the server, and favorites and playlist changes wait for the server.
+- **When an owner stops sharing** a space, it disappears from your sidebar and its kept files are removed from this PC the next time this PC reaches the server. Until then this PC cannot know, so a space can still show for a while after sharing ended.
 ## Connect the Android app
 
 1. On the phone, open **Settings › Server**.

@@ -2,6 +2,8 @@ import {extensionOf, notOnThisPc, songWords, taggable, type LibraryItem} from '.
 import type {MenuItem} from '../ui/Menu'
 import {canShowInFolder, openElsewhereLabel, openExternally, watchVideoSong, playAll, playAsAudio, playItem, removeFromContinue, revealInFolder} from '../player/play'
 import {serverMode} from '../bridge'
+import {isSharedItem} from '../sharedspaces/registry'
+import {sharedItemMenu} from '../sharedspaces/sharedMenu'
 import {mayAll} from './reach'
 import {addToQueue, playNext} from '../player/playerStore'
 import {openDialog} from './dialogState'
@@ -16,6 +18,7 @@ import {deviceItemMenu, isDeviceItem} from './deviceMenu'
 /** The item context menu. The words and order are the same for one item and for a selection. */
 export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]; onRemoveFromPlaylist?: () => void} = {}): MenuItem[] {
   if (!items.length) return []
+  if (items.every((item) => isSharedItem(item.id))) return sharedItemMenu(items, options.context)
   // changing an item takes the right to manage its space (on the desktop everything is yours)
   const change = mayAll(items, 'manage')
   const ids = items.map((item) => item.id)

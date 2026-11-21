@@ -8,7 +8,7 @@ import {renameWithRetry} from '../../../packages/engine/fsutil.js'
 import {HttpError} from './context.js'
 
 /** GET/HEAD of one file with a single Range; answers like net/server.ts: 200, 206 or 416. */
-export async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, file: string, etag: string, maxRange: number): Promise<void> {
+export async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, file: string, etag: string, maxRange: number, contentType = 'application/octet-stream'): Promise<void> {
   const stat = await fs.stat(file).catch(() => undefined)
   if (!stat?.isFile()) throw new HttpError(404, 'This file is not here.')
   let start = 0
@@ -29,7 +29,7 @@ export async function sendFile(req: http.IncomingMessage, res: http.ServerRespon
     }
     status = 206
   }
-  const headers: http.OutgoingHttpHeaders = {'content-type': 'application/octet-stream', 'accept-ranges': 'bytes', 'content-length': end - start + 1, etag, 'cache-control': 'no-store', 'x-keepfin-name': encodeURIComponent(path.basename(file))}
+  const headers: http.OutgoingHttpHeaders = {'content-type': contentType, 'accept-ranges': 'bytes', 'content-length': end - start + 1, etag, 'cache-control': 'no-store', 'x-keepfin-name': encodeURIComponent(path.basename(file))}
   if (status === 206) headers['content-range'] = `bytes ${start}-${end}/${stat.size}`
   res.writeHead(status, headers)
   if (req.method === 'HEAD' || stat.size === 0) return void res.end()

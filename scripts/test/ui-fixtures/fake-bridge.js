@@ -2622,6 +2622,20 @@
     if (options.server === 'combine') serverData.needsCombine = true
   }
   if (options.serverNotOn) serverData.notOnServer = [{item: 'Harbour Lights (live).flac', message: 'Only on this PC · no room on the server'}, {item: 'Night Ferry.mp4', message: 'Only on this PC · no room on the server'}]
+  // options.serverShared: spaces other people share (SYNTHETIC): 'online' or 'offline' (the kept one plays, the other is dimmed). serverSharedKeep/Favorite/AddToPlaylist answer like the engine.
+  const sharedItems = {
+    'sh-trip': [1, 2, 3].map((n) => ({id: `sh-trip-${n}`, title: ['Harbour Lights', 'Night Ferry', 'Salt Wind'][n - 1], artist: 'Mira Sol', album: 'Coastlines', track: n, duration: 180 + n * 20, media: 'audio', size: 4_000_000, addedAt: 1_700_000_000_000 + n, hasArt: false})),
+    'sh-films': [1, 2].map((n) => ({id: `sh-film-${n}`, title: ['Dune Walk', 'Rain Day'][n - 1], artist: 'Omar', media: 'audio', duration: 240, size: 9_000_000, addedAt: 1_700_000_000_000 + n, hasArt: false})),
+  }
+  const sharedSeed = (online) => ({
+    online,
+    updatedAt: Date.now() - 4 * min,
+    spaces: [
+      {id: 'sh-trip', name: 'Road trip', kind: 'music', ownerName: 'Sam', level: 'view', count: 3, bytes: 12_000_000, kept: true, keptBytes: 12_000_000, offlineReady: true},
+      {id: 'sh-films', name: 'Family videos', kind: 'mixed', ownerName: 'Ana', level: 'add', count: 2, bytes: 18_000_000, kept: false, keptBytes: 0, offlineReady: false},
+    ],
+  })
+  if (options.serverShared) serverData.shared = sharedSeed(options.serverShared !== 'offline')
   const serverView = () => clone(serverData)
   const serverPush = () => push({type: 'server', state: serverView()})
   fake.serverSet = (patch) => {
@@ -2680,6 +2694,31 @@
         serverPush()
         return serverView()
       }
+      case 'serverSharedState':
+        return clone(serverData.shared || {spaces: [], online: false})
+      case 'serverSharedItems': {
+        const {spaceId, after, limit = 500} = args.shared
+        const space = serverData.shared?.spaces.find((entry) => entry.id === spaceId)
+        if (!space) throw new Error('This space is not shared with you any more.')
+        const all = sharedItems[spaceId] || []
+        const from = after ? all.findIndex((item) => item.id > after) : 0
+        const page = all.slice(Math.max(0, from), Math.max(0, from) + limit)
+        return {items: page.map((item) => ({...item, kept: space.kept, ...(item.favorite ? {favorite: true} : {})})), online: serverData.shared.online}
+      }
+      case 'serverSharedKeep': {
+        const {spaceId, on} = args.shared
+        serverData.shared.spaces = serverData.shared.spaces.map((space) => (space.id === spaceId ? {...space, kept: on, keptBytes: on ? space.bytes : 0, offlineReady: on} : space))
+        serverPush()
+        return clone(serverData.shared)
+      }
+      case 'serverSharedFavorite': {
+        if (!serverData.shared.online) throw new Error('Needs the server')
+        for (const list of Object.values(sharedItems)) for (const item of list) if (item.id === args.shared.itemId) item.favorite = args.shared.on
+        return clone(serverData.shared)
+      }
+      case 'serverSharedAddToPlaylist':
+        if (!serverData.shared.online) throw new Error('Needs the server')
+        return clone(serverData.shared)
       case 'serverSyncNow':
         serverData.status = {...serverData.status, state: 'syncing'}
         serverPush()

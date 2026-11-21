@@ -15,6 +15,7 @@ import {normalizeServerUrl, transportProblem} from './serverClient.js'
 import type {ServerClient} from './serverClient.js'
 import {pickAddress} from './serverAddresses.js'
 import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
+import {ServerShared} from './serverShared.js'
 import {KeepStore} from './serverKeep.js'
 import {ServerJobs, type ServerDownload} from './serverJobs.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
@@ -74,6 +75,7 @@ export class ServerMode {
   private jobs: ServerJobs | undefined
   private netTimer: NodeJS.Timeout | undefined
   private keep: KeepStore | undefined
+  private shared: ServerShared | undefined
 
   constructor(private readonly deps: ServerModeDeps) {
     this.account = new ServerAccount({dir: deps.deviceDir, box: deps.box, platform: deps.platform})
@@ -95,9 +97,10 @@ export class ServerMode {
     const status = this.link?.current() ?? {state: 'idle' as const}
     return {
       connection: {url: this.client?.url ?? conn.url, personName: conn.personName, libraryId: conn.libraryId, addresses: conn.addresses},
-      keep: this.files?.keepState(),
+      keep: this.keepState(),
       status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined},
       notOnServer: (this.files?.notOnServer() ?? []).map(({item, message}) => ({item, message})),
+      ...(this.shared?.current() ? {shared: this.shared.current()} : {}),
       ...(this.link ? {} : {needsCombine: true}),
     }
   }
@@ -120,6 +123,12 @@ export class ServerMode {
         return this.alwaysSet(args)
       case 'serverAddressAdd':
         return this.addressAdd(args.address)
+      case 'serverSharedState':
+      case 'serverSharedItems':
+      case 'serverSharedKeep':
+      case 'serverSharedFavorite':
+      case 'serverSharedAddToPlaylist':
+        return this.sharedOp(op, args.shared ?? {})
       case 'serverAddressRemove':
         return this.addressRemove(args.address)
       case 'serverCombinePreview':
@@ -173,6 +182,8 @@ export class ServerMode {
     this.link = undefined
     this.files = undefined
     this.keep = undefined
+    await this.shared?.clear()
+    this.shared = undefined
     this.stopWatching()
     this.jobs?.close()
     this.jobs = undefined
@@ -234,6 +245,8 @@ export class ServerMode {
     this.keep = new KeepStore(this.deps.deviceDir, library.libraryId)
     const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, keep: this.keep, log: (line) => this.deps.log?.('info', line), freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
     this.files = files
+    const shared = (this.shared = new ServerShared({dir: path.join(this.deps.deviceDir, 'server-shared'), client, libraryId: library.libraryId, reachable: () => this.reachable, changed: () => void shared.state().then(() => this.emit()), log: (level, line) => this.deps.log?.(level, line)}))
+    void shared.state().then(() => this.emit())
     this.link = new ServerLink({
       client,
       library: () => net,
@@ -242,6 +255,7 @@ export class ServerMode {
       afterPass: async (signal) => {
         const report = await files.run(signal)
         if (report.downloaded > 0) this.deps.filesArrived?.()
+        await shared.refresh(signal)
         return {pending: report.pending}
       },
       onStatus: (status) => this.onStatus(status),
@@ -283,6 +297,38 @@ export class ServerMode {
     this.netTimer = undefined
   }
 
+  /** What this PC keeps: the library's files by the keep rules, and the kept shared spaces counted as always kept. */
+  private keepState(): ServerModeState['keep'] {
+    const keep = this.files?.keepState()
+    return keep && this.shared ? {...keep, alwaysBytes: keep.alwaysBytes + this.shared.keptBytes()} : keep
+  }
+
+  /** The source behind `keepfin-media://shared/<id>` (a file of a shared space), or undefined. */
+  sharedSource(id: string) {
+    return this.shared?.source(id)
+  }
+
+  sharedArt(id: string) {
+    return this.shared?.art(id)
+  }
+
+  private async sharedOp(op: string, a: NonNullable<ServerConnectArgs['shared']>): Promise<unknown> {
+    const shared = this.shared
+    if (!shared) return op === 'serverSharedState' ? {spaces: [], online: false} : fail('Connect to a server first.')
+    const text = (value: unknown) => (typeof value === 'string' && value ? value : fail('Choose a space or an item first.'))
+    switch (op) {
+      case 'serverSharedState':
+        return shared.state()
+      case 'serverSharedItems':
+        return shared.items(text(a.spaceId), typeof a.after === 'string' ? a.after : undefined, typeof a.limit === 'number' ? a.limit : 500)
+      case 'serverSharedKeep':
+        return shared.keep(text(a.spaceId), a.on === true)
+      case 'serverSharedFavorite':
+        return shared.favorite(text(a.itemId), a.on === true)
+      default:
+        return shared.addToPlaylist(text(a.itemId), text(a.playlistId))
+    }
+  }
   private async keepSet(args: ServerConnectArgs): Promise<ServerModeState> {
     const choice = args.keep
     if (!this.keep || (choice?.mode !== 'everything' && choice?.mode !== 'auto')) return fail('Connect to a server first.')

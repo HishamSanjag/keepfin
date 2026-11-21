@@ -101,6 +101,8 @@ export type KeepfinBoot = {
   jobOrigin(jobId: string): {device: string} | undefined
   /** The source behind a `keepfin-media://peer/<token>` URL, or undefined. */
   peerSource(token: string): ReturnType<NetService['peerSource']>
+  /** The source behind keepfin-media://shared/<id> and sharedart/<id>: a file of a space shared with this person. */
+  sharedSource(id: string, art: boolean): ReturnType<ServerMode['sharedSource']>
   /** Play from a paired device: a media URL for the library item (its content is looked up in the library), or undefined. */
   playFromItem(itemId: string, fileName: string): Promise<PlayFromOutcome | undefined>
   close(): Promise<void>
@@ -554,6 +556,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     serverEnqueue: async (input, downloadHere) => (await serverMode?.enqueueOnServer(input, downloadHere)) ?? false,
     jobOrigin: (jobId) => devices?.jobsHost?.originOf(jobId),
     peerSource: (token) => devices?.peerSource(token),
+    sharedSource: (id, art) => (art ? serverMode?.sharedArt(id) : serverMode?.sharedSource(id)),
     async playFromItem(itemId, fileName) {
       if (!devices || !opened_ || !live) return undefined
       try {
