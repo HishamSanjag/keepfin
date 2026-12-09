@@ -21,7 +21,7 @@ export async function registerDeviceMusicSuite({test, calls, last, sent}) {
     await side(page).getByRole('button', {name: /^This device/}).waitFor()
     await card.waitFor({state: 'detached'})
     await side(page).getByRole('button', {name: /^This device/}).click()
-    await content(page).getByText(/Only on this PC/).first().waitFor()
+    await content(page).getByText(/From this PC's Music folder/).first().waitFor()
     for (const title of ['Roadside', 'Slow Harbor', 'Winter Light']) await song(page, title).waitFor()
     assert.equal(await content(page).getByRole('button', {name: 'Add', exact: true}).count(), 0, 'nothing is added into the device space')
   })

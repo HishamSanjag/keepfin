@@ -15,7 +15,8 @@ import {
   type Settings,
   type Snapshot,
 } from '../shared/contracts'
-import {messageOf, native, onPush, request} from './bridge'
+import {messageOf, native, onPush, request, serverMode} from './bridge'
+import {actOnServerJob, isServerJob, loadServerJobs, serverJobsOf} from './serverJobs'
 import {toast} from './toasts'
 import {showStartOverOutcome} from './startOverNotice'
 import {defaultLibrarySettings} from '../shared/library'
@@ -93,6 +94,33 @@ function sameJob(a: Job, b: Job) {
     if (!equalValue(a[key as keyof Job], b[key as keyof Job])) return false
   return true
 }
+// Downloads running on the person's Keepfin Server join the queue as `server:<requestId>` jobs; they are never part of a local snapshot.
+let localIndex: IndexEntry[] = []
+let serverIds: string[] = []
+const entryOf = (job: Job): IndexEntry => ({id: job.id, status: job.status, group: job.group?.id, retrying: job.status === 'queued' && !!job.retry || undefined})
+const fullIndex = () => [...localIndex, ...serverIds.map((id) => jobs.get(id)).filter((job): job is Job => !!job).map(entryOf)]
+
+/** Replaces the server downloads (from the devices state); only the rows that changed notify. */
+export function setServerJobs(list: Job[]) {
+  const changed: string[] = []
+  const next = new Set(list.map((job) => job.id))
+  for (const job of list) {
+    const previous = jobs.get(job.id)
+    if (previous && sameJob(previous, job)) continue
+    jobs.set(job.id, job)
+    changed.push(job.id)
+  }
+  for (const id of serverIds)
+    if (!next.has(id)) {
+      jobs.delete(id)
+      changed.push(id)
+    }
+  serverIds = list.map((job) => job.id)
+  setIndex(fullIndex())
+  changed.forEach(notifyJob)
+  recomputeAggregate()
+}
+
 function setIndex(next: IndexEntry[]) {
   const same =
     next.length === index.length &&
@@ -357,7 +385,7 @@ export function applySnapshot(snapshot: Snapshot) {
     }
   }
   for (const id of [...jobs.keys()])
-    if (!seen.has(id)) {
+    if (!seen.has(id) && !isServerJob(id)) {
       const gone = groupOf(id)
       if (gone) touchedGroups.add(gone)
       jobs.delete(id)
@@ -375,7 +403,8 @@ export function applySnapshot(snapshot: Snapshot) {
     emit(metaListeners)
   }
   if (![...jobs.values()].some((job) => busyStatuses.includes(job.status))) flushSaved()
-  setIndex(snapshot.jobs.map((job) => ({id: job.id, status: job.status, group: job.group?.id, retrying: job.status === 'queued' && !!job.retry || undefined})))
+  localIndex = snapshot.jobs.map(entryOf)
+  setIndex(fullIndex())
   changed.forEach(notifyJob)
   refreshGroups(touchedGroups)
   recomputeAggregate()
@@ -417,6 +446,7 @@ export function startStore() {
   onPush((event) => {
     if (event.type === 'snapshot') applySnapshot(event.snapshot)
     else if (event.type === 'progress') applyProgress(event.progress)
+    else if (event.type === 'devices') setServerJobs(serverJobsOf(event.state.remoteJobs))
     else if (event.type === 'discovery') discoveryListeners.forEach((listener) => listener(event.discovery))
     else if (event.type === 'library') setLibrary(event.library)
     else if (event.type === 'libraryDelta') applyLibraryDelta(event)
@@ -426,6 +456,7 @@ export function startStore() {
     else if (event.type === 'reveal') revealListeners.forEach((listener) => listener(event.tab, event.group))
   })
   showStartOverOutcome()
+  if (!serverMode) void loadServerJobs()
   request<Snapshot>({op: 'state'})
     .then(applySnapshot)
     .catch((error) => {
@@ -511,7 +542,7 @@ export async function act(op: Operation, extra: Partial<Parameters<typeof reques
   pending.add(key)
   emit(pendingListeners)
   try {
-    const result = await request<unknown>({op, ...extra})
+    const result = extra.id && isServerJob(extra.id) ? await actOnServerJob(op, extra.id) : await request<unknown>({op, ...extra})
     if (result && typeof result === 'object' && Array.isArray((result as Snapshot).jobs))
       applySnapshot(result as Snapshot)
     return true

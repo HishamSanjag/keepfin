@@ -20,6 +20,7 @@ import {Field} from './Field'
 import {playableKind} from './model'
 import {ItemDetailsDialog} from './ItemDetails'
 import {MusicVideoDialog, RemoveMusicVideoDialog} from './MusicVideoDialogs'
+import {WhereItemDialog} from './PlaceDialog'
 import {closeDialog, useDialog, type LibraryDialog} from './dialogState'
 import {getLibItem, getLibrary, libraryAct, useLibrary, useLibrarySettings} from './libStore'
 
@@ -981,5 +982,7 @@ function DialogSwitch({dialog}: {dialog: LibraryDialog}) {
       return <FollowDialog id={dialog.id} />
     case 'removeSpace':
       return <RemoveSpaceDialog space={dialog.space} />
+    case 'where':
+      return <WhereItemDialog id={dialog.id} />
   }
 }

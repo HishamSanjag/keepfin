@@ -88,7 +88,7 @@ export function SingleReview({capture: c, entry, open, onClose}: {capture: Captu
   const mode: Mode = choice?.tab === 'gallery' ? 'gallery' : choice?.tab === 'video' ? 'video' : bothOn ? 'both' : 'audio'
   // a video of a song you have is added to that song
   const own = useSongOfLink(media?.url, native && libraryOn && !!media && (mode === 'video' || mode === 'both'))
-  const defaultSpace = useDefaultSpace(media?.url)
+  const defaultSpace = useDefaultSpace(media?.url, choice?.tab)
   if (entry.state === 'waiting' || entry.state === 'inspecting') return readingWindow({entry, open, onClose, onCancel: c.cancel})
   if (!media || !choice) return problemWindow({entry, open, onClose, onRetry: () => c.retry(entry.url), signInDeclined: notNow.includes(entry.url), onNotNow: () => setNotNow((list) => [...list, entry.url])})
 
@@ -156,7 +156,7 @@ export function SingleReview({capture: c, entry, open, onClose}: {capture: Captu
         <>
           {libraryOn ? (
             <>
-              <SaveTo url={media.url} value={c.space} onChange={c.setSpace} />
+              <SaveTo url={media.url} kind={choice.tab} value={c.space} onChange={c.setSpace} />
               {mode !== 'gallery' && <AddToPlaylist value={c.playlist} onChange={c.setPlaylist} />}
             </>
           ) : (

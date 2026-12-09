@@ -874,7 +874,12 @@ select {
   top: 0;
   z-index: 10;
   flex: none;
-  display: flex;
+  /* search | status pill | the end: equal outer columns keep the pill centred and the bar from shifting; the end keeps
+     its buttons' width in a narrow window (the search gives way) */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+  /* the status pill picks its words by the bar's width (shell.css) */
+  container: app-bar / inline-size;
   align-items: center;
   gap: 12px;
   height: var(--appbar-h);
@@ -888,14 +893,15 @@ select {
 .app-bar-end {
   display: flex;
   align-items: center;
+  justify-self: end;
   gap: 4px;
-  margin-left: auto;
 }
 .app-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 0 1 340px;
+  width: 100%;
+  max-width: 340px;
   min-width: 0;
   height: 32px;
   padding: 0 4px 0 10px;
@@ -1399,13 +1405,28 @@ select {
   opacity: 0;
   pointer-events: none;
 }
-.app[data-rail='collapsed'] .your-lib {
+/* Collapsed, spaces and playlists stay as their marks, centred under the page icons; a hairline separates each group, the names fade
+   like the page names and show on hover (title). A long list scrolls inside the rail. */
+.app[data-rail='collapsed'] .your-lib :is(.side-label, .side-hint, .side-empty) {
+  display: none;
+}
+.app[data-rail='collapsed'] .your-nav {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.app[data-rail='collapsed'] .your-nav > .your-list {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.app[data-rail='collapsed'] .rail .side-entry {
+  min-height: 36px;
+  padding: 0 0 0 15px;
+  overflow: hidden;
+}
+.app[data-rail='collapsed'] .rail .side-entry :is(.side-name, .side-count, .side-from) {
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition:
-    opacity var(--rail-dur) var(--ease),
-    visibility 0s linear var(--rail-dur);
 }
 
 /* ---------- Lyrics view: the header stays, only the lyrics scroll ---------- */

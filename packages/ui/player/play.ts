@@ -8,7 +8,7 @@ import {playableKind} from '../library/model'
 import {toast} from '../toasts'
 import {isSharedItem} from '../sharedspaces/registry'
 import {setVideoOn} from './musicVideo'
-import {pause, playQueue, getPlayer, setExpanded} from './playerStore'
+import {onPlayer, pause, playQueue, getPlayer, setExpanded} from './playerStore'
 
 /** [video]: the song's music video file instead of the song. */
 /** Menu label for [openExternally]: on the server the file is saved to this device instead. */
@@ -25,8 +25,12 @@ export const revealInFolder = (id: string) => {
   if (!serverMode) void libraryAct('libraryReveal', id)
 }
 
-type Overlay = {video?: {id: string; context: string[]; start?: number; musicVideo?: boolean}; image?: {id: string; context: string[]}}
+/** [mini]: the one video shows in the small floating player; [pip]: it is in the system's picture-in-picture window. */
+type VideoOverlay = {id: string; context: string[]; start?: number; musicVideo?: boolean; mini?: boolean; pip?: boolean}
+type Overlay = {video?: VideoOverlay; image?: {id: string; context: string[]}}
 let overlay: Overlay = {}
+/** The player host (VideoPlayer.tsx) registers these: save the place before the video changes, pause it for a song. */
+export const videoHooks: {flush?: () => void; pause?: () => void} = {}
 const listeners = new Set<() => void>()
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -39,20 +43,44 @@ function setOverlay(next: Overlay) {
   listeners.forEach((listener) => listener())
 }
 export const useOverlay = () => useSyncExternalStore(subscribe, () => overlay)
+export const onOverlay = subscribe
 export const getOverlay = () => overlay
 
+// One video for the whole app: opening another replaces it in the same player (the picture-in-picture state carries over) and shows it in Full.
+function showVideo(next: Omit<VideoOverlay, 'mini' | 'pip'>) {
+  const was = overlay.video
+  if (was && (was.id !== next.id || !!was.musicVideo !== !!next.musicVideo)) videoHooks.flush?.()
+  setOverlay({...overlay, video: {...next, mini: false, pip: was?.pip}})
+}
 export function openVideo(id: string, context: string[] = [id], start?: number) {
   pause()
-  setOverlay({video: {id, context: context.includes(id) ? context : [id, ...context], ...(start !== undefined ? {start} : {})}})
+  showVideo({id, context: context.includes(id) ? context : [id, ...context], ...(start !== undefined ? {start} : {})})
 }
 /** A song's music video, alone in the video player from its start: not the song queue, and no play counted for the song. */
 export function openMusicVideo(songId: string) {
   pause()
-  setOverlay({video: {id: songId, context: [songId], musicVideo: true}})
+  showVideo({id: songId, context: [songId], musicVideo: true})
 }
-export const closeVideo = () => setOverlay({...overlay, video: undefined})
+export function closeVideo() {
+  if (overlay.video) videoHooks.flush?.()
+  setOverlay({...overlay, video: undefined})
+}
 // the next video starts from its own saved place: a handed-over start belongs to the video it was given for
-export const setVideoId = (id: string) => overlay.video && setOverlay({...overlay, video: {id, context: overlay.video.context}})
+export const setVideoId = (id: string) => overlay.video && setOverlay({...overlay, video: {id, context: overlay.video.context, mini: overlay.video.mini, pip: overlay.video.pip}})
+/** Back from the full player: the video keeps playing in the small player. */
+export const minimizeVideo = () => overlay.video && !overlay.video.mini && setOverlay({...overlay, video: {...overlay.video, mini: true}})
+export const expandVideo = () => overlay.video?.mini && setOverlay({...overlay, video: {...overlay.video, mini: false}})
+export const setVideoPip = (pip: boolean) => overlay.video && !!overlay.video.pip !== pip && setOverlay({...overlay, video: {...overlay.video, pip}})
+// a song that starts pauses the video; it stays where it is, in the small player
+onPlayer(() => {
+  const playing = getPlayer().playing
+  if (playing && !songWasPlaying && overlay.video) {
+    videoHooks.pause?.()
+    minimizeVideo()
+  }
+  songWasPlaying = playing
+})
+let songWasPlaying = false
 export const openImage = (id: string, context: string[] = [id]) => setOverlay({...overlay, image: {id, context: context.includes(id) ? context : [id, ...context]}})
 export const closeImage = () => setOverlay({...overlay, image: undefined})
 export const setImageId = (id: string) => overlay.image && setOverlay({...overlay, image: {...overlay.image, id}})

@@ -313,6 +313,7 @@ const subscribe = (listener: () => void) => {
   }
 }
 export const useLibrary = () => useSyncExternalStore(subscribe, () => data)
+export const onLibrary = subscribe
 const quietSubscribe = () => () => undefined
 export const getLibrary = () => data
 export const getLibItem = (id: string) => data.byId.get(id) ?? sharedItem(id)

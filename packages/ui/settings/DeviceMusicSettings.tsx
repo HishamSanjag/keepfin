@@ -16,7 +16,7 @@ export function DeviceMusicSettings() {
         anchor="device-music-switch"
         icon="computer"
         title="Show the music on this PC"
-        description={on ? `${deviceCaption}: it is not saved in your Keepfin folder and does not go to your other devices. ${state.scanning ? findingMusic(state.found) : plural(state.count, 'song')}.` : 'Adds a “This device” space to your library. Only on this PC.'}
+        description={on ? `${deviceCaption}: it is not saved in your Keepfin folder and does not go to your other devices. ${state.scanning ? findingMusic(state.found) : plural(state.count, 'song')}.` : 'Adds a “This device” space to your library. ' + deviceCaption + '.'}
         control={<Switch label="Show the music on this PC" checked={on} disabled={disabled} onChange={(enabled) => void libraryAct('deviceMusicEnable', undefined, {enabled})} />}
       />
       {on && (

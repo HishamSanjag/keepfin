@@ -1,7 +1,7 @@
 import type {ServerKeepState, ServerModeState} from '../../../shared/serverMode'
 import {plural, relativeTime} from '../../format'
 
-/** The pure words of the Server page and the header chip. */
+/** The pure words of the Server page. */
 
 export type AddressCheck = {url: string; error?: undefined} | {url?: undefined; error: string}
 
@@ -18,30 +18,12 @@ export function checkAddress(text: string): AddressCheck {
   }
 }
 
-export type ChipView = {label: string; tone: 'warning' | 'busy' | 'danger'; icon: string}
-
-/** The header chip: only while a connection exists and something needs saying. Quiet when connected and idle. */
-export function chipFor(state: ServerModeState | undefined): ChipView | null {
-  if (!state?.connection) return null
-  switch (state.status.state) {
-    case 'offline':
-      return {label: 'Server offline · working on this PC', tone: 'warning', icon: 'warning'}
-    case 'syncing':
-      return {label: 'Syncing…', tone: 'busy', icon: 'refresh'}
-    case 'removed':
-      return {label: 'Removed from the server', tone: 'danger', icon: 'warning'}
-    case 'signedOut':
-      return {label: 'Sign in to the server again', tone: 'danger', icon: 'key'}
-    default:
-      return null
-  }
-}
-
 /** The state line on the connected page. */
 export function stateLine(state: ServerModeState): string {
   const {state: link, pending} = state.status
   if (link === 'syncing') return pending ? `Syncing… · ${plural(pending, 'file')} to go` : 'Syncing…'
-  if (link === 'offline') return 'Server offline · working on this PC'
+  if (link === 'offline') return 'Server off · working on this PC'
+  if (link === 'paused') return 'Paused · this PC works on its own'
   if (link === 'connected') return pending ? `Connected · ${plural(pending, 'file')} to go` : 'Connected'
   return 'Waiting for the server…'
 }

@@ -129,8 +129,9 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
     await page.getByRole('button', {name: 'Expand sidebar'}).waitFor()
     await settled(true)
     assert.ok((await width(rail(page))) < 90, 'icons only')
-    await page.getByRole('navigation', {name: 'Your library'}).waitFor({state: 'hidden'})
-    assert.equal(await page.getByRole('navigation', {name: 'Your library'}).count(), 0, 'library list hidden while collapsed')
+    // spaces and playlists stay as their marks, named on hover
+    const space = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Music'})
+    assert.equal(await space.getAttribute('title'), 'Music')
     await page.locator('.rail .nav-count').waitFor()
     assert.ok(await page.locator('.rail .nav-count').isVisible(), 'the Downloads badge stays visible')
     await page.reload()

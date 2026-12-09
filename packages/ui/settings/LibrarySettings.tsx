@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react'
 import type {LibrarySettings as LibrarySettingsModel} from '../../shared/library'
-import {folderSpaces, isKeptSpace} from '../../shared/library'
+import {isKeptSpace} from '../../shared/library'
 import {native, serverMode} from '../bridge'
 import {plural} from '../format'
 import {openDialog} from '../library/dialogState'
@@ -11,7 +11,9 @@ import {Button, Segmented, Select, Switch} from '../ui/controls'
 import {Group, SettingCard} from '../ui/SettingCard'
 import {SpaceMark} from '../library/SpacesHub'
 import {ConversionSettings} from './ConversionSettings'
+import {LibraryRoutes} from './LibraryRoutes'
 import {DeviceMusicSettings} from './DeviceMusicSettings'
+import {VideoPlayerSettings} from './VideoPlayerSettings'
 import {useSpaceCounts} from '../library/spacesModel'
 
 const kindWord = {music: 'Music', video: 'Videos', mixed: 'Mixed'} as const
@@ -26,7 +28,6 @@ export function LibrarySettings() {
   const save = (change: Partial<LibrarySettingsModel>) => void updateSettings({library: change})
   const [fade, setFade] = useState(library.crossfade)
   useEffect(() => setFade(library.crossfade), [library.crossfade])
-  const spaceOptions = folderSpaces(library.spaces).map((space) => ({value: space.id, label: space.name}))
   return (
     <>
       <Group cards title="Library">
@@ -80,20 +81,7 @@ export function LibrarySettings() {
       </Group>
       {library.enabled && (
         <>
-          <Group id="routes" cards title="Where downloads go" description="Used when you don’t pick a space. The Save to button next to Download can always change it for one download.">
-            <SettingCard
-              icon="music"
-              title="Music links"
-              description="Links from YouTube Music, Spotify, Apple Music and Deezer, whatever format you choose."
-              control={<Select label="Space for music links" value={library.routes.music} disabled={disabled} onChange={(music) => save({routes: {...library.routes, music}})} options={spaceOptions} />}
-            />
-            <SettingCard
-              icon="video"
-              title="Everything else"
-              description="Videos and audio from any other site, so a random audio grab never lands in your music."
-              control={<Select label="Space for everything else" value={library.routes.other} disabled={disabled} onChange={(other) => save({routes: {...library.routes, other}})} options={spaceOptions} />}
-            />
-          </Group>
+          <LibraryRoutes library={library} disabled={disabled} save={save} />
           <Group id="spaces" title="Spaces" description="A space is a folder with its own rules. Removing one never deletes its files.">
             <ul className="space-list" aria-label="Spaces">
               {library.spaces.map((space) => (
@@ -171,6 +159,7 @@ export function LibrarySettings() {
             />
             <ConversionSettings />
           </Group>
+          <VideoPlayerSettings />
         </>
       )}
     </>

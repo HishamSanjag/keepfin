@@ -14,7 +14,8 @@ export type MenuItem =
       /** Muted second line, e.g. a folder path. */
       detail?: string
     }
-  | {heading: string}
+  /** plain: an ordinary line of text instead of a small-capitals title. */
+  | {heading: string; plain?: boolean}
   /** A compact row of radio choices (speeds, timer lengths); `group` names the row for screen readers. */
   | {group: string; choices: MenuChoice[]; columns?: number}
   | 'separator'
@@ -119,7 +120,7 @@ function MenuPanel({label, items, anchor, onClose, width = 232, ignore}: {label:
         item === 'separator' ? (
           <div key={index} className="menu-sep" role="separator" />
         ) : 'heading' in item ? (
-          <div key={index} className="menu-heading" role="presentation">
+          <div key={index} className={`menu-heading${item.plain ? ' menu-heading-plain' : ''}`} role="presentation">
             {item.heading}
           </div>
         ) : 'choices' in item ? (

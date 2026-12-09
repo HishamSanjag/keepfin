@@ -30,6 +30,12 @@
   text-transform: uppercase;
   color: var(--text-3);
 }
+.menu-heading-plain {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 12.5px;
+}
 .menu {
   overflow-y: auto;
 }

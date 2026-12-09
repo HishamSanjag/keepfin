@@ -10,7 +10,7 @@ import {messageOf, native, previewMessage, request, serverMode} from '../bridge'
 import {extractLinks, plural} from '../format'
 import {applySnapshot, getMeta, useMeta} from '../store'
 import {toast} from '../toasts'
-import {defaultSpaceFor, type ExistingMatch} from '../../shared/library'
+import {defaultSpaceFor, type DownloadKind, type ExistingMatch} from '../../shared/library'
 import {defaultChoice, formatRequest, type Choice} from './choice'
 import {clearIntake, intakeSpace, landBack, startIntake} from './intake'
 import {navigate} from '../nav'
@@ -250,10 +250,10 @@ export function useCapture() {
   }
 
   /** Request.space for a link: the chosen space, or the routed default. Absent when the library is off. */
-  function spaceFor(url: string): {space?: string} {
+  function spaceFor(url: string, kind: DownloadKind): {space?: string} {
     const library = getMeta().settings.library
     if (!library?.enabled) return {}
-    return {space: space ?? defaultSpaceFor(url, library)}
+    return {space: space ?? defaultSpaceFor(url, library, kind)}
   }
 
   // Single links: is this recording already in the target space? Nothing is skipped silently; this only informs.
@@ -265,7 +265,7 @@ export function useCapture() {
       return
     }
     const url = ready[0].media!.url
-    const target = space ?? defaultSpaceFor(url, library)
+    const target = space ?? defaultSpaceFor(url, library, ready[0].choice?.tab)
     if (!library.spaces.find((entry) => entry.id === target)?.skipExisting) {
       setExisting({})
       return
@@ -277,7 +277,7 @@ export function useCapture() {
     return () => {
       alive = false
     }
-  }, [entries.map((entry) => `${entry.url}:${entry.state}`).join('|'), space, meta.settings.library?.enabled])
+  }, [entries.map((entry) => `${entry.url}:${entry.state}:${entry.choice?.tab}`).join('|'), space, meta.settings.library?.enabled])
 
   async function enqueue(targets?: CaptureEntry[]) {
     const list = (targets || entries).filter((entry) => entry.state === 'media' && entry.media && entry.choice)
@@ -291,7 +291,7 @@ export function useCapture() {
         const snapshot = await request<Snapshot>({
           op: 'enqueue',
           url: entry.media!.url,
-          ...spaceFor(entry.media!.url),
+          ...spaceFor(entry.media!.url, entry.choice!.tab),
           ...(playlist && getMeta().settings.library?.enabled ? {joinPlaylist: playlist} : {}),
           format: formatRequest(entry.media!, entry.choice!),
           options,
@@ -308,7 +308,7 @@ export function useCapture() {
     setAdding(false)
     if (added) {
       const library = getMeta().settings.library
-      const target = library?.enabled ? space ?? defaultSpaceFor(list[0].media!.url, library) : undefined
+      const target = library?.enabled ? space ?? defaultSpaceFor(list[0].media!.url, library, list[0].choice!.tab) : undefined
       const landed = landBack(target)
       toast({
         tone: 'success',

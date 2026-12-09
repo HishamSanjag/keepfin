@@ -2,7 +2,7 @@
 import {useSyncExternalStore} from 'react'
 import type {CombineArgs, CombineState} from '../shared/combine'
 import type {Operation} from '../shared/contracts'
-import {idleServerState, type AlwaysKind, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../shared/serverMode'
+import {idleServerState, type AlwaysKind, type FoundServer, type FreeUpResult, type ServerConnectArgs, type ServerConnectResult, type ServerModeState, type ServerPauseInfo} from '../shared/serverMode'
 import {native, onPush, request, serverMode} from './bridge'
 import type {CombineOps} from './settings/devices/combineApi'
 
@@ -55,7 +55,18 @@ export async function connectToServer(args: ServerConnectArgs): Promise<ServerCo
   return result
 }
 export const syncServerNow = async () => set({state: await ask('serverSyncNow')})
+/** Leave the server (and Forget the server after being removed): the sign-in goes, every file and the library stay. */
 export const leaveServer = async () => set({state: await ask('serverDisconnect'), joining: false})
+/** Pause using the server (the sign-in stays); with getFirst the files only the server holds come down first. */
+export const pauseServer = async (getFirst: boolean) => set({state: await request<ServerModeState>({op: 'serverPause', server: {pause: {getFirst}}})})
+export const resumeServer = async () => set({state: await ask('serverResume')})
+/** What Pause and Leave ask first. */
+export const pauseInfo = () => request<ServerPauseInfo>({op: 'serverPauseInfo'})
+
+/** Get one item on this PC, remove items from it (only when another place holds them) and free up space (with preview: only how much). */
+export const getItemOnThisPc = (id: string) => request<ServerModeState>({op: 'serverItemGet', server: {items: [id]}})
+export const removeFromThisPc = (ids: string[]) => request<FreeUpResult>({op: 'serverItemRemove', server: {items: ids}})
+export const freeUpSpace = (preview: boolean) => request<FreeUpResult>({op: 'serverFreeUp', server: {freeUp: {preview}}})
 
 /** The Combine step's calls with the server as the other library (its combine state has the device id "server"). */
 export const serverCombineOps: CombineOps = {
@@ -69,5 +80,8 @@ export const SERVER_COMBINE_ID = 'server'
 export const addServerAddress = async (address: string) => set({state: await request<ServerModeState>({op: 'serverAddressAdd', server: {address}})})
 export const removeServerAddress = async (address: string) => set({state: await request<ServerModeState>({op: 'serverAddressRemove', server: {address}})})
 export const setServerKeep = async (keep: NonNullable<ServerConnectArgs['keep']>) => set({state: await request<ServerModeState>({op: 'serverKeepSet', server: {keep}})})
-/** Marks a space, playlist or item "Always on this PC" (or lets it go); the library screens call this too. */
+/** Marks a space, playlist or item "Keep on this PC" (or stops keeping it); the library screens call this too. */
 export const setAlwaysOnThisPc = async (kind: AlwaysKind, id: string, on: boolean) => set({state: await request<ServerModeState>({op: 'serverAlwaysSet', server: {always: {kind, id, on}}})})
+
+/** Looks for Keepfin Servers on this PC, the home network and Tailscale (Settings > Server). */
+export const findServers = async () => (await request<{servers: FoundServer[]}>({op: 'serverFind'})).servers

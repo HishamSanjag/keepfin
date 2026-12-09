@@ -90,3 +90,10 @@ test('the second line of a copy says what it holds, where it is and how much of 
   assert.equal(copyLine({holds: h, location: 'E:\\', files: {kept: 95, of: 95}}), 'Music · E:\\ · 95 files')
   assert.equal(copyLine({holds: h}), 'Music')
 })
+
+test('the server place: its state in the core words, and a cloud copy that needs a sign-in', () => {
+  const at = 1_000_000
+  assert.equal(statusWords({status: {state: 'server', reachable: true, at: at - 120_000}}, at), 'up to date · 2 min ago')
+  assert.equal(statusWords({status: {state: 'server', reachable: false, at: at - 300_000}}, at), 'off · last seen 5 min ago')
+  assert.equal(statusWords({status: {state: 'signIn'}, link: {to: 'copy', id: 'c'}}, at), 'sign in again')
+})

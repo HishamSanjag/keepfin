@@ -8,7 +8,10 @@ import {serverMode} from '../bridge'
 import {navigate, useNav} from '../nav'
 import {Icon} from '../ui/Icon'
 import {Activity} from './Activity'
-import {ServerChip} from './ServerChip'
+import {PersonMenu} from './PersonMenu'
+import {LinkButton, useLinkMenu} from './LinkButton'
+import {StatusPill} from './StatusPill'
+import {serverLinkAvailable} from '../serverLink'
 import {UpdateIndicator} from './UpdateIndicator'
 
 export const SEARCH_ID = 'app-search'
@@ -78,15 +81,38 @@ export function GlobalSearch() {
   )
 }
 
+/** The middle and the end of the bar on Windows: the status pill and the picture share one menu. */
+function LinkParts() {
+  const menu = useLinkMenu()
+  return (
+    <>
+      <StatusPill menu={menu} />
+      <div className="app-bar-end">
+        <UpdateIndicator />
+        <Activity />
+        <LinkButton menu={menu} />
+      </div>
+    </>
+  )
+}
+
+// Three columns: search, the status pill in the middle, then the end; the outer two are equal, so the pill is centred and nothing shifts.
 export function AppBar({search}: {search: boolean}) {
   return (
     <div className="app-bar">
       {search ? <GlobalSearch /> : <span className="app-bar-fill" />}
-      <div className="app-bar-end">
-        {!serverMode && <ServerChip />}
-        {!serverMode && <UpdateIndicator />}
-        <Activity />
-      </div>
+      {!serverMode && serverLinkAvailable ? (
+        <LinkParts />
+      ) : (
+        <>
+          <span className="status-slot" />
+          <div className="app-bar-end">
+            {!serverMode && <UpdateIndicator />}
+            <Activity />
+            {serverMode && <PersonMenu />}
+          </div>
+        </>
+      )}
     </div>
   )
 }

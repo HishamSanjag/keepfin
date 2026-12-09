@@ -2567,14 +2567,16 @@
     if (!mode) return {available: false, places: [], singles: []}
     const t = Date.now()
     const here = {id: 'this', kind: 'this', name: devicesData.name, thisDevice: true, holds: whereHolds({all: true, files: {held: 1548, of: 1548}}), bytes: 29.2 * GB, items: 1548, status: {state: 'upToDate'}}
-    if (mode === 'one') return {available: true, places: [here], singles: []}
+    // options.whereServer (SYNTHETIC): the server as a place after this computer: 'on', 'off', 'signIn'
+    const serverPlace = options.whereServer && {id: 'server', kind: 'server', name: 'Your server', holds: whereHolds({all: true}), bytes: 0, items: 1548, status: options.whereServer === 'signIn' ? {state: 'signIn'} : {state: 'server', reachable: options.whereServer === 'on', at: t - 2 * 60_000}}
+    if (mode === 'one') return {available: true, places: serverPlace ? [here, serverPlace] : [here], singles: []}
     const phone = {id: 'dev-phone', kind: 'phone', name: 'Pixel 9', holds: whereHolds({files: {held: 410, of: 1548}}), bytes: 6.2 * GB, items: 410, status: {state: 'offline', at: t - 5 * 60_000}, link: {to: 'device', id: 'dev-phone'}}
     const laptop = {id: 'dev-laptop', kind: 'pc', name: 'Laptop', holds: whereHolds({files: {held: 1548, of: 1548}, all: true}), bytes: 29.2 * GB, items: 1548, status: {state: 'upToDate', at: t - 2 * 60_000}, link: {to: 'device', id: 'dev-laptop'}}
     const backup = {id: 'p-backup', kind: 'drive', name: 'Backup drive (E:)', holds: whereHolds({all: true}), bytes: 29.2 * GB, items: 1548, status: {state: 'upToDate', at: t - 3 * 3600_000}, link: {to: 'copy', id: 'p-backup'}}
     const work = {id: 'p-laptop', kind: 'pc', name: 'Work laptop', holds: whereHolds({spaces: ['Music'], playlists: ['Road trip', 'Gym', 'Focus'], favourites: true}), bytes: 0, items: 40, status: {state: 'copying', done: 40, total: 210}, link: {to: 'copy', id: 'p-laptop'}}
     const stick = {id: 'p-stick', kind: 'drive', name: 'Car USB stick (F:)', holds: whereHolds({playlists: ['Gym']}), bytes: 1.4 * GB, items: 64, status: {state: 'offline', at: t - 9 * 86_400_000, unplugged: true}, link: {to: 'copy', id: 'p-stick'}}
     const cloud = {id: 'p-cloud-drive', kind: 'cloud', name: 'Google Drive', holds: whereHolds({all: true}), bytes: 29.2 * GB, items: 1548, status: {state: 'waiting', reason: 'Waiting for Wi-Fi'}, link: {to: 'copy', id: 'p-cloud-drive'}}
-    const decide = {id: 'p-cloud-ms', kind: 'cloud', name: 'OneDrive', holds: whereHolds({spaces: ['Music', 'Videos']}), bytes: 8.1 * GB, items: 902, status: {state: 'needsDecision'}, link: {to: 'copy', id: 'p-cloud-ms'}}
+    const decide = {id: 'p-cloud-ms', kind: 'cloud', name: 'OneDrive', holds: whereHolds({spaces: ['Music', 'Videos']}), bytes: 8.1 * GB, items: 902, status: options.cloudSignIn ? {state: 'signIn'} : {state: 'needsDecision'}, link: {to: 'copy', id: 'p-cloud-ms'}}
     const singles = [
       {kind: 'songs', count: 3, placeId: 'dev-phone', placeName: 'Pixel 9'},
       {kind: 'videos', count: 12, placeId: 'this', placeName: devicesData.name, spaceId: 'videos'},
@@ -2585,11 +2587,22 @@
     if (mode === 'unplugged') places = [here, laptop, phone, backup, stick]
     if (mode === 'all') places = [here, laptop, phone, backup, stick, cloud, decide, work]
     if (mode === 'safe') places = [here, phone, backup]
+    // options.whereBackups (SYNTHETIC): the server's backups after it, a mirror that failed last time and a backup that never ran
+    const backups = serverPlace && options.whereBackups ? [
+      {id: 'server-backup:b1', kind: 'drive', name: 'Mirror on your server', holds: whereHolds({all: true}), bytes: 0, items: 1548, status: {state: 'backup', lastRun: t - 3 * 3600_000, failed: true}},
+      {id: 'server-backup:b2', kind: 'drive', name: 'Backup on your server', holds: whereHolds({all: true}), bytes: 0, items: 0, status: {state: 'backup'}},
+    ] : []
+    if (serverPlace) places = [places[0], serverPlace, ...backups, ...places.slice(1)]
     places = places.map((p) => ({...p, ...(wherePatches[p.id] || {})}))
     return clone({available: true, places, singles: mode === 'safe' ? [] : mode === 'all' ? [...singles, {kind: 'other', count: 1, placeId: 'this', placeName: devicesData.name}] : singles})
   }
   fake.whereChange = (id, patch) => {
     wherePatches[id] = {...(wherePatches[id] || {}), ...patch}
+    push({type: 'where', state: whereView()})
+  }
+  // window.__fake.placesMove(patch): changes the synthetic place options (awayServer, placeHere, ...) and pushes `where`, as main does when places change
+  fake.placesMove = (patch) => {
+    Object.assign(options, patch)
     push({type: 'where', state: whereView()})
   }
   async function whereHandle(req) {
@@ -2600,7 +2613,18 @@
     }
     await wait(20)
     // an item that is not on this PC (awayItem): the library says Laptop holds it, unless awayHolder is 'nobody' (no placement is known)
-    if (options.awayItem && req.id === 'a-far') return {places: options.awayHolder === 'nobody' ? [] : [{name: 'Laptop', deviceId: 'dev-laptop', offline: options.awayDevice === 'offline'}]}
+    // options.awayServer (SYNTHETIC): the item is on your server: 'on', 'off' (server not reachable), 'coming' (35%), 'kept'
+    if (options.awayItem && req.id === 'a-far' && options.awayServer) {
+      const mode = options.awayServer
+      return {places: [{name: 'Your server', server: true, offline: mode === 'off'}], server: {holds: true, reachable: mode !== 'off', ...(mode === 'coming' ? {coming: 35} : {}), noRoom: false, kept: mode === 'kept'}}
+    }
+    // options.placeHere (SYNTHETIC): a file that is here and also on the server ('server'), or alone with no room there ('noRoom')
+    if (options.placeHere && req.id !== 'a-far') {
+      const mine = {name: devicesData.name, thisDevice: true, offline: false}
+      if (options.placeHere === 'noRoom') return {places: [mine], server: {holds: false, reachable: true, noRoom: true, kept: false}}
+      return {places: [mine, {name: 'Your server', server: true, offline: false}], server: {holds: true, reachable: true, noRoom: false, kept: options.placeHere === 'kept'}}
+    }
+    if (options.awayItem && req.id === 'a-far') return {places: options.awayHolder === 'nobody' ? [] : [{name: 'Laptop', deviceId: 'dev-laptop', kind: 'device', playable: options.awayDevice !== 'none', offline: options.awayDevice === 'offline'}]}
     if (!options.where) return {places: []}
     const places = [{name: devicesData.name, thisDevice: true, offline: false}]
     if (options.where !== 'one') places.push({name: 'Pixel 9', offline: true}, {name: 'Backup drive (E:)', offline: false})
@@ -2614,7 +2638,7 @@
   const serverConn = {url: 'http://192.168.1.10:8420', personName: 'Hisham', libraryId: 'lib-server', addresses: ['http://192.168.1.10:8420']}
   const keepSeed = () => ({mode: 'auto', chosen: true, capBytes: 20 * GBYTES, usedBytes: Math.round(8.4 * GBYTES), alwaysBytes: Math.round(3.2 * GBYTES), always: {spaces: [{id: 'sp-gym', name: 'Gym'}], playlists: [{id: 'pl-run', name: 'Running'}], items: []}})
   const serverData = {status: {state: 'idle'}, notOnServer: []}
-  const serverSeeds = {connected: 'connected', offline: 'offline', syncing: 'syncing', removed: 'removed', signedOut: 'signedOut', combine: 'idle'}
+  const serverSeeds = {connected: 'connected', offline: 'offline', syncing: 'syncing', removed: 'removed', signedOut: 'signedOut', paused: 'paused', combine: 'idle'}
   if (serverSeeds[options.server]) {
     serverData.connection = {...serverConn}
     serverData.keep = options.serverKeep === 'everything' ? {mode: 'everything', chosen: false, capBytes: 0, usedBytes: 12 * GBYTES, alwaysBytes: 0, always: {spaces: [], playlists: [], items: []}} : keepSeed()
@@ -2636,6 +2660,28 @@
     ],
   })
   if (options.serverShared) serverData.shared = sharedSeed(options.serverShared !== 'offline')
+  // options.serverDownloads (SYNTHETIC): downloads on the server as normal rows ('working', 'waiting', 'coming', 'saved'); options.serverHistory: records from the server and other devices.
+  const sRow = (id, patch) => ({requestId: id, deviceId: 'server', deviceName: 'Your Keepfin Server', url: 'https://video.example/' + id, state: 'downloading', percent: 40, title: 'Server clip ' + id, label: '1080p · MP4', speed: 3 * MB, eta: 40, totalBytes: 90 * MB, createdAt: Date.now() - 1000, runsOn: 'server', stage: 'working', kind: 'video', provider: 'Example', picture: true, ...patch})
+  const serverRowSeeds = {
+    working: () => [sRow('s1', {})],
+    waiting: () => [sRow('s1', {stage: 'waiting'})],
+    coming: () => [sRow('s1', {state: 'completed', percent: 100, stage: 'coming', comingPercent: 35, finishedAt: Date.now()})],
+    saved: () => [sRow('s1', {state: 'completed', percent: 100, stage: 'saved', fileHere: true, space: 'Videos', finishedAt: Date.now()})],
+    // the same data as a local download (the Twitch fixture), to compare the two rows
+    same: () => {
+      const local = jobs.find((item) => item.provider === 'Twitch')
+      return [sRow('s2', {title: local.title, label: local.label, provider: local.provider, percent: local.percent, speed: local.speed, eta: local.eta, totalBytes: local.totalBytes, job: {...local, id: 'server-side-id'}})]
+    },
+  }
+  if (options.serverDownloads) devicesData.remoteJobs = serverRowSeeds[options.serverDownloads]()
+  fake.serverJobActs = []
+  const serverHistory = options.serverHistory
+    ? [
+        {id: 'h1', url: 'https://video.example/h1', title: 'Made on the server', label: '1080p', kind: 'video', picture: 'job:h1', size: 80 * MB, state: 'completed', where: 'server', ranOn: 'your server', finishedAt: Date.now() - 2 * min},
+        {id: 'h2', url: 'https://video.example/h2', title: 'From the phone', label: 'MP3', kind: 'audio', size: 6 * MB, state: 'completed', where: 'device', ranOn: 'Pixel', platform: 'android', finishedAt: Date.now() - 20 * min},
+        {id: 'h3', url: 'https://video.example/h3', title: 'Failed on the server', state: 'failed', error: 'Not available', where: 'server', ranOn: 'your server', finishedAt: Date.now() - 40 * min},
+      ]
+    : []
   const serverView = () => clone(serverData)
   const serverPush = () => push({type: 'server', state: serverView()})
   fake.serverSet = (patch) => {
@@ -2649,6 +2695,12 @@
       case 'serverState':
         await wait(20)
         return serverView()
+      case 'serverFind':
+        await wait(150)
+        return {servers: [
+          {url: 'http://192.168.1.10:8420', version: '1.2.0', setup: false, route: 'lan'},
+          {url: 'http://192.168.1.40:8420', version: '1.2.0', setup: true, route: 'lan'},
+        ]}
       case 'serverConnect': {
         await wait(60)
         if (args.password === 'wrong') throw new Error('The name or password is not right.')
@@ -2694,6 +2746,29 @@
         serverPush()
         return serverView()
       }
+      case 'serverJobAct': {
+        fake.serverJobActs.push(args.job)
+        const row = devicesData.remoteJobs.find((r) => r.requestId === args.job.requestId)
+        if (row && args.job.action === 'pause') row.state = 'paused'
+        if (row && args.job.action === 'cancel') row.state = 'cancelled'
+        if (row && args.job.action === 'here') devicesData.remoteJobs = devicesData.remoteJobs.filter((r) => r !== row)
+        devicesPush()
+        return {rows: clone(devicesData.remoteJobs)}
+      }
+      case 'serverJobPicture': {
+        const row = devicesData.remoteJobs.find((r) => r.requestId === args.job.requestId)
+        if (row) return row.picture ? artwork(row.url, false) : null
+        // a history record's picture ('job:<requestId>') while the server still keeps that job
+        const record = serverHistory.find((r) => r.picture === 'job:' + args.job.requestId)
+        return record ? artwork(record.url, false) : null
+      }
+      case 'serverHistory':
+        return {records: clone(serverHistory)}
+      case 'serverHistoryRemove': {
+        const at = serverHistory.findIndex((r) => r.id === args.historyId)
+        if (at >= 0) serverHistory.splice(at, 1)
+        return {records: clone(serverHistory)}
+      }
       case 'serverSharedState':
         return clone(serverData.shared || {spaces: [], online: false})
       case 'serverSharedItems': {
@@ -2719,6 +2794,22 @@
       case 'serverSharedAddToPlaylist':
         if (!serverData.shared.online) throw new Error('Needs the server')
         return clone(serverData.shared)
+      case 'serverPauseInfo':
+        return {onlyOnServer: options.serverOnly ?? 12, onlyOnServerBytes: Math.round(3.4 * GBYTES), held: 412}
+      case 'serverPause':
+        serverData.status = {state: 'paused'}
+        serverPush()
+        return serverView()
+      case 'serverResume':
+        serverData.status = {state: 'connected', lastSyncAt: Date.now()}
+        serverPush()
+        return serverView()
+      case 'serverItemGet':
+        return serverView()
+      case 'serverItemRemove':
+        return {files: options.removeRefused ? 0 : args.items.length, bytes: options.removeRefused ? 0 : 5_000_000, refused: options.removeRefused ? [{item: args.items[0], reason: 'This is the only copy. It stays until another place holds it.'}] : []}
+      case 'serverFreeUp':
+        return options.freeNothing ? {files: 0, bytes: 0, refused: []} : args.freeUp?.preview ? {files: 340, bytes: Math.round(12.4 * GBYTES), refused: []} : {files: 340, bytes: Math.round(12.4 * GBYTES), refused: []}
       case 'serverSyncNow':
         serverData.status = {...serverData.status, state: 'syncing'}
         serverPush()

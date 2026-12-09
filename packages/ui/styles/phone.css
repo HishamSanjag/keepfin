@@ -111,13 +111,13 @@
   display: grid;
   place-items: center;
   flex: none;
-  width: 44px;
-  height: 44px;
+  /* a 48 px touch target around the 32 px picture */
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-size: 17px;
-  font-weight: 700;
+  background: none;
 }
 :root[data-phone] .phone-search {
   position: sticky;

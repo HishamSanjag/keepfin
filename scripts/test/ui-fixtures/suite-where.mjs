@@ -234,4 +234,32 @@ export async function registerWhereSuite({test, sent}) {
     await page.getByRole('menuitem', {name: 'Details…'}).click()
     await page.getByRole('dialog', {name: 'Details'}).getByText('Only on this PC', {exact: true}).waitFor()
   }, {fake: {where: 'one'}})
+
+  // the server as a place: first after this PC, holding everything, its state in the core's words
+  for (const [mode, words] of [['on', /up to date · 2 min ago/], ['off', /off · last seen 2 min ago/], ['signIn', /sign in again/]]) {
+    await test(`where: the server is a place after this PC (${mode})`, async (page) => {
+      await settings(page, 'Devices')
+      await list(page).waitFor()
+      const names = await list(page).locator('.where-name strong').allTextContents()
+      assert.deepEqual(names.slice(0, 2), [names[0], 'Your server'])
+      const server = row(page, 'Your server')
+      await server.getByText('Everything', {exact: true}).waitFor()
+      assert.match(await server.textContent(), words)
+    }, {fake: {where: 'several', whereServer: mode}})
+  }
+  await test("where: the server's backups follow the server with their own words, a failed one marked", async (page) => {
+    await settings(page, 'Devices')
+    await list(page).waitFor()
+    const names = await list(page).locator('.where-name strong').allTextContents()
+    assert.deepEqual(names.slice(1, 4), ['Your server', 'Mirror on your server', 'Backup on your server'])
+    assert.match(await row(page, 'Mirror on your server').textContent(), /last backup failed · 3 h ago/)
+    assert.equal(await row(page, 'Mirror on your server').locator('.where-status').getAttribute('data-tone'), 'warn')
+    assert.match(await row(page, 'Backup on your server').textContent(), /not backed up yet/)
+    await shoot(page, 'where-server-backups', list(page))
+  }, {fake: {where: 'several', whereServer: 'on', whereBackups: true}})
+  await test('where: a cloud copy whose sign-in ended says "sign in again"', async (page) => {
+    await settings(page, 'Devices')
+    await list(page).waitFor()
+    assert.match(await row(page, 'OneDrive').textContent(), /sign in again/)
+  }, {fake: {where: 'all', cloudSignIn: true}})
 }

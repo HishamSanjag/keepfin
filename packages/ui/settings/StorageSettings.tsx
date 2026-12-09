@@ -14,7 +14,9 @@ import {checkFiles, getOverview, openFolder, setMusicShortcut} from '../setup/st
 import {Badge, Button, InlineAlert, ProgressBar, Spinner, Switch} from '../ui/controls'
 import {Group, SettingCard} from '../ui/SettingCard'
 import {StartOver} from './StartOver'
+import {ServerBackups} from './server/Backups'
 import {CloudAccountsGroup, Places} from './storage/Copies'
+import {FreeUpCard} from './storage/FreeUpCard'
 import {useCopies} from './storage/useCopies'
 
 function healthText(health: StorageOverview['health']) {
@@ -59,6 +61,7 @@ export function StorageSettings() {
   return (
     <>
       <Places copies={copies} />
+      {serverMode && <ServerBackups />}
       <MainStorage cloud={<CloudAccountsGroup copies={copies} />} />
       <StartOver anchor="start-over-storage" />
     </>
@@ -216,6 +219,7 @@ function MainStorage({cloud}: {cloud: ReactNode}) {
             </Button>
           }
         />
+        <FreeUpCard />
         {outside.length > 0 && (
           <InlineAlert
             tone="info"

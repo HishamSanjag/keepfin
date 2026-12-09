@@ -1,5 +1,6 @@
 // The spaces hub: pinned spaces as colored cards, an in-place Edit mode (drag or move up/down, pin, new space),
 // "All spaces" with search, and the sidebar list that shows the same pinned spaces in the same order.
+import {deviceCaption} from './deviceText'
 import {useMemo, useRef, useState, type ReactNode} from 'react'
 import {homeSpaces, isPinned, spaceColorOf, spaceIconOf, HOME_SPACE_LIMIT, shiftId, type Space} from '../../shared/library'
 import {native} from '../bridge'
@@ -22,7 +23,7 @@ export function SpaceMark({space, size = 18}: {space: Pick<Space, 'id' | 'color'
   )
 }
 
-export const countWords = (space: Space, count: number) => (space.type === 'smart' ? plural(count, 'match', 'matches') : space.deviceOnly ? `Only on this PC · ${plural(count, 'song')}` : plural(count, 'item'))
+export const countWords = (space: Space, count: number) => (space.type === 'smart' ? plural(count, 'match', 'matches') : space.deviceOnly ? `${deviceCaption} · ${plural(count, 'song')}` : plural(count, 'item'))
 const typeWord = (space: Space) => (space.type === 'smart' ? 'Smart' : 'Folder')
 
 export const openSpace = (space: Space) => setLibView({type: 'space', id: space.id})

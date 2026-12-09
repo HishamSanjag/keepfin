@@ -69,24 +69,24 @@ export function ServerKeep({keep}: {keep: ServerKeepState | undefined}) {
               </p>
             </>
           )}
-          <h4 className="server-keep-head">Always on this PC</h4>
+          <h4 className="server-keep-head">Keep on this PC</h4>
           {rows.length === 0 ? (
             <p className="muted small">Nothing yet. Mark a space or a playlist to keep it here whatever the size.</p>
           ) : (
-            <ul className="server-addresses" aria-label="Always on this PC">
+            <ul className="server-addresses" aria-label="Keep on this PC">
               {rows.map((row) => (
                 <li key={`${row.kind}:${row.id}`}>
                   <span>
                     <strong>{row.name || row.label}</strong> <span className="muted small">{row.label}</span>
                   </span>
-                  <Button variant="ghost" aria-label={`Remove ${row.name || row.label} from always on this PC`} onClick={() => void run(() => setAlwaysOnThisPc(row.kind, row.id, false))}>
+                  <Button variant="ghost" aria-label={`Remove ${row.name || row.label} from Keep on this PC`} onClick={() => void run(() => setAlwaysOnThisPc(row.kind, row.id, false))}>
                     Remove
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          {keep.alwaysBytes > 0 && <p className="muted small">Always kept: {size(keep.alwaysBytes)}. These never make room.</p>}
+          {keep.alwaysBytes > 0 && <p className="muted small">Kept on this PC: {size(keep.alwaysBytes)}. These never make room.</p>}
         </>
       )}
       <SwitchRow

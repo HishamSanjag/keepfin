@@ -35,12 +35,13 @@ import {useStorageGate} from './setup/gate'
 import {StartPages} from './start/StartPages'
 import {useApplyStartMode} from './mode'
 import {applyStartPage, libraryTabs, navigate, rememberTab, useNav} from './nav'
-import {installHistory} from './history'
+import {installHistory, openFirstPage} from './history'
 import {SettingsScreen} from './settings/Settings'
 import {PairingHost} from './settings/devices/PairingHost'
 import {Sidebar} from './shell/Sidebar'
 import {Toasts} from './shell/Toasts'
 import {UploadPanel} from './upload/UploadPanel'
+import {WelcomeGuide} from './welcome/WelcomeGuide'
 import {AppBar, focusSearch, GlobalSearch} from './shell/AppBar'
 import {PersonSheet, PhoneTabBar, PhoneTopBar, usePhoneHistory} from './shell/PhoneShell'
 import {usePhone} from './shell/phone'
@@ -48,7 +49,8 @@ import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
 import {onFollowFound, onReveal, requestGroupFocus, useMeta} from './store'
 import {reportCheck} from './library/collectionActions'
-import {startServerLink} from './serverLink'
+import {serverLinkAvailable, startServerLink} from './serverLink'
+import {ConnectWindow} from './settings/serverLink/ConnectWindow'
 import {startUpdates} from './updates'
 import {Mark} from './ui/Icon'
 import {setCardScale, stepCardScale, getCardPrefs} from './media/layoutStore'
@@ -236,7 +238,7 @@ export function App() {
   useEffect(() => {
     if (!meta.ready || started.current) return
     started.current = true
-    applyStartPage(meta.settings.startPage, libraryOn)
+    openFirstPage(() => applyStartPage(meta.settings.startPage, libraryOn))
   }, [meta.ready, meta.settings.startPage, libraryOn])
   // Downloader-only mode shows no library surfaces: a stale route (or switching mode while on one) lands on Downloads.
   useEffect(() => {
@@ -312,6 +314,8 @@ export function App() {
       <UpdatePrompt />
       {!serverMode && <PairingHost />}
       {serverMode && <UploadPanel />}
+      {serverMode && <WelcomeGuide />}
+      {serverLinkAvailable && <ConnectWindow />}
       <Toasts />
     </div>
   )

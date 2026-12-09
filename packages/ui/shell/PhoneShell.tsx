@@ -1,6 +1,8 @@
 // The phone layout of the web page (like the Android app): large title with the bell and the person's initial on top, tabs below.
 import {useEffect, useRef, type ReactNode} from 'react'
-import {signOut, useMe} from '../server'
+import {serverMode} from '../bridge'
+import {roleLabel, signOut, switchPerson, useMe} from '../server'
+import {PersonAvatar} from './PersonAvatar'
 import {getLibFilter, getLibView, onLibFilter, onLibView, setLibView} from '../library/libNav'
 import {canGoBack, goBack} from '../history'
 import {getNav, navigate, onNav, openSettingsList, useNav, type Tab} from '../nav'
@@ -20,6 +22,8 @@ const tabs: {tab: Tab; icon: string}[] = [
 /** Browser back and the phone's back gesture step through the pages Keepfin shows, like the in-app back button. */
 export function usePhoneHistory() {
   useEffect(() => {
+    // the web page keeps every page in the browser's history already (history.ts)
+    if (serverMode) return
     let key = ''
     let popping = false
     const pageKey = () => JSON.stringify([getNav().tab, getNav().group, getNav().listing, getLibView(), getLibFilter()])
@@ -80,10 +84,9 @@ export function PhoneTabBar({library}: {library: boolean}) {
 /** The person's initial in a circle; it opens the sheet with Settings, Account and Sign out. */
 function PersonButton() {
   const me = useMe()
-  const initial = (me?.name.trim()[0] || '?').toUpperCase()
   return (
     <button type="button" className="phone-person" aria-label={me ? `${me.name}, account menu` : 'Account menu'} aria-haspopup="dialog" onClick={() => openSheet('person')}>
-      {initial}
+      <PersonAvatar person={me} size={32} />
     </button>
   )
 }
@@ -132,12 +135,10 @@ export function PersonSheet() {
   return (
     <PhoneSheet open={open} onClose={closeSheet} label="Account">
       <div className="phone-sheet-who">
-        <span className="phone-person" aria-hidden="true">
-          {(me?.name.trim()[0] || '?').toUpperCase()}
-        </span>
+        <PersonAvatar person={me} size={44} />
         <span className="phone-sheet-name">
           <strong>{me?.name ?? 'Signed in'}</strong>
-          <span className="small muted">{me?.role === 'owner' ? 'Owner' : 'Person'}</span>
+          <span className="small muted">{me ? roleLabel(me.role) : ''}</span>
         </span>
       </div>
       <button type="button" className="phone-sheet-row" onClick={go(openSettingsList)}>
@@ -147,6 +148,10 @@ export function PersonSheet() {
       <button type="button" className="phone-sheet-row" onClick={go(() => navigate('Settings', 'account'))}>
         <Icon name="user" size={20} />
         <span>Account</span>
+      </button>
+      <button type="button" className="phone-sheet-row" onClick={go(() => void switchPerson())}>
+        <Icon name="refresh" size={20} />
+        <span>Switch person</span>
       </button>
       <button type="button" className="phone-sheet-row danger" onClick={go(() => void signOut())}>
         <Icon name="close" size={20} />

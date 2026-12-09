@@ -6,7 +6,7 @@ import {useJobGone} from '../library/libStore'
 import {navigate} from '../nav'
 import {usePreference} from '../prefs'
 import {useStartedBy} from './startedBy'
-import {act, getJob, liveGroupIds, useIndex, useJob} from '../store'
+import {act, getJob, liveGroupIds, useIndex, useJob, type IndexEntry} from '../store'
 import {removedFromHistory, removeFromHistory} from './removal'
 import {Badge, Button, ConfirmInline, EmptyState, IconButton, Segmented, Select} from '../ui/controls'
 import {Icon} from '../ui/Icon'
@@ -14,6 +14,9 @@ import {Menu, type MenuItem} from '../ui/Menu'
 import {Thumbnail} from '../ui/Thumbnail'
 import {DeleteFileDialog} from './DeleteFileDialog'
 import {ErrorDetailsDialog} from './ErrorDetailsDialog'
+import {isServerJob} from '../serverJobModel'
+import {RecordRow, RecordsError, type ServerRecords} from './ServerHistory'
+import type {HistoryRow} from '../../shared/devices'
 import {retryText} from './JobRow'
 import {GroupCard, GroupRow} from './GroupRow'
 import {PlayThumb, usePlayableItem} from './PlayJob'
@@ -29,6 +32,33 @@ type Sort = 'newest' | 'oldest' | 'largest' | 'title'
 type View = 'list' | 'grid'
 
 const when = (job?: Job) => job?.completedAt || job?.createdAt || 0
+
+type Only = 'finished' | 'failed' | undefined
+
+/**
+ * The downloads of this PC that History lists: settled ones, finished or failed by [only]. A collection appears as soon as none of its
+ * members is moving (members that failed or wait on an automatic retry count as settled, so a partly failed one is never hidden).
+ * A server download is the server's record, not a row of its own.
+ */
+export function historyEntries(index: IndexEntry[], only: Only): IndexEntry[] {
+  const doneGroups = new Set(index.filter((entry) => entry.group && entry.status === 'completed').map((entry) => entry.group!))
+  const live = liveGroupIds(index)
+  return index
+    .filter((entry) => terminal.includes(entry.status) || (!!entry.group && !!entry.retrying))
+    .filter((entry) => !(entry.group && live.has(entry.group)))
+    .filter((entry) => (only === 'finished' ? entry.status === 'completed' || (!!entry.group && doneGroups.has(entry.group)) : only === 'failed' ? entry.status !== 'completed' : true))
+    .filter((entry) => !isServerJob(entry.id))
+}
+
+/** The server's records History lists with them (another device's or the server's own downloads). */
+export function historyRecords(records: HistoryRow[], only: Only): HistoryRow[] {
+  return records.filter((record) => (only === 'finished' ? record.state === 'completed' : only === 'failed' ? record.state !== 'completed' : true))
+}
+
+/** How many History shows for [only]: the count beside Finished and Failed is always the list's length. */
+export function historyCount(index: IndexEntry[], records: HistoryRow[], only: Only): number {
+  return historyEntries(index, only).length + historyRecords(records, only).length
+}
 
 function menuFor(job: Job, onDelete: () => void, onDetails?: () => void, gone = false, playable?: LibraryItem, mayDelete = true): MenuItem[] {
   const items: MenuItem[] = []
@@ -73,7 +103,7 @@ function StatusTag({job, gone}: {job: Job; gone?: boolean}) {
   return null
 }
 
-const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
+const LibraryRow = memo(function LibraryRow({id, where}: {id: string; where?: string}) {
   const job = useJob(id)
   const startedBy = useStartedBy(job)
   const [deleting, setDeleting] = useState(false)
@@ -95,7 +125,7 @@ const LibraryRow = memo(function LibraryRow({id}: {id: string}) {
         <span className="lib-meta">
           <StatusTag job={job} gone={gone} />
           <span className="sep-list">
-            {[provider, job.label, formatDuration(job.duration), job.signedIn, startedBy].filter(Boolean).map((part, index) => (
+            {[provider, job.label, formatDuration(job.duration), job.signedIn, startedBy, where].filter(Boolean).map((part, index) => (
               <span key={index}>{part}</span>
             ))}
           </span>
@@ -213,7 +243,10 @@ const LibraryCard = memo(function LibraryCard({id}: {id: string}) {
 
 const renderLibraryRow = (id: string) => <LibraryRow key={id} id={id} />
 
-export function History({only}: {only?: 'finished' | 'failed'} = {}) {
+export type HistoryDevices = 'all' | 'here'
+
+/** [devices]: the All devices / This PC choice, offered while the server knows downloads of other devices. */
+export function History({only, server, devices}: {only?: 'finished' | 'failed'; server: ServerRecords; devices?: {value: HistoryDevices; onChange: (value: HistoryDevices) => void}}) {
   const index = useIndex()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<Kind>('all')
@@ -222,24 +255,13 @@ export function History({only}: {only?: 'finished' | 'failed'} = {}) {
   const [sort, setSort] = usePreference<Sort>('keepfin-library-sort', 'newest', (v) => ['newest', 'oldest', 'largest', 'title'].includes(v as string))
   const [view, setView] = usePreference<View>('keepfin-library-view', 'list', (v) => v === 'list' || v === 'grid')
 
-  // A collection appears here as soon as none of its members is moving. Members that failed or wait on
-  // an automatic retry count as settled, so a partly failed collection is never hidden.
-  const history = useMemo(() => {
-    const doneGroups = new Set(index.filter((entry) => entry.group && entry.status === 'completed').map((entry) => entry.group!))
-    const live = liveGroupIds(index)
-    return index
-      .filter((entry) => terminal.includes(entry.status) || (!!entry.group && !!entry.retrying))
-      .filter((entry) => !(entry.group && live.has(entry.group)))
-      .filter((entry) =>
-        only === 'finished'
-          ? entry.status === 'completed' || (!!entry.group && doneGroups.has(entry.group))
-          : only === 'failed'
-            ? entry.status !== 'completed'
-            : true,
-      )
-      .map((entry) => getJob(entry.id)!)
-      .filter(Boolean)
-  }, [index, only])
+  const history = useMemo(
+    () =>
+      historyEntries(index, only)
+        .map((entry) => getJob(entry.id)!)
+        .filter(Boolean),
+    [index, only],
+  )
   const providers = useMemo(() => [...new Set(history.map((job) => job.provider || providerFromUrl(job.url)).filter(Boolean))].sort(), [history])
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -280,17 +302,45 @@ export function History({only}: {only?: 'finished' | 'failed'} = {}) {
     }
     return out
   }, [visible])
+  // The server's records (its own downloads and those of other devices) join the same list, newest first; a record this PC sent is the local row
+  // (useServerRecords leaves those out).
+  const shownRecords = useMemo(() => historyRecords(server.records, only), [server.records, only])
+  const entries = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const records = shownRecords.filter(
+      (record) =>
+        (kind === 'all' || record.kind === kind) &&
+        (status === 'all' || record.state === status) &&
+        (provider === 'all' || providerFromUrl(record.url) === provider) &&
+        (!q || [record.title, record.url, record.ranOn].some((value) => value?.toLowerCase().includes(q))),
+    )
+    type Entry = {key: string; time: number; size: number; title: string; row?: (typeof rows)[number]; record?: HistoryRow}
+    const all: Entry[] = [
+      ...rows.map((row) => ({key: row.key, time: when(row.job), size: row.job.fileSize || 0, title: row.job.title, row})),
+      ...records.map((record) => ({key: 'record:' + record.id, time: record.finishedAt, size: record.size || 0, title: record.title ?? record.url, record})),
+    ]
+    const by: Record<Sort, (a: Entry, b: Entry) => number> = {
+      newest: (a, b) => b.time - a.time,
+      oldest: (a, b) => a.time - b.time,
+      largest: (a, b) => b.size - a.size,
+      title: (a, b) => a.title.localeCompare(b.title),
+    }
+    return all.sort(by[sort])
+  }, [rows, shownRecords, query, kind, status, provider, sort])
+  const mixing = server.records.length > 0
   const savedBytes = history.reduce((sum, job) => sum + (job.status === 'completed' ? job.fileSize || 0 : 0), 0)
   const groupCount = new Set(history.map((job) => job.group?.id).filter(Boolean)).size
-  const filtered = query || kind !== 'all' || status !== 'all' || provider !== 'all'
+  const filtered = query || kind !== 'all' || status !== 'all' || provider !== 'all' || devices?.value === 'here'
   const reset = () => {
+    devices?.onChange('all')
     setQuery('')
     setKind('all')
     setStatus('all')
     setProvider('all')
   }
 
-  if (!history.length)
+  // with This PC chosen the toolbar stays, so All devices is one click away
+  if (!history.length && !shownRecords.length && devices?.value !== 'here')
     return (
       <div className="history">
         <EmptyState
@@ -318,7 +368,7 @@ export function History({only}: {only?: 'finished' | 'failed'} = {}) {
     <div className="history">
       <div className="lib-summary">
         <span className="tabular">
-          {plural(history.length, 'item')}
+          {plural(history.length + shownRecords.length, 'item')}
           {groupCount > 0 && ` · ${plural(groupCount, 'collection')}`}
           {savedBytes > 0 && ` · ${formatBytes(savedBytes)} on disk`}
         </span>
@@ -342,6 +392,18 @@ export function History({only}: {only?: 'finished' | 'failed'} = {}) {
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
+        {devices && (
+          <Segmented<HistoryDevices>
+            label="Devices"
+            size="sm"
+            value={devices.value}
+            onChange={devices.onChange}
+            options={[
+              {value: 'all', label: 'All devices'},
+              {value: 'here', label: 'This PC'},
+            ]}
+          />
+        )}
         <Segmented<Kind>
           label="Media type"
           size="sm"
@@ -403,24 +465,29 @@ export function History({only}: {only?: 'finished' | 'failed'} = {}) {
           ]}
         />
       </div>
-      {visible.length ? (
+      <RecordsError error={server.error} />
+      {entries.length ? (
         view === 'list' ? (
           <ul className="lib-list" aria-label="Download history">
-            {rows.map((row) =>
-              row.group ? (
-                <GroupRow key={row.key} id={row.group} mode="library" ids={row.ids} renderChild={renderLibraryRow} />
+            {entries.map((entry) =>
+              entry.record ? (
+                <RecordRow key={entry.key} row={entry.record} onRemove={() => void server.remove(entry.record!.id)} />
+              ) : entry.row!.group ? (
+                <GroupRow key={entry.key} id={entry.row!.group} mode="library" ids={entry.row!.ids} renderChild={renderLibraryRow} />
               ) : (
-                <LibraryRow key={row.key} id={row.job.id} />
+                <LibraryRow key={entry.key} id={entry.row!.job.id} where={mixing ? 'on this PC' : undefined} />
               ),
             )}
           </ul>
         ) : (
           <ul className="lib-grid" aria-label="Download history">
-            {rows.map((row) =>
-              row.group ? (
-                <GroupCard key={row.key} id={row.group} ids={row.ids} />
+            {entries.map((entry) =>
+              entry.record ? (
+                <RecordRow key={entry.key} row={entry.record} onRemove={() => void server.remove(entry.record!.id)} />
+              ) : entry.row!.group ? (
+                <GroupCard key={entry.key} id={entry.row!.group} ids={entry.row!.ids} />
               ) : (
-                <LibraryCard key={row.key} id={row.job.id} />
+                <LibraryCard key={entry.key} id={entry.row!.job.id} />
               ),
             )}
           </ul>

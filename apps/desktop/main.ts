@@ -31,11 +31,20 @@ import type {PushEvent, Request} from '../../packages/shared/contracts.js'
 const here = path.dirname(fileURLToPath(import.meta.url))
 // The desktop app has one person, who owns everything.
 const LOCAL: Caller = {personId: 'local', role: 'owner'}
+// The side-by-side test build (npm run desktop:test-build): its own id, profile and Keepfin folder, and it never updates itself.
+const testEdition = (() => {
+  try {
+    return JSON.parse(readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')).keepfinEdition === 'test'
+  } catch {
+    return false
+  }
+})()
+if (testEdition) process.env.KEEPFIN_FOLDER_NAME = 'Keepfin Test'
 // Development runs use their own id so Windows never caches Electron's icon for the installed app.
-if (process.platform === 'win32') app.setAppUserModelId(app.isPackaged ? 'app.keepfin.desktop' : 'app.keepfin.desktop.dev')
+if (process.platform === 'win32') app.setAppUserModelId(testEdition ? 'app.keepfin.desktop.test' : app.isPackaged ? 'app.keepfin.desktop' : 'app.keepfin.desktop.dev')
 // Preserve the previous desktop profile after the product/package rename.
 if (!process.argv.some((argument) => argument.startsWith('--user-data-dir='))) {
-  app.setPath('userData', path.join(app.getPath('appData'), 'Keepfin'))
+  app.setPath('userData', path.join(app.getPath('appData'), testEdition ? 'Keepfin Test' : 'Keepfin'))
 }
 let host: Host | undefined
 let window: BrowserWindow
@@ -253,7 +262,7 @@ function electronPlatform(): Platform {
         current: app.getVersion(),
         channel,
         mode: updateMode({
-          packaged: app.isPackaged,
+          packaged: app.isPackaged && !testEdition,
           platform: process.platform,
           portableFile: process.env.PORTABLE_EXECUTABLE_FILE,
           setupUninstaller: () => existsSync(path.join(path.dirname(app.getPath('exe')), 'Uninstall Keepfin.exe')),

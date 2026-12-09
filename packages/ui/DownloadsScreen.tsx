@@ -4,7 +4,10 @@ import {useCan} from './server'
 import {CaptureBar} from './capture/CaptureBar'
 import {useCapture} from './capture/useCapture'
 import {QueueList, type DownloadFilter} from './queue/QueueList'
-import {History} from './queue/History'
+import {History, historyCount, type HistoryDevices} from './queue/History'
+import {usePreference} from './prefs'
+import {useServerRecords} from './queue/ServerHistory'
+import type {HistoryRow} from '../shared/devices'
 import {useAggregate, useIndex} from './store'
 import {useStoredChoice} from './library/controller'
 import {PageHeader} from './shell/PageHeader'
@@ -15,14 +18,15 @@ import {Preview} from './preview/Preview'
 import {InlineAlert, Segmented} from './ui/controls'
 
 const filters = ['all', 'active', 'finished', 'failed'] as const
+const NO_RECORDS: HistoryRow[] = []
 
-/** The Downloads toolbar: what to show. Only once there is something in the queue to filter. */
-function Filters({value, onChange}: {value: DownloadFilter; onChange: (value: DownloadFilter) => void}) {
+/** The Downloads toolbar: what to show. Only once there is something to filter; Finished and Failed count what their lists show. */
+function Filters({value, onChange, records, any}: {value: DownloadFilter; onChange: (value: DownloadFilter) => void; records: HistoryRow[]; any: boolean}) {
   const {active} = useAggregate()
   const index = useIndex()
-  const failed = index.filter((entry) => entry.status === 'failed' || entry.status === 'cancelled').length
-  const finished = index.filter((entry) => entry.status === 'completed').length
-  if (!index.length) return null
+  const failed = historyCount(index, records, 'failed')
+  const finished = historyCount(index, records, 'finished')
+  if (!index.length && !any) return null
   return (
     <PageToolbar
       label="Downloads toolbar"
@@ -50,6 +54,10 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
     window.addEventListener('keepfin-downloads-filter', show)
     return () => window.removeEventListener('keepfin-downloads-filter', show)
   }, [setFilter])
+  const all = useServerRecords()
+  // All devices, or this PC only: the counts and the list follow the same choice
+  const [devices, setDevices] = usePreference<HistoryDevices>('keepfin-history-devices', 'all', (v) => v === 'all' || v === 'here')
+  const server = devices === 'all' ? all : {...all, records: NO_RECORDS}
   const c = useCapture()
   const mayDownload = useCan('download')
   // The preview opens when a link is added. Close and Esc only put it away (the link stays in the field and the review is kept);
@@ -64,7 +72,7 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
   return (
     <div className="screen downloads" hidden={hidden}>
       <PageHeader title="Downloads" />
-      <Filters value={filter} onChange={setFilter} />
+      <Filters value={filter} onChange={setFilter} records={server.records} any={all.records.length > 0} />
       <UpdateBanner />
       {mayDownload ? (
         <CaptureBar capture={c} review={{open: () => setShown(true)}} />
@@ -78,7 +86,7 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
       )}
       <EngineNotice />
       <div className="downloads-list">
-        {filter === 'finished' || filter === 'failed' ? <History only={filter} /> : <QueueList filter={filter} onFilter={setFilter} />}
+        {filter === 'finished' || filter === 'failed' ? <History only={filter} server={server} devices={all.records.length ? {value: devices, onChange: setDevices} : undefined} /> : <QueueList filter={filter} onFilter={setFilter} />}
       </div>
       <Preview capture={c} open={shown && !hidden} onClose={() => setShown(false)} />
     </div>

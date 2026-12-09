@@ -1,12 +1,14 @@
 import {useState} from 'react'
 import '../../styles/server.css'
 import {messageOf} from '../../bridge'
-import {leaveServer, serverLinkAvailable, useServerLink} from '../../serverLink'
+import {removedDialog} from '../../../shared/core/places'
+import {leaveServer, resumeServer, serverLinkAvailable, useServerLink} from '../../serverLink'
 import {Button, InlineAlert, Spinner} from '../../ui/controls'
 import {Group} from '../../ui/SettingCard'
-import {ConnectForm} from './ConnectForm'
+import {openConnect} from './ConnectWindow'
 import {ServerCombine} from './ServerCombine'
 import {ServerConnected} from './ServerConnected'
+import {LeaveDialog} from './ConnectionDialogs'
 
 const intro = 'Use a Keepfin Server as the main home of your library. This PC keeps a full copy and keeps working when the server is off.'
 
@@ -25,13 +27,43 @@ function Removed() {
   }
   return (
     <Group id="server" title="Removed from the server">
-      <p>This PC was removed from the server. Its library is now this PC’s own; nothing was deleted.</p>
+      <p>{removedDialog('this PC').message}</p>
       {error && <InlineAlert>{error}</InlineAlert>}
       <div className="server-actions">
         <Button loading={busy} onClick={() => void forget()}>
-          Forget the server
+          {removedDialog('this PC').primary}
         </Button>
       </div>
+    </Group>
+  )
+}
+
+/** Paused: the sign-in and the library are kept; this PC works on its own until it starts using the server again. */
+function Paused() {
+  const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState('')
+  async function resume() {
+    setBusy(true)
+    try {
+      await resumeServer()
+    } catch (caught) {
+      setError(messageOf(caught))
+      setBusy(false)
+    }
+  }
+  return (
+    <Group id="server" title="Paused" description="Paused. This PC works on its own until you start using the server again.">
+      {error && <InlineAlert>{error}</InlineAlert>}
+      <div className="server-actions">
+        <Button variant="primary" loading={busy} onClick={() => void resume()}>
+          Start using the server again
+        </Button>
+        <Button variant="ghost" onClick={() => setLeaving(true)}>
+          Leave the server
+        </Button>
+      </div>
+      {leaving && <LeaveDialog onClose={() => setLeaving(false)} />}
     </Group>
   )
 }
@@ -52,15 +84,30 @@ export function ServerSettings() {
   if (conn && status === 'removed') return <Removed />
   if (conn && status === 'signedOut')
     return (
-      <Group id="server" title="Sign in to the server again" description={`This PC was signed out of ${conn.url}. Sign in again to keep your library in step.`}>
-        <ConnectForm url={conn.url} person={conn.personName} again />
+      <Group id="server" title="Sign in again" description={`This PC was signed out of ${conn.url}. Sign in again to keep your library in step.`}>
+        <div className="server-actions">
+          <Button variant="primary" onClick={() => openConnect({url: conn.url, person: conn.personName, again: true})}>
+            Sign in again
+          </Button>
+        </div>
       </Group>
     )
+  if (conn && status === 'paused') return <Paused />
   if (conn && state.needsCombine && !joining) return <ServerCombine />
   if (conn && !joining) return <ServerConnected state={state} />
   return (
     <Group id="server" title="Connect to a server" description={intro}>
-      <ConnectForm />
+      {joining ? (
+        <p role="status" className="muted server-joining">
+          <Spinner /> Bringing your library from the server…
+        </p>
+      ) : (
+        <div className="server-actions">
+          <Button variant="primary" onClick={() => openConnect()}>
+            Connect to a server
+          </Button>
+        </div>
+      )}
     </Group>
   )
 }

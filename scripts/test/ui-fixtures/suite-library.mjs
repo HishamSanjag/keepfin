@@ -1158,14 +1158,15 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
   await test('Save to: routed default, change once without changing defaults, Change defaults… opens Settings', async (page) => {
     await field(page).fill(YT)
     await page.getByRole('radiogroup', {name: 'Video quality'}).waitFor()
-    const chip = page.getByRole('button', {name: /^Save to: Downloads/})
+    // a video goes to Videos by default; a one-off choice of Downloads is sent with the download
+    const chip = page.getByRole('button', {name: /^Save to: Videos/})
     await chip.waitFor()
     await chip.click()
-    await page.getByRole('menuitemradio', {name: /^Videos/}).click()
-    await page.getByRole('button', {name: /^Save to: Videos/}).waitFor()
+    await page.getByRole('menuitemradio', {name: /^Downloads/}).click()
+    await page.getByRole('button', {name: /^Save to: Downloads/}).waitFor()
     await page.locator('.download-btn').click()
     await sent(page, 'enqueue')
-    assert.equal((await last(page, 'enqueue')).space, 'videos')
+    assert.equal((await last(page, 'enqueue')).space, 'downloads')
     assert.equal((await calls(page, 'updateSettings')).length, 0, 'a one-off choice never changes defaults')
     await page.getByText(/Added 1 download/).waitFor()
     await field(page).fill(MUSIC)
@@ -1232,7 +1233,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     const lastLibrary = async () => (await last(page, 'updateSettings')).settings.library
     await page.getByRole('switch', {name: 'Volume normalisation'}).click()
     assert.equal((await lastLibrary()).normalize, false)
-    await page.getByLabel('Space for music links').selectOption('videos')
+    await page.getByLabel('Space for music').selectOption('videos')
     assert.equal((await lastLibrary()).routes.music, 'videos')
     await page.getByLabel('Space for everything else').selectOption('music')
     assert.equal((await lastLibrary()).routes.other, 'music')

@@ -1,3 +1,4 @@
+import type {ServerConnectArgs} from '../shared/serverMode'
 import {native, request} from './bridge'
 
 // Session cache: each artwork key is fetched once. Components read the resolved value
@@ -33,11 +34,16 @@ export function loadThumb(source: ThumbSource): Promise<string | null> {
     // The browser preview has no artwork proxy; it renders the neutral glyph.
     if (!native) return null
     try {
-      const image = await request<unknown>({
-        op: 'thumbnail',
-        id: source.jobId,
-        url: source.jobId ? undefined : safeHttp(source.url),
-      })
+      // a download on the server: its picture comes through the server link
+      const image = source.jobId?.startsWith('server:')
+        ? source.ready
+          ? await request<unknown>({op: 'serverJobPicture', server: {job: {requestId: source.jobId.slice(7)}} as ServerConnectArgs})
+          : null
+        : await request<unknown>({
+            op: 'thumbnail',
+            id: source.jobId,
+            url: source.jobId ? undefined : safeHttp(source.url),
+          })
       return typeof image === 'string' && image.length < 2_800_000 && dataUrl.test(image) ? image : null
     } catch {
       return null

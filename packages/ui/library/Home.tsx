@@ -25,6 +25,7 @@ import {useMusicVideoRows} from './musicVideos/rows'
 import {NewReleasesCard} from './Follow'
 import {MixSection} from './HomeMixes'
 import {SongList} from './SongList'
+import {GetStarted} from '../welcome/GetStarted'
 
 type Filter = 'all' | 'video' | 'audio' | 'image'
 const filters: {id: Filter; label: string}[] = [
@@ -267,6 +268,7 @@ export function Home() {
         caption={`${greeting()}. Paste a link in the search bar to keep something, or find what you already have.`}
         actions={!empty && <EditPageButton edit={edit} name="Home" />}
       />
+      <GetStarted />
       {!empty && (
         <PageToolbar
           label="Home toolbar"

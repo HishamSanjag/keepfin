@@ -10,7 +10,7 @@ import {Menu} from '../ui/Menu'
 import {Art, Mosaic, ProgressTick} from './Art'
 import {itemMenu} from './itemMenu'
 import {isUnavailable} from '../sharedspaces/registry'
-import {useElsewhereHint} from './elsewhere'
+import {awayLine, soloLine, useItemPlace} from './placeState'
 import {isVideoSong, toggleFavorite, useLibItem} from './libStore'
 import {songWords, type LibraryItem} from '../../shared/library'
 import type {Album, Artist, FolderCard as FolderModel} from './model'
@@ -78,7 +78,8 @@ function rowSelect(api: ReturnType<typeof useCollectionApi>, id: string, index: 
 /** One song in a list: number/equaliser, cover, title and artist, album, duration, heart and menu. */
 export const SongRow = memo(function SongRow({id, state, showAlbum = true, number, lead = true}: {id: string; state: CellState; showAlbum?: boolean; number?: number | string; lead?: boolean}) {
   const item = useLibItem(id)
-  const away = useElsewhereHint(item)
+  const place = useItemPlace(item)
+  const away = awayLine(place)
   const api = useCollectionApi()
   if (!item) return <div className="song-row is-gone" />
   const selected = api.selected.has(id)
@@ -116,7 +117,7 @@ export const SongRow = memo(function SongRow({id, state, showAlbum = true, numbe
           <span className="row-sub">
             {/* a music video kept as a song: it plays as its sound, Watch video shows the picture */}
             {isVideoSong(item) && <span className="row-tag">{songWords.videoTag}</span>}
-            {item.missing ? away ?? 'File missing' : api.removed?.has(id) ? (isUnavailable(id) ? 'Needs the server' : 'Removed from the playlist · kept here') : item.artist || item.albumArtist}
+            {item.missing ? away ?? 'File missing' : api.removed?.has(id) ? (isUnavailable(id) ? 'Needs the server' : 'Removed from the playlist · kept here') : soloLine(place) ?? (item.artist || item.albumArtist)}
           </span>
         </span>
         {showAlbum && (
@@ -137,7 +138,8 @@ export const SongRow = memo(function SongRow({id, state, showAlbum = true, numbe
 /** A file in a list view (videos, mixed): thumbnail, name, details, size, added. */
 export const FileRow = memo(function FileRow({id, state}: {id: string; state: CellState}) {
   const item = useLibItem(id)
-  const away = useElsewhereHint(item)
+  const place = useItemPlace(item)
+  const away = awayLine(place)
   const api = useCollectionApi()
   if (!item) return <div className="file-row is-gone" />
   const selected = api.selected.has(id)
@@ -174,7 +176,7 @@ export const FileRow = memo(function FileRow({id, state}: {id: string; state: Ce
           <span className="row-title" title={item.title}>
             {item.title}
           </span>
-          <span className="row-sub">{item.missing ? away ?? 'File missing' : details.join(' · ')}</span>
+          <span className="row-sub">{item.missing ? away ?? 'File missing' : soloLine(place) ?? details.join(' · ')}</span>
         </span>
         <span className="row-col row-size tabular">{formatBytes(item.size)}</span>
         <span className="row-col row-date tabular">{relativeTime(item.addedAt)}</span>
@@ -201,14 +203,15 @@ const artShape = (kind: CardKind) => (kind === 'video' ? '' : kind === 'photo' ?
 /** A poster, cover, photo or tile of one library item. `kind` is its card shape; a video is 16:9 and anything else a square unless said. */
 export const ItemCard = memo(function ItemCard({id, state, kind, resume}: {id: string; state: CellState; kind?: CardKind; resume?: {onRemove: () => void}}) {
   const item = useLibItem(id)
-  const away = useElsewhereHint(item)
+  const place = useItemPlace(item)
+  const away = awayLine(place)
   const api = useCollectionApi()
   const playing = usePlayer((s) => s.currentId === id)
   if (!item) return <div className="card is-gone" />
   const selected = api.selected.has(id)
   const shape = kind ?? (item.kind === 'video' ? 'video' : 'square')
   const details = [item.artist, item.kind === 'video' ? formatDuration(item.duration) : item.kind === 'image' && item.width ? `${item.width}×${item.height}` : item.album].filter(Boolean).join(' · ')
-  const sub = item.missing ? away ?? 'File missing' : resume ? timeLeftLabel(item) : details || (shape === 'tile' ? kindWord[item.kind] : '')
+  const sub = item.missing ? away ?? 'File missing' : soloLine(place) ?? resume ? timeLeftLabel(item) : details || (shape === 'tile' ? kindWord[item.kind] : '')
   return (
     <div
       className={`card${selected ? ' is-selected' : ''}${playing ? ' is-current' : ''}`}

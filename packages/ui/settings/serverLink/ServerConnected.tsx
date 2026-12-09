@@ -2,18 +2,18 @@ import {useState} from 'react'
 import type {ServerModeState} from '../../../shared/serverMode'
 import {messageOf} from '../../bridge'
 import {plural} from '../../format'
-import {leaveServer, syncServerNow} from '../../serverLink'
+import {syncServerNow} from '../../serverLink'
 import {Button, InlineAlert} from '../../ui/controls'
-import {Dialog} from '../../ui/Dialog'
 import {Group} from '../../ui/SettingCard'
 import {ServerAddresses} from './ServerAddresses'
 import {ServerKeep} from './ServerKeep'
+import {LeaveDialog, PauseDialog} from './ConnectionDialogs'
 import {lastSynced, stateLine} from './serverWords'
 
-/** Connected, syncing or offline: who and where, how it is going, Sync now, and Stop using the server (after a question). */
+/** Connected, syncing or offline: who and where, how it is going, Sync now, and Pause or Leave the server (after a question). */
 export function ServerConnected({state}: {state: ServerModeState}) {
   const [busy, setBusy] = useState(false)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'pause' | 'leave'>()
   const [error, setError] = useState('')
   const syncing = state.status.state === 'syncing'
   const conn = state.connection!
@@ -23,7 +23,6 @@ export function ServerConnected({state}: {state: ServerModeState}) {
     setError('')
     try {
       await work()
-      setAsking(false)
     } catch (caught) {
       setError(messageOf(caught))
     } finally {
@@ -60,8 +59,11 @@ export function ServerConnected({state}: {state: ServerModeState}) {
           <Button icon="refresh" loading={busy || syncing} disabled={syncing} onClick={() => void run(syncServerNow)}>
             Sync now
           </Button>
-          <Button variant="ghost" onClick={() => setAsking(true)}>
-            Stop using the server
+          <Button variant="ghost" onClick={() => setAsking('pause')}>
+            Pause using the server
+          </Button>
+          <Button variant="ghost" onClick={() => setAsking('leave')}>
+            Leave the server
           </Button>
         </div>
       </Group>
@@ -79,26 +81,8 @@ export function ServerConnected({state}: {state: ServerModeState}) {
           </ul>
         </Group>
       )}
-      {asking && (
-        <Dialog
-          title="Stop using the server?"
-          labelledBy="server-stop-title"
-          onClose={() => setAsking(false)}
-          footer={
-            <div className="devices-dialog-actions">
-              <Button onClick={() => setAsking(false)} disabled={busy}>
-                Cancel
-              </Button>
-              <Button variant="danger" loading={busy} onClick={() => void run(leaveServer)}>
-                Stop using the server
-              </Button>
-            </div>
-          }
-        >
-          <p>This PC keeps its library and every file. Changes stop going to the server.</p>
-          {error && <InlineAlert>{error}</InlineAlert>}
-        </Dialog>
-      )}
+      {asking === 'pause' && <PauseDialog onClose={() => setAsking(undefined)} />}
+      {asking === 'leave' && <LeaveDialog onClose={() => setAsking(undefined)} />}
     </>
   )
 }

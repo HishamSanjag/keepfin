@@ -17,12 +17,15 @@ import {registerAwaySuite} from './ui-fixtures/suite-away.mjs'
 import {registerDevicesSuite, registerDownloadOnSuite} from './ui-fixtures/suite-devices.mjs'
 import {registerCombineSuite} from './ui-fixtures/suite-combine.mjs'
 import {registerServerSuite} from './ui-fixtures/suite-server.mjs'
+import {registerServerDownloadsSuite} from './ui-fixtures/suite-server-downloads.mjs'
 import {registerSharedSuite} from './ui-fixtures/suite-shared.mjs'
 import {registerWhereSuite} from './ui-fixtures/suite-where.mjs'
 import {registerSettingsSuite} from './ui-fixtures/suite-settings.mjs'
 import {registerAtelierSuite} from './ui-fixtures/suite-atelier.mjs'
 import {registerUiFixesSuite} from './ui-fixtures/suite-ui-fixes.mjs'
 import {registerPlayerStylesSuite} from './ui-fixtures/suite-player-styles.mjs'
+import {registerVideoListSuite} from './ui-fixtures/suite-video-list.mjs'
+import {registerMiniPlayerSuite} from './ui-fixtures/suite-mini-player.mjs'
 import {registerSongVideosSuite} from './ui-fixtures/suite-song-videos.mjs'
 import {registerPreviewSuite} from './ui-fixtures/suite-preview.mjs'
 import {registerHomeFollowSuite} from './ui-fixtures/suite-home-follow.mjs'
@@ -1046,6 +1049,7 @@ await registerDevicesSuite({test, sent})
 await registerDownloadOnSuite({test, sent})
 await registerCombineSuite({test, sent})
 await registerServerSuite({test, sent, last, calls})
+await registerServerDownloadsSuite({test, sent, last})
 await registerSharedSuite({test, sent, last, calls})
 await registerWhereSuite({test, sent})
 await registerAwaySuite({test, last, sent})
@@ -1054,6 +1058,8 @@ await registerSettingsSuite({test, sent})
 await registerAtelierSuite({test, calls, last, sent})
 await registerUiFixesSuite({test, sent})
 await registerPlayerStylesSuite({test, calls})
+await registerVideoListSuite({test})
+await registerMiniPlayerSuite({test})
 await registerSongVideosSuite({test, calls, last, sent, capture})
 await registerPreviewSuite({test, calls, last, sent, field, capture})
 await registerHomeFollowSuite({test, calls, last})

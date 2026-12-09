@@ -25,6 +25,7 @@ export type LibraryDialog =
   | {type: 'tags'; ids: string[]}
   | {type: 'follow'; id: string}
   | {type: 'removeSpace'; space: Space}
+  | {type: 'where'; id: string}
 
 let current: LibraryDialog | undefined
 const listeners = new Set<() => void>()

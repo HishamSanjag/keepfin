@@ -3,7 +3,9 @@ import {useEffect, useState, type FormEvent} from 'react'
 import '../../styles/server.css'
 import {formatBytes, relativeTime} from '../../format'
 import {Field} from '../../library/Field'
-import {api, minPasswordLength, signOut, useMe, type ServerSession} from '../../server'
+import {api, minPasswordLength, roleLabel, signOut, switchPerson, useMe, type ServerSession} from '../../server'
+import {openWelcome} from '../../welcome/welcomeState'
+import {AccountPhoto} from './AccountPhoto'
 import {Badge, Button, InlineAlert} from '../../ui/controls'
 import {Group, SettingCard} from '../../ui/SettingCard'
 import {storageText} from './personSummary'
@@ -143,10 +145,13 @@ export function AccountSettings() {
         <SettingCard
           icon="user"
           title={me?.name ?? 'Loading…'}
-          description={me ? (me.role === 'owner' ? 'Owner: can change everything on this server.' : 'Person: can do what the owner allowed.') : undefined}
-          control={me && <Badge tone={me.role === 'owner' ? 'accent' : 'neutral'}>{me.role === 'owner' ? 'Owner' : 'Person'}</Badge>}
+          description={me ? (me.role === 'owner' ? 'Owner: can change everything on this server.' : 'Member: can do what the owner allowed.') : undefined}
+          control={me && <Badge tone={me.role === 'owner' ? 'accent' : 'neutral'}>{roleLabel(me.role)}</Badge>}
         />
+        <AccountPhoto />
         <Storage />
+        {me?.role === 'owner' && <SettingCard icon="help" title="Setup guide" description="What the server does and where your files are kept, then the Get started list on Home." control={<Button onClick={openWelcome}>Open</Button>} />}
+        <SettingCard icon="people" title="Switch person" description="Signs out here and lets someone else sign in on this browser." control={<Button onClick={() => void switchPerson()}>Switch person</Button>} />
         <SettingCard icon="close" title="Sign out" description="Ends the sign-in on this browser." control={<Button onClick={() => void signOut()}>Sign out</Button>} />
       </Group>
       <Group cards id="password" title="Change password">

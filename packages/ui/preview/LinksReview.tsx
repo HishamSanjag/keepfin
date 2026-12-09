@@ -6,7 +6,7 @@ import {SaveTo} from '../capture/SaveTo'
 import type {CaptureEntry, CaptureModel} from '../capture/useCapture'
 import {DownloadOn} from '../devices/DownloadOn'
 import {formatBytes, formatDuration, hostOf, plural} from '../format'
-import {defaultSpaceFor} from '../../shared/library'
+import {defaultSpaceFor, type DownloadKind} from '../../shared/library'
 import {getMeta, useMeta} from '../store'
 import {Badge, Button, IconButton, Select, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
@@ -17,7 +17,7 @@ import {extrasChanged, validateOptions} from './extrasModel'
 import {FormatQuality} from './FormatQuality'
 import {PreviewWindow} from './PreviewWindow'
 
-const defaultFor = (url: string) => (getMeta().settings.library ? defaultSpaceFor(url, getMeta().settings.library) : '')
+const defaultFor = (url: string, kind?: DownloadKind) => (getMeta().settings.library ? defaultSpaceFor(url, getMeta().settings.library, kind) : '')
 const isAudio = (preset: DownloadPreset) => preset.startsWith('audio-')
 
 const LinkRow = memo(function LinkRow({entry, capture: c, busy}: {entry: CaptureEntry; capture: CaptureModel; busy: boolean}) {
@@ -133,7 +133,7 @@ export function LinksReview({capture: c, open, onClose}: {capture: CaptureModel;
       busy={c.adding}
       footer={
         <>
-          <SaveTo url={ready[0]?.media?.url} value={c.space} onChange={c.setSpace} mixed={new Set(ready.map((entry) => entry.media && defaultFor(entry.media.url))).size > 1} />
+          <SaveTo url={ready[0]?.media?.url} kind={ready[0]?.choice?.tab} value={c.space} onChange={c.setSpace} mixed={new Set(ready.map((entry) => entry.media && defaultFor(entry.media.url, entry.choice?.tab))).size > 1} />
           <AddToPlaylist value={c.playlist} onChange={c.setPlaylist} />
           <span className="foot-gap" />
           <DownloadOn jobs={() => ready.map((entry) => ({url: entry.media!.url, format: formatRequest(entry.media!, entry.choice!), options: c.options}))} onSent={c.dismiss} disabled={!ready.length || !!optionError} />

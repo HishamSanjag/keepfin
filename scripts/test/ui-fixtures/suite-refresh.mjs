@@ -62,7 +62,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
 
   await test('sidebar: collapses to icons at 1000 px and keeps every destination reachable', async (page) => {
     for (const name of ['Home', 'Search', 'Library', 'Downloads']) await mainNav(page).getByRole('button', {name}).waitFor()
-    assert.equal(await page.getByRole('navigation', {name: 'Your library'}).isVisible(), false)
+    assert.equal(await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Music'}).getAttribute('title'), 'Music', 'spaces stay as marks')
     assert.ok((await page.locator('.rail').boundingBox()).width < 90)
   }, {width: 1000})
 

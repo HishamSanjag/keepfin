@@ -1,0 +1,54 @@
+/* A person's round picture (shell/PersonAvatar.tsx) and the header button that opens their menu. */
+.person-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  background: hsl(var(--avatar-hue, 214) 45% 32%);
+  color: hsl(var(--avatar-hue, 214) 90% 92%);
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  user-select: none;
+}
+:root[data-theme='light'] .person-avatar {
+  background: hsl(var(--avatar-hue, 214) 70% 88%);
+  color: hsl(var(--avatar-hue, 214) 55% 28%);
+}
+.person-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.menu-trigger.person-trigger {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.menu-trigger.person-trigger:hover .person-avatar,
+.menu-trigger.person-trigger.is-open .person-avatar {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.menu-trigger.person-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Settings › Account: the photo and its buttons. */
+.account-photo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.account-photo-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

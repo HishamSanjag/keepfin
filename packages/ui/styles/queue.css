@@ -74,6 +74,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "on your server": a quiet word beside the title of a download your server makes */
+.job-where {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
 .job-meta,
 .job-saved {
   font-size: 12.5px;

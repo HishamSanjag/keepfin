@@ -14,6 +14,9 @@ import {isVideoSong, toggleFavorite} from './libStore'
 import {followMenuItem, getFollowing} from './following'
 import {inProgress, norm, playableKind} from './model'
 import {deviceItemMenu, isDeviceItem} from './deviceMenu'
+import {placeMenu} from './placeMenu'
+import {peekPlace} from './placeState'
+
 
 /** The item context menu. The words and order are the same for one item and for a selection. */
 export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]; onRemoveFromPlaylist?: () => void} = {}): MenuItem[] {
@@ -23,7 +26,7 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
   const change = mayAll(items, 'manage')
   const ids = items.map((item) => item.id)
   // Items that live on another device: only Play is offered (removing one would remove it from the shared library)
-  if (items.every((item) => notOnThisPc(item))) return [{label: 'Play', icon: 'play', onSelect: () => playItem(items[0], options.context || items)}]
+  if (items.every((item) => notOnThisPc(item))) return notHereMenu(items[0], options.context || items, change)
   if (items.some(isDeviceItem)) return deviceItemMenu(items, options)
   if (items.every((item) => item.missing))
     return [{label: 'Remove from library', icon: 'close', onSelect: () => openDialog({type: 'deleteFiles', ids})}]
@@ -82,7 +85,7 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
   if (item.kind === 'audio' && !item.hasLyrics && change) menu.push({label: findLyricsWords, icon: 'lyrics', onSelect: () => void findLyricsFromMenu(item)})
   if (inProgress(item)) menu.push({label: 'Remove from Continue watching', icon: 'close', onSelect: () => removeFromContinue(item)})
   if (options.onRemoveFromPlaylist) menu.push({label: 'Remove from playlist', icon: 'close', onSelect: options.onRemoveFromPlaylist})
-  menu.push('separator')
+  menu.push('separator', ...placeMenu(item.id, peekPlace(item)), 'separator')
   menu.push({label: 'Details…', icon: 'info', onSelect: () => openDialog({type: 'details', id: item.id})})
   if (change) {
     menu.push({label: 'Edit info…', icon: 'edit', disabled: !editable, detail: editable ? undefined : playable ? 'This file’s format can’t be edited' : why, onSelect: () => openDialog({type: 'editInfo', id: item.id})})
@@ -101,6 +104,15 @@ export function itemMenu(items: LibraryItem[], options: {context?: LibraryItem[]
     {label: openElsewhereLabel, icon: serverMode ? 'download' : 'external', onSelect: () => openExternally([item.id])},
   )
   if (canShowInFolder) menu.push({label: 'Show in folder', icon: 'folder', onSelect: () => revealInFolder(item.id)})
+  if (change) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})})
+  return menu
+}
+
+/** An item with no file on this PC: Play (when a place plays it), the place actions, and Delete. Each says why when it cannot. */
+function notHereMenu(item: LibraryItem, context: LibraryItem[], change: boolean): MenuItem[] {
+  const state = peekPlace(item)
+  const play = state?.actions.find((a) => a.id === 'play')
+  const menu: MenuItem[] = [{label: 'Play', icon: 'play', disabled: play ? !play.enabled : false, detail: play && !play.enabled ? play.reason ?? undefined : undefined, onSelect: () => playItem(item, context)}, ...placeMenu(item.id, state)]
   if (change) menu.push('separator', {label: 'Delete file…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'deleteFiles', ids: [item.id]})})
   return menu
 }

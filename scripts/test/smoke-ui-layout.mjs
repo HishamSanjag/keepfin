@@ -481,6 +481,20 @@ const screens = [
       await page.getByRole('dialog', {name: /Playing Salt Flats/}).waitFor()
     },
   },
+  {
+    // the small player floating over the library page; the checks run in both themes and at every sizing
+    name: 'mini-player',
+    fake: {simulate: false},
+    setup: async (page) => {
+      await nav(page, 'Library')
+      await space(page, /^Videos/)
+      await page.getByRole('button', {name: /^Folder Northbound Films/}).click()
+      await page.getByRole('button', {name: /^Salt Flats/}).click()
+      await page.getByRole('dialog', {name: /Playing Salt Flats/}).waitFor()
+      await page.keyboard.press('Escape')
+      await page.getByRole('region', {name: /^Mini player: Salt Flats/}).waitFor()
+    },
+  },
   // ---- Spaces v2 (hub, edit mode, smart rules, tags, collections, add from library, settings)
   {
     name: 'spaces-hub',
@@ -837,7 +851,7 @@ const screens = [
     {name: 'settings-server-connected', fake: {server: 'offline', serverNotOn: true}, wait: 'Your server'},
     {name: 'settings-server-keep-everything', fake: {server: 'connected', serverKeep: 'everything'}, wait: 'Your server'},
     {name: 'settings-server-removed', fake: {server: 'removed'}, wait: 'Removed from the server'},
-    {name: 'settings-server-signedout', fake: {server: 'signedOut'}, wait: 'Sign in to the server again'},
+    {name: 'settings-server-signedout', fake: {server: 'signedOut'}, wait: 'Sign in again'},
     {name: 'settings-server-combine', fake: {server: 'combine'}, wait: 'Combine with the server'},
   ].map(({name, fake, wait}) => ({
     name,
@@ -846,6 +860,37 @@ const screens = [
       await nav(page, 'Settings')
       await group(page, 'Server')
       await page.getByRole('heading', {name: wait, exact: true}).first().waitFor()
+      await page.waitForTimeout(250)
+    },
+  })),
+  // the header's link button with its menu open: connected, server off, not connected
+  ...[
+    {name: 'link-menu-connected', fake: {server: 'connected'}},
+    {name: 'link-menu-offline', fake: {server: 'offline'}},
+    {name: 'link-menu-none', fake: {}},
+  ].map(({name, fake}) => ({
+    name,
+    fake,
+    setup: async (page) => {
+      await page.locator('.link-trigger').click()
+      await page.getByRole('menu').waitFor()
+      await page.waitForTimeout(250)
+    },
+  })),  // the Connect window: the servers found, then the sign-in step
+  ...['pick', 'signin'].map((step) => ({
+    name: `server-connect-${step}`,
+    fake: {},
+    setup: async (page) => {
+      await nav(page, 'Settings')
+      await group(page, 'Server')
+      await page.getByRole('button', {name: 'Connect to a server'}).click()
+      const win = page.getByRole('dialog', {name: 'Connect to a Keepfin Server'})
+      const server = win.getByRole('list', {name: 'Servers found'}).getByRole('button').first()
+      await server.waitFor()
+      if (step === 'signin') {
+        await server.click()
+        await win.getByLabel('Your name').waitFor()
+      }
       await page.waitForTimeout(250)
     },
   })),

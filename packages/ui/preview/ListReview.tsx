@@ -96,7 +96,7 @@ export function ListReview({source, open, onClose, onDone, initialSpace}: {sourc
       busy={c.adding}
       footer={
         <>
-          <SaveTo url={source.url} value={c.space} onChange={c.setSpace} />
+          <SaveTo url={source.url} kind={c.preset.startsWith('audio-') ? 'audio' : 'video'} value={c.space} onChange={c.setSpace} />
           <AddToPlaylist value={c.playlist} onChange={c.setPlaylist} />
           <span className="foot-gap" />
           <DownloadOn

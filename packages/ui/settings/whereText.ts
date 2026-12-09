@@ -1,7 +1,7 @@
 // The words of "Where your files are" (dev-docs/plans/WHERE-FILES.md): what a place holds, its state, the warnings about files only one place
 // holds, the sentence for a library that is in one place only, and the per-file line. Pure: the screens and the tests share them.
 import {formatBytes} from '../../shared/contracts'
-import {whereAgo, whereHolds, whereItemLine, whereOnePlace, whereSingle, whereState} from '../../shared/core/spaces'
+import {backupPlaceState, serverPlaceState, whereAgo, whereHolds, whereItemLine, whereOnePlace, whereSingle, whereState} from '../../shared/core/spaces'
 import type {WhereHolds, WhereItemPlace, WhereKind, WherePlace, WhereSingles, WhereStatus} from '../../shared/where'
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString('en')} ${count === 1 ? one : many}`
@@ -13,7 +13,12 @@ export const agoWords = whereAgo
 export const holdsWords = (holds: WhereHolds): string => whereHolds(holds)
 
 /** The state in a few lowercase words: "up to date 2 min ago", "copying · 40 of 210", "last copied 3 days ago · not plugged in". */
-export const statusWords = (place: Pick<WherePlace, 'status' | 'link'>, now: number): string => whereState(place.status, place.link?.to === 'copy', now)
+export function statusWords(place: Pick<WherePlace, 'status' | 'link'>, now: number): string {
+  const status = place.status
+  if (status.state === 'server') return serverPlaceState(status.reachable, status.at, now)
+  if (status.state === 'backup') return backupPlaceState(status.lastRun, !!status.failed, !!status.running, now)
+  return whereState(status, place.link?.to === 'copy', now)
+}
 
 /** A copy's second line: what it holds, where it is, how much of it is there ("Music · G:\My Drive\Media\Keepfin · 0 of 95 files"). */
 export function copyLine(place: Pick<WherePlace, 'holds' | 'location' | 'files'>): string {
@@ -34,6 +39,10 @@ export function statusTone(status: WhereStatus): 'good' | 'busy' | 'quiet' | 'wa
       return 'busy'
     case 'waiting':
       return 'quiet'
+    case 'server':
+      return status.reachable ? 'good' : 'quiet'
+    case 'backup':
+      return status.failed ? 'warn' : status.running ? 'busy' : status.lastRun ? 'good' : 'quiet'
     default:
       return 'warn'
   }
@@ -46,7 +55,7 @@ export function sizeWords(place: Pick<WherePlace, 'bytes' | 'items'>): string {
   return ''
 }
 
-export const kindWords: Record<WhereKind, string> = {this: 'This computer', pc: 'Computer', phone: 'Phone', drive: 'Drive or folder', cloud: 'Cloud account'}
+export const kindWords: Record<WhereKind, string> = {this: 'This computer', server: 'Server', pc: 'Computer', phone: 'Phone', drive: 'Drive or folder', cloud: 'Cloud account'}
 
 /** "12 videos are only on Desk PC", "3 songs are only on this PC". */
 export const singlesWords = (single: WhereSingles, thisName: string): string =>

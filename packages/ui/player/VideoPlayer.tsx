@@ -12,7 +12,7 @@ import {
   MediaTimeRange,
   MediaVolumeRange,
 } from 'media-chrome/react'
-import {memo, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {memo, type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {request} from '../bridge'
 import {getLibItem, getLibrary, notePlayback, useLibItem} from '../library/libStore'
 import {itemUrl, musicVideoUrl, subtitleUrl, artworkSrc, artUrl} from '../media'
@@ -22,15 +22,26 @@ import type {PlayQuality, PlaySub} from '../../shared/library'
 import {Button, IconButton, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
-import {closeVideo, openElsewhereLabel, openExternally, setVideoId, useOverlay} from './play'
+import {getPlayer, pause as pauseSong} from './playerStore'
+import {closeVideo, expandVideo, minimizeVideo, openElsewhereLabel, openExternally, setVideoId, setVideoPip, useOverlay, videoHooks} from './play'
+import {MiniChrome} from './MiniChrome'
+import {useMiniPlace} from './miniPlayer'
 import {bindSession, clearSession} from './mediaSession'
 import {prepareItem} from './playerStore'
 import {attachHls} from './hlsPlayback'
 import {useWheelVolume} from './NowPlaying'
 import {VideoHud, type HudHandle} from './VideoHud'
 import {VideoShortcuts} from './VideoShortcuts'
+import {SeekPreview} from './SeekPreview'
+import {AdjustPanel} from './AdjustPanel'
+import {usePictureInPicture} from './pictureInPicture'
+import {saveFrame} from './saveFrame'
 import {FullscreenGlyph, PauseGlyph, PipGlyph, PlayGlyph, SeekGlyph, VolumeGlyph} from './PlayerIcons'
 import {useFrameThumbs} from './useFrameThumbs'
+import {AdvancedPanel, FrameControls, useFps} from './VideoAdvanced'
+import {VideoList, useBarHeight} from './list/VideoList'
+import {fineRate, formatFrameTime, setLoopPoint, stepFrame} from './videoFrames'
+import {getVideoPrefs, setVideoPref, useVideoPrefs} from './videoPrefs'
 import {adjacentId, chapterAt, folderVideoIds, sleepRemaining, type Chapter} from './videoLogic'
 import {chapterTarget as coreChapterTarget, clock as coreClock, playbackList, resumeFrom, speeds as videoSpeeds} from '../../shared/core/playback'
 
@@ -46,7 +57,6 @@ const aspects: {value: Aspect; label: string}[] = [
 type Adjust = {brightness: number; contrast: number; saturation: number}
 const flat: Adjust = {brightness: 100, contrast: 100, saturation: 100}
 const langKey = 'keepfin-sub-lang'
-const autoplayKey = 'keepfin-video-autoplay'
 const volumeKey = 'keepfin-video-volume'
 const noChapters: Chapter[] = []
 /** The speed chosen in this session carries to the next video (D6); it is gone when the app restarts. */
@@ -63,59 +73,17 @@ function editable(target: EventTarget | null) {
 export function VideoPlayer() {
   const {video} = useOverlay()
   if (!video) return null
-  return <VideoSurface key={`${video.id}${video.musicVideo ? '#video' : ''}`} id={video.id} context={video.context} musicVideo={video.musicVideo} />
+  // never keyed by the video: one element plays every video, so the page, the list and picture-in-picture stay (the surface resets itself per video)
+  return <VideoSurface id={video.id} context={video.context} musicVideo={video.musicVideo} mini={!!video.mini} pip={!!video.pip} />
 }
 
-/** The hover preview in the seek bar's `preview` slot: frame, chapter title and time. It re-renders alone. */
-const SeekPreview = memo(function SeekPreview({request, duration, chapters}: {request: (time: number, duration: number, deliver: (frame: HTMLCanvasElement | undefined) => void) => void; duration: number; chapters: Chapter[]}) {
-  const host = useRef<HTMLDivElement>(null)
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const [time, setTime] = useState<number | null>(null)
-  const [framed, setFramed] = useState(false)
-  // media-chrome puts `mediapreviewtime` on the seek bar while the pointer is over it
-  useEffect(() => {
-    const range = host.current?.parentElement
-    if (!range) return
-    const read = () => {
-      const raw = range.getAttribute('mediapreviewtime')
-      setTime(raw === null || !Number.isFinite(Number(raw)) ? null : Number(raw))
-    }
-    const watch = new MutationObserver(read)
-    watch.observe(range, {attributes: true, attributeFilter: ['mediapreviewtime']})
-    read()
-    return () => watch.disconnect()
-  }, [])
-  const second = time === null ? null : Math.floor(time)
-  useEffect(() => {
-    if (second === null) return
-    let live = true
-    request(second, duration, (frame) => {
-      const target = canvas.current
-      if (!live || !target) return
-      if (frame) {
-        target.width = frame.width
-        target.height = frame.height
-        target.getContext('2d')?.drawImage(frame, 0, 0)
-      }
-      setFramed(!!frame)
-    })
-    return () => {
-      live = false
-    }
-  }, [second, duration])
-  const title = time === null ? undefined : chapterAt(chapters, time)?.title
-  return (
-    <div slot="preview" ref={host} className="video-preview">
-      <canvas ref={canvas} className="video-preview-frame" data-framed={framed || undefined} aria-hidden="true" />
-      {title && <span className="video-preview-chapter">{title}</span>}
-      <span className="video-preview-time">{clock(time ?? 0)}</span>
-    </div>
-  )
-})
-
 /** [musicVideo]: `id` is a song and the picture is its music video file, played alone: from its start, with no play counted for the song. */
-function VideoSurface({id, context, musicVideo = false}: {id: string; context: string[]; musicVideo?: boolean}) {
+function VideoSurface({id, context, musicVideo = false, mini, pip}: {id: string; context: string[]; musicVideo?: boolean; mini: boolean; pip: boolean}) {
   const item = useLibItem(id)
+  const vkey = `${id}${musicVideo ? '#video' : ''}`
+  const place = useMiniPlace()
+  const miniRef = useRef(mini)
+  miniRef.current = mini
   const ref = useRef<HTMLVideoElement>(null)
   const hud = useRef<HudHandle>(null)
   const controller = useRef<HTMLElement>(null)
@@ -142,7 +110,8 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   const [delay, setDelay] = useState(0)
   const [sub, setSub] = useState(-1)
   const [audioTracks, setAudioTracks] = useState<{index: number; label: string; enabled: boolean}[]>([])
-  const [autoplay, setAutoplay] = useState(() => readPreference<boolean>(autoplayKey, true, (v) => typeof v === 'boolean'))
+  const prefs = useVideoPrefs()
+  const autoplay = prefs.autoplay
   // the end card: `left` counts down from 8; null (Autoplay off) waits for the viewer
   const [upNext, setUpNext] = useState<{left: number | null}>()
   const [resumed, setResumed] = useState<number>()
@@ -150,7 +119,12 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   const [sleep, setSleep] = useState<Sleep>()
   const [sleepNow, setSleepNow] = useState(() => Date.now())
   const [mediaError, setMediaError] = useState('')
-  const [panel, setPanel] = useState<'adjust' | undefined>()
+  const [panel, setPanel] = useState<'adjust' | 'advanced' | undefined>()
+  // asked for from Advanced: the frame strip stays until the video plays again
+  const [frameMode, setFrameMode] = useState(false)
+  useEffect(() => {
+    if (playing) setFrameMode(false)
+  }, [playing])
   const [openMenus, setOpenMenus] = useState(0)
   const [focusInBar, setFocusInBar] = useState(false)
   const lastReport = useRef(0)
@@ -171,6 +145,10 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     return {nextId: adjacentId(list, id, 1, exists), prevId: adjacentId(list, id, -1, exists)}
   }, [list, id])
   const at = list.indexOf(id)
+  const fps = useFps(ref, playing)
+  const listOpen = prefs.listOpen
+  const toggleList = () => setVideoPref('listOpen', !getVideoPrefs().listOpen)
+  const pickFromList = (other: string) => (report(false), setVideoId(other))
   const sidecarSubs = (!musicVideo && item?.subtitles) || []
   const embeddedSubs = (!musicVideo && source?.subs) || []
   const subtitles = embeddedSubs.length ? [...sidecarSubs, ...embeddedSubs.map((sub) => sub.label)] : sidecarSubs
@@ -191,7 +169,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     return () => {
       alive = false
     }
-  }, [id])
+  }, [vkey])
 
   const report = useCallback(
     (finished: boolean) => {
@@ -205,18 +183,98 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     [item?.id],
   )
 
+  // Close (the X) stops the video; Back and Esc only make it the small player.
   const close = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
     report(false)
     closeVideo()
   }, [report])
+  const back = useCallback(() => {
+    report(false)
+    minimizeVideo()
+  }, [report])
+
+  // Another video in the same player: only the picture changes (the page, list and controls stay); its own state starts fresh.
+  const seenKey = useRef(vkey)
+  useLayoutEffect(() => {
+    if (seenKey.current === vkey) return
+    seenKey.current = vkey
+    const video = ref.current
+    if (video) {
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+    }
+    const fresh = getLibItem(id)
+    startedWith.current = {position: musicVideo ? undefined : fresh?.position, watched: musicVideo ? undefined : fresh?.watched}
+    resumeDone.current = false
+    preferred.current = false
+    switching.current = undefined
+    lastReport.current = 0
+    setSource(undefined)
+    setQuality(undefined)
+    setPlaying(false)
+    setTime({position: 0, duration: (musicVideo ? fresh?.videoDuration : undefined) || fresh?.duration || 0})
+    setAspect('fit')
+    setAdjust(flat)
+    setLoop({})
+    setDelay(0)
+    setSub(-1)
+    setAudioTracks([])
+    setUpNext(undefined)
+    setResumed(undefined)
+    setShortcuts(false)
+    setSleep(undefined)
+    setMediaError('')
+    setPanel(undefined)
+    setFrameMode(false)
+  }, [vkey])
+
+  // The host's hooks: the place is saved before another video replaces this one, and a song that starts pauses it.
+  const reportRef = useRef(report)
+  reportRef.current = report
+  useEffect(() => {
+    videoHooks.flush = () => reportRef.current(false)
+    videoHooks.pause = () => ref.current?.pause()
+    return () => {
+      videoHooks.flush = undefined
+      videoHooks.pause = undefined
+    }
+  }, [])
+
+  const hasStage = !(source && (!source.playable || mediaError))
+  const togglePip = usePictureInPicture(ref, miniRef, hasStage)
+  // one sound at a time: the video starting (any button, a key, the system's controls) pauses a song that plays
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    const started = () => getPlayer().playing && pauseSong()
+    video.addEventListener('play', started)
+    return () => video.removeEventListener('play', started)
+  }, [hasStage])
+  // a video that left the library has nothing to show in the small player
+  useEffect(() => {
+    if (!item && mini) closeVideo()
+  }, [item, mini])
+  // the small player has no full screen, menus or panels
+  useEffect(() => {
+    if (!mini) return
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {})
+    setPanel(undefined)
+    setShortcuts(false)
+    setOpenMenus(0)
+  }, [mini])
 
   // Chapters as a real chapters track: media-chrome then draws YouTube's segmented bar (gaps, the pointed part grows).
   // Made in code, not from a URL, so the page's media policy stays as strict as it is.
   useEffect(() => {
     const video = ref.current
-    if (!video || !source?.playable || !chapters.length || Array.from(video.textTracks).some((track) => track.kind === 'chapters')) return
-    const track = video.addTextTrack('chapters', 'Chapters')
+    if (!video) return
+    // one chapters track for the element's life: the next video's chapters replace the cues (a track cannot be removed)
+    const old = Array.from(video.textTracks).find((track) => track.kind === 'chapters')
+    if (old) for (const cue of Array.from(old.cues || [])) old.removeCue(cue)
+    if (!source?.playable || !chapters.length) return
+    const track = old ?? video.addTextTrack('chapters', 'Chapters')
     track.mode = 'hidden'
     const end = item?.duration || chapters[chapters.length - 1].start + 1
     chapters.forEach((chapter, index) => {
@@ -328,9 +386,20 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     step(delta)
     hud.current?.skip(delta)
   }
+  const frame = (dir: 1 | -1) => {
+    const video = ref.current
+    if (!video) return
+    video.currentTime = Math.min(video.duration || Infinity, stepFrame(video.currentTime, dir, fps))
+    hud.current?.pill(formatFrameTime(video.currentTime, fps))
+  }
+  const chapterStep = (dir: 1 | -1) => {
+    const video = ref.current
+    const target = video ? coreChapterTarget(chapters.map((chapter) => chapter.start), video.currentTime, dir) : undefined
+    if (video && target != null) video.currentTime = target
+  }
   const changeRate = (value: number) => {
     const video = ref.current
-    const next = Math.max(0.25, Math.min(2, value))
+    const next = fineRate(value)
     sessionRate = next
     setRate(next)
     if (video && holdFrom.current === undefined) {
@@ -357,6 +426,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     pickSub(sub >= 0 ? -1 : 0)
   }
   const toggleFullscreen = () => {
+    if (mini) return
     if (document.fullscreenElement) void document.exitFullscreen()
     else void root.current?.requestFullscreen?.().catch(() => {})
   }
@@ -371,8 +441,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   const goPrev = () => prevId && (report(false), setVideoId(prevId))
   const toggleAutoplay = () => {
     const next = !autoplay
-    setAutoplay(next)
-    savePreference(autoplayKey, next)
+    setVideoPref('autoplay', next)
     hud.current?.pill(`Autoplay ${next ? 'on' : 'off'}`)
     if (!next) setUpNext((card) => card && {left: null})
   }
@@ -381,41 +450,21 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     root.current?.focus()
   }
 
-  async function screenshot() {
-    const video = ref.current
-    if (!video || !video.videoWidth) return
-    const canvas = document.createElement('canvas')
-    canvas.width = video.videoWidth
-    canvas.height = video.videoHeight
-    const g = canvas.getContext('2d')
-    if (!g) return
-    g.filter = `brightness(${adjust.brightness}%) contrast(${adjust.contrast}%) saturate(${adjust.saturation}%)`
-    g.drawImage(video, 0, 0)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    if (!blob) return toast({tone: 'error', message: 'Couldn’t capture this frame.'})
-    const name = `${(item?.title || 'frame').replace(/[\\/:*?"<>|]+/g, ' ').trim()} ${clock(video.currentTime).replace(/:/g, '-')}.png`
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = name
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 4000)
-    // the clipboard is only written when asked (as on the phone)
-    const copy = async () => {
-      try {
-        await navigator.clipboard.write([new ClipboardItem({'image/png': blob})])
-        toast({tone: 'success', message: 'Frame copied'})
-      } catch {
-        toast({tone: 'error', message: 'Couldn’t copy the frame. It is still saved in your downloads folder.'})
-      }
-    }
-    toast({tone: 'success', message: 'Frame saved to your downloads folder', action: {label: 'Copy image', run: () => void copy()}})
-  }
+  const screenshot = () => saveFrame(ref.current, item?.title, adjust)
 
   // Keyboard shortcuts.
   const keys = useRef<(event: KeyboardEvent) => void>(() => {})
   keys.current = (event) => {
     if (editable(event.target) || event.metaKey || event.altKey) return
     const key = event.key
+    if (mini) {
+      // the small player takes the playback keys when no field has focus; the keys a focused control or list moves with (Space, Enter, arrows,
+      // Home, End) stay with it. Not while a song plays (the song owns them). Esc, full screen, the list and the sheet belong to the full player.
+      const target = event.target as HTMLElement
+      const focused = target !== document.body && !!target.closest?.('button, a[href], summary, select, input, textarea, video, audio, [role], [tabindex]:not([tabindex="-1"])')
+      const moves = [' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)
+      if ((focused && moves) || getPlayer().playing || ['Escape', 'f', 'F', 'v', 'V', '?'].includes(key)) return
+    }
     // Ctrl+←/→ are the only Ctrl shortcuts: previous and next chapter
     const byChapter = event.ctrlKey && (key === 'ArrowLeft' || key === 'ArrowRight')
     if (event.ctrlKey && !byChapter) return
@@ -423,6 +472,8 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
       event.preventDefault()
       event.stopPropagation()
     }
+    // a list element with focus keeps the keys it needs to move and press; the other shortcuts still reach the player
+    if ((event.target as HTMLElement).closest?.('.video-list') && ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End'].includes(key)) return
     // the shortcuts sheet takes Esc (and ?) so the player itself stays open
     if (shortcuts) {
       if (key === 'Escape' || key === '?') (handled(), closeShortcuts())
@@ -434,7 +485,10 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     if (key === 'Escape') {
       if (document.fullscreenElement) return
       handled()
-      close()
+      // the list closes first, then the advanced panel, then the video
+      if (getVideoPrefs().listOpen) toggleList()
+      else if (panel) setPanel(undefined)
+      else back()
     } else if (byChapter) {
       handled()
       const target = coreChapterTarget(chapters.map((chapter) => chapter.start), video.currentTime, key === 'ArrowRight' ? 1 : -1)
@@ -459,11 +513,17 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     else if (key.toLowerCase() === 'm') (handled(), (video.muted = !video.muted))
     else if (key.toLowerCase() === 'c') (handled(), toggleCaptions())
     else if (key === ',' || key === '.') {
-      if (video.paused) {
+      if (video.paused || prefs.frameStepKeysWhilePlaying) {
         handled()
-        step(key === ',' ? -1 / 30 : 1 / 30)
-        hud.current?.pill(clock(video.currentTime))
+        video.pause()
+        frame(key === ',' ? -1 : 1)
       }
+    } else if (key.toLowerCase() === 'v') (handled(), toggleList())
+    else if (key === '[' || key === ']') {
+      handled()
+      const next = setLoopPoint(loop, key === '[' ? 'a' : 'b', video.currentTime)
+      if (next) (setLoop(next), hud.current?.pill((key === '[' ? 'Loop start ' : 'Loop end ') + clock(video.currentTime)))
+      else hud.current?.pill('Set the start first')
     } else if (key === '<') (handled(), changeRate(rate - 0.25))
     else if (key === '>') (handled(), changeRate(rate + 0.25))
     else if (key.toLowerCase() === 'n') (handled(), goNext())
@@ -495,16 +555,22 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   }, [])
 
   // Focus the player so keys work immediately and focus returns to the library on close.
+  const returnTo = useRef<HTMLElement | null>(null)
   useEffect(() => {
-    const returnTo = document.activeElement as HTMLElement | null
-    root.current?.focus()
+    returnTo.current = document.activeElement as HTMLElement | null
     return () => {
       unmounting.current = true
       clearTimeout(holdTimer.current)
-      returnTo?.focus?.()
+      returnTo.current?.focus?.()
       clearSession('video')
+      if (document.pictureInPictureElement) void document.exitPictureInPicture().catch(() => {})
     }
   }, [])
+  // the full player takes the focus; the small one leaves it where the viewer was
+  useEffect(() => {
+    if (!mini) root.current?.focus()
+    else if (root.current?.contains(document.activeElement)) (returnTo.current?.isConnected ? returnTo.current : document.body).focus?.()
+  }, [mini])
 
   // End card countdown (8 s). Autoplay off: no countdown, the card just offers "Play next".
   useEffect(() => {
@@ -558,7 +624,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   }, [item?.id, playing, Math.round(time.position / 5), rate, !!nextId, !!prevId])
 
   // Controls stay while a menu, panel, sheet or card is open and while keyboard focus is in the bar.
-  const keepControls = openMenus > 0 || panel === 'adjust' || shortcuts || !!upNext || resumed !== undefined || focusInBar
+  const keepControls = openMenus > 0 || !!panel || shortcuts || !!upNext || resumed !== undefined || focusInBar
   // media-chrome starts out "inactive" (controls hidden) and only wakes on input. Wake it when the video appears (the controls
   // show for a moment, as on YouTube) and whenever keeping them changes (kept: shown; released: its own countdown starts again).
   useEffect(() => {
@@ -594,7 +660,8 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     // speed and picture are rows of chips side by side (YouTube), not one long list
     items.push({heading: 'Speed'}, {group: 'Speed', columns: 4, choices: videoSpeeds.map((value) => ({label: value === 1 ? 'Normal' : `${value}×`, checked: rate === value, onSelect: () => changeRate(value)}))})
     items.push({heading: 'Picture'}, {group: 'Picture', choices: aspects.map((entry) => ({label: entry.label, checked: aspect === entry.value, onSelect: () => chooseAspect(entry.value)}))})
-    items.push('separator', {label: 'Picture adjustments…', icon: 'sparkle', onSelect: () => setPanel(panel ? undefined : 'adjust')})
+    items.push('separator', {heading: 'Video list style'}, {group: 'Video list style', choices: [{label: 'Side panel', checked: prefs.listStyle === 'panel', onSelect: () => setVideoPref('listStyle', 'panel')}, {label: 'Bottom shelf', checked: prefs.listStyle === 'shelf', onSelect: () => setVideoPref('listStyle', 'shelf')}]})
+    items.push('separator', {label: 'Advanced…', icon: 'equalizer', onSelect: () => setPanel(panel === 'advanced' ? undefined : 'advanced')}, {label: 'Picture adjustments…', icon: 'sparkle', onSelect: () => setPanel(panel === 'adjust' ? undefined : 'adjust')})
     items.push('separator', {heading: 'Loop section (A–B)'})
     items.push({label: loop.a === undefined ? 'Set start (A) here' : `Start (A) at ${clock(loop.a)}. Set end (B) here`, onSelect: () => {
       const now = ref.current?.currentTime ?? 0
@@ -617,7 +684,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
     )
     items.push('separator', {label: 'Keyboard shortcuts', icon: 'help', onSelect: () => setShortcuts(true)}, {label: 'Take screenshot', icon: 'camera', onSelect: () => void screenshot()}, {label: openElsewhereLabel, icon: 'external', onSelect: () => item && openExternally([item.id])})
     return items
-  }, [rate, aspect, loop, panel, sleep, item?.id, source?.qualities, chosen?.id])
+  }, [rate, aspect, loop, panel, prefs.listStyle, sleep, item?.id, source?.qualities, chosen?.id])
 
   const chapterItems: MenuItem[] = chapters.map((chapter) => ({label: chapter.title || clock(chapter.start), detail: clock(chapter.start), checked: chapterNow === chapter, onSelect: () => ref.current && (ref.current.currentTime = chapter.start)}))
 
@@ -639,6 +706,10 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
       {label: cueScale === 1 ? 'Normal size' : 'Normal size (100 %)', disabled: cueScale === 1, onSelect: () => scaleCues(1)},
     )
 
+  const ready = !!source?.playable && !mediaError
+  // every hook runs before the early return below: the item can leave the library while the player is open
+  useBarHeight(root, [ready, source?.playable, mini])
+
   if (!item)
     return (
       <div className="video-view" ref={root} role="dialog" aria-label="Video player" tabIndex={-1}>
@@ -654,7 +725,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
   // player draws over the video: one area decides "the viewer is here" and one rule shows and hides it all (never while paused).
   const topBar = (slot?: string) => (
     <header className="video-top" slot={slot}>
-      <IconButton icon="arrowLeft" label="Close video (Esc)" onClick={close} />
+      <IconButton icon="arrowLeft" label="Back: keep playing in a small player (Esc)" onClick={back} />
       <div className="video-title">
         <strong title={item.title}>{item.title}</strong>
         <span>{[chapterNow?.title, list.length > 1 ? `${at + 1} of ${list.length}` : ''].filter(Boolean).join(' · ')}</span>
@@ -662,14 +733,22 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
       {adjusted && <span className="video-flag" title="Picture adjustments are on">Adjusted</span>}
     </header>
   )
-  const ready = !!source?.playable && !mediaError
+  // the small player's place: a corner of the window, and its width (the picture is 16:9)
+  const miniStyle = mini ? ({'--mini-w': `${place.width}px`} as CSSProperties) : undefined
 
   return (
-    <div className="video-view" ref={root} role="dialog" aria-label={`Playing ${item.title}`} tabIndex={-1}>
-      {!ready && topBar()}
-      {!source ? (
-        <div className="video-fallback" aria-busy="true"><Spinner size={22} label="Preparing video" /><span>Preparing video…</span></div>
-      ) : !source.playable || mediaError ? (
+    <div
+      className={mini ? 'video-mini' : 'video-view'}
+      data-corner={mini ? place.corner : undefined}
+      data-pip={pip || undefined}
+      style={miniStyle}
+      ref={root}
+      role={mini ? 'region' : 'dialog'}
+      aria-label={mini ? `Mini player: ${item.title}` : `Playing ${item.title}`}
+      tabIndex={-1}
+    >
+      {!mini && !hasStage && topBar()}
+      {!hasStage && source ? (
         <div className="video-fallback" role="alert">
           <Icon name="warning" size={28} />
           <strong>Keepfin can’t play this video here</strong>
@@ -681,7 +760,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
         </div>
       ) : (
         <MediaController ref={controller as never} className="video-controller" noHotkeys gesturesDisabled autohide={keepControls ? '-1' : '3'} data-aspect={aspect}>
-            {topBar('top-chrome')}
+            {!mini && topBar('top-chrome')}
             {/* the size chosen in Subtitles › Subtitle size */}
             {cueScale !== 1 && <style>{`.video-el::cue { font-size: ${Math.round(cueScale * 100)}%; }`}</style>}
             <video
@@ -773,10 +852,16 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
               }}
             >
               {subtitles.map((label, index) => (
-                <track key={index} kind="subtitles" label={label} src={index < sidecarSubs.length ? subtitleUrl(item.id, index) : embeddedSubs[index - sidecarSubs.length].url} />
+                <track key={`${vkey}-${index}`} kind="subtitles" label={label} src={index < sidecarSubs.length ? subtitleUrl(item.id, index) : embeddedSubs[index - sidecarSubs.length].url} />
               ))}
             </video>
           <MediaLoadingIndicator slot="centered-chrome" noAutohide />
+          {!source && (
+            <div className="video-preparing" aria-busy="true" role="status">
+              <Spinner size={22} label="Preparing video" />
+            </div>
+          )}
+          {!mini && (
           <div
             className="video-bar"
             onFocus={(event) => (event.target as HTMLElement).matches?.(':focus-visible') && setFocusInBar(true)}
@@ -822,6 +907,7 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
               )}
               {prevId && <button type="button" className="vc-btn" aria-label="Previous video (P)" title="Previous video (P)" onClick={goPrev}><Icon name="skipPrev" size={18} /></button>}
               {nextId && <button type="button" className="vc-btn" aria-label="Next video (N)" title="Next video (N)" onClick={goNext}><Icon name="skipNext" size={18} /></button>}
+              <button type="button" className={'vc-btn' + (listOpen ? ' is-open' : '')} aria-label="Video list (V)" title="Video list (V)" aria-pressed={listOpen} onClick={toggleList}><Icon name="queue" size={18} /></button>
               <Menu label="Subtitles" icon="subtitles" items={captions} align="start" triggerClassName="vc-btn" onOpenChange={menuOpen} trigger={<Icon name="subtitles" size={18} />} />
               {audioTracks.length > 1 && (
                 <Menu label="Audio track" icon="music" items={audioTracks.map((track) => ({label: track.label, checked: track.enabled, onSelect: () => pickAudio(track.index)}))} triggerClassName="vc-btn" onOpenChange={menuOpen} trigger={<Icon name="music" size={18} />} />
@@ -837,25 +923,16 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
               </MediaFullscreenButton>
             </MediaControlBar>
           </div>
+          )}
           {/* Everything else drawn over the video lives in the controller too (its dialog layer), so pointing at it never
               counts as leaving the player. noautohide: each piece shows and hides on its own terms. */}
+          {!mini && (
           <div slot="dialog" className="video-overlays" {...{noautohide: ''}}>
             <VideoHud ref={hud} />
-            {panel === 'adjust' && (
-              <div className="adjust-panel" role="group" aria-label="Picture adjustments">
-                {(['brightness', 'contrast', 'saturation'] as const).map((key) => (
-                  <label key={key}>
-                    <span>{key[0].toUpperCase() + key.slice(1)}</span>
-                    <input type="range" className="range" min={50} max={150} value={adjust[key]} style={{['--fill' as string]: `${adjust[key] - 50}%`}} aria-valuetext={`${adjust[key]}%`} onChange={(event) => setAdjust({...adjust, [key]: Number(event.target.value)})} />
-                    <span className="tabular">{adjust[key]}%</span>
-                  </label>
-                ))}
-                <div className="adjust-actions">
-                  <Button size="sm" variant="ghost" disabled={!adjusted} onClick={() => setAdjust(flat)}>Reset</Button>
-                  <Button size="sm" onClick={() => setPanel(undefined)}>Done</Button>
-                </div>
-              </div>
-            )}
+            {listOpen && <VideoList id={id} list={list} nextId={nextId} current={item} contextLength={context.length} onPick={pickFromList} onClose={toggleList} />}
+            {!playing && (frameMode || prefs.showFrameControls) && !upNext && <FrameControls position={time.position} fps={fps} chapters={chapters.length > 0} onFrame={frame} onChapter={chapterStep} />}
+            {panel === 'advanced' && <AdvancedPanel rate={rate} onRate={changeRate} loop={loop} onLoop={setLoop} position={() => ref.current?.currentTime ?? 0} fps={fps} onSeek={(at) => ref.current && (ref.current.currentTime = at)} onSaveFrame={() => void screenshot()} onFrameByFrame={() => (ref.current?.pause(), setFrameMode(true), setPanel(undefined))} onClose={() => setPanel(undefined)} />}
+            {panel === 'adjust' && <AdjustPanel adjust={adjust} flat={flat} onChange={setAdjust} onDone={() => setPanel(undefined)} />}
             {(delay !== 0 || loop.a !== undefined || rate !== 1 || sleep) && (
               <div className="video-status" role="status">
                 {rate !== 1 && <span>{rate}×</span>}
@@ -886,7 +963,33 @@ function VideoSurface({id, context, musicVideo = false}: {id: string; context: s
             )}
             {shortcuts && <VideoShortcuts onClose={closeShortcuts} />}
           </div>
+          )}
         </MediaController>
+      )}
+      {!mini && pip && <div className="video-pip-note" role="status">Playing in picture-in-picture</div>}
+      {mini && hasStage && (
+        <MiniChrome
+          root={root}
+          place={place}
+          title={item.title}
+          playing={playing}
+          pip={pip}
+          progress={time.duration > 0 ? time.position / time.duration : 0}
+          hasNext={!!nextId}
+          onToggle={toggle}
+          onNext={goNext}
+          onPip={togglePip}
+          onExpand={expandVideo}
+          onClose={close}
+        />
+      )}
+      {mini && !hasStage && (
+        <div className="mini-broken" role="alert">
+          <span>Can’t play this video here</span>
+          <button type="button" className="mini-btn" aria-label="Close video" title="Close video" onClick={close}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
       )}
     </div>
   )

@@ -10,7 +10,7 @@ import {broadcastCombine, useCombine} from '../devices/useCombine'
 const target = {deviceId: SERVER_COMBINE_ID, name: 'Keepfin Server', server: true, ops: serverCombineOps}
 
 /** This PC holds a library the server does not: the Combine review (the device Combine, with the server as the other library), then its progress. */
-export function ServerCombine() {
+export function CombineWithServer() {
   const {state} = useCombine()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -32,7 +32,7 @@ export function ServerCombine() {
   }
 
   return (
-    <Group id="server" title="Combine with the server" description="This PC and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.">
+    <>
       {working ? (
         <div role="group" aria-label="Combining with the server" data-phase={phase}>
           <p className="small" aria-live="polite">
@@ -54,6 +54,15 @@ export function ServerCombine() {
       )}
       {error && <InlineAlert>{error}</InlineAlert>}
       {open && <CombineStep device={target} onClose={() => setOpen(false)} />}
+    </>
+  )
+}
+
+/** Settings › Server while the combine is still to do (the Connect window was closed before it). */
+export function ServerCombine() {
+  return (
+    <Group id="server" title="Combine with the server" description="This PC and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.">
+      <CombineWithServer />
     </Group>
   )
 }

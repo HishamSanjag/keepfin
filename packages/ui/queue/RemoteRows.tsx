@@ -29,7 +29,9 @@ const finished = (state: RemoteJobRow['state']) => state === 'completed' || stat
  */
 export function RemoteRows() {
   const {state} = useDevices()
-  const rows = state?.remoteJobs ?? []
+  const all = state?.remoteJobs ?? []
+  // a download on the person's own server is a normal job row of the queue; only a paired device's jobs are On other devices
+  const rows = all.filter((row) => row.runsOn !== 'server')
   return (
     <>
       <AskRows />

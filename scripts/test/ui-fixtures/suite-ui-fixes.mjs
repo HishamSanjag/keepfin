@@ -486,7 +486,7 @@ export async function registerUiFixesSuite({test, sent}) {
     await page.waitForFunction(() => document.querySelector('aside.rail').getBoundingClientRect().width < 80, null, {timeout: 600})
   }, {reducedMotion: true})
 
-  await test('ui fixes: the collapsed sidebar keeps icons in one place and hides labels and the library list', async (page) => {
+  await test('ui fixes: the collapsed sidebar keeps icons in one place, hides labels, and keeps spaces and playlists as centred marks', async (page) => {
     await page.getByRole('button', {name: 'Collapse sidebar'}).click()
     await page.waitForFunction(() => document.querySelector('aside.rail').getBoundingClientRect().width < 80)
     await page.waitForTimeout(300)
@@ -501,10 +501,12 @@ export async function registerUiFixesSuite({test, sent}) {
         icons: [...document.querySelectorAll('.rail .nav-icon')].map(centre),
         foot: [...document.querySelectorAll('.rail .foot-item .icon')].map(centre),
         mark: centre(document.querySelector('.rail-brand .mark')),
-        labels: [...document.querySelectorAll('.rail .nav-label, .rail .foot-label, .rail .wordmark')].map((node) => Number(getComputedStyle(node).opacity)),
+        labels: [...document.querySelectorAll('.rail .nav-label, .rail .foot-label, .rail .wordmark, .rail .side-entry .side-name')].map((node) => Number(getComputedStyle(node).opacity)),
+        marks: [...document.querySelectorAll('.rail .side-entry :is(.space-mark, .side-cover)')].map(centre),
       }
     })
-    for (const value of [...geo.icons, ...geo.foot, geo.mark]) assert.ok(Math.abs(value - geo.rail / 2) < 4, `icons are centred in the collapsed rail, ${value} vs ${geo.rail / 2}`)
+    assert.ok(geo.marks.length >= 2, 'spaces and playlists are still there')
+    for (const value of [...geo.icons, ...geo.foot, geo.mark, ...geo.marks]) assert.ok(Math.abs(value - geo.rail / 2) < 4, `icons are centred in the collapsed rail, ${value} vs ${geo.rail / 2}`)
     assert.ok(geo.labels.every((value) => value === 0), 'labels are invisible')
     await shot(page, 'sidebar-collapsed')
   })

@@ -213,8 +213,8 @@ function EntryMark({entry}: {entry: Entry}) {
   )
 }
 
-/** What you keep: pinned rows, then spaces and playlists, as a quiet list. Hidden when the sidebar is icons only. */
-function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openMenu: OpenMenu; startEditing: () => void}) {
+/** What you keep: pinned rows, then spaces and playlists, as a quiet list. With the sidebar collapsed only their marks show, named on hover. */
+function YourLibrary({editing, collapsed, openMenu, startEditing}: {editing: boolean; collapsed: boolean; openMenu: OpenMenu; startEditing: () => void}) {
   const lib = useLibrary()
   const settings = useLibrarySettings()
   const prefs = useSidebarPrefs()
@@ -278,6 +278,7 @@ function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openM
           type="button"
           className={`side-item side-entry${selected ? ' selected' : ''}`}
           aria-current={selected ? 'page' : undefined}
+          title={collapsed ? entry.name : undefined}
           onClick={() => {
             setLibView(entry.view)
             navigate('Library')
@@ -343,7 +344,7 @@ function YourLibrary({editing, openMenu, startEditing}: {editing: boolean; openM
             {list('Playlists', shownPlaylists, undefined, 'No playlists yet.')}
           </>
         )}
-        {!editing && <SharedGroup />}
+        {!editing && <SharedGroup collapsed={collapsed} />}
       </nav>
     </section>
   )
@@ -512,7 +513,7 @@ export const Sidebar = memo(function Sidebar() {
           ))
         )}
       </nav>
-      {full ? <YourLibrary editing={editing} openMenu={openMenu} startEditing={() => setEditing(true)} /> : <div className="rail-fill" />}
+      {full ? <YourLibrary editing={editing} collapsed={collapsed} openMenu={openMenu} startEditing={() => setEditing(true)} /> : <div className="rail-fill" />}
       <div className="rail-foot">
         {editing ? <EditBar onDone={() => setEditing(false)} /> : <StatusLine />}
         <FootRow editing={editing} setEditing={setEditing} />

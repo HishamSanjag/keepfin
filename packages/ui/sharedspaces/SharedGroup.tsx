@@ -5,7 +5,7 @@ import {navigate, useNav} from '../nav'
 import {serverLinkAvailable, useServerLink} from '../serverLink'
 import {Icon} from '../ui/Icon'
 
-export function SharedGroup() {
+export function SharedGroup({collapsed = false}: {collapsed?: boolean}) {
   const {state} = useServerLink()
   const view = useLibView()
   const {tab} = useNav()
@@ -23,6 +23,7 @@ export function SharedGroup() {
                 type="button"
                 className={`side-item side-entry${selected ? ' selected' : ''}`}
                 aria-current={selected ? 'page' : undefined}
+                title={collapsed ? `${space.name}, from ${space.ownerName}` : undefined}
                 onClick={() => {
                   setLibView({type: 'shared', id: space.id})
                   navigate('Library')

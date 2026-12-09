@@ -1,0 +1,245 @@
+/* The mini player: the one video, small, floating over every page. Placement is a corner (data-corner) and a width (--mini-w). */
+.video-mini {
+  position: fixed;
+  z-index: 58;
+  width: var(--mini-w, 360px);
+  max-width: calc(100vw - 32px);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: var(--font);
+  line-height: 1.45;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-lg);
+  touch-action: none;
+  user-select: none;
+  --focus: #a7c3ff;
+  --mini-gap: 16px;
+}
+.video-mini[data-corner='tl'] {
+  top: calc(var(--mini-gap) + var(--appbar-h, 48px));
+  left: var(--mini-gap);
+}
+.video-mini[data-corner='tr'] {
+  top: calc(var(--mini-gap) + var(--appbar-h, 48px));
+  right: var(--mini-gap);
+}
+.video-mini[data-corner='bl'] {
+  bottom: var(--mini-gap);
+  left: var(--mini-gap);
+}
+.video-mini[data-corner='br'] {
+  bottom: var(--mini-gap);
+  right: var(--mini-gap);
+}
+/* above the music bar and the phone's tab bar, never covering them */
+body:has(.now-bar) .video-mini[data-corner^='b'] {
+  bottom: 112px;
+}
+:root[data-phone] .video-mini[data-corner^='b'] {
+  bottom: 72px;
+}
+:root[data-phone] body:has(.now-bar) .video-mini[data-corner^='b'],
+body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
+  bottom: 144px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .video-mini {
+    transition: transform 180ms var(--ease);
+  }
+}
+.video-mini[data-dragging] {
+  cursor: grabbing;
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent);
+}
+.video-mini .video-controller {
+  position: absolute;
+  inset: 0;
+}
+.video-mini .video-fallback {
+  display: none;
+}
+.video-preparing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+.video-pip-note {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.82);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* the layer over the picture: gestures, the controls, the progress line */
+.mini-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  cursor: grab;
+}
+.mini-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 8px 12px 18px;
+  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+.mini-top strong {
+  display: block;
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mini-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 14px 4px 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  opacity: 0;
+  cursor: default;
+}
+.mini-spacer {
+  flex: 1;
+}
+.mini-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+.mini-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.mini-btn:focus-visible,
+.mini-grip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.mini-btn[aria-pressed='true'] {
+  color: var(--focus);
+}
+/* the controls and title show while the pointer or the keyboard is on the player, and always while it is paused or in a window */
+.video-mini:hover .mini-bar,
+.video-mini:hover .mini-top,
+.video-mini:focus-within .mini-bar,
+.video-mini:focus-within .mini-top,
+.video-mini[data-pip] .mini-bar,
+.video-mini[data-pip] .mini-top {
+  opacity: 1;
+}
+@media (hover: none) {
+  .mini-bar,
+  .mini-top {
+    opacity: 1;
+  }
+}
+.mini-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.28);
+  pointer-events: none;
+}
+.mini-progress i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.mini-pip {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 0 16px 40px;
+  background: #0c1118;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 12.5px;
+  text-align: center;
+  pointer-events: none;
+}
+.mini-pip svg {
+  opacity: 0.8;
+}
+/* the grip is on the top corner nearest the middle of the window: pulling it away from the anchored side makes the player bigger */
+.mini-grip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  touch-action: none;
+}
+.mini-grip::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  width: 9px;
+  height: 9px;
+  border: 0 solid rgba(255, 255, 255, 0.85);
+  opacity: 0;
+}
+.video-mini:hover .mini-grip::after,
+.mini-grip:focus-visible::after {
+  opacity: 1;
+}
+.mini-grip[data-corner='br'],
+.mini-grip[data-corner='tr'] {
+  left: 0;
+  cursor: nwse-resize;
+}
+.mini-grip[data-corner='br']::after,
+.mini-grip[data-corner='tr']::after {
+  left: 5px;
+  border-width: 2px 0 0 2px;
+}
+.mini-grip[data-corner='bl'],
+.mini-grip[data-corner='tl'] {
+  right: 0;
+  cursor: nesw-resize;
+}
+.mini-grip[data-corner='bl']::after,
+.mini-grip[data-corner='tl']::after {
+  right: 5px;
+  border-width: 2px 2px 0 0;
+}.mini-broken {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+  font-size: 12.5px;
+}

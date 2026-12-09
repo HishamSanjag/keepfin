@@ -4,7 +4,15 @@ import {serverMode} from './bridge'
 
 export type Role = 'owner' | 'person'
 export type Permissions = {download: boolean; upload: boolean}
-export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean; /** Bytes; none means no limit. */ storageLimit?: number; /** What the person owns in the library (owners read it on the People page). */ items?: number; bytes?: number}
+export type Person = {id: string; name: string; role: Role; permissions: Permissions; created: number; primary?: boolean; /** Bytes; none means no limit. */ storageLimit?: number; /** What the person owns in the library (owners read it on the People page). */ items?: number; bytes?: number; /** When the profile photo last changed (ms); none means initials. */ photo?: number}
+/** Where the server keeps a folder: `where` is the path on the server computer, `saved` false when the files would not survive the container. */
+export type ServerFolder = {inside: string; where: string; saved: boolean}
+/** A backup on the server computer; [person] is a person's id or 'everyone'; [held]: a run waits for the owner to review [changes]. */
+export type ServerBackup = {id: string; person: string; path: string; mode: 'backup' | 'mirror'; lastRun?: number; files: number; bytes: number; problem?: string; held?: boolean; changes?: number; running?: boolean}
+export type ServerStorage = {media: ServerFolder; config: ServerFolder; freeBytes?: number; totalBytes?: number}
+
+/** The person's photo address, changing whenever the photo does. */
+export const photoUrl = (person: Pick<Person, 'id' | 'photo'>) => (person.photo ? `/api/v1/people/${encodeURIComponent(person.id)}/photo?v=${person.photo}` : undefined)
 export type ServerSession = {id: string; kind: 'browser' | 'device'; label: string; address: string; created: number; lastUsed: number; current: boolean; personId?: string}
 
 export const permissionLabels: {key: keyof Permissions; label: string}[] = [
@@ -58,15 +66,28 @@ export const api = {
   signInPolicy: () => call<{membersMayUseServer: boolean}>('/api/v1/signins/policy'),
   setSignInPolicy: (membersMayUseServer: boolean) => call<{membersMayUseServer: boolean}>('/api/v1/signins/policy', json('PATCH', {membersMayUseServer})),
   cookies: (text: string) => call<{result: unknown}>('/api/v1/cookies', {method: 'POST', headers: {'Content-Type': 'text/plain'}, body: text}),
+  setPhoto: (image: Blob) => call<void>('/api/v1/me/photo', {method: 'PUT', headers: {'Content-Type': image.type}, body: image}),
+  removePhoto: () => call<void>('/api/v1/me/photo', {method: 'DELETE'}),
+  /** Owners: where the server keeps media and settings on its computer, and the free space. */
+  serverStorage: () => call<ServerStorage>('/api/v1/server/storage'),
+  /** Owners: copies of a library, or everyone's, in a folder on the server computer. */
+  backups: () => call<{backups: ServerBackup[]}>('/api/v1/server/backups'),
+  addBackup: (data: {path: string; mode: ServerBackup['mode']; person: string}) => call<{backup: ServerBackup}>('/api/v1/server/backups', json('POST', data)),
+  removeBackup: (id: string) => call<void>(`/api/v1/server/backups/${encodeURIComponent(id)}`, {method: 'DELETE'}),
+  /** [confirmHeld]: apply the replacements and removals a run held back for review. */
+  runBackup: (id: string, confirmHeld = false) => call<{backup: ServerBackup}>(`/api/v1/server/backups/${encodeURIComponent(id)}/run${confirmHeld ? '?confirmHeld=true' : ''}`, {method: 'POST'}),
 }
 
-export async function signOut() {
+export async function signOut(then = '/signin') {
   try {
     await call<void>('/api/v1/signout', {method: 'POST'})
   } finally {
-    location.assign('/signin')
+    location.assign(then)
   }
 }
+
+/** Signs out here and opens the sign-in page with the people who used this browser before. */
+export const switchPerson = () => signOut('/signin?switch=1')
 
 /** Saves a file to this device by following a download link (the server answers with a download header). */
 export function saveToDevice(url: string) {

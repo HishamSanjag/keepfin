@@ -77,6 +77,7 @@ const subscribe = (listener: () => void) => {
     listeners.delete(listener)
   }
 }
+export const onPlayer = subscribe
 export const getPlayer = () => state
 /** Select a primitive (or a stable reference) so a component re-renders only when its slice changes. */
 export function usePlayer<T>(selector: (state: PlayerState) => T): T {

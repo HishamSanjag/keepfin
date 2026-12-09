@@ -26,7 +26,7 @@ import type {useCopies} from './useCopies'
 type Copies = ReturnType<typeof useCopies>
 /** Settings anchor that opens Keep a copy with a space chosen (Devices › Where your files are). */
 const keepCopyPrefix = 'keep-copy:'
-const iconOf: Record<WhereKind, string> = {this: 'home', pc: 'sidebar', phone: 'pip', drive: 'folder', cloud: 'globe'}
+const iconOf: Record<WhereKind, string> = {this: 'home', server: 'devices', pc: 'sidebar', phone: 'pip', drive: 'folder', cloud: 'globe'}
 const toneIcon = {safe: 'check', warn: 'warning', quiet: 'info'} as const
 const THIS = 'this PC'
 

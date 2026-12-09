@@ -94,7 +94,7 @@ export function useCollection(source: CollectionSource, initialSpace?: string) {
 
   const entries = discovery?.entries || []
   const library = getMeta().settings.library
-  const targetSpace = space ?? (library ? defaultSpaceFor(source.url, library) : undefined)
+  const targetSpace = space ?? (library ? defaultSpaceFor(source.url, library, preset.startsWith('audio-') ? 'audio' : 'video') : undefined)
   // Only playlists and channels can follow (not albums, radio mixes or single items), and only with the library on.
   const syncable = !!library?.enabled && defaultFollow(collectionKindOf(source.url), source.url, 6).mode === 'auto'
   const syncing = syncable && keepInSync

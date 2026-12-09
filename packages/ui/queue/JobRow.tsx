@@ -6,14 +6,16 @@ import {etaLabel, fileName, formatBytes, providerFromUrl, relativeTime, speedLab
 import {useStartedBy} from './startedBy'
 import {act, useJob, usePending} from '../store'
 import {removedFromHistory, removeFromHistory} from './removal'
-import {Button, IconButton, ProgressBar, Spinner} from '../ui/controls'
+import {Button, IconButton, InlineAlert, ProgressBar, Spinner} from '../ui/controls'
+import {navigate} from '../nav'
+import {serverJobAction} from '../serverJobs'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 import {Thumbnail} from '../ui/Thumbnail'
 import {DeleteFileDialog} from './DeleteFileDialog'
-import {getLibrary, spaceName, useJobGone, useLibraryEnabled} from '../library/libStore'
+import {getLibrary, spaceName, useJobGone, useLibItem, useLibraryEnabled} from '../library/libStore'
 import {openElsewhereLabel, playItem} from '../player/play'
-import {serverMode} from '../bridge'
+import {messageOf, serverMode} from '../bridge'
 import {mayIn} from '../library/reach'
 import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
 import {PlayThumb, usePlayableItem} from './PlayJob'
@@ -64,6 +66,8 @@ export function statusText(job: Job) {
 }
 
 function TransferStats({job}: {job: Job}) {
+  if (job.serverStage === 'waiting') return <span>Waiting for your server</span>
+  if (job.serverStage === 'coming') return <span className="tabular">Coming to this PC{job.comingPercent !== undefined ? ` · ${Math.round(job.comingPercent)}%` : ''}</span>
   if (job.status === 'queued' && job.retry) return <RetryNote retry={job.retry} />
   if (job.status === 'queued') return <span>Waiting for a free slot</span>
   if (job.status === 'paused')
@@ -137,9 +141,15 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   const busyAnyway = usePending(`downloadAnyway:${id}`)
   const busy = pendingCancel || pendingPause || pendingResume || pendingRetry
   const libraryOn = useLibraryEnabled()
-  const gone = useJobGone(id)
+  const goneHere = useJobGone(id)
   const startedBy = useStartedBy(job)
-  const playable = usePlayableItem(id)
+  const localPlayable = usePlayableItem(id)
+  const serverItem = useLibItem(job?.itemId)
+  const server = job?.runsOn === 'server'
+  const gone = goneHere && !server // a server download has no file path here to lose
+  const playable = server ? (serverItem && !serverItem.missing && serverItem.kind !== 'other' ? serverItem : undefined) : localPlayable
+  const [serverError, setServerError] = useState('')
+  const removeRow = () => (server ? void serverJobAction(id, 'remove').catch((caught) => setServerError(messageOf(caught))) : void removeFromHistory('remove', {id}, removedFromHistory()))
   const mayDelete = !playable || mayIn(playable.space, 'manage')
   const tests = window.__keepfinTest
   if (tests) tests.rowRenders[id] = (tests.rowRenders[id] || 0) + 1
@@ -149,7 +159,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   const live = running || job.status === 'queued' || job.status === 'paused'
   // At most two actions stay on the row; the rest (move up, error details) live in its menu.
   const items: MenuItem[] = []
-  if (job.status === 'queued' && canMoveUp) items.push({label: 'Move up in queue', icon: 'up', onSelect: () => void act('moveUp', {id})})
+  if (job.status === 'queued' && canMoveUp && !server) items.push({label: 'Move up in queue', icon: 'up', onSelect: () => void act('moveUp', {id})})
   if (job.status === 'failed') items.push({label: 'Error details', icon: 'info', onSelect: () => setShowError(true)})
   items.push(
     {
@@ -163,7 +173,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
       onSelect: () => void navigator.clipboard?.writeText(job.url).catch(() => {}),
     },
   )
-  if (playable && job.status === 'completed' && !gone)
+  if (playable && job.status === 'completed' && !gone && !server)
     items.push({
       label: openElsewhereLabel,
       icon: 'external',
@@ -180,7 +190,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
     items.push('separator', {
       label: 'Remove from history',
       icon: 'close',
-      onSelect: () => void removeFromHistory('remove', {id}, removedFromHistory()),
+      onSelect: removeRow,
     })
   // An item waiting for an automatic retry: Remove stops the retry, then takes it off the list. Files are never touched.
   else if (job.status === 'queued' && job.retry)
@@ -192,13 +202,20 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
   return (
     <li className={`job job-${job.status}${live ? ' job-live' : ''}${expanded ? ' expanded' : ''}`} aria-label={job.title}>
       <PlayThumb item={job.status === 'completed' && !gone ? playable : undefined} title={job.title}>
-        <Thumbnail jobId={id} ready={job.status === 'completed'} kind={job.kind} duration={job.duration} label={job.title} className="thumb-job" />
+        <Thumbnail jobId={id} ready={server ? !!job.thumbnail : job.status === 'completed'} kind={job.kind} duration={job.duration} label={job.title} className="thumb-job" />
       </PlayThumb>
       <div className="job-body">
         <div className="job-head">
           <span className="job-title" title={job.title}>
             {job.title}
           </span>
+          {/* beside the title, so it shows while the download runs too (the meta line hides then) */}
+          {server && (
+            <span className="job-where">
+              <Icon name="server" size={13} />
+              on your server
+            </span>
+          )}
         </div>
         <div className="job-meta sep-list">
           {[job.remote ? `From ${job.remote.device}` : '', provider, job.label, job.uploader, job.signedIn, startedBy].filter(Boolean).map((part, index) => (
@@ -214,7 +231,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
             <ProgressBar
               value={job.percent}
               label={`${job.title} progress`}
-              mode={job.status === 'preparing' || (job.status === 'processing' && !(job.percent > 0 && job.percent < 100)) ? 'indeterminate' : 'determinate'}
+              mode={job.status === 'preparing' || (job.serverStage === 'coming' && job.comingPercent === undefined) || (job.status === 'processing' && !(job.percent > 0 && job.percent < 100)) ? 'indeterminate' : 'determinate'}
               tone={job.status === 'paused' ? 'paused' : job.status === 'processing' ? 'processing' : undefined}
             />
           </>
@@ -241,7 +258,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
         )}
         {job.status === 'completed' && !job.existing && !gone && (
           <div className="job-saved sep-list tabular">
-            {[libraryOn && job.space ? `Saved to ${spaceName(job.space)}` : '', formatBytes(job.fileSize), relativeTime(job.completedAt), fileName(job.file)]
+            {[server ? (job.space ? `Saved to ${job.space}` : 'Saved') : libraryOn && job.space ? `Saved to ${spaceName(job.space)}` : '', formatBytes(job.fileSize), relativeTime(job.completedAt), fileName(job.file)]
               .filter(Boolean)
               .map((part, index) => (
                 <span key={index}>{part}</span>
@@ -252,18 +269,28 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
         {expanded && <Details job={job} />}
       </div>
       <div className="job-actions">
-        {(job.status === 'downloading' || job.status === 'queued') && (
+        {job.serverStage === 'waiting' && (
+          <Button size="sm" icon="download" onClick={() => void serverJobAction(id, 'here').catch((caught) => setServerError(messageOf(caught)))}>
+            Download on this PC instead
+          </Button>
+        )}
+        {(job.status === 'downloading' || job.status === 'queued') && job.serverStage !== 'waiting' && job.serverStage !== 'coming' && (
           <IconButton icon="pause" label="Pause" disabled={busy} onClick={() => void act('pause', {id})} />
         )}
         {job.status === 'paused' && <IconButton icon="play" label="Resume" disabled={busy} onClick={() => void act('resume', {id})} />}
-        {live && <IconButton icon="close" label="Cancel download" disabled={busy} onClick={() => void act('cancel', {id})} />}
+        {live && job.serverStage !== 'coming' && <IconButton icon="close" label="Cancel download" disabled={busy} onClick={() => void act('cancel', {id})} />}
         {(job.status === 'failed' || job.status === 'cancelled') && (
           <Button size="sm" icon="retry" disabled={busy} onClick={() => void act('retry', {id})}>
             Retry
           </Button>
         )}
         {(job.status === 'failed' || job.status === 'cancelled') && (
-          <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={() => void removeFromHistory('remove', {id}, removedFromHistory())}>
+          <Button size="sm" variant="ghost" icon="close" disabled={busy} onClick={removeRow}>
+            Remove
+          </Button>
+        )}
+        {server && job.status === 'completed' && (
+          <Button size="sm" variant="ghost" icon="close" onClick={removeRow}>
             Remove
           </Button>
         )}
@@ -279,7 +306,19 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
             </Button>
           </>
         )}
-        {job.status === 'completed' && !(libraryOn && job.existing) && (
+        {server && job.status === 'completed' && (
+          <>
+            {playable && (
+              <Button size="sm" icon="play" aria-label={`Play ${job.title}`} onClick={() => playItem(playable)}>
+                Play
+              </Button>
+            )}
+            <Button size="sm" icon="library" onClick={() => navigate('Library')}>
+              Show in library
+            </Button>
+          </>
+        )}
+        {!server && job.status === 'completed' && !(libraryOn && job.existing) && (
           <>
             {playable && !gone ? (
               <Button size="sm" icon="play" aria-label={`Play ${job.title}`} onClick={() => playItem(playable)}>
@@ -302,6 +341,11 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
         )}
         <Menu label={`More actions for ${job.title}`} items={items} />
       </div>
+      {serverError && (
+        <div style={{gridColumn: '1 / -1'}}>
+          <InlineAlert>{serverError}</InlineAlert>
+        </div>
+      )}
       {showError && <ErrorDetailsDialog job={job} onClose={() => setShowError(false)} />}
       {confirmDelete && <DeleteFileDialog job={job} onClose={() => setConfirmDelete(false)} />}
     </li>

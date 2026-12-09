@@ -1,23 +1,23 @@
-import {defaultSpaceFor, folderSpaces} from '../../shared/library'
+import {defaultSpaceFor, folderSpaces, type DownloadKind} from '../../shared/library'
 import {useLibraryEnabled, useLibrarySettings} from '../library/libStore'
 import {navigate} from '../nav'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 
-/** The space a link goes to when nothing was picked: music links to the music route, the rest to the other route. */
-export function useDefaultSpace(url: string | undefined) {
+/** The space a link goes to when nothing was picked: music links to the music route, videos and photos to theirs, the rest to the other route. */
+export function useDefaultSpace(url: string | undefined, kind?: DownloadKind) {
   const settings = useLibrarySettings()
-  return settings && url ? defaultSpaceFor(url, settings) : settings?.spaces[0]?.id
+  return settings && url ? defaultSpaceFor(url, settings, kind) : settings?.spaces[0]?.id
 }
 
 /**
  * "Save to: Music" next to every Download button. Changing it affects this download only; the menu ends with
  * "Change defaults…". Renders nothing when the library is off.
  */
-export function SaveTo({url, value, onChange, mixed}: {url?: string; value?: string; onChange: (space: string | undefined) => void; mixed?: boolean}) {
+export function SaveTo({url, kind, value, onChange, mixed}: {url?: string; kind?: DownloadKind; value?: string; onChange: (space: string | undefined) => void; mixed?: boolean}) {
   const enabled = useLibraryEnabled()
   const settings = useLibrarySettings()
-  const fallback = useDefaultSpace(url)
+  const fallback = useDefaultSpace(url, kind)
   if (!enabled || !settings) return null
   const targets = folderSpaces(settings.spaces)
   const current = targets.find((space) => space.id === (value ?? fallback)) ?? targets[0]

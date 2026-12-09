@@ -7,7 +7,7 @@ import {Group} from '../../ui/SettingCard'
 import {canKeepCopy, holdsWords, kindWords, onePlaceWords, singlesWords, sizeWords, statusTone, statusWords} from '../whereText'
 import {useNow, useWhere} from './useWhere'
 
-const iconOf: Record<WhereKind, string> = {this: 'home', pc: 'sidebar', phone: 'pip', drive: 'folder', cloud: 'globe'}
+const iconOf: Record<WhereKind, string> = {this: 'home', server: 'devices', pc: 'sidebar', phone: 'pip', drive: 'folder', cloud: 'globe'}
 
 /** The anchor Settings → Storage reads to open Add a copy with a space chosen (empty: nothing chosen). */
 export const keepCopyAnchor = (spaceId?: string) => `keep-copy:${spaceId ?? ''}`

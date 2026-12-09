@@ -12,7 +12,7 @@ export async function registerAwaySuite({test}) {
 
   for (const [away, hint] of [
     [undefined, 'On Laptop'],
-    ['offline', 'On Laptop (not reachable)'],
+    ['offline', 'On Laptop · connect to play'],
     ['none', 'On Laptop (playing from it is off)'],
   ]) {
     await test(`away: a song that is not on this PC says "${hint}" instead of "File missing"`, async (page) => {
@@ -25,10 +25,10 @@ export async function registerAwaySuite({test}) {
     }, {fake: {awayItem: true, awayDevice: away}})
   }
 
-  await test('away: when no paired device is known to hold the item, the row says so honestly', async (page) => {
+  await test('away: when no place is known to hold the item, the row says File missing', async (page) => {
     await openMusic(page)
     await page.getByRole('button', {name: /^Far Song/}).waitFor()
-    await row(page).getByText('Not on this PC. No paired device is known to have it.', {exact: true}).waitFor()
+    await row(page).getByText('File missing', {exact: true}).waitFor()
     assert.equal(await row(page).getByText(/^On Laptop/).count(), 0, 'a device that merely allows playing is not named as the holder')
   }, {fake: {awayItem: true, awayHolder: 'nobody'}})
 
@@ -56,10 +56,100 @@ export async function registerAwaySuite({test}) {
     await bar.getByText(/This is not on this PC/).waitFor()
   }, {fake: {awayItem: true, awayDevice: 'none'}})
 
-  await test('away: the item menu offers Play only (removing it would remove it from the shared library)', async (page) => {
+  const menuLabels = async (page, name) => {
+    await page.getByRole('button', {name}).click({button: 'right'})
+    const items = page.getByRole('menu', {name: 'Item actions'}).getByRole('menuitem')
+    return {items, labels: (await items.allTextContents()).map((text) => text.trim())}
+  }
+
+  await test('away: the item menu has the same place actions as every state, greyed with the reason when they cannot work', async (page) => {
     await openMusic(page)
-    await page.getByRole('button', {name: /^Far Song/}).click({button: 'right'})
-    const labels = await page.getByRole('menu', {name: 'Item actions'}).getByRole('menuitem').allTextContents()
-    assert.deepEqual(labels, ['Play'])
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On Laptop', {exact: true}).waitFor()
+    const {items, labels} = await menuLabels(page, /^Far Song/)
+    const names = labels.map((text) => text.replace(/(It is not on this PC\.|Playing from|Without a server|Only files on your server).*$/, '').trim())
+    assert.deepEqual(names.slice(0, 5), ['Play', 'Keep on this PC', 'Get it on this PC', 'Remove from this PC', 'Where is it?'])
+    assert.ok(labels.some((text) => text.startsWith('Delete')), 'Delete is there too')
+    // each greyed one says why: this PC has no file to remove, and without a server nothing comes here or leaves by itself
+    for (const [name, why] of [['Remove from this PC', /It is not on this PC/], ['Keep on this PC', /Without a server, nothing is removed from this PC by itself/], ['Get it on this PC', /Only files on your server can be brought here/]]) {
+      const entry = items.filter({hasText: name})
+      assert.equal(await entry.isDisabled(), true, `${name} is greyed`)
+      assert.match(await entry.textContent(), why)
+    }
   }, {fake: {awayItem: true}})
+
+  await test('away: Get it on this PC asks the engine for that item and the item is asked about again', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server', {exact: true}).waitFor()
+    await menuLabels(page, /^Far Song/)
+    await page.getByRole('menuitem', {name: /^Get it on this PC/}).click()
+    await page.waitForFunction(() => window.__calls.some((c) => c.op === 'serverItemGet' && c.server.items[0] === 'a-far'))
+  }, {fake: {awayItem: true, awayServer: 'on'}})
+
+  await test('place: an item on your server says "On your server"; off, it says to connect; coming, it shows the percent', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server', {exact: true}).waitFor()
+    assert.equal(await row(page).getByText('File missing').count(), 0)
+  }, {fake: {awayItem: true, awayServer: 'on'}})
+  await test('place: server off says connect to play', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server · connect to play', {exact: true}).waitFor()
+  }, {fake: {awayItem: true, awayServer: 'off'}})
+  await test('place: a row that is showing asks again when the places change (the server goes off, then the file starts coming)', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server', {exact: true}).waitFor()
+    await page.evaluate(() => window.__fake.placesMove({awayServer: 'off'}))
+    await row(page).getByText('On your server · connect to play', {exact: true}).waitFor()
+    await page.evaluate(() => window.__fake.placesMove({awayServer: 'coming'}))
+    await row(page).getByText('Coming to this PC · 35%', {exact: true}).waitFor()
+  }, {fake: {awayItem: true, awayServer: 'on'}})
+  await test('place: a file coming here shows the percent', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('Coming to this PC · 35%', {exact: true}).waitFor()
+  }, {fake: {awayItem: true, awayServer: 'coming'}})
+
+  await test('place: Keep on this PC asks the server keep for the item, and a kept item offers Stop keeping', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server', {exact: true}).waitFor()
+    await menuLabels(page, /^Far Song/)
+    await page.getByRole('menuitem', {name: /^Keep on this PC/}).click()
+    await page.waitForFunction(() => window.__calls.some((c) => c.op === 'serverAlwaysSet' && c.server.always.id === 'a-far' && c.server.always.on === true))
+  }, {fake: {awayItem: true, awayServer: 'on', server: 'connected'}})
+  await test('place: a kept item offers Stop keeping on this PC', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await row(page).getByText('On your server', {exact: true}).waitFor()
+    const {labels} = await menuLabels(page, /^Far Song/)
+    assert.ok(labels.some((text) => text.startsWith('Stop keeping on this PC')))
+  }, {fake: {awayItem: true, awayServer: 'kept'}})
+
+  await test('place: Where is it? lists this PC is not there but your server is', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await menuLabels(page, /^Far Song/)
+    await page.getByRole('menuitem', {name: 'Where is it?'}).click()
+    const dialog = page.getByRole('dialog', {name: 'Where is it?'})
+    await dialog.getByRole('list', {name: 'Places that hold this file'}).getByText('Your server').waitFor()
+  }, {fake: {awayItem: true, awayServer: 'on'}})
+
+  await test('place: a file that is here and alone with no room on the server says so; one on the server says nothing extra', async (page) => {
+    await openMusic(page)
+    const songRow = page.getByRole('button', {name: /^Glass Harbour/}).first().locator('xpath=ancestor::div[contains(@class,"song-row")]')
+    await songRow.getByText('Only on this PC · no room on the server').waitFor()
+  }, {fake: {placeHere: 'noRoom'}})
+  await test('place: Remove from this PC on a file that is here and held by the server asks the engine', async (page) => {
+    await openMusic(page)
+    const target = page.getByRole('button', {name: /^Glass Harbour/}).first()
+    await target.waitFor()
+    await page.waitForTimeout(150)
+    await menuLabels(page, /^Glass Harbour/)
+    await page.getByRole('menuitem', {name: /^Remove from this PC/}).click()
+    await page.waitForFunction(() => window.__calls.some((c) => c.op === 'serverItemRemove'))
+  }, {fake: {placeHere: 'server', server: 'connected'}})
 }
