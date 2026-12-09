@@ -5,6 +5,8 @@ build/
 releases/
 dist/
 *.log
+# a test killed before its cleanup leaves these
+*.tmp.ts
 .DS_Store
 .gradle/
 .kotlin/

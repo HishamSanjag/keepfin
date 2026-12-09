@@ -20,6 +20,7 @@ import {sizes, type Density} from './density'
 import {openDialog} from './dialogState'
 import {setLibView} from './libNav'
 import {getLibItem, isSong, libraryAct, useLibrary} from './libStore'
+import {useKeepEntry} from './keepMenu'
 import {
   durationWords,
   norm,
@@ -373,6 +374,7 @@ export function PlaylistTiles({
 
 export function PlaylistDetail({target, songs, playlists, ...select}: {target: PlaylistTarget; songs: LibraryItem[]; playlists: Collection[]} & SelectProps) {
   const lib = useLibrary()
+  const keepEntry = useKeepEntry()
   if (target.type === 'smart') {
     const items = smartItems(target.id, songs)
     const info = smartPlaylists.find((entry) => entry.id === target.id)
@@ -428,6 +430,7 @@ export function PlaylistDetail({target, songs, playlists, ...select}: {target: P
         {label: 'Export M3U8…', icon: 'external', disabled: !items.length, onSelect: () => void libraryAct('collectionExport', undefined, {id: playlist.id})},
         {label: 'Move to space…', icon: 'move', disabled: !items.length, onSelect: () => openDialog({type: 'move', ids: [], collection: {id: playlist.id, name: playlist.name}})},
         {label: 'Copy to space…', icon: 'copy', disabled: !items.length, onSelect: () => openDialog({type: 'move', ids: [], mode: 'copy', collection: {id: playlist.id, name: playlist.name}})},
+        ...keepEntry('playlist', playlist.id),
         'separator',
         {label: 'Delete playlist', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'playlistDelete', id: playlist.id})},
       ]}

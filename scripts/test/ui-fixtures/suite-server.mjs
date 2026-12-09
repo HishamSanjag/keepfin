@@ -388,6 +388,39 @@ export async function registerServerSuite({test, sent, last, calls}) {
     await sent(page, 'updateSettings')
     assert.equal((await last(page, 'updateSettings')).settings.downloadHereWithServer, true)
   }, {fake: {server: 'connected'}})
+  // a whole space or playlist is kept from its own menu, as on the phone; without a server nothing leaves this PC, so it is not offered
+  const openLibrarySpace = async (page, name) => {
+    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
+    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: new RegExp(`^${name}`)}).click()
+  }
+  await test('server: a space and a playlist offer Keep on this PC from their menus, then Stop keeping', async (page) => {
+    await openLibrarySpace(page, 'Music')
+    await page.getByRole('button', {name: 'Music options'}).click()
+    await page.getByRole('menuitem', {name: 'Keep on this PC'}).click()
+    await sent(page, 'serverAlwaysSet')
+    assert.deepEqual((await last(page, 'serverAlwaysSet')).server.always, {kind: 'space', id: 'music', on: true})
+    await page.getByRole('button', {name: 'Music options'}).click()
+    await page.getByRole('menuitem', {name: 'Stop keeping on this PC'}).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('tab', {name: /^Collections/}).click()
+    await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
+    await page.getByRole('button', {name: 'More actions for Night drive', exact: true}).click()
+    await page.getByRole('menuitem', {name: 'Keep on this PC'}).click()
+    await page.waitForFunction(() => window.__calls.some((c) => c.op === 'serverAlwaysSet' && c.server.always.kind === 'playlist' && c.server.always.id === 'pl-night' && c.server.always.on === true))
+  }, {fake: {server: 'connected'}})
+  await test('server: without a server, a space and a playlist menu do not offer Keep on this PC', async (page) => {
+    await openLibrarySpace(page, 'Music')
+    await page.getByRole('button', {name: 'Music options'}).click()
+    await page.getByRole('menuitem', {name: 'Rescan folder'}).waitFor()
+    assert.equal(await page.getByRole('menuitem', {name: /Keep on this PC/}).count(), 0)
+    await page.keyboard.press('Escape')
+    await page.getByRole('tab', {name: /^Collections/}).click()
+    await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
+    await page.getByRole('button', {name: 'More actions for Night drive', exact: true}).click()
+    await page.getByRole('menuitem', {name: 'Delete playlist'}).waitFor()
+    assert.equal(await page.getByRole('menuitem', {name: /Keep on this PC/}).count(), 0)
+  })
+
   await test('server: removed from the server says nothing was deleted and offers to forget it', async (page) => {
     await openServer(page)
     await page.getByText("This PC was removed from the server. Its library is now this PC's own; nothing was deleted.").waitFor()

@@ -32,6 +32,7 @@ import {
   type SortKey,
 } from './model'
 import {HeroTrail} from './Hero'
+import {useKeepEntry} from './keepMenu'
 import {AlbumDetail, AlbumsGrid, ArtistDetail, ArtistsGrid, PlaylistDetail, PlaylistTiles, type PlaylistTarget} from './MusicViews'
 import {SongList} from './SongList'
 import {Toolbar, type ViewMode} from './Toolbar'
@@ -107,6 +108,7 @@ export function SpaceView({space}: {space: Space}) {
   )
   const [path, setPath] = useState('')
   const [kind, setKind] = useState<KindFilter>('all')
+  const keepEntry = useKeepEntry()
   const [tagState, setTagState] = useState<TagFilterState>(noTagFilter)
 
   const { filtered: searched, searching, lyricOnly } = useSpaceSearch(all, query, space.id)
@@ -195,6 +197,7 @@ export function SpaceView({space}: {space: Space}) {
                 : ([
                     {label: 'Edit space…', icon: 'edit', onSelect: () => openDialog({type: 'space', space})},
                     {label: 'Rescan folder', icon: 'refresh', onSelect: () => void libraryAct('libraryScan', undefined, {space: space.id})},
+                    ...keepEntry('space', space.id),
                   ] as const)),
               ...(isKeptSpace(space.id) || space.deviceOnly ? [] : (['separator', {label: 'Remove space…', icon: 'trash', tone: 'danger', onSelect: () => openDialog({type: 'removeSpace', space})}] as const)),
             ]}
