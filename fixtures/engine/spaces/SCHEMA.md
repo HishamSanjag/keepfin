@@ -49,6 +49,6 @@ Spaces v2 logic. Desktop: `packages/shared/library.ts` (`matchesSmartRules`, `no
 | `whereSingle` | `kind` (songs\|videos\|other), `count`, `place` | "12 videos are only on Desk PC", "1 other file is only on this phone" |
 | `whereOnePlace` | `thisName` | "Everything is on this PC only. Keep a copy on another device, a drive or the cloud." |
 | `whereItemLine` | `places` (`{name, offline?}`) | "On: this PC, Pixel 9 (offline)", "Only on this PC", "Not on any device yet" |
-| `route` | `url`, `routes {music, other}`, `spaces` | the id of the space a download goes to by default |
+| `route` | `url`, optional `kind` (audio, video, gallery), `routes {music, other, video?, photo?}`, `spaces` (with `kind`) | the id of the space a download goes to by default |
 
 `now` is `1800000000000` (ms) in every case; one day is 86400000 ms.

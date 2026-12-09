@@ -41,19 +41,21 @@ test('create writes the default spaces and routes (relative folders); open finds
         [BUILTIN_SPACE_IDS.downloads, 'Downloads', 'Downloads', true],
         [BUILTIN_SPACE_IDS.music, 'Music', 'Music', true],
         [BUILTIN_SPACE_IDS.videos, 'Videos', 'Videos', true],
+        [spaceWireId('photos'), 'Photos', 'Photos', true],
         // a new library has Favorites, a kept smart space (no folder)
         ['b11c64ea-bcff-5c05-80b4-ab6ed166cc38', 'Favorites', '', true],
       ].sort(),
     )
-    assert.deepEqual(views.profile.routes, {music: BUILTIN_SPACE_IDS.music, other: BUILTIN_SPACE_IDS.downloads})
+    assert.deepEqual(views.profile.routes, {music: BUILTIN_SPACE_IDS.music, other: BUILTIN_SPACE_IDS.downloads, video: BUILTIN_SPACE_IDS.videos, photo: spaceWireId('photos')})
     const model = await library.persistence.reload()
     assert.deepEqual(model.spaces?.map((space) => [space.id, space.folder]), [
       ['downloads', path.join(t.folder.root, 'Downloads')],
       ['music', path.join(t.folder.root, 'Music')],
       ['videos', path.join(t.folder.root, 'Videos')],
+      ['photos', path.join(t.folder.root, 'Photos')],
       ['favorites', ''],
     ])
-    assert.deepEqual(model.routes, {music: 'music', other: 'downloads'})
+    assert.deepEqual(model.routes, {music: 'music', other: 'downloads', video: 'videos', photo: 'photos'})
     await library.close()
   } finally {
     await t.cleanup()
@@ -71,13 +73,13 @@ test('a library that lost Favorites gets it back through the store, once, under 
     // an older version removed it
     const without = loaded.spaces!.filter((space) => space.id !== 'favorites')
     await session.save({items: [], collections: [], spaces: without, routes: loaded.routes})
-    assert.deepEqual((await session.reload()).spaces?.map((space) => space.id), ['downloads', 'music', 'videos'])
+    assert.deepEqual((await session.reload()).spaces?.map((space) => space.id), ['downloads', 'music', 'videos', 'photos'])
     // the library opens: the missing kept space is added by id and saved like any settings change
     const ensured = withKeptSpaces((await session.reload()).spaces!)
-    assert.deepEqual(ensured.map((space) => space.id), ['downloads', 'music', 'videos', 'favorites'])
+    assert.deepEqual(ensured.map((space) => space.id), ['downloads', 'music', 'videos', 'favorites', 'photos'])
     await session.save({items: [], collections: [], spaces: ensured, routes: loaded.routes})
     const back = (await session.reload()).spaces!
-    assert.deepEqual(back.map((space) => space.id), ['downloads', 'music', 'videos', 'favorites'])
+    assert.deepEqual(back.map((space) => space.id), ['downloads', 'music', 'videos', 'favorites', 'photos'])
     assert.equal((await session.store.views()).spaces.filter((space) => space.id === spaceWireId('favorites') && space.present).length, 1, 'one space with the wire id every device derives')
     // a second pass (another device, or the next open) finds nothing to add
     assert.equal(withKeptSpaces(back).length, back.length)
@@ -110,7 +112,7 @@ test('overview counts files and bytes per space and the missing ones; checkFiles
     ;(c as {missing?: boolean}).missing = true
     await session.save({items: [a, b, c], collections: [], spaces: loaded.spaces, routes: loaded.routes})
     const overview = await library.overview()
-    assert.deepEqual(overview.spaces.map((space) => [space.id, space.files, space.bytes]), [['downloads', 1, 2], ['music', 2, 10], ['videos', 0, 0]])
+    assert.deepEqual(overview.spaces.map((space) => [space.id, space.files, space.bytes]), [['downloads', 1, 2], ['music', 2, 10], ['videos', 0, 0], ['photos', 0, 0]])
     assert.equal(overview.bytes, 12)
     assert.equal(overview.missing, 1)
     assert.equal(overview.checking, false)

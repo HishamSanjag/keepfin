@@ -215,6 +215,10 @@ export class ThumbnailStore {
       this.deferred.set(id, timer)
     }
   }
+  /** A download the queue holds now: its artwork is kept even before the next retain() hears of it. */
+  track(jobId: string) {
+    this.retained?.add(this.name('job:' + jobId))
+  }
   /** Undo brought these entries back: their artwork stays for good. */
   keep(jobIds: string[]) {
     for (const id of jobIds) {

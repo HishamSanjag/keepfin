@@ -136,7 +136,7 @@ export class Enrichment {
     }
     if (entry.kind === 'video' && ffmpeg) {
       const frame = await posterFrame(ffmpeg, entry.path, entry.duration)
-      if (frame && (await this.core.putArt(entry.id, frame, 'image/jpeg').catch(() => false))) entry.hasArt = true
+      if (frame && (await this.core.putArt(entry.id, frame, 'image/jpeg', true).catch(() => false))) entry.hasArt = true
     }
   }
 

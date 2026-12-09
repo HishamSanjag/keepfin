@@ -36,6 +36,7 @@ function fake(who: string, initial: PersistedLibrary, calls: Log[]) {
     },
     noteArt: (id) => void art.push(id),
     folderArt: async (id) => `${who}/${id}.jpg`,
+    artDirOf: () => `${who}/art`,
   }
   return persistence
 }
@@ -242,6 +243,16 @@ test('art goes to the library that holds the item, else the primary', async () =
   assert.deepEqual(ann.art, ['unknown'])
   assert.equal(await partition.folderArt('j1'), 'bob/j1.jpg')
   assert.equal(await partition.folderArt('unknown'), 'ann/unknown.jpg')
+})
+
+test('the art folder is the holder library\'s, or the owner of the item\'s space for a new item', async () => {
+  const {partition} = setup()
+  await partition.load()
+  assert.equal(partition.artDirOf('j1'), 'bob/art')
+  assert.equal(partition.artDirOf('i1'), 'ann/art')
+  assert.equal(partition.artDirOf('new', 'b1'), 'bob/art')
+  assert.equal(partition.artDirOf('new', 'a1'), 'ann/art')
+  assert.equal(partition.artDirOf('new'), 'ann/art')
 })
 
 test('addPart: a library that appears later is loaded, saved to and listened to', async () => {

@@ -9,9 +9,8 @@
 // Every step reads from an immutable backup and is safe to run again.
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import {mergeEntityId, type MapLine} from '../../shared/core/merge.js'
+import {mergeEntityId, mergeSpaceId, type MapLine} from '../../shared/core/merge.js'
 import {DeviceFiles} from '../store/device.js'
-import {spaceWireId} from '../store/mapping.js'
 import {MapIndex} from './scratch.js'
 import {readJsonLines} from './lines.js'
 
@@ -77,7 +76,7 @@ export async function remapToT(input: ToTInput): Promise<{items: number; art: nu
     const collections: typeof source.collections = {}
     for (const [id, record] of Object.entries(source.collections)) collections[mergeEntityId(input.mergeId, 'playlist', id)] = record
     out.replaceAll(items, collections)
-    for (const [spaceId, folder] of Object.entries(source.linked)) out.linked[mergeEntityId(input.mergeId, 'space', spaceWireId(spaceId))] = folder
+    for (const [spaceId, folder] of Object.entries(source.linked)) out.linked[mergeSpaceId(input.mergeId, spaceId)] = folder
     await out.flush()
     let art = 0
     if (input.artDir) {

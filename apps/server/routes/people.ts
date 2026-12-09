@@ -3,12 +3,15 @@ import {clearCookie, type Sessions} from '../sessions.js'
 import type {Throttle} from '../throttle.js'
 import type {Primary} from '../primary.js'
 import {formatBytes} from '../log.js'
+import type {Photos} from '../photos.js'
 import {HttpError, type RouteContext} from './context.js'
 
 export type PeopleDeps = {
   accounts: Accounts
   sessions: Sessions
   throttle: Throttle
+  /** Profile photos: the version rides on each person, and a removed person's photo goes. */
+  photos?: Photos
   /** The first owner, who cannot be removed. */
   primary?: Primary
   /** A removed person's own stored data goes with them. */
@@ -49,6 +52,10 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     if (!owner) throw new HttpError(403, NOT_OWNER)
   }
   const noContent = () => json(204, undefined)
+  const withPhoto = <T extends {id: string}>(person: T): T & {photo?: number} => {
+    const photo = deps.photos?.version(person.id)
+    return photo === undefined ? person : {...person, photo}
+  }
 
   if (pathname === '/api/v1/me/password' && method === 'POST') {
     const body = await ctx.readJson()
@@ -109,7 +116,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
         const first = deps.primary?.get()
         const usage = deps.library?.usage() ?? {}
         const held = (person: {id: string}) => ({items: usage[person.id]?.items ?? 0, bytes: usage[person.id]?.bytes ?? 0})
-        return json(200, {people: accounts.list().map((person) => ({...person, ...held(person), ...(person.id === first ? {primary: true} : {})}))}), true
+        return json(200, {people: accounts.list().map((person) => ({...withPhoto(person), ...held(person), ...(person.id === first ? {primary: true} : {})}))}), true
       }
       if (method === 'POST') {
         const body = await ctx.readJson()
@@ -123,7 +130,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
         )
         ctx.log.info('people', `person added by "${auth.person.name}": "${created.name}" (${created.role})`)
         await deps.library?.welcome(created.id)
-        return json(201, {person: accounts.get(created.id)}), true
+        return json(201, {person: withPhoto(accounts.get(created.id)!)}), true
       }
       throw new HttpError(405, 'Not allowed.')
     }
@@ -154,7 +161,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
         changes.permissions !== undefined && `permissions ${Object.entries(updated.permissions).filter(([, on]) => on).map(([key]) => key).join('+') || 'none'}`,
       ].filter(Boolean)
       ctx.log.info('people', `person changed by "${auth.person.name}": "${updated.name}" ${what.join(', ') || 'no changes'}`)
-      return json(200, {person: accounts.get(updated.id)}), true
+      return json(200, {person: withPhoto(accounts.get(updated.id)!)}), true
     }
     if (extra === undefined && method === 'DELETE') {
       if (id === deps.primary?.get()) throw new HttpError(400, 'The first owner cannot be removed.')
@@ -171,6 +178,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       ctx.log.info('people', `person removed by "${auth.person.name}": "${removed?.name}"`)
       await deps.forgetPerson?.(id)
       deps.people?.remove(id)
+      deps.photos?.remove(id)
       sessions.revokePerson(id)
       return noContent(), true
     }

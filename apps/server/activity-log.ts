@@ -59,7 +59,7 @@ export class ActivityLog {
     const title = name(job.title)
     if (job.status === 'completed') {
       const where = job.file ? ` in ${name(path.basename(path.dirname(job.file)))}` : ''
-      this.log.info('download', `finished ${title} (${job.provider ?? host(job.url)}, ${formatBytes(job.fileSize ?? job.totalBytes)}) saved${where} for ${who}`)
+      this.log.info('download', `finished ${title} (${job.provider ?? host(job.url)}, ${formatBytes(job.fileSize ?? job.totalBytes)}), saved${where} for ${who}`)
     } else if (job.status === 'failed') {
       this.log.info('download', `failed ${title} for ${who}: ${job.error ?? 'no reason given'}`)
     } else if (job.status === 'cancelled') {

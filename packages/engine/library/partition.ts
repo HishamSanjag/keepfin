@@ -284,6 +284,11 @@ export class PartitionedPersistence implements LibraryPersistence {
     this.part(this.itemHolder.get(id)).persistence.noteArt?.(id, has)
   }
 
+  artDirOf(id: string, space?: string): string | undefined {
+    const person = this.itemHolder.get(id) ?? (space ? this.options.ownerOf(space) : undefined)
+    return this.part(person).persistence.artDirOf?.(id, space)
+  }
+
   folderArt(id: string): Promise<string | undefined> {
     return this.part(this.itemHolder.get(id)).persistence.folderArt?.(id) ?? Promise.resolve(undefined)
   }

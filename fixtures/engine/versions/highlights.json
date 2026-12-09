@@ -12,6 +12,8 @@
     {"name":"Desktop and Phone count as the Windows and Android sections","input":{"op":"highlights","notes":"## Desktop\n- d\n## Phone\n- p","platform":"android"},"expected":["p"]},
     {"name":"images and tags are dropped, links keep their text","input":{"op":"highlights","notes":"- ![shot](a.png)Look <b>here</b> at [the docs](https://x.test) and `code`","platform":"windows"},"expected":["Look here at the docs and code"]},
     {"name":"a bullet with only markup is skipped","input":{"op":"highlights","notes":"- **\n- real","platform":"windows"},"expected":["real"]},
-    {"name":"Windows line endings","input":{"op":"highlights","notes":"## Windows\r\n- one\r\n## Android\r\n- two\r\n","platform":"windows"},"expected":["one"]}
+    {"name":"Windows line endings","input":{"op":"highlights","notes":"## Windows\r\n- one\r\n## Android\r\n- two\r\n","platform":"windows"},"expected":["one"]},
+    {"name":"New, Better and Fixed under a platform stay in that platform","input":{"op":"highlights","notes":"## Windows\n### New\n- win new\n### Fixed\n- win fix\n## Android\n### New\n- phone new\n### Fixed\n- phone fix","platform":"windows","limit":5},"expected":["win new","win fix"]},
+    {"name":"a heading at the platform level that names neither ends the platform section","input":{"op":"highlights","notes":"## Android\n### New\n- phone new\n## Update notes\n- everyone","platform":"windows"},"expected":["everyone"]}
   ]
 }

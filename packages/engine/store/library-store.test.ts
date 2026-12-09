@@ -2,6 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {existsSync} from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -145,7 +146,7 @@ test('store mode: add a file, favourite, tag, make a playlist, restart: everythi
     const d = await e.device()
     const index = d.index!
     const music = e.spaceDir(d, 'music')
-    assert.equal(d.settings!.spaces.length, 4, 'Downloads, Music, Videos and Favorites')
+    assert.equal(d.settings!.spaces.length, 5, 'Downloads, Music, Videos, Photos and Favorites')
     assert.ok(music.startsWith(e.folder.root))
     const entry = (await index.addFile(await write(path.join(music, 'Album', 'a.mp3'), 'audio-bytes'), {space: 'music', managed: true}))!
     await write(path.join(music, 'stranger.mp3'))
@@ -324,8 +325,50 @@ test('store mode: a cover this device saved in its own art folder shows after a 
     d = await e.restart(d)
     assert.equal(d.index!.item(own.id).hasArt, true)
     assert.equal(d.index!.item(shared.id).hasArt, true)
-    assert.equal(await d.index!.artPath(own.id), ownArt)
     assert.equal(await d.index!.artPath(shared.id), sharedArt)
+    // the device-folder art moves into the Keepfin folder (copied, then the old file is deleted)
+    const moved = path.join(dataDir(e.folder.root), 'art', `${own.id}.jpg`)
+    await until(() => existsSync(moved) && !existsSync(ownArt), 'the art to move')
+    assert.equal(await d.index!.artPath(own.id), moved)
+    assert.equal(await fs.readFile(moved, 'utf8'), 'jpeg')
+    d = await e.restart(d)
+    assert.equal(d.index!.item(own.id).hasArt, true)
+  } finally {
+    await e.cleanup()
+  }
+})
+
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 1)])
+
+test('store mode: art the library saves lands in .keepfin/art, shows after a restart, and is removed with the item', async () => {
+  const e = await env()
+  try {
+    let d = await e.device()
+    const file = (await d.index!.addFile(await write(path.join(e.spaceDir(d, 'music'), 'song.mp3')), {space: 'music', managed: true}))!
+    await d.index!.setArt(file.id, JPEG)
+    const inFolder = path.join(dataDir(e.folder.root), 'art', `${file.id}.jpg`)
+    assert.ok(existsSync(inFolder))
+    assert.equal(await d.index!.artPath(file.id), inFolder)
+    assert.equal(d.index!.item(file.id).hasArt, true)
+    d = await e.restart(d)
+    assert.equal(d.index!.item(file.id).hasArt, true)
+    await deleteItems(d.index!, [file.id], e.deps)
+    await until(() => !existsSync(inFolder), 'the art to go')
+  } finally {
+    await e.cleanup()
+  }
+})
+
+test('store mode: artArrived makes art that a sync put in .keepfin/art show', async () => {
+  const e = await env()
+  try {
+    const d = await e.device()
+    const file = (await d.index!.addFile(await write(path.join(e.spaceDir(d, 'music'), 'far.mp3')), {space: 'music', managed: true}))!
+    assert.equal(d.index!.item(file.id).hasArt, false)
+    await write(path.join(dataDir(e.folder.root), 'art', `${file.id}.jpg`), 'jpeg')
+    d.index!.artArrived([file.id, 'unknown-id'])
+    assert.equal(d.index!.item(file.id).hasArt, true)
+    assert.equal(await d.index!.artPath(file.id), path.join(dataDir(e.folder.root), 'art', `${file.id}.jpg`))
   } finally {
     await e.cleanup()
   }

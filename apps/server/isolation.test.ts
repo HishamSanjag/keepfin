@@ -224,7 +224,7 @@ test('followed artists are each person\'s own, and a shared artist is read once'
 })
 
 test('the primary person gets what the host holds, minus other people\'s spaces, plus who each shared space is shared with', async () => {
-  const mine = ['downloads', 'music', 'videos', 'favorites']
+  const mine = ['downloads', 'music', 'videos', 'photos', 'favorites']
   const shown = (snapshot: Snapshot): Snapshot => ({
     ...snapshot,
     settings: {...snapshot.settings, library: {...snapshot.settings.library, spaces: snapshot.settings.library.spaces.filter((space) => mine.includes(space.id)).map((space) => (space.id === 'music' ? {...space, access: {everyone: 'view' as const}} : space))}},

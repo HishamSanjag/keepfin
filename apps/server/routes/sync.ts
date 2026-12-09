@@ -3,6 +3,7 @@
 import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
 import os from 'node:os'
+import {formatBytes} from '../../../packages/shared/contracts.js'
 import path from 'node:path'
 import {DEFAULT_LIMITS, AttemptLimiter, type Limits} from '../../../packages/engine/net/limits.js'
 import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from '../../../packages/engine/net/segments.js'
@@ -10,6 +11,7 @@ import {targetInside, vectorText, type PersonSyncLibrary, type PersonSyncSource}
 import type {HostShared} from '../../../packages/engine/library/hostShared.js'
 import type {Devices} from '../devices.js'
 import {HttpError, type RouteContext} from './context.js'
+import {artRoute, artTally} from './syncArt.js'
 import {receiveFile, sendFile} from './syncFiles.js'
 
 const BASE = '/api/v1/sync'
@@ -36,6 +38,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
   const limits = {...DEFAULT_LIMITS, ...deps.limitOverrides}
   const verifies = new AttemptLimiter(limits.verifiesPerMinute, 60_000, deps.now ?? Date.now)
   const transfers = new Map<string, number>()
+  let noteArt: ReturnType<typeof artTally> | undefined // made on the first request, when the logger is known
 
   const begin = (deviceId: string) => {
     const have = transfers.get(deviceId) ?? 0
@@ -48,10 +51,12 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
     if (!ctx.pathname.startsWith(`${BASE}/`)) return false
     const parts = ctx.pathname.slice(BASE.length + 1).split('/')
     const person = ctx.auth.person
-    const deviceName = deps.devices.get(ctx.auth.sessionId)?.name ?? 'a device'
+    // in the log: admin's device "Hisham"
+    const device = deps.devices.get(ctx.auth.sessionId)?.name
+    const who = device ? `${person.name}'s device "${device}"` : `a device of ${person.name}`
     const handle = await deps.source.libraryFor(person.id)
     const refuse = (status: number, message: string): never => {
-      ctx.log.warn('library', `sync refused for ${deviceName} of ${person.name}: ${message}`)
+      ctx.log.warn('library', `sync refused for ${who}: ${message}`)
       throw new HttpError(status, message)
     }
     const own = (id: string | undefined): PersonSyncLibrary => {
@@ -67,8 +72,8 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
 
     if (parts[0] === 'libraries' && parts[2] === 'segments' && parts.length === 3) {
       const mine = own(parts[1])
-      if (ctx.method === 'GET') return await pull(ctx, mine, deviceName, new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('vector') ?? '', limits.maxVectorChars), true
-      if (ctx.method === 'POST') return await push(ctx, mine, deviceName), true
+      if (ctx.method === 'GET') return await pull(ctx, mine, who, new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('vector') ?? '', limits.maxVectorChars), true
+      if (ctx.method === 'POST') return await push(ctx, mine, who), true
     }
 
     // the same pull with the vector in the body: a vector with many actors does not fit a URL a proxy accepts
@@ -76,7 +81,13 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       const mine = own(parts[1])
       const body = await ctx.readJson()
       if (typeof body.vector !== 'string') throw new HttpError(400, 'The version vector is not valid.')
-      return await pull(ctx, mine, deviceName, body.vector, BODY_VECTOR_CHARS), true
+      return await pull(ctx, mine, who, body.vector, BODY_VECTOR_CHARS), true
+    }
+
+    if (parts[0] === 'libraries' && parts[2] === 'art' && parts.length <= 4) {
+      const mine = own(parts[1])
+      noteArt ??= artTally(ctx.log)
+      if (await artRoute(ctx, mine, parts.slice(3), who, noteArt, (bytes) => deps.room?.(person.id, bytes), limits.maxRangeBytes)) return true
     }
 
     if (parts[0] === 'libraries' && parts[2] === 'checkpoint' && parts.length === 3 && ctx.method === 'GET') {
@@ -89,7 +100,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       const mine = own(parts[1])
       const body = await ctx.readJson()
       if (typeof body.actor !== 'string' || body.actor.length < 8 || body.actor.length > 64) throw new HttpError(400, 'The actor is not valid.')
-      ctx.log.info('library', `${deviceName} of ${person.name} joined its library`)
+      ctx.log.info('library', `${who} joined its library`)
       return ctx.json(200, {ok: true, actor: mine.lib.actor()}), true // a server library does not sign members: the actor is only named
     }
 
@@ -114,12 +125,12 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
         if (!file) throw new HttpError(404, 'This file is not in your library.')
         const release = begin(ctx.auth.sessionId)
         try {
-          return await sendFile(ctx.req, ctx.res, file, `"sha256:${hex}"`, limits.maxRangeBytes), true
+          return await sendFile(ctx.req, ctx.res, file, `"sha256:${hex}"`, limits.maxRangeBytes, undefined, ctx.method === 'GET' ? (sent) => ctx.log.info('files', `sent "${path.parse(sent.file).name}" (${formatBytes(sent.size)}) to ${who}`) : undefined), true
         } finally {
           release()
         }
       }
-      if (ctx.method === 'PUT') return await putFile(ctx, mine, hex, deviceName), true
+      if (ctx.method === 'PUT') return await putFile(ctx, mine, hex, who), true
     }
     throw new HttpError(404, 'Not found.')
   }
@@ -139,7 +150,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
   }
 
   /** GET segments: the files the device lacks, framed, with this library's vector in a header. */
-  async function pull(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string, text: string, maxChars: number): Promise<void> {
+  async function pull(ctx: RouteContext, mine: PersonSyncLibrary, who: string, text: string, maxChars: number): Promise<void> {
     if (text.length > maxChars) throw new HttpError(414, 'The version vector is too long.')
     const vector = parseVector(text, MAX_VECTOR_ACTORS)
     if (!vector) throw new HttpError(400, 'The version vector is not valid.')
@@ -163,7 +174,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
         sent++
       }
       res.end()
-      if (sent) ctx.log.info('library', `sync: ${deviceName} of ${ctx.auth.person.name} pulled ${sent} segments`)
+      if (sent) ctx.log.info('library', ` received ${sent} change${sent === 1 ? '' : 's'}`)
     } finally {
       hold()
       release()
@@ -171,7 +182,7 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
   }
 
   /** POST segments: each checked and stored, the live library told; refused ones are named, never dropped silently. */
-  async function push(ctx: RouteContext, mine: PersonSyncLibrary, deviceName: string): Promise<void> {
+  async function push(ctx: RouteContext, mine: PersonSyncLibrary, who: string): Promise<void> {
     const {req} = ctx
     if (Number(req.headers['content-length'] ?? 0) > limits.maxPushBytes) throw new HttpError(413, 'The push is too large.')
     const release = begin(ctx.auth.sessionId)
@@ -208,26 +219,25 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       release()
     }
     result.accepted = result.stored + result.have
-    const who = `${deviceName} of ${ctx.auth.person.name}`
     if (result.refused.length) ctx.log.warn('library', `sync: ${who} pushed ${result.accepted} segments, ${result.refused.length} refused (${[...new Set(result.refused.map((r) => r.reason))].join(', ')})`)
     else if (result.accepted) ctx.log.info('library', `sync: ${who} pushed ${result.stored} new segments`)
     ctx.json(200, result)
   }
 
   /** PUT revision: a file a device made, kept only when its hash is right, it fits, and it lands inside the person's own space. */
-  async function putFile(ctx: RouteContext, mine: PersonSyncLibrary, hex: string, deviceName: string): Promise<void> {
+  async function putFile(ctx: RouteContext, mine: PersonSyncLibrary, hex: string, who: string): Promise<void> {
     const {req, auth} = ctx
     const size = Number(req.headers['content-length'] ?? -1)
     if (!Number.isSafeInteger(size) || size < 0) throw new HttpError(411, 'The size of the file is needed.')
     const rel = new URL(req.url ?? '/', 'http://local').searchParams.get('path')
     const target = targetInside(mine.lib.root, await mine.ownedRoots(), rel, mine.reserved)
     if (!target) {
-      ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} named a path outside its spaces`)
+      ctx.log.warn('library', `sync: ${who} named a path outside its spaces`)
       throw new HttpError(400, 'That path is not inside one of your spaces.')
     }
     const message = deps.room?.(auth.person.id, size)
     if (message) {
-      ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} upload refused, no room`)
+      ctx.log.warn('library', `sync: ${who} upload refused, no room`)
       throw new HttpError(507, message)
     }
     if (await mine.lib.findContent(`sha256:${hex}`)) {
@@ -239,12 +249,12 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
       await receiveFile(req, target, hex, size)
       await mine.placed?.(`sha256:${hex}`, path.relative(mine.lib.root, target).split(path.sep).join('/'))
     } catch (error) {
-      if (error instanceof HttpError) ctx.log.warn('library', `sync: ${deviceName} of ${auth.person.name} upload not kept: ${error.message}`)
+      if (error instanceof HttpError) ctx.log.warn('library', `sync: ${who} upload not kept: ${error.message}`)
       throw error
     } finally {
       release()
     }
-    ctx.log.info('library', `sync: ${deviceName} of ${auth.person.name} uploaded a file (${size} bytes)`)
+    ctx.log.info('library', `sync: ${who} uploaded a file (${size} bytes)`)
     ctx.json(200, {stored: true, have: false, size})
   }
 }

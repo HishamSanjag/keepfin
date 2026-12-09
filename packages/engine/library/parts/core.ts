@@ -2,7 +2,7 @@
 // a part never reaches into the index itself.
 import type {Collection, LibrarySettings, Space} from '../../../shared/library.js'
 import type {StoredJob as Job} from '../../migrate.js'
-import type {ArtStore} from '../art.js'
+import type {LibraryArt} from '../art.js'
 import type {LibraryEntry, LibraryHooks, LibraryOptions} from '../index.js'
 
 export interface LibraryCore {
@@ -17,7 +17,7 @@ export interface LibraryCore {
   /** Above zero while a file operation holds folder reconciles. */
   held(): number
   hooks(): LibraryHooks
-  art(): ArtStore
+  art(): LibraryArt
   /** Downloads whose art is still to be fetched, by item id. */
   artRequests(): Map<string, {id: string; thumbnail?: string; file: string}>
   /** Lyrics text cache (memory only). */
@@ -38,7 +38,8 @@ export interface LibraryCore {
   addFile(file: string, options: {space: string; managed: boolean; job?: Job; addedAt?: number; sourceUrl?: string}): Promise<LibraryEntry | undefined>
   syncJobs(): Promise<void>
   /** Saves an item's art and tells the store. */
-  putArt(id: string, bytes: Uint8Array, mime?: string): Promise<boolean>
+  /** [frame]: the picture is cut from a video frame, a stand-in a real picture replaces. */
+  putArt(id: string, bytes: Uint8Array, mime?: string, frame?: boolean): Promise<boolean>
   queueEnrich(id: string): void
   queueLoudness(id: string): void
   relinkEntries(entries: readonly LibraryEntry[]): Promise<LibraryEntry[]>

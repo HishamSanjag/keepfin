@@ -76,5 +76,5 @@ export const OP_RULES: Readonly<Record<string, Rule>> = Object.fromEntries([
     devicesState devicesEnable devicesDisable devicesPairingOpen devicesPairingClose devicesQr devicesConnect devicesDecide devicesDismiss devicesRename devicesRemove
     devicesSyncNow devicesAccess devicesJoin devicesJoinCancel devicesOpenLibrary devicesShare devicesJob devicesJobDismiss devicesPlayFrom devicesFirewallAllow devicesWatch
     devicesWatchStop combineState combinePreview combineStart combinePause combineResume combineCancel combineSeparatePreview combineSeparate combineKeep
-    serverConnect serverState serverSyncNow serverDisconnect serverCombinePreview serverCombineStart serverCombineCancel serverKeepSet serverAlwaysSet serverAddressAdd serverAddressRemove serverSharedState serverSharedItems serverSharedKeep serverSharedFavorite serverSharedAddToPlaylist`),
+    serverConnect serverFind serverState serverSyncNow serverDisconnect serverCombinePreview serverCombineStart serverCombineCancel serverKeepSet serverAlwaysSet serverAddressAdd serverAddressRemove serverSharedState serverSharedItems serverSharedKeep serverSharedFavorite serverSharedAddToPlaylist serverJobAct serverHistory serverHistoryRemove serverJobPicture serverPause serverResume serverPauseInfo serverItemGet serverItemRemove serverFreeUp`),
 ])

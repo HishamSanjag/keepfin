@@ -1,8 +1,11 @@
 // The connection loop to a Keepfin Server: say hello (5 seconds), sync the person's library, then wait for a change notice, a change of
-// our own library or the next minute. An unreachable server is retried with back-off (2 s up to 30 min). A removed device stops for good
+// our own library or the next minute. An unreachable server is retried with back-off (2 s up to 30 s). A removed device stops for good
 // and deletes nothing.
 import type WebSocket from 'ws'
 import {backoffDelay} from '../net/link.js'
+
+/** A server that comes back is found within this long: a hello to a home server is cheap, so the app never waits for Sync now. */
+export const SERVER_RETRY_MAX_MS = 30_000
 import {syncLibrary} from '../net/sync.js'
 import type {NetLibrary} from '../net/types.js'
 import {DeviceRemoved, NotSignedIn, type ServerClient} from './serverClient.js'
@@ -103,7 +106,7 @@ export class ServerLink {
         this.closeSocket()
         this.set({state: 'offline', note: error instanceof Error ? error.message : 'The server could not be reached.'})
         this.deps.log?.(`server offline (${this.failures} in a row)`)
-        await this.wait(backoffDelay(this.failures - 1, this.deps.backoffMinMs ?? 2000, this.deps.backoffMaxMs ?? 30 * 60_000))
+        await this.wait(backoffDelay(this.failures - 1, this.deps.backoffMinMs ?? 2000, this.deps.backoffMaxMs ?? SERVER_RETRY_MAX_MS))
       }
     }
   }

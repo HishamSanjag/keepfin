@@ -152,10 +152,13 @@ export async function writeFolderJson(root: string, json: FolderJson): Promise<v
   await writeJsonAtomic(folderJsonPath(root), json)
 }
 
-export function defaultFolderPath(env: {USERPROFILE?: string; HOME?: string} = process.env): string {
+/** "Keepfin", or the side-by-side test build's own name (KEEPFIN_FOLDER_NAME), so the two apps never share a folder. */
+export const keepfinName = (env: {KEEPFIN_FOLDER_NAME?: string} = process.env) => env.KEEPFIN_FOLDER_NAME?.trim() || 'Keepfin'
+
+export function defaultFolderPath(env: {USERPROFILE?: string; HOME?: string; KEEPFIN_FOLDER_NAME?: string} = process.env): string {
   const home = env.USERPROFILE || env.HOME
   if (!home) throw new Error('Cannot find the user folder.')
-  return path.join(home, 'Keepfin')
+  return path.join(home, keepfinName(env))
 }
 
 // ---------------------------------------------------------------- folder choice

@@ -67,7 +67,7 @@ test('the default folder spaces list every file, once: a later "off" stays off',
   const media = path.join(tmp(), 'media')
   await ensureMediaFolder({config, media})
   const first = await scanning(config)
-  assert.deepEqual(first.spaces, {downloads: true, music: true, videos: true, favorites: false})
+  assert.deepEqual(first.spaces, {downloads: true, music: true, videos: true, photos: true, favorites: false})
   // the owner turns Music off; the next starts leave it
   await turnOff(config, first, 'music')
   await ensureMediaFolder({config, media})

@@ -20,6 +20,7 @@ import {SERVER_DEVICE_ID, serverMergeNet} from '../../packages/engine/server/ser
 import {createKeepfinFolder} from '../../packages/engine/store/keepfinFolder.js'
 import {KeepfinStore} from '../../packages/engine/store/store.js'
 import {Accounts} from './accounts.js'
+import {ownOf} from './filesKit.js'
 import {Devices} from './devices.js'
 import {createServer, type HostLike} from './http.js'
 import {quietLogger} from './log.js'
@@ -107,7 +108,7 @@ async function device(name: string) {
   const root = path.join(dir, `device-${id}`, 'Keepfin')
   const store = await openStore(root, connection.libraryId, path.join(dir, `device-state-${id}`))
   const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'mine', root})
-  return {account, connection, client, root, store, lib}
+  return {account, connection, client, root, store, lib, own: await ownOf(root, path.join(dir, `device-state-${id}`), store)}
 }
 
 test('connecting keeps the token only encrypted; a wrong password and a bad address are refused; disconnect forgets', async () => {
@@ -215,7 +216,7 @@ test('files: one only on the server comes down hash-checked, one only on the PC 
   await addWithFile(d.store, 403, 'Big', 'Music/big.bin', big)
   await d.store.flush()
   assert.equal((await syncLibrary(d.client.asPeer(), d.lib)).denied, undefined)
-  const files = new ServerFiles({client: d.client, lib: d.lib, store: d.store})
+  const files = new ServerFiles({client: d.client, lib: d.lib, store: d.store, ...d.own})
   const signal = new AbortController().signal
   const report = await files.run(signal)
   assert.equal(report.downloaded, 1)
@@ -239,7 +240,7 @@ test('a download whose bytes do not match is refused and leaves no file in place
   await addWithFile(ownerStore, 410, 'Liar', 'Music/liar.bin', real) // the library says one hash, the file on the server is another
   await ownerStore.flush()
   await syncLibrary(d.client.asPeer(), d.lib)
-  const files = new ServerFiles({client: d.client, lib: d.lib, store: d.store})
+  const files = new ServerFiles({client: d.client, lib: d.lib, store: d.store, ...d.own})
   await files.run(new AbortController().signal)
   assert.ok(!fs.existsSync(path.join(d.root, '.keepfin', 'server-parts', `${sha(real)}.part`)))
   assert.ok(!fs.existsSync(path.join(d.root, 'Music', 'liar.bin')))

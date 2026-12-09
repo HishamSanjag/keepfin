@@ -1,7 +1,7 @@
 // Who may create, change, share and order spaces on a server. Only a space's owner changes it or says who else gets in; every id a person
 // names that is not theirs behaves as one that does not exist, so a space id cannot be probed.
 import type {Snapshot} from '../../shared/contracts.js'
-import type {Space} from '../../shared/library.js'
+import type {LibraryRoutes, Space} from '../../shared/library.js'
 import {describeAccess, parseAccess, sameAccess, tidyAccess, type SpaceAccess} from '../../shared/visibility.js'
 import type {DownloadManager} from '../manager.js'
 import {NOT_ALLOWED} from './guard.js'
@@ -106,10 +106,17 @@ export function cleanSettingsPatch(deps: SpaceRuleDeps, patch: unknown, personId
   const wanted = isRecord(routes) ? routes : {}
   const music = wanted.music ?? current.music
   const other = wanted.other ?? current.other
+  // video and photo: absent keeps the current choice, null or empty means automatic
+  const optional = (key: 'video' | 'photo') => (wanted[key] === undefined ? current[key] : wanted[key] || undefined)
+  const video = optional('video')
+  const photo = optional('photo')
   const ids = own.filter((space) => space.type === 'folder').map((space) => space.id)
-  if (typeof music !== 'string' || typeof other !== 'string' || !ids.includes(music) || !ids.includes(other)) throw new Error('Choose one of your spaces.')
-  if (primary) return {...patch, library: {...rest, routes: {music, other}}}
-  deps.access.setRoutes(personId, {music, other})
+  const bad = (id: unknown) => typeof id !== 'string' || !ids.includes(id)
+  if (bad(music) || bad(other) || (video !== undefined && bad(video)) || (photo !== undefined && bad(photo))) throw new Error('Choose one of your spaces.')
+  const chosen = {music, other, ...(video ? {video} : {}), ...(photo ? {photo} : {})} as LibraryRoutes
+  // the primary person's routes are the settings' own: what they did not send stays as it is
+  if (primary) return {...patch, library: {...rest, routes: {music, other, video: wanted.video, photo: wanted.photo}}}
+  deps.access.setRoutes(personId, chosen)
   return {...patch, library: rest}
 }
 

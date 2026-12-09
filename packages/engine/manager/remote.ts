@@ -1,11 +1,11 @@
 // Jobs another device sends: the capture rules, the consent step and what the device is told. Moved out of manager.ts;
 // everything it needs from the queue comes through `QueueCore`.
-import {validateUrl} from '../../shared/contracts.js'
+import {validateUrl, type Job} from '../../shared/contracts.js'
 import {validateGalleryRequest} from '../../shared/core/gallery.js'
 import {jobQuote, validateFormatRequest} from '../../shared/policy.js'
 import type {StoredJob} from '../migrate.js'
 import type {RemoteJobView} from '../manager.js'
-import {errorText, type QueueCore} from './core.js'
+import {errorText, publicJob, type QueueCore} from './core.js'
 import {photoLabel} from './photos.js'
 
 export class RemoteJobs {
@@ -38,7 +38,7 @@ export class RemoteJobs {
     const url = validateUrl(input.url)
     const format = validateFormatRequest(input.format)
     const options = this.core.resolveOptions(input.options)
-    const space = this.core.resolveSpace(url, input.space)
+    const space = this.core.resolveSpace(url, input.space, format.type)
     this.core.checkCapacity(1)
     let label = 'Download'
     try {
@@ -80,7 +80,20 @@ export class RemoteJobs {
       totalBytes: job.totalBytes ?? job.expectedSize,
       error: this.declined.has(id) ? 'Declined on the other device.' : job.error,
       itemId: job.status === 'completed' ? this.itemOf(job) : undefined,
+      url: job.url,
+      picture: job.thumbnail ? true : undefined,
+      kind: job.kind,
+      provider: job.provider,
+      space: job.space ? this.core.settings().library.spaces.find((space) => space.id === job.space)?.name : undefined,
+      finishedAt: job.completedAt,
+      job: this.fullJob(job, id),
     }
+  }
+
+  /** The job as the server's own queue shows it, without file paths, the person's id or the origin's picture link. */
+  private fullJob(job: StoredJob, id: string): Job {
+    const {file: _file, files: _files, owner: _owner, outputTemplate: _template, thumbnail: _thumbnail, ...rest} = publicJob(job) as Job
+    return {...rest, ...(job.status === 'completed' ? {itemId: this.itemOf(job)} : {}), ...(this.declined.has(id) ? {error: 'Declined on the other device.'} : {})}
   }
 
   private itemOf(job: StoredJob): string | undefined {

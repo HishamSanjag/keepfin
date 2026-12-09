@@ -16,6 +16,11 @@ import {errorText, quietLogger, safeLink, type Logger} from './log.js'
 import {authScript, setupPage, signinPage} from './pages.js'
 import {BODY_LIMIT, HttpError, type RouteContext} from './routes/context.js'
 import {peopleRoutes} from './routes/people.js'
+import {photoRoutes} from './routes/photos.js'
+import {Backups} from './backups.js'
+import {backupRoutes} from './routes/backups.js'
+import {storageRoutes} from './routes/storage.js'
+import {Photos} from './photos.js'
 import {prefsRoutes, type PrefsDeps} from './routes/prefs.js'
 import {playbackRoutes} from './routes/playback.js'
 import {signInRoutes} from './routes/signins.js'
@@ -27,7 +32,9 @@ import type {Primary} from './primary.js'
 import type {Devices} from './devices.js'
 import {deviceRoutes, enrollDevice} from './routes/devices.js'
 import {createSyncRoutes, watchLibrary, type SyncDeps} from './routes/sync.js'
+import {createHistoryRoutes} from './routes/syncHistory.js'
 import {createJobRoutes} from './routes/syncJobs.js'
+import {HistoryBook} from '../../packages/engine/server/serverHistory.js'
 import {createSharedRoutes, watchShared} from './routes/syncShared.js'
 import {DEFAULT_LIMITS} from '../../packages/engine/net/limits.js'
 
@@ -85,7 +92,7 @@ export type ServerOptions = {
 }
 
 const CSP =
-  "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+  "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -107,7 +114,8 @@ const TYPES: Record<string, string> = {
 const MEDIA_KIND = /^[a-z]{1,16}$/
 const MAX_SOCKETS_PER_SESSION = 8
 const digest = (text: string) => createHash('sha256').update(text).digest()
-const SERVER_META = '<meta name="keepfin-server" content="1" />'
+// the base keeps the page's relative files loading from any address of the page (/settings/account and so on)
+const SERVER_META = '<meta name="keepfin-server" content="1" />\n    <base href="/" />'
 
 export function createServer(options: ServerOptions): {server: http.Server; push(event: unknown, to?: string): void; close(): Promise<void>} {
   const {host, accounts, sessions, webRoot, version} = options
@@ -119,6 +127,12 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   const sockets = new Map<WebSocket, string>() // socket -> session token
   const wss = new WebSocketServer({noServer: true, maxPayload: 1024})
   const verifies = new Limiter(4, 32)
+  const backups = new Backups({dataDir: options.dataDir, mediaRoot: options.mediaRoot, source: options.sync?.source, accounts, log})
+  const photos = new Photos(path.join(options.dataDir, 'photos'))
+  const withPhoto = <T extends {id: string}>(person: T): T & {photo?: number} => {
+    const photo = photos.version(person.id)
+    return photo === undefined ? person : {...person, photo}
+  }
   let indexHtml: {mtime: number; text: string} | undefined
 
   const socketAddress = (req: http.IncomingMessage) => (req.socket.remoteAddress ?? '').replace(/^::ffff:/, '')
@@ -164,7 +178,9 @@ export function createServer(options: ServerOptions): {server: http.Server; push
 
   const syncRoutes = options.devices && options.sync ? createSyncRoutes({devices: options.devices, ...options.sync}) : undefined
   const sharedRoutes = createSharedRoutes(options.sync?.shared, {...DEFAULT_LIMITS, ...options.sync?.limitOverrides}.maxRangeBytes)
-  const jobRoutes = options.jobs ? createJobRoutes({jobs: options.jobs, dir: options.dataDir, checkUrl: options.checkJobUrl}) : undefined
+  const history = new HistoryBook(path.join(options.dataDir, 'history'))
+  const jobRoutes = options.jobs ? createJobRoutes({jobs: options.jobs, dir: options.dataDir, checkUrl: options.checkJobUrl, history, deviceName: (id) => options.devices?.get(id)?.name, log}) : undefined
+  const historyRoutes = createHistoryRoutes({history, device: (id) => options.devices?.get(id), log})
   const deviceSockets = new Map<string, Set<WebSocket>>()
   options.devices?.onRevoked((device) => {
     for (const ws of deviceSockets.get(device.id) ?? []) ws.close(4410, 'removed')
@@ -195,6 +211,11 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     const auth = bearerAuth(req, token)
     const ctx: RouteContext = {req, res, auth, pathname, method: req.method ?? 'GET', json: (status, value, extra) => json(res, status, value, extra), readJson: () => readBody(req), readText: () => readText(req), clientAddress: () => clientAddress(req), secure: () => isSecure(req), log}
     if (jobRoutes && (await jobRoutes(ctx))) return
+    if (await historyRoutes(ctx)) return
+    // the person's own photo for the app's account button (read only; the photo is changed in the browser)
+    if ((ctx.method === 'GET' || ctx.method === 'HEAD') && pathname === '/api/v1/me/photo') return void (await photoRoutes({...ctx, pathname: `/api/v1/people/${encodeURIComponent(auth.person.id)}/photo`}, {accounts, photos}))
+    // the backups on the server that hold this person's library, for the device's Where list
+    if (ctx.method === 'GET' && pathname === '/api/v1/me/backups') return void ctx.json(200, {backups: await backups.covering(auth.person.id)})
     if (ctx.method === 'POST' && pathname === '/api/v1/request') return runRequest(req, res, auth.person)
     if (await sharedRoutes(ctx)) return
     if (syncRoutes && (await syncRoutes(ctx))) return
@@ -277,11 +298,12 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     return (await readRaw(req)).toString('utf8')
   }
 
-  function startSession(req: http.IncomingMessage, res: http.ServerResponse, personId: string, person: PublicPerson) {
+  /** `remember: false` gives a cookie that ends with the browser; the server-side lifetime is the same. */
+  function startSession(req: http.IncomingMessage, res: http.ServerResponse, personId: string, person: PublicPerson, remember = true) {
     const label = (first(req.headers['user-agent']) ?? 'Browser').slice(0, 80)
     const token = sessions.create(personId, {kind: 'browser', label, address: clientAddress(req)})
-    const cookie = sessionCookie(token, {secure: isSecure(req), maxAgeSeconds: BROWSER_LIFETIME_MS / 1000})
-    json(res, 200, {person}, {'Set-Cookie': cookie})
+    const cookie = sessionCookie(token, {secure: isSecure(req), maxAgeSeconds: remember ? BROWSER_LIFETIME_MS / 1000 : undefined})
+    json(res, 200, {person: withPhoto(person)}, {'Set-Cookie': cookie})
   }
 
   /** What a person asked for that is worth a line: links without their queries, settings by key only. */
@@ -351,7 +373,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       throttle.succeed(keys[1])
       // a person's own spaces exist from their first sign-in
       await host.welcome?.(person.id)
-      return startSession(req, res, person.id, accounts.get(person.id)!)
+      return startSession(req, res, person.id, accounts.get(person.id)!, body.remember !== false)
     }
 
     if (enrolling) return enroll(req, res)
@@ -364,7 +386,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       return json(res, 200, {ok: true}, {'Set-Cookie': clearCookie(isSecure(req))})
     }
     if (!auth) throw new HttpError(401, 'Sign in first.')
-    if (method === 'GET' && pathname === '/api/v1/me') return json(res, 200, {person: auth.person})
+    if (method === 'GET' && pathname === '/api/v1/me') return json(res, 200, {person: withPhoto(auth.person)})
     if (pathname !== '/api/v1/request') {
       const ctx: RouteContext = {
         req,
@@ -379,7 +401,10 @@ export function createServer(options: ServerOptions): {server: http.Server; push
         secure: () => isSecure(req),
         log,
       }
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
+      if (await photoRoutes(ctx, {accounts, photos})) return
+      if (await backupRoutes(ctx, backups)) return
+      if (await storageRoutes(ctx, {mediaRoot: options.mediaRoot, configDir: path.dirname(options.dataDir)})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, throttle, photos, people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
       if (await signInRoutes(ctx, {dataDir: options.dataDir, importCookiesFile: (file, caller) => host.importCookiesFile(file, caller), policyChanged: () => host.signInsChanged?.(), policy: options.signInPolicy})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
       if (await playbackRoutes(ctx, {playback: options.playback})) return
@@ -501,6 +526,8 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     const pathname = url.pathname
     const method = req.method ?? 'GET'
     if (pathname === '/healthz') return send(res, 200, 'ok', 'text/plain; charset=utf-8')
+    // the old address of the backups page: they are in Settings › Storage now
+    if (method === 'GET' && pathname === '/backups') return redirect(res, '/settings/storage')
     if (pathname === '/auth.js') return send(res, 200, authScript, 'text/javascript; charset=utf-8')
     if (method === 'GET' && pathname === '/signin') {
       if (authenticate(req)) return redirect(res, '/')
@@ -616,6 +643,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   }
 
   async function close() {
+    await backups.close()
     for (const ws of sockets.keys()) ws.terminate()
     sockets.clear()
     for (const open of deviceSockets.values()) for (const ws of open) ws.terminate()

@@ -88,7 +88,7 @@ export async function ensureMediaFolder(env: {config: string; media: string; ver
 async function listEveryFileOnce(library: StoreLibrary, config: string, folder: KeepfinFolder, actorId: string): Promise<void> {
   const marker = path.join(config, 'server', 'list-every-file')
   if (await fs.stat(marker).then(() => true, () => false)) return
-  await library.setScanFolder(folder, actorId, ['downloads', 'music', 'videos'])
+  await library.setScanFolder(folder, actorId, ['downloads', 'music', 'videos', 'photos'])
   await fs.mkdir(path.dirname(marker), {recursive: true})
   await fs.writeFile(marker, '')
 }

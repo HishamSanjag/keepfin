@@ -28,9 +28,9 @@ const add = (name, source, target, expected, extra = {}) => cases.push({ name, c
 add('empty S', [], [t(10)], { map: [], drafts: 0, reviewKinds: [] });
 add('empty T', [s(1)], [], { map: [added(1)], drafts: 3, reviewKinds: [] });
 add('duplicates in S spanning pages', [s(1,8),s(2,8),s(3,8)], [t(40,8)],
-  { map:[linked(1,40),dup(2),dup(3)], reviewKinds:['differingField','duplicateInS','duplicateInS'] }, { pageSize:1 });
+  { map:[linked(1,40),dup(2),dup(3)], reviewKinds:['duplicateInS','duplicateInS'] }, { pageSize:1 });
 add('several T matches choose oldest HLC not id', [s(1,8)], [t(30,8,{added:hlc(2)}),t(10,8,{added:hlc(8)}),t(20,8,{added:hlc(1)})],
-  { map:[linked(1,20)], reviewKinds:['manyMatches','manyMatches','differingField'], alternatives:[uuid(30),uuid(10)] });
+  { map:[linked(1,20)], reviewKinds:['manyMatches','manyMatches'], alternatives:[uuid(30),uuid(10)] });
 add('hash hint mismatch needs observed bytes', [s(1,8,{file:{readable:true,size:101,mtime:11}})], [t(40,8),t(41,9)],
   { map:[linked(1,41)], needsHash:1 }, { rehash:{[uuid(1)]:hash(9)} });
 add('mtime alone mismatches', [s(1,8,{file:{readable:true,size:100,mtime:11}})], [t(40,8)],
@@ -48,7 +48,7 @@ add('plays added once and newer playback wins', [
     plays:7,favourite:true,userTags:['b','a','a']})],
   [t(40,8,{fields:{...fields('Target title'),artist:'Target artist',lastPlayedAt:100,position:500,watched:false},plays:11})],
   {map:[linked(1,40)],plays:18,ownPlays:7,lastPlayedAt:200,position:12500,watched:true,
-    keptTitle:'Target title',differing:['title','artist','space'],setTags:['a','b']});
+    keptTitle:'Target title',differing:['title','artist'],setTags:['a','b']});
 add('older playback stays in T', [s(1,8,{fields:{...fields(),lastPlayedAt:20,position:8000,watched:true}})],
   [t(40,8,{fields:{...fields(),lastPlayedAt:100,position:1000,watched:false}})],
   {map:[linked(1,40)],lastPlayedAt:100,position:1000,watched:false});
@@ -59,7 +59,7 @@ add('register clocks resolve freshness independently', [s(1,8,{
 add('duplicates in S with new content', [s(1,8),s(2,8)], [], {map:[added(1),dup(2)],reviewKinds:['duplicateInS']});
 add('T HLC tie uses stable item id', [s(1,8)], [t(30,8,{added:hlc(2)}),t(10,8,{added:hlc(2)})], {map:[linked(1,10)],alternatives:[uuid(30)]});
 add('missing oldest still preserves duplicate identity', [s(1,8,{file:{readable:false}}),s(2,8)], [t(40,8)], {map:[added(1),dup(2)],reviewKinds:['missingFile','duplicateInS']}, {pageSize:1});
-add('missing duplicate remains its own item', [s(1,8),s(2,8,{file:{readable:false}})], [t(40,8)], {map:[linked(1,40),dup(2)],reviewKinds:['differingField','duplicateInS','missingFile']}, {pageSize:1});
+add('missing duplicate remains its own item', [s(1,8),s(2,8,{file:{readable:false}})], [t(40,8)], {map:[linked(1,40),dup(2)],reviewKinds:['duplicateInS','missingFile']}, {pageSize:1});
 const playlist = uuid(70), space = uuid(71);
 const metadata = {
   playlists:[{id:playlist,present:true,fields:{kind:'collection',collectionKind:'album',name:'Same name',space,
@@ -80,6 +80,23 @@ add('same names keep entities with remapped rules covers follows sets', [s(1),s(
 },{metadata,names:[['playlist','Same name',uuid(80)],['space','Same name',uuid(81)]],
   art:[{ownerKind:'item',ownerId:uuid(1),source:'S/art/a.jpg',name:'a.jpg'},
     {ownerKind:'playlist',ownerId:playlist,source:'S/art/p.jpg',name:'p.jpg'}]});
+// Downloads, Music, Videos, Favorites and Photos have one id in every library: T keeps the ones it has, a missing one comes across
+// under its own id, and only S's own spaces get new ids.
+const wireDownloads = '6b8e1c10-2d3a-4f55-8a01-000000000001';
+const named = (name) => { const h = createHash('sha256').update('keepfin-space:' + name).digest('hex');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-5'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32); };
+const wirePhotos = named('photos');
+const spaceFields = (name, more = {}) => ({name, kind:'music', folder:'', type:'folder', layout:'flat', naming:'title', skipExisting:true, color:'#334455', icon:'star', pinned:true, ...more});
+add('fixed spaces join T\'s instead of being copied', [s(1)], [], {
+  map:[added(1)], reviewKinds:['sameNameSpace'], itemSpace:wireMusic,
+  spaceAdds:[id('space', uuid(72)), wirePhotos],
+},{config:{...cfg, targetSpaces:[wireDownloads, wireMusic]},
+  metadata:{playlists:[], sets:{}, spaces:[
+    {id:wireDownloads, present:true, fields:spaceFields('Downloads')},
+    {id:wireMusic, present:true, fields:spaceFields('Music')},
+    {id:wirePhotos, present:true, fields:spaceFields('Photos', {legacyId:'photos'})},
+    {id:uuid(72), present:true, fields:spaceFields('Music')}]},
+  names:[['space','Music',wireMusic],['space','Downloads',wireDownloads]]});
 add('batch boundary and every recovery offset', Array.from({length:180},(_,i)=>s(i+1)), [],
   {map:Array.from({length:180},(_,i)=>added(i+1)),drafts:540,batchSizes:[500,40],reviewKinds:[]}, {pageSize:17});
 add('reverse only B additions after activation', [
@@ -100,7 +117,7 @@ const canonical = v => v === null || typeof v !== 'object' ? JSON.stringify(v) :
   ? '['+v.map(canonical).join(',')+']' : '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
 for(const c of cases.filter(c=>c.name==='empty T'||c.name==='missing file still its own item')) {
   const row=c.source[0], item=c.expected.map[0].t;
-  const ds=[{kind:'item.add',body:{item,fields:{...row.fields,space:id('space',wireMusic)}}},
+  const ds=[{kind:'item.add',body:{item,fields:{...row.fields,space:wireMusic}}},
     {kind:'item.revise',body:{item,content:row.revisionHash,size:row.size,parents:[]}}];
   if(row.file.readable) ds.push({kind:'item.place',body:{item,place:replica,path:row.pathOnB}});
   c.expected.draftsJson=canonical(ds);

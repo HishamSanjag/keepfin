@@ -69,8 +69,8 @@
         ],
         "drafts": 3,
         "reviewKinds": [],
-        "draftsJson": "[{\"body\":{\"fields\":{\"addedAt\":0,\"media\":\"audio\",\"space\":\"c75fad3f-bda7-5315-8ac6-958a0e59564f\",\"title\":\"Song\"},\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\"},\"kind\":\"item.add\"},{\"body\":{\"content\":\"sha256:0000000000000000000000000000000000000000000000000000000000000001\",\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"parents\":[],\"size\":100},\"kind\":\"item.revise\"},{\"body\":{\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"path\":\"Music/song-1.mp3\",\"place\":\"10000000-0000-4000-8000-000000000385\"},\"kind\":\"item.place\"}]",
-        "draftsHash": "61c722542effc1578dbcdabf8f9cced8963f594f8bbc8c829247fd19f8e9323c"
+        "draftsJson": "[{\"body\":{\"fields\":{\"addedAt\":0,\"media\":\"audio\",\"space\":\"6b8e1c10-2d3a-4f55-8a01-000000000002\",\"title\":\"Song\"},\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\"},\"kind\":\"item.add\"},{\"body\":{\"content\":\"sha256:0000000000000000000000000000000000000000000000000000000000000001\",\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"parents\":[],\"size\":100},\"kind\":\"item.revise\"},{\"body\":{\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"path\":\"Music/song-1.mp3\",\"place\":\"10000000-0000-4000-8000-000000000385\"},\"kind\":\"item.place\"}]",
+        "draftsHash": "09dab553cabfa55183e6671376dec175ac60191d07962870712ece1cae52e9ef"
       }
     },
     {
@@ -173,7 +173,6 @@
           }
         ],
         "reviewKinds": [
-          "differingField",
           "duplicateInS",
           "duplicateInS"
         ]
@@ -257,8 +256,7 @@
         ],
         "reviewKinds": [
           "manyMatches",
-          "manyMatches",
-          "differingField"
+          "manyMatches"
         ],
         "alternatives": [
           "10000000-0000-4000-8000-00000000001e",
@@ -490,8 +488,8 @@
           "missingFile"
         ],
         "noPlacements": true,
-        "draftsJson": "[{\"body\":{\"fields\":{\"addedAt\":0,\"media\":\"audio\",\"space\":\"c75fad3f-bda7-5315-8ac6-958a0e59564f\",\"title\":\"Song\"},\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\"},\"kind\":\"item.add\"},{\"body\":{\"content\":\"sha256:0000000000000000000000000000000000000000000000000000000000000008\",\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"parents\":[],\"size\":100},\"kind\":\"item.revise\"}]",
-        "draftsHash": "7ca5b41500d5da14a2042fee10a5b6fae14e02297073b17e86be655077f36670"
+        "draftsJson": "[{\"body\":{\"fields\":{\"addedAt\":0,\"media\":\"audio\",\"space\":\"6b8e1c10-2d3a-4f55-8a01-000000000002\",\"title\":\"Song\"},\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\"},\"kind\":\"item.add\"},{\"body\":{\"content\":\"sha256:0000000000000000000000000000000000000000000000000000000000000008\",\"item\":\"74b11528-af05-5150-8408-4efaceaba43d\",\"parents\":[],\"size\":100},\"kind\":\"item.revise\"}]",
+        "draftsHash": "aeb2e74917aed024c912ad175de0e8a026530c2f0ff355fe2fd97beeaea2b1c9"
       }
     },
     {
@@ -670,8 +668,7 @@
         "keptTitle": "Target title",
         "differing": [
           "title",
-          "artist",
-          "space"
+          "artist"
         ],
         "setTags": [
           "a",
@@ -1100,7 +1097,6 @@
           }
         ],
         "reviewKinds": [
-          "differingField",
           "duplicateInS",
           "missingFile"
         ]
@@ -1317,6 +1313,141 @@
           "source": "S/art/p.jpg",
           "name": "p.jpg"
         }
+      ]
+    },
+    {
+      "name": "fixed spaces join T's instead of being copied",
+      "config": {
+        "mergeId": "fixture-merge",
+        "actor": "10000000-0000-4000-8000-000000000384",
+        "replicaId": "10000000-0000-4000-8000-000000000385",
+        "firstSpaceOrder": 3,
+        "targetSpaces": [
+          "6b8e1c10-2d3a-4f55-8a01-000000000001",
+          "6b8e1c10-2d3a-4f55-8a01-000000000002"
+        ]
+      },
+      "source": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "fields": {
+            "media": "audio",
+            "space": "6b8e1c10-2d3a-4f55-8a01-000000000002",
+            "title": "Song",
+            "addedAt": 0
+          },
+          "added": "0000000000001.000000.10000000-0000-4000-8000-000000000384",
+          "revisionHash": "sha256:0000000000000000000000000000000000000000000000000000000000000001",
+          "size": 100,
+          "mtimeHint": 10,
+          "pathOnB": "Music/song-1.mp3",
+          "file": {
+            "readable": true,
+            "size": 100,
+            "mtime": 10
+          }
+        }
+      ],
+      "target": [],
+      "expected": {
+        "map": [
+          {
+            "s": "10000000-0000-4000-8000-000000000001",
+            "t": "74b11528-af05-5150-8408-4efaceaba43d",
+            "how": "added"
+          }
+        ],
+        "reviewKinds": [
+          "sameNameSpace"
+        ],
+        "itemSpace": "6b8e1c10-2d3a-4f55-8a01-000000000002",
+        "spaceAdds": [
+          "84935cba-36b6-5e77-814d-fc6a02cdfe18",
+          "bc931369-3b96-5dbd-81cd-71d7675e66a0"
+        ]
+      },
+      "metadata": {
+        "playlists": [],
+        "sets": {},
+        "spaces": [
+          {
+            "id": "6b8e1c10-2d3a-4f55-8a01-000000000001",
+            "present": true,
+            "fields": {
+              "name": "Downloads",
+              "kind": "music",
+              "folder": "",
+              "type": "folder",
+              "layout": "flat",
+              "naming": "title",
+              "skipExisting": true,
+              "color": "#334455",
+              "icon": "star",
+              "pinned": true
+            }
+          },
+          {
+            "id": "6b8e1c10-2d3a-4f55-8a01-000000000002",
+            "present": true,
+            "fields": {
+              "name": "Music",
+              "kind": "music",
+              "folder": "",
+              "type": "folder",
+              "layout": "flat",
+              "naming": "title",
+              "skipExisting": true,
+              "color": "#334455",
+              "icon": "star",
+              "pinned": true
+            }
+          },
+          {
+            "id": "bc931369-3b96-5dbd-81cd-71d7675e66a0",
+            "present": true,
+            "fields": {
+              "name": "Photos",
+              "kind": "music",
+              "folder": "",
+              "type": "folder",
+              "layout": "flat",
+              "naming": "title",
+              "skipExisting": true,
+              "color": "#334455",
+              "icon": "star",
+              "pinned": true,
+              "legacyId": "photos"
+            }
+          },
+          {
+            "id": "10000000-0000-4000-8000-000000000048",
+            "present": true,
+            "fields": {
+              "name": "Music",
+              "kind": "music",
+              "folder": "",
+              "type": "folder",
+              "layout": "flat",
+              "naming": "title",
+              "skipExisting": true,
+              "color": "#334455",
+              "icon": "star",
+              "pinned": true
+            }
+          }
+        ]
+      },
+      "names": [
+        [
+          "space",
+          "Music",
+          "6b8e1c10-2d3a-4f55-8a01-000000000002"
+        ],
+        [
+          "space",
+          "Downloads",
+          "6b8e1c10-2d3a-4f55-8a01-000000000001"
+        ]
       ]
     },
     {

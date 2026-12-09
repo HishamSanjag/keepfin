@@ -8,7 +8,7 @@ import {renameWithRetry} from '../../../packages/engine/fsutil.js'
 import {HttpError} from './context.js'
 
 /** GET/HEAD of one file with a single Range; answers like net/server.ts: 200, 206 or 416. */
-export async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, file: string, etag: string, maxRange: number, contentType = 'application/octet-stream'): Promise<void> {
+export async function sendFile(req: http.IncomingMessage, res: http.ServerResponse, file: string, etag: string, maxRange: number, contentType = 'application/octet-stream', onSent?: (sent: {file: string; size: number}) => void): Promise<void> {
   const stat = await fs.stat(file).catch(() => undefined)
   if (!stat?.isFile()) throw new HttpError(404, 'This file is not here.')
   let start = 0
@@ -41,6 +41,8 @@ export async function sendFile(req: http.IncomingMessage, res: http.ServerRespon
     stream.on('end', resolve)
     stream.pipe(res)
   })
+  // the last byte went out and the connection stayed whole: one completed send (a device that resumes counts once, at its end)
+  if (end === stat.size - 1 && res.writableFinished) onSent?.({file, size: stat.size})
 }
 
 /** Streams the request body to [target] (never over an existing file): 422 when its SHA-256 is not [hex], 400 when it is not [size] bytes long. */

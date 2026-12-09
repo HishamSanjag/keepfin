@@ -3,7 +3,9 @@
 import type {SyncMembership} from '../shared/core/sync.js'
 import type {CopyPlaceView, CopyRow} from '../shared/copies.js'
 import type {PairedDevice} from '../shared/devices.js'
-import type {WhereHolds, WhereItemView, WhereKind, WherePlace, WhereSingles, WhereState, WhereStatus} from '../shared/where.js'
+import {backupPlaceName, serverPlaceName} from '../shared/core/spaces.js'
+import type {ServerBackupFact, ServerLinkState} from '../shared/serverMode.js'
+import type {ItemServerFacts, WhereHolds, WhereItemView, WhereKind, WherePlace, WhereSingles, WhereState, WhereStatus} from '../shared/where.js'
 import type {CopyCover, WhereCounts, WhereItemFacts} from './store/where.js'
 
 /** A copy as the host knows it: its view, the replica it keeps (null when unknown) and the items its last finished run lacks (null: too many to list; absent: not known). */
@@ -19,6 +21,31 @@ export type WhereInput = {
   paired: readonly PairedDevice[]
   /** Who may write, to tell which device wrote a replica's placements. Null while it is not known. */
   membership: SyncMembership | null
+  /** The Keepfin Server this PC is signed in to (absent without one). */
+  server?: {state: ServerLinkState; at?: number; backups?: readonly ServerBackupFact[]}
+}
+
+/** A backup the server makes of the library: it holds everything, as of its last run; how many files only when the server says. */
+function backupPlace(backup: ServerBackupFact): WherePlace {
+  return {
+    id: `server-backup:${backup.id}`,
+    kind: 'drive',
+    name: backupPlaceName(backup.mode === 'mirror'),
+    holds: {all: true, spaces: [], playlists: [], favourites: false},
+    bytes: 0,
+    items: backup.files ?? 0,
+    status: {state: 'backup', ...(backup.lastRun ? {lastRun: backup.lastRun} : {}), ...(backup.problem ? {failed: true} : {}), ...(backup.running ? {running: true} : {})},
+  }
+}
+
+/** The server as a place: "Your server", holding everything, its state in the words of the shared core. */
+function serverPlace(server: NonNullable<WhereInput['server']>, items: number): WherePlace {
+  const status: WhereStatus =
+    server.state === 'signedOut' ? {state: 'signIn'}
+    : server.state === 'removed' ? {state: 'needsDecision'}
+    : server.state === 'paused' ? {state: 'waiting', reason: 'Paused'}
+    : {state: 'server', reachable: server.state === 'connected' || server.state === 'syncing', ...(server.at ? {at: server.at} : {})}
+  return {id: 'server', kind: 'server', name: serverPlaceName(), holds: {all: true, spaces: [], playlists: [], favourites: false}, bytes: 0, items, status}
 }
 
 /**
@@ -58,7 +85,7 @@ function copyStatus(view: CopyPlaceView): WhereStatus {
       return {state: 'upToDate', ...(view.lastVerifiedAt ? {at: view.lastVerifiedAt} : {})}
     case 'disconnected':
       // a cloud account that needs a new sign-in is something to decide, not a drive that is away
-      if (view.cloud?.needsSignIn && view.cloud.provider !== 'webdav') return {state: 'needsDecision'}
+      if (view.cloud?.needsSignIn && view.cloud.provider !== 'webdav') return {state: 'signIn'}
       return {state: 'offline', ...(view.lastVerifiedAt ? {at: view.lastVerifiedAt} : {}), ...(!view.cloud && !view.device ? {unplugged: true} : {})}
     case 'held':
     case 'preview':
@@ -144,6 +171,11 @@ export function buildWhere(input: WhereInput): WhereState {
   const mainTotal = counts.replicas.find((r) => r.replica === input.mainReplica)
   places.push({id: 'this', kind: 'this', name: input.thisName, thisDevice: true, holds: filesHolds(mainTotal?.items ?? 0), bytes: mainTotal?.bytes ?? 0, items: mainTotal?.items ?? 0, status: {state: 'upToDate'}})
 
+  // the server holds the whole library: it comes right after this device
+  if (input.server) places.push(serverPlace(input.server, total))
+  // and the backups the server makes of it
+  for (const backup of input.server?.backups ?? []) places.push(backupPlace(backup))
+
   const devices: WherePlace[] = []
   for (const replica of counts.replicas) {
     const who = resolved.get(replica.replica)
@@ -187,7 +219,9 @@ export function buildWhere(input: WhereInput): WhereState {
     entry.count += group.count
     entry.spaces.set(group.space, (entry.spaces.get(group.space) ?? 0) + group.count)
   }
+  // with a server that holds everything, this PC's files are not "in one place only"
   const singles: WhereSingles[] = [...byKey.values()]
+    .filter((entry) => !(input.server && entry.place.id === 'this'))
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || places.indexOf(a.place) - places.indexOf(b.place))
     .map((entry) => {
       const best = [...entry.spaces].filter(([id]) => rows.some((r) => r.kind === 'space' && r.id === id)).sort((a, b) => b[1] - a[1])[0]
@@ -198,7 +232,7 @@ export function buildWhere(input: WhereInput): WhereState {
 }
 
 /** The places one file is on, from the replicas that have a file for it. A copy that holds the file counts as one place when it is complete and selects it. */
-export function itemPlaces(input: Pick<WhereInput, 'mainReplica' | 'thisName' | 'paired' | 'membership' | 'copies'> & {facts: WhereItemFacts}): WhereItemView {
+export function itemPlaces(input: Pick<WhereInput, 'mainReplica' | 'thisName' | 'paired' | 'membership' | 'copies'> & {facts: WhereItemFacts; server?: ItemServerFacts}): WhereItemView {
   const {facts} = input
   const actors = new Map<string, string[]>()
   for (const r of facts.replicas) actors.set(r.replica, [...(actors.get(r.replica) ?? []), r.actor])
@@ -206,13 +240,15 @@ export function itemPlaces(input: Pick<WhereInput, 'mainReplica' | 'thisName' | 
   const resolved = resolveReplicas(replicas, input)
   const places: WhereItemView['places'] = []
   const seen = new Set<string>()
-  // this computer first
+  // this computer first, then the server
   for (const replica of [...actors.keys()].sort((a, b) => Number(b === input.mainReplica) - Number(a === input.mainReplica))) {
     const who = resolved.get(replica)
     if (!who || seen.has(who.id)) continue
     seen.add(who.id)
-    places.push({name: who.name, ...(who.thisDevice ? {thisDevice: true as const} : {}), ...(who.device ? {deviceId: who.device.deviceId} : {}), offline: !!who.device && !who.device.online})
+    places.push({name: who.name, ...(who.thisDevice ? {thisDevice: true as const} : {}), ...(who.device ? {deviceId: who.device.deviceId, kind: 'device' as const, playable: !!who.device.playFrom} : {}), offline: !!who.device && !who.device.online})
+    if (who.thisDevice && input.server?.holds) places.push({name: serverPlaceName(), server: true, offline: !input.server.reachable})
   }
+  if (!seen.has('this') && input.server?.holds) places.push({name: serverPlaceName(), server: true, offline: !input.server.reachable})
   // a copy holds the file when this computer has it and the copy is complete and selects it
   if (actors.has(input.mainReplica)) {
     for (const copy of input.copies) {
@@ -221,8 +257,8 @@ export function itemPlaces(input: Pick<WhereInput, 'mainReplica' | 'thisName' | 
       const {view} = copy
       const h = view.holds
       const selected = h.all || h.spaces.includes(facts.space) || (h.favourites && facts.favourite) || facts.playlists.some((p) => h.playlists.includes(p)) || (facts.smart ?? []).some((s) => (h.smart ?? []).includes(s))
-      if (selected) places.push({name: view.name, offline: view.status === 'disconnected'})
+      if (selected) places.push({name: view.name, offline: view.status === 'disconnected', kind: view.cloud ? 'cloud' : view.device ? 'device' : 'drive', playable: false})
     }
   }
-  return {places}
+  return {places, ...(input.server ? {server: input.server} : {})}
 }

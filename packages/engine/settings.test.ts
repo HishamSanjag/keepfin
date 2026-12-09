@@ -40,6 +40,15 @@ test('library validation', () => {
   assert.throws(withSpaces([...good, custom({kind: 'video', layout: 'artist-album'})]), /music spaces/)
   assert.throws(withSpaces([...good, custom({kind: 'weird'})]), /music, video or mixed/)
   assert.throws(() => mergeSettings(s, {library: {routes: {music: 'nope'}}}), /one of your spaces/)
+  // video and photo routes: named, kept when not sent, cleared by an empty value, and a route to a gone space is dropped
+  const named = mergeSettings(s, {library: {routes: {music: 'music', other: 'downloads', video: 'videos', photo: 'downloads'}}})
+  assert.deepEqual(named.library.routes, {music: 'music', other: 'downloads', video: 'videos', photo: 'downloads'})
+  assert.equal(mergeSettings(named, {library: {routes: {music: 'music', other: 'downloads'}}}).library.routes.video, 'videos')
+  assert.equal(mergeSettings(named, {library: {routes: {video: ''}}}).library.routes.video, undefined)
+  const withWatch = mergeSettings(named, {library: {spaces: [...good, custom({id: 'watch', name: 'Watch', kind: 'video'})], routes: {video: 'watch'}}})
+  assert.equal(withWatch.library.routes.video, 'watch')
+  assert.equal(mergeSettings(withWatch, {library: {spaces: good}}).library.routes.video, undefined)
+  assert.throws(() => mergeSettings(s, {library: {routes: {video: 'nope'}}}), /one of your spaces/)
   assert.equal(mergeSettings(s, {library: {crossfade: 99}}).library.crossfade, 12)
   assert.equal(mergeSettings(s, {library: {crossfade: -3}}).library.crossfade, 0)
   const renamed = mergeSettings(s, {library: {spaces: good.map((x) => (x.id === 'music' ? {...x, name: 'Songs', folder: path.join(root, 'Elsewhere')} : x))}})
@@ -159,6 +168,14 @@ test('appIcon: default is empty (the main icon), older files keep working, bad i
   assert.equal(mergeSettings(mergeSettings(base(), {appIcon: 'drop'}), {appIcon: ''}).appIcon, '')
 })
 
+test('a new library has a Photos space (mixed) that photos go to, next to the video route', () => {
+  const fresh = defaultSettings(path.join(root, 'Downloads'), {music: path.join(root, 'Music'), videos: path.join(root, 'Videos'), photos: path.join(root, 'Photos')}).library
+  assert.deepEqual(fresh.spaces.map((space) => space.id), ['downloads', 'music', 'videos', 'photos', 'favorites'])
+  assert.equal(fresh.spaces.find((space) => space.id === 'photos')!.kind, 'mixed')
+  assert.deepEqual(fresh.routes, {music: 'music', other: 'downloads', video: 'videos', photo: 'photos'})
+  assert.equal(validateSpaces(fresh.spaces).length, 5)
+})
+
 test('a fresh library has Favorites; a library without it gets it once; a list without it is refused', () => {
   const fresh = base().library
   assert.deepEqual(fresh.spaces.map((space) => [space.id, space.type]), [['downloads', 'folder'], ['music', 'folder'], ['videos', 'folder'], ['favorites', 'smart']])
@@ -172,6 +189,18 @@ test('a fresh library has Favorites; a library without it gets it once; a list w
   // validateSpaces (every settings update) refuses a list without it, and the message says what is allowed
   assert.throws(() => validateSpaces(without), /Downloads, Music, Videos and Favorites can be renamed but not removed/)
   assert.equal(validateSpaces(fresh.spaces).length, 4)
+})
+test('two spaces on one folder are refused, but a clash the list already had never blocks removing those spaces', () => {
+  const fresh = base().library.spaces
+  const copy = (id: string) => ({...fresh.find((space) => space.id === id)!, id: `copy-${id}`, name: `Copy of ${id}`})
+  const broken = [...fresh, copy('downloads'), copy('music')]
+  assert.throws(() => validateSpaces(broken), /Two spaces cannot use the same folder/)
+  // removing one copy leaves the other clash, which was already there: allowed, and removing the second clears it
+  const once = validateSpaces(broken.filter((space) => space.id !== 'copy-music'), broken)
+  assert.deepEqual(once.map((space) => space.id), ['downloads', 'music', 'videos', 'favorites', 'copy-downloads'])
+  assert.equal(validateSpaces(once.filter((space) => space.id !== 'copy-downloads'), once).length, 4)
+  // a new space on a folder already in use is still refused
+  assert.throws(() => validateSpaces([...once, copy('videos')], once), /Two spaces cannot use the same folder/)
 })
 test('"Use a sign-in when a site asks for one" is on by default, validates, and old settings files load with it on', () => {
   assert.equal(base().autoSignIn, true)

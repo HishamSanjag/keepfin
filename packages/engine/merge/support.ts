@@ -12,6 +12,7 @@ import type {LibrarySession} from '../store/persistence.js'
 import {loadProfiles, profileDir, setProfileLibrary} from '../store/profiles.js'
 import {StoreClient} from '../store/storeClient.js'
 import {netPortFor} from './netPort.js'
+import {localEmptyNet} from './localNet.js'
 import {splitNet} from './splitNet.js'
 import {CombineService} from './service.js'
 import {SeparateEngine} from './separate.js'
@@ -123,7 +124,7 @@ export async function combineSupport(base: CombineBase): Promise<CombineSupport>
       resolve: (placement) => live?.persistence().resolvePath(placement),
     },
     setProfileLibrary: async (id, library) => void (await setProfileLibrary(base.deviceDir, id, library)),
-    net: splitNet(netPortFor(() => live?.devices(), () => live?.held() ?? []), () => live?.server?.(), 'server'),
+    net: splitNet(netPortFor(() => live?.devices(), () => live?.held() ?? []), () => live?.server?.(), 'server', localEmptyNet({newId: randomUUID})),
     fences,
     artDir: path.join(base.deviceDir, 'library-art'),
     relaunch: base.relaunch,

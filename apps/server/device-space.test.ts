@@ -15,6 +15,7 @@ import type {KeepfinStore} from '../../packages/engine/store/store.js'
 import type {Snapshot} from '../../packages/shared/contracts.js'
 import type {LibrarySnapshot} from '../../packages/shared/library.js'
 import {wav} from './librariesKit.js'
+import {ownOf} from './filesKit.js'
 import {openDeviceStore, startStack, type Stack} from './stackKit.js'
 
 const box: SecretBox = {available: () => true, encrypt: (plain) => Buffer.from(plain, 'utf8').reverse(), decrypt: (blob) => Buffer.from(blob).reverse().toString('utf8')}
@@ -46,7 +47,7 @@ test('a space made on a member\'s device stays in their library, is theirs, and 
   const store = await openDeviceStore(root, connection.libraryId, path.join(stack.root, 'pc-state'))
   stores.push(store)
   const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'Bob', root})
-  const files = new ServerFiles({client, lib, store})
+  const files = new ServerFiles({client, lib, store, ...(await ownOf(root, path.join(stack.root, 'pc-state'), store))})
   const link = new ServerLink({client, library: () => lib, serverId: connection.serverId, afterPass: async (signal) => ({pending: (await files.run(signal)).pending}), backoffMinMs: 50, backoffMaxMs: 200})
   link.start()
   try {

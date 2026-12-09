@@ -53,6 +53,7 @@ import {supportLink} from '../shared/support.js'
 import {loadProfiles} from './store/profiles.js'
 import {launchHelper, planStartOver, takeResult as takeStartOverResult} from './startOver.js'
 import {bootKeepfinFolder, type KeepfinBoot} from './keepfinBoot.js'
+import {keepfinName} from './store/keepfinFolder.js'
 import {findSignIns} from './signin/auto.js'
 import {SignInStore} from './signin/store.js'
 import {handleSignIn} from './signin/ops.js'
@@ -241,6 +242,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       // A finished job's saved thumbnail becomes durable library artwork.
       jobArt: async (job) => {
         if (!job.thumbnail || !manager) return
+        // a finished job may not be in the last retained list yet (a server's downloads arrive between snapshots)
+        thumbnails.track(job.id)
         const url = await thumbnails.get({url: job.thumbnail}, job.id)
         const match = url && /^data:(image\/[a-z]+);base64,(.+)$/.exec(url)
         return match ? {bytes: Buffer.from(match[2], 'base64'), mime: match[1]} : undefined
@@ -248,7 +251,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
     })
     library = index
     // files that came down from a Keepfin Server are found by the same scan that finds any new file
-    folderBoot?.onServerFiles(() => void index.scan().catch(() => undefined))
+    folderBoot?.onServerFiles((art) => (art ? index.artArrived(art) : void index.scan().catch(() => undefined)))
     playCache = new PlayCache(path.join(userData, 'play-cache'), ffmpegPath)
     const cache = playCache
     browserPlayback = options.playback?.({cache, ffmpeg: ffmpegPath, lookup: (id) => index.lookup(id)})
@@ -289,12 +292,13 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       people: options.people ? peopleRules : undefined,
       signIns: signInStore.finder(findSignIns),
       store: path.join(userData, 'queue.json'),
-      defaultOutDir: path.join(platform.paths.downloads, 'Keepfin'),
+      defaultOutDir: path.join(platform.paths.downloads, keepfinName()),
       engine,
       library: index,
       libraryFolders: {
-        music: path.join(platform.paths.music, 'Keepfin'),
-        videos: path.join(platform.paths.videos, 'Keepfin'),
+        music: path.join(platform.paths.music, keepfinName()),
+        videos: path.join(platform.paths.videos, keepfinName()),
+        photos: path.join(platform.paths.home, 'Pictures', keepfinName()),
       },
       // A link another device sends is checked (every redirect hop, every address) before anything is opened for it, and the
       // person here is asked first when the download is large or the connection is metered.
@@ -486,10 +490,20 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       showInFolder: (file) => need(platform.showInFolder)(file),
       startDrag: (file, art) => need(platform.startDrag)(file, art),
     }
+    // a server download taken to this PC is a normal download of its queue
+    folderBoot?.useLocalQueue((d) => queue.enqueue(d.url, d.format as Parameters<typeof queue.enqueue>[1], d.options as Parameters<typeof queue.enqueue>[2], d.space, undefined, d.joinPlaylist))
+    // a download of this PC that another device removed from the history leaves this PC's list too (finished ones only; the file stays)
+    folderBoot?.onHistoryRemoved((gone) => {
+      for (const id of gone) {
+        const job = queue.snapshot().jobs.find((entry) => entry.id === id)
+        if (job && ['completed', 'failed', 'cancelled'].includes(job.status) && !job.retry) void queue.remove(id).catch(() => undefined)
+      }
+    })
     queue.subscribe((event) => {
       push(event)
       if (event.type === 'snapshot') {
         notifications.consume(event.snapshot)
+        folderBoot?.noteDownloads(event.snapshot.jobs, (job) => (job.file ? index.entryAt(job.file)?.id : undefined))
         recorder.consume(ownJobs(event.snapshot))
         personal?.consume(event.snapshot)
         const ids = event.snapshot.jobs.map((job) => job.id)
@@ -596,8 +610,12 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       const folderAnswer = folderRequest(request, caller, folderBoot, !!options.libraries)
       if (folderAnswer) return folderAnswer.answer
       switch (request.op) {
-        case 'thumbnail':
-          return thumbnails.get(queue.thumbnailSource(request.id, request.url), request.id)
+        case 'thumbnail': {
+          const source = queue.thumbnailSource(request.id, request.url)
+          // a new download is asked for before the debounced snapshot tells the store about it
+          if (request.id) thumbnails.track(request.id)
+          return thumbnails.get(source, request.id)
+        }
         case 'activityList':
           return (await mine(caller)).activity.list()
         case 'activityRead': {
@@ -836,7 +854,7 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
 
     return {
       handle,
-      jobs: options.people ? hostJobs({queue, as: (personId, work) => asPerson(stampFor(personId, primaryPersonId()), work), defaultOptions: (personId) => defaultsOf({personId, role: 'person'})?.options}) : undefined,
+      jobs: options.people ? hostJobs({queue, as: (personId, work) => asPerson(stampFor(personId, primaryPersonId()), work), defaultOptions: (personId) => defaultsOf({personId, role: 'person'})?.options, thumbnail: (jobId) => (thumbnails.track(jobId), thumbnails.get(queue.thumbnailSource(jobId), jobId))}) : undefined,
       media: (request, caller) => {
         const allowed = !caller || mayOpenMedia(request.url, {visibility: personalizer.visibility(caller), caller, primaryPersonId: primaryPersonId(), job: (id) => queue.snapshot().jobs.find((one) => one.id === id)})
         if (!allowed) return Promise.resolve(notFound())

@@ -20,6 +20,7 @@ import {pickAddress} from '../../packages/engine/server/serverAddresses.js'
 import {createKeepfinFolder} from '../../packages/engine/store/keepfinFolder.js'
 import {KeepfinStore} from '../../packages/engine/store/store.js'
 import {Accounts} from './accounts.js'
+import {ownOf} from './filesKit.js'
 import {Devices} from './devices.js'
 import {createServer, type HostLike} from './http.js'
 import {quietLogger} from './log.js'
@@ -107,7 +108,7 @@ async function device(name: string) {
   const root = path.join(dir, `device-${id}`, 'Keepfin')
   const store = await openStore(root, connection.libraryId, path.join(dir, `device-state-${id}`))
   const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'mine', root})
-  return {account, connection, client, root, store, lib}
+  return {account, connection, client, root, store, lib, own: await ownOf(root, path.join(dir, `device-state-${id}`), store)}
 }
 
 // ---- what this PC keeps (spec 4) ----
@@ -137,7 +138,7 @@ const keepOf = async (d: {account: ServerAccount; connection: {libraryId: string
   await keep.setChoice(choice)
   return keep
 }
-const filesFor = (d: Awaited<ReturnType<typeof device>>, keep: KeepStore, free = Number.MAX_SAFE_INTEGER) => new ServerFiles({client: d.client, lib: d.lib, store: d.store, keep, freeBytes: async () => free, now: () => NOW})
+const filesFor = (d: Awaited<ReturnType<typeof device>>, keep: KeepStore, free = Number.MAX_SAFE_INTEGER) => new ServerFiles({client: d.client, lib: d.lib, store: d.store, ...d.own, keep, freeBytes: async () => free, now: () => NOW})
 const stop = new AbortController().signal
 
 test('keep everything fetches every file', async () => {

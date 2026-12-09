@@ -299,3 +299,9 @@ test('removed history keeps its artwork for the Undo window, and lets it go afte
   assert.ok(await store.get({file: mediaFile}, 'undone'))
   assert.equal(await fs.readFile(mediaFile, 'utf8'), 'downloaded media', 'media files are never touched')
 })
+test('a download that just started gets its picture before the next history update reaches the store', async (t) => {
+  const store = new ThumbnailStore(await directory(t), {fetch: async () => response()})
+  await store.retain(['older-download'])
+  store.track('new-download')
+  assert.ok(await store.get({url: 'https://provider.example/new.jpg'}, 'new-download'))
+})

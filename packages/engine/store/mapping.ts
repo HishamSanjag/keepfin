@@ -13,12 +13,20 @@
 //   * The user's own tags are the set `tags:<item>` (sorted when projected), favourites the set `favourites`.
 import {createHash} from 'node:crypto'
 import path from 'node:path'
-import type {Collection, CollectionFollow, CollectionKind, LibraryItemKind, Space} from '../../shared/library.js'
+import type {Collection, CollectionFollow, CollectionKind, LibraryItemKind, LibraryRoutes, Space} from '../../shared/library.js'
 import {keyBetween, type SyncItem, type SyncJson, type SyncObserved, type SyncObservedQuery, type SyncPlaylist, type SyncSong, type SyncSpace, type SyncViews} from '../../shared/core/sync.js'
 import type {LibraryEntry} from '../library/index.js'
 import {DEVICE_ITEM_KEYS, deviceRecord, placementOf, resolvePlacement, relativeBelow, isBelow, unplacedPath, type DeviceCollection, type DeviceData, type DeviceItem, type SpaceRoot} from './device.js'
 
-export type Routes = {music: string; other: string}
+export type Routes = LibraryRoutes
+
+/** The routes as a wire value; video and photo only when named, so a library that never set them keeps the two-field value older devices write. */
+const routesWire = (routes: Routes): SyncJson => ({
+  music: spaceWireId(routes.music),
+  other: spaceWireId(routes.other),
+  ...(routes.video ? {video: spaceWireId(routes.video)} : {}),
+  ...(routes.photo ? {photo: spaceWireId(routes.photo)} : {}),
+})
 export type Model = {items: LibraryEntry[]; collections: Collection[]; spaces: Space[]; routes: Routes}
 export type OpDraft = {kind: string; body: Record<string, SyncJson>}
 
@@ -369,7 +377,7 @@ export function snapshot(model: Model, context: SnapContext): ModelSnap {
   }
   const spaces = new Map<string, SpaceSnap>()
   model.spaces.forEach((space, order) => spaces.set(space.id, spaceSnap(space, order, rootById)))
-  const routes = model.spaces.length || model.routes ? {value: {music: spaceWireId(model.routes.music), other: spaceWireId(model.routes.other)} as SyncJson, key: ''} : null
+  const routes = model.spaces.length || model.routes ? {value: routesWire(model.routes), key: ''} : null
   if (routes) routes.key = JSON.stringify(routes.value)
   return {items, collections, spaces, routes, rels, skipped}
 }
@@ -396,7 +404,7 @@ export async function snapshotInChunks(model: Model, context: SnapContext, chunk
   }
   const spaces = new Map<string, SpaceSnap>()
   model.spaces.forEach((space, order) => spaces.set(space.id, spaceSnap(space, order, rootById)))
-  const routes = {value: {music: spaceWireId(model.routes.music), other: spaceWireId(model.routes.other)} as SyncJson, key: ''}
+  const routes = {value: routesWire(model.routes), key: ''}
   routes.key = JSON.stringify(routes.value)
   return {items, collections, spaces, routes, rels, skipped}
 }
@@ -412,7 +420,7 @@ export async function snapshotFrozen(model: Pick<Model, 'collections' | 'spaces'
   base.rels = new Map(roots.map((r) => [r.id, r.rel]))
   for (const collection of model.collections) if (isUuid(collection.id)) base.collections.set(collection.id, collectionSnap(collection, known, context.foreign))
   model.spaces.forEach((space, order) => base.spaces.set(space.id, spaceSnap(space, order, rootById)))
-  const routes = {value: {music: spaceWireId(model.routes.music), other: spaceWireId(model.routes.other)} as SyncJson, key: ''}
+  const routes = {value: routesWire(model.routes), key: ''}
   routes.key = JSON.stringify(routes.value)
   base.routes = routes
   await new Promise((resolve) => setImmediate(resolve))
@@ -729,6 +737,10 @@ export function projectEnv(views: Pick<SyncViews, 'spaces' | 'profile'>, device:
     music: modelId(asString(routesField?.music) ?? BUILTIN_SPACE_IDS.music),
     other: modelId(asString(routesField?.other) ?? BUILTIN_SPACE_IDS.downloads),
   }
+  const video = asString(routesField?.video)
+  const photo = asString(routesField?.photo)
+  if (video) routes.video = modelId(video)
+  if (photo) routes.photo = modelId(photo)
   return {spaces, routes, modelId, spaceById, roots, device}
 }
 

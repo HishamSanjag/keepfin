@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {keepfinName} from './keepfinFolder.js'
 
 export interface ShortcutDetails {
   target: string
@@ -33,7 +34,7 @@ async function isOurs(target: string, keepfinMusicDir: string): Promise<boolean>
 export async function syncMusicShortcut(options: MusicShortcutOptions): Promise<ShortcutResult> {
   if ((options.platform ?? process.platform) !== 'win32') return 'unsupported'
   const {shell} = options
-  const link = path.join(options.userMusicDir, 'Keepfin.lnk')
+  const link = path.join(options.userMusicDir, `${keepfinName()}.lnk`)
   const present = await fs.stat(link).then(() => true, () => false)
   let current: ShortcutDetails | undefined
   if (present) {

@@ -9,6 +9,7 @@ import path from 'node:path'
 import {createKeepfinFolder} from './store/keepfinFolder.js'
 import {StoreLibrary} from './store/persistence.js'
 import type {SyncMembership} from '../shared/core/sync.js'
+import {backupPlaceState} from '../shared/core/spaces.js'
 import type {CopyPlaceView, CopyRow} from '../shared/copies.js'
 import type {DevicesState, PairedDevice} from '../shared/devices.js'
 import type {WhereState} from '../shared/where.js'
@@ -215,8 +216,8 @@ test('the per-file line: this computer first, a phone that is away marked, a com
   const view = itemPlaces({mainReplica: MAIN, thisName: 'Desk PC', paired: [phone({online: false})], membership: membership('actor-phone', 'dev-phone'), copies: [drive, videos, waiting].map((v) => ({view: v, replica: null})), facts})
   assert.deepEqual(view.places, [
     {name: 'Desk PC', thisDevice: true, offline: false},
-    {name: 'Pixel 9', deviceId: 'dev-phone', offline: true},
-    {name: 'Backup drive (E:)', offline: true},
+    {name: 'Pixel 9', deviceId: 'dev-phone', kind: 'device', playable: false, offline: true},
+    {name: 'Backup drive (E:)', kind: 'drive', playable: false, offline: true},
   ])
   // only this computer has it
   const only = itemPlaces({mainReplica: MAIN, thisName: 'Desk PC', paired: [], membership: null, copies: [], facts: {replicas: [{replica: MAIN, actor: 'actor-main'}], space: '', favourite: false, playlists: []}})
@@ -350,7 +351,58 @@ test('over a real library: this computer and a phone that wrote placements, the 
 test('the per-file line comes from the facts of that item', async () => {
   const h = fakeHost()
   const view = await h.host.item('some-item')
-  assert.deepEqual(view.places, [{name: 'Desk PC', thisDevice: true, offline: false}, {name: 'Backup drive (E:)', offline: false}])
+  assert.deepEqual(view.places, [{name: 'Desk PC', thisDevice: true, offline: false}, {name: 'Backup drive (E:)', offline: false, kind: 'drive', playable: false}])
   await assert.rejects(() => h.host.item(''), /Invalid request/)
   h.host.close()
+})
+
+test('the server is a place right after this PC, holding everything; its state, off, paused and sign in again', () => {
+  const state = buildWhere(base({server: {state: 'connected', at: NOW - 120_000}}))
+  assert.deepEqual(state.places.map((p) => [p.id, p.kind, p.name]), [['this', 'this', 'Desk PC'], ['server', 'server', 'Your server'], ['dev-phone', 'phone', 'Pixel 9']])
+  const server = state.places[1]
+  assert.equal(server.holds.all, true)
+  assert.deepEqual(server.status, {state: 'server', reachable: true, at: NOW - 120_000})
+  assert.deepEqual(buildWhere(base({server: {state: 'offline', at: NOW - 300_000}})).places[1].status, {state: 'server', reachable: false, at: NOW - 300_000})
+  assert.deepEqual(buildWhere(base({server: {state: 'paused'}})).places[1].status, {state: 'waiting', reason: 'Paused'})
+  assert.deepEqual(buildWhere(base({server: {state: 'signedOut'}})).places[1].status, {state: 'signIn'})
+  // without a server nothing changes
+  assert.equal(buildWhere(base()).places.some((p) => p.id === 'server'), false)
+})
+
+test("the server's backups follow the server, holding everything as of their last run, with their words", () => {
+  const backups = [
+    {id: 'b1', mode: 'backup' as const, lastRun: NOW - 3_600_000, files: 1204},
+    {id: 'b2', mode: 'mirror' as const, problem: true as const, lastRun: NOW - 7_200_000},
+    {id: 'b3', mode: 'backup' as const},
+  ]
+  const state = buildWhere(base({server: {state: 'connected', backups}}))
+  assert.deepEqual(state.places.map((p) => [p.id, p.name]).slice(1, 5), [['server', 'Your server'], ['server-backup:b1', 'Backup on your server'], ['server-backup:b2', 'Mirror on your server'], ['server-backup:b3', 'Backup on your server']])
+  const [b1, b2, b3] = state.places.slice(2, 5)
+  assert.equal(b1.holds.all, true)
+  assert.equal(b1.items, 1204, 'the files the server says the backup holds')
+  assert.equal(b2.items, 0, 'no count told (Everyone, or a failed run): none shown')
+  assert.equal(b3.items, 0, 'a backup that never ran holds nothing yet')
+  const words = (status: WhereState['places'][number]['status']) => (status.state === 'backup' ? backupPlaceState(status.lastRun, !!status.failed, !!status.running, NOW) : '')
+  assert.equal(words(b1.status), 'backed up 1 h ago')
+  assert.equal(words(b2.status), 'last backup failed · 2 h ago')
+  assert.equal(words(b3.status), 'not backed up yet')
+})
+
+test('with the server holding everything, this PC has no "only on this PC" warning; a cloud copy that needs a sign-in says so', () => {
+  const solo = counts({solos: [{replica: MAIN, media: 'video', space: 'videos', count: 12}]})
+  assert.equal(buildWhere(base({counts: solo})).singles.length, 1)
+  assert.equal(buildWhere(base({counts: solo, server: {state: 'connected'}})).singles.length, 0)
+  const cloud = copy({id: 'c1', name: 'OneDrive', status: 'disconnected', cloud: {provider: 'onedrive', providerName: 'OneDrive', needsSignIn: true}} as never)
+  assert.deepEqual(buildWhere(base({copies: [{view: cloud, replica: null}]})).places.find((p) => p.id === 'c1')!.status, {state: 'signIn'})
+})
+
+test('the per-file line adds the server when it holds the file, and the facts reach the card', () => {
+  const facts: WhereItemFacts = {id: 'i1', replicas: [{replica: MAIN, actor: 'actor-main'}], space: 'music', favourite: false, playlists: []}
+  const server = {holds: true, reachable: false, noRoom: false, kept: false}
+  const view = itemPlaces({mainReplica: MAIN, thisName: 'Desk PC', paired: [], membership: null, copies: [], facts, server})
+  assert.deepEqual(view.places.map((p) => [p.name, p.server === true, p.offline]), [['Desk PC', false, false], ['Your server', true, true]])
+  assert.deepEqual(view.server, server)
+  // a file this PC lacks: only the server is named
+  const away = itemPlaces({mainReplica: MAIN, thisName: 'Desk PC', paired: [], membership: null, copies: [], facts: {...facts, replicas: []}, server: {...server, reachable: true}})
+  assert.deepEqual(away.places.map((p) => p.name), ['Your server'])
 })

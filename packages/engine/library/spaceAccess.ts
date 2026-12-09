@@ -2,13 +2,18 @@
 // A space with no record belongs to the primary person and is shared with nobody.
 import fs from 'node:fs'
 import path from 'node:path'
+import type {LibraryRoutes} from '../../shared/library.js'
 import {isDefaultAccess, isLevel, migrateAccess, tidyAccess, type SpaceAccess} from '../../shared/visibility.js'
 
 type Entry = {owner?: string; access?: SpaceAccess}
-type Routes = {music: string; other: string}
+type Routes = LibraryRoutes
 type PersonRecord = {routes?: Routes}
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+function readRoutes(raw: Record<string, unknown>): Routes {
+  return {music: raw.music as string, other: raw.other as string, ...(typeof raw.video === 'string' ? {video: raw.video} : {}), ...(typeof raw.photo === 'string' ? {photo: raw.photo} : {})}
+}
 
 /** One saved space entry, from today's file or from the first version (a bare access value). */
 function readEntry(raw: unknown): Entry | undefined {
@@ -50,7 +55,7 @@ export class SpaceAccessStore {
         if (entry) this.spaces.set(id, entry)
       }
       for (const [id, raw] of Object.entries(saved.people ?? {})) {
-        const routes = isRecord(raw) && isRecord(raw.routes) && typeof raw.routes.music === 'string' && typeof raw.routes.other === 'string' ? {music: raw.routes.music, other: raw.routes.other} : undefined
+        const routes = isRecord(raw) && isRecord(raw.routes) && typeof raw.routes.music === 'string' && typeof raw.routes.other === 'string' ? readRoutes(raw.routes) : undefined
         this.persons.set(id, routes ? {routes} : {})
       }
     } catch {

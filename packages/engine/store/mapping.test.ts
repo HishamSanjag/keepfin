@@ -642,3 +642,22 @@ test('a playlist keeps entries for items of another library: kept, inserted, rem
   const now = snapshot(withOther, {...roots, rels: was.rels, foreign: {has: () => false}})
   assert.deepStrictEqual(entryOps(diffSnaps(was, now, withEntry)).map((draft) => draft.kind), ['entry.remove'])
 })
+test('routes: video and photo routes round-trip, are only written when named, and an older two-field value reads as no choice', () => {
+  const spaces = spacesFor()
+  const base: Model = {items: [], collections: [], spaces, routes: {music: 'music', other: 'downloads'}}
+  const named: Model = {...base, routes: {music: 'music', other: 'downloads', video: 'videos', photo: 'downloads'}}
+  const mini = new Mini(() => uuid(prng(5)))
+  const first = diff(empty, {...base, routes: {music: 'videos', other: 'videos'}}, mini.ctx(ROOT))
+  mini.apply(first)
+  const seed = diff({...base, routes: {music: 'videos', other: 'videos'}}, base, mini.ctx(ROOT))
+  assert.deepStrictEqual(seed.find((draft) => draft.kind === 'profile.set')?.body.value, {music: spaceWireId('music'), other: spaceWireId('downloads')})
+  mini.apply(seed)
+  assert.deepStrictEqual(project(mini.views(), deviceFor(base)).routes, base.routes)
+  const change = diff(base, named, mini.ctx(ROOT))
+  assert.equal(kindCount(change, 'profile.set'), 1)
+  mini.apply(change)
+  assertSame(project(mini.views(), deviceFor(named)), named, 'named routes')
+  // a device that does not know the two fields writes the whole value again: they read as automatic
+  mini.apply([{kind: 'profile.set', body: {field: 'routes', value: {music: spaceWireId('music'), other: spaceWireId('downloads')}}}])
+  assert.deepStrictEqual(project(mini.views(), deviceFor(base)).routes, base.routes)
+})

@@ -3,7 +3,7 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type {InspectResult, MediaInfo, PlaylistEntry, PushEvent, Settings, Snapshot} from '../../shared/contracts.js'
-import type {Space} from '../../shared/library.js'
+import type {DownloadKind, Space} from '../../shared/library.js'
 import type {StoredJob} from '../migrate.js'
 import type {Engine} from '../engine/index.js'
 import type {DownloadOptions} from '../../shared/contracts.js'
@@ -51,7 +51,7 @@ export interface QueueCore {
   checkCapacity(extra: number): void
   resolveOptions(input: unknown): DownloadOptions
   /** The space a new job saves into: the caller's choice, else the routed default. */
-  resolveSpace(url: string, input: unknown): string | undefined
+  resolveSpace(url: string, input: unknown, kind?: DownloadKind): string | undefined
   /** Registers an abortable request under a session id; returns the function that unregisters it. */
   track(session: string, controller: AbortController): () => void
   /** Runs metadata work within the two-worker limit. */

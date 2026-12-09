@@ -8,7 +8,7 @@ import path from 'node:path'
 import type {RemoteJobView} from '../manager.js'
 import {PeerClient, PeerHttpError} from './client.js'
 import {guardUrl, UrlRefused} from './guard.js'
-import {JobsHost, payloadHash, type JobPort} from './jobs.js'
+import {JobsHost, OutgoingJobs, payloadHash, type JobPort} from './jobs.js'
 import {World, until, type Node} from './testkit.js'
 
 class FakePort implements JobPort {
@@ -84,6 +84,16 @@ async function rig(options: {allowJobs?: boolean} = {}) {
   })
   return {w, port, host, guest, client, post, cleanup: async () => (client.close(), w.cleanup())}
 }
+
+test("the other device's answer names the space for the row but never replaces the space id that was asked for", async () => {
+  const dir = await fs.mkdtemp(path.join((await import('node:os')).tmpdir(), 'keepfin-out-'))
+  const out = await OutgoingJobs.open(path.join(dir, 'out.json'))
+  const job = await out.create({deviceId: 'server', deviceName: 'Your server', url: 'https://x/1', format: {}, space: 'music'})
+  await out.applyView(job.requestId, {state: 'downloading', percent: 10, label: 'MP3', space: 'Music'} as RemoteJobView)
+  const after = out.list().find((j) => j.requestId === job.requestId)!
+  assert.equal(after.space, 'music', 'the id stays: sent again and used to download here')
+  assert.equal(after.spaceName, 'Music')
+})
 
 test('the same request sent three times makes one job; a changed payload under the same id is refused', async () => {
   const r = await rig()

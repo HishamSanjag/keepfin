@@ -7,7 +7,8 @@
 import type {SyncMembership} from '../shared/core/sync.js'
 import type {CopyPlaceView, CopyRow} from '../shared/copies.js'
 import type {DevicesState} from '../shared/devices.js'
-import {emptyWhere, type WhereItemView, type WhereState} from '../shared/where.js'
+import {emptyWhere, type ItemServerFacts, type WhereItemView, type WhereState} from '../shared/where.js'
+import type {ServerLinkState} from '../shared/serverMode.js'
 import type {StoreClient} from './store/storeClient.js'
 import type {WhereCounts} from './store/where.js'
 import {buildWhere, completeCovers, itemPlaces, type WhereCopy} from './whereState.js'
@@ -19,6 +20,10 @@ export type WhereHostDeps = {
   copies?(): {copies: {view: CopyPlaceView; replica: string | null}[]; rows: CopyRow[]}
   /** The paired devices and this device's name, when devices are available. */
   devices?(): DevicesState | undefined
+  /** The server this PC is signed in to, when it is (shown as a place). */
+  server?(): {state: ServerLinkState; at?: number} | undefined
+  /** What the server knows about one item. */
+  serverFacts?(itemId: string): Promise<ItemServerFacts | undefined>
   push(event: {type: 'where'; state: WhereState}): void
   thisName(): string
   now?(): number
@@ -128,7 +133,7 @@ export class WhereHost {
     const counts = await this.countsFor(copies)
     const net = this.deps.devices?.()
     const membership = await this.membership()
-    return buildWhere({thisName: net?.thisDevice?.name ?? this.deps.thisName(), mainReplica: this.deps.mainReplica, counts, copies, rows, paired: net?.paired ?? [], membership})
+    return buildWhere({thisName: net?.thisDevice?.name ?? this.deps.thisName(), mainReplica: this.deps.mainReplica, counts, copies, rows, paired: net?.paired ?? [], membership, server: this.deps.server?.()})
   }
 
   private async membership(): Promise<SyncMembership | null> {
@@ -145,7 +150,8 @@ export class WhereHost {
     const store = this.deps.store()
     const [facts, membership] = await Promise.all([store.whereItem(itemId), this.membership()])
     const net = this.deps.devices?.()
-    return itemPlaces({mainReplica: this.deps.mainReplica, thisName: net?.thisDevice?.name ?? this.deps.thisName(), paired: net?.paired ?? [], membership, copies: this.copyInputs().copies, facts})
+    const server = await this.deps.serverFacts?.(itemId).catch(() => undefined)
+    return itemPlaces({mainReplica: this.deps.mainReplica, thisName: net?.thisDevice?.name ?? this.deps.thisName(), paired: net?.paired ?? [], membership, copies: this.copyInputs().copies, facts, server})
   }
 }
 

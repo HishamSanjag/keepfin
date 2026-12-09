@@ -4,8 +4,7 @@
 // save() is a diff writer: it compares the model it is given with the last one it saved and applies only the changed
 // operations, so every existing LibraryIndex mutation persists without edits. Remote changes come back through
 // onRemoteChange(); the index saves its pending edits first and then calls reload().
-import {createHash} from 'node:crypto'
-import {createReadStream} from 'node:fs'
+import {sha256File} from './sha256File.js'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type {StorageOverview} from '../../shared/storage.js'
@@ -611,14 +610,24 @@ export class LibrarySession implements LibraryPersistence {
     if (has) {
       this.deviceArt.add(id)
       this.art.add(id)
-    } else if (this.deviceArt.delete(id)) this.art.delete(id)
+    } else {
+      this.deviceArt.delete(id)
+      this.art.delete(id)
+    }
+  }
+
+  /** The folder pictures are saved in and synced from. */
+  artDirOf(): string {
+    return path.join(recordsDir(this.folder), 'art')
   }
 
   async folderArt(id: string): Promise<string | undefined> {
     if (!this.art.has(id)) return
-    for (const ext of ['jpg', 'png', 'webp']) {
-      const file = path.join(recordsDir(this.folder), 'art', `${id}.${ext}`)
-      if ((await fs.stat(file).catch(() => undefined))?.isFile()) return file
+    for (const stem of [id, `${id}.frame`]) {
+      for (const ext of ['jpg', 'png', 'webp']) {
+        const file = path.join(recordsDir(this.folder), 'art', `${stem}.${ext}`)
+        if ((await fs.stat(file).catch(() => undefined))?.isFile()) return file
+      }
     }
   }
 
@@ -1041,22 +1050,13 @@ export class LibrarySession implements LibraryPersistence {
 
 async function readArt(folder: KeepfinFolder): Promise<Set<string>> {
   const names = await fs.readdir(path.join(recordsDir(folder), 'art')).catch(() => [] as string[])
-  return new Set(names.map((name) => name.replace(/\.(jpg|png|webp)$/, '')))
+  return new Set(names.map((name) => name.replace(/\.(jpg|png|webp)$/, '').replace(/\.frame$/, '')))
 }
 
-function sha256File(file: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const hash = createHash('sha256')
-    const stream = createReadStream(file)
-    stream.on('data', (chunk) => hash.update(chunk))
-    stream.on('error', reject)
-    stream.on('end', () => resolve(hash.digest('hex')))
-  })
-}
 
 /** The default spaces and routes of a new library (desktop spec section 6), with their folders under the Keepfin folder. */
 export function defaultModel(root: string): Model {
-  const settings = defaultLibrarySettings({downloads: path.join(root, 'Downloads'), music: path.join(root, 'Music'), videos: path.join(root, 'Videos')})
+  const settings = defaultLibrarySettings({downloads: path.join(root, 'Downloads'), music: path.join(root, 'Music'), videos: path.join(root, 'Videos'), photos: path.join(root, 'Photos')})
   return {items: [], collections: [], spaces: settings.spaces, routes: settings.routes}
 }
 

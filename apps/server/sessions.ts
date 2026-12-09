@@ -95,8 +95,10 @@ export class Sessions {
   }
 }
 
-export function sessionCookie(token: string, {secure, maxAgeSeconds}: {secure: boolean; maxAgeSeconds: number}): string {
-  return `${COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(maxAgeSeconds)}${secure ? '; Secure' : ''}`
+/** Without maxAgeSeconds the cookie ends when the browser closes. */
+export function sessionCookie(token: string, {secure, maxAgeSeconds}: {secure: boolean; maxAgeSeconds?: number}): string {
+  const maxAge = maxAgeSeconds === undefined ? '' : `; Max-Age=${Math.floor(maxAgeSeconds)}`
+  return `${COOKIE_NAME}=${token}; HttpOnly; SameSite=Strict; Path=/${maxAge}${secure ? '; Secure' : ''}`
 }
 
 export const clearCookie = (secure = false): string => sessionCookie('', {secure, maxAgeSeconds: 0})

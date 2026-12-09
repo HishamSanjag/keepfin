@@ -1,7 +1,8 @@
-// Which of the library's items this PC keeps (spec 4.1): in 'everything' all; in 'auto' the always-kept ones plus the core's automatic picks.
-import {autoPicks, type KeepCandidate} from '../../shared/core/copies.js'
+// Which of the library's items this PC keeps (spec 4.1): the keep rules become the core's holds and the copies' own function reads the set.
+import type {DatabaseSync} from 'node:sqlite'
 import type {SyncViews} from '../../shared/core/sync.js'
 import type {KeptName, ServerKeepState} from '../../shared/serverMode.js'
+import {desiredEntries, type Holds} from '../sqlstate/desired.js'
 import {AUTO_SINCE_DAYS, type KeepSettings} from './serverKeep.js'
 
 /** A present item with a file, as the files step sees it. */
@@ -17,26 +18,28 @@ export interface ItemInfo {
 }
 
 export interface KeepPlan {
-  /** Items whose file this PC should hold. */
-  wanted: Set<string>
+  /** Items whose file this PC should hold, and the path each goes to (the first head's). */
+  wanted: Map<string, string>
   /** Items the person marked (through a space, a playlist or the item itself); everything is "always" in 'everything'. */
   always: Set<string>
   picked: Set<string>
 }
 
-export function chooseKept(infos: ItemInfo[], views: Pick<SyncViews, 'playlists' | 'sets'>, settings: KeepSettings, mode: 'everything' | 'auto', capBytes: number, nowMs: number, uploadedHere: ReadonlySet<string>): KeepPlan {
-  if (mode === 'everything') {
-    const all = new Set(infos.map((i) => i.id))
-    return {wanted: all, always: all, picked: new Set()}
-  }
-  const spaces = new Set(settings.always.spaces)
-  const marked = new Set(settings.always.items)
-  for (const playlist of views.playlists) if (settings.always.playlists.includes(playlist.id)) for (const song of playlist.songs) marked.add(song.item)
-  const always = new Set(infos.filter((i) => marked.has(i.id) || spaces.has(i.space)).map((i) => i.id))
-  const favourites = new Set(views.sets.favourites ?? [])
-  const pool: KeepCandidate[] = infos.filter((i) => !always.has(i.id)).map((i) => ({itemId: i.id, bytes: i.size, favourite: favourites.has(i.id), lastPlayedAt: i.played}))
-  const picked = new Set(autoPicks(pool, always, new Set([...settings.downloadedHere, ...uploadedHere]), {capBytes, sinceDays: AUTO_SINCE_DAYS}, nowMs))
-  return {wanted: new Set([...always, ...picked]), always, picked}
+/** The keep rules as the holds a copy has: everything, or the always-kept choices plus the automatic tier up to a size. */
+export function holdsOf(settings: KeepSettings, mode: 'everything' | 'auto', capBytes: number): Holds {
+  if (mode === 'everything') return {all: true, spaces: [], playlists: [], favourites: false, smart: []}
+  return {all: false, spaces: settings.always.spaces, playlists: settings.always.playlists, favourites: false, smart: [], items: settings.always.items, auto: {capBytes, sinceDays: AUTO_SINCE_DAYS}}
+}
+
+/** What this PC wants of the library, from the copies' desired-set function over the library's tables. */
+export function planKept(db: DatabaseSync, replicaId: string, holds: Holds, downloadedHere: ReadonlySet<string>, nowMs: number): KeepPlan {
+  const keep = {downloadedHere, nowMs, anyPlacement: true}
+  const wanted = new Map<string, string>()
+  for (const e of desiredEntries(db, replicaId, holds, false, false, undefined, keep)) if (!wanted.has(e.itemId)) wanted.set(e.itemId, e.path)
+  if (!holds.auto) return {wanted, always: new Set(wanted.keys()), picked: new Set()}
+  const always = new Set<string>()
+  for (const e of desiredEntries(db, replicaId, {...holds, auto: undefined}, false, false, undefined, keep)) always.add(e.itemId)
+  return {wanted, always, picked: new Set([...wanted.keys()].filter((id) => !always.has(id)))}
 }
 
 const sum = (infos: ItemInfo[], keep: (i: ItemInfo) => boolean) => infos.reduce((n, i) => (i.local && keep(i) ? n + i.local.size : n), 0)

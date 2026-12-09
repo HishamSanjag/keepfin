@@ -30,9 +30,9 @@ export class CombineService {
       case 'combineState':
         return engine.state()
       case 'combinePreview':
-        return this.soon(() => engine.preview(device(), keep))
+        return this.soon(() => engine.preview(device(), keep, {heldOnly: args.heldOnly === true}))
       case 'combineStart':
-        return this.soon(() => engine.start(device(), keep))
+        return this.soon(() => engine.start(device(), keep, {heldOnly: args.heldOnly === true}))
       case 'combinePause':
         return engine.pause()
       case 'combineResume':

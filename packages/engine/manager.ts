@@ -84,7 +84,7 @@ export type ManagerOptions = {
   /** The library index (spaces, gallery). Without it the manager is a plain downloader. */
   library?: LibraryIndex
   /** Default folders of the Music and Videos spaces on a fresh profile. */
-  libraryFolders?: {music: string; videos: string}
+  libraryFolders?: {music: string; videos: string; photos?: string}
   /** Looks for a song's official music video; defaults to the real find step (tests pass their own). */
   findMusicVideo?: (artist: string, title: string) => Promise<MusicVideoFound>
   /** Jobs other devices ask for (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md 6): absent, the queue takes none. */
@@ -118,6 +118,7 @@ export type RemoteJobView = {
   totalBytes?: number
   error?: string // why it failed or was declined, in plain words
   itemId?: string // the library item a completed download became (or already was)
+  url?: string; picture?: boolean; kind?: 'video' | 'audio' | 'gallery'; provider?: string; space?: string; finishedAt?: number; job?: import('../shared/contracts.js').Job // what a normal row shows, and the whole job as the server's queue shows it (no file paths); an older device sends none
 }
 
 /** Above this the person here is asked before a job from another device starts (1 GiB). */
@@ -584,9 +585,9 @@ export class DownloadManager {
   }
 
   /** The space a new job saves into: the caller's choice, else the routed default. Undefined when the library is off. */
-  private resolveSpace(url: string, input: unknown): string | undefined {
+  private resolveSpace(url: string, input: unknown, kind?: FormatRequest['type']): string | undefined {
     const library = this.settings.library
-    return library.enabled ? chooseSpace(this.options.people, library, url, input, currentOwner()) : undefined
+    return library.enabled ? chooseSpace(this.options.people, library, url, input, currentOwner(), kind) : undefined
   }
 
   /** [videoInput]: the music video the find step offered for a song downloaded as audio, or the YouTube link's own video; it is queued after the song, linked to it. */
@@ -594,12 +595,12 @@ export class DownloadManager {
     const url = validateUrl(input)
     const media = this.inspectedMedia(url)
     if (!media) throw new Error('Inspect the link and choose a format first.')
-    const space = this.resolveSpace(url, spaceInput)
-    this.checkCapacity(1)
     const format: FormatRequest =
       media.engine === 'gallery-dl'
         ? validateGalleryRequest(formatInput, media.gallery?.count)
         : validateFormatRequest(formatInput)
+    const space = this.resolveSpace(url, spaceInput, format.type)
+    this.checkCapacity(1)
     const options = this.resolveOptions(optionsInput)
     const videoId = videoInput === undefined ? undefined : musicVideoId(videoInput)
     const videoUrl = videoId ? this.musicExtras.videoUrlFor(videoId, format, media) : undefined
@@ -1086,10 +1087,10 @@ export class DownloadManager {
     const library = this.settings.library
     if (!library.enabled) return undefined
     const own = routedLibrary(this.options.people, library, job.owner)
-    const wanted = job.space ?? defaultSpaceFor(job.url, own)
+    const wanted = job.space ?? defaultSpaceFor(job.url, own, job.kind)
     const space = library.spaces.find((item) => item.id === wanted)
     if (space) return space
-    const fallback = library.spaces.find((item) => item.id === defaultSpaceFor(job.url, own))
+    const fallback = library.spaces.find((item) => item.id === defaultSpaceFor(job.url, own, job.kind))
     if (fallback) requireMayAdd(this.options.people, job.owner, fallback.id, true)
     if (fallback) job.space = fallback.id
     return fallback
@@ -1324,14 +1325,13 @@ export class DownloadManager {
    * Undo of removing a space: the same space (same id) back at its place in the order. A route that pointed to it goes back to it
    * if it still holds the default it fell back to when the space went; one the person has changed since stays.
    */
-  async restoreSpace(space: Space, position: number, routes: {music: string; other: string}) {
+  async restoreSpace(space: Space, position: number, routes: Settings['library']['routes']) {
     const current = this.settings.library
     if (current.spaces.some((item) => item.id === space.id)) throw new Error('That space is already back.')
     const spaces = [...current.spaces]
     spaces.splice(Math.min(Math.max(0, position), spaces.length), 0, structuredClone(space))
     const back = {...current.routes}
-    if (routes.music === space.id && current.routes.music === 'music') back.music = space.id
-    if (routes.other === space.id && current.routes.other === 'downloads') back.other = space.id
+    for (const key of ['music', 'other', 'video', 'photo'] as const) if (routes[key] === space.id && current.routes[key] === (key === 'music' ? 'music' : key === 'other' ? 'downloads' : undefined)) back[key] = space.id
     return this.updateSettings({library: {spaces, routes: back}})
   }
 

@@ -12,6 +12,7 @@ import {asPerson} from './manager/actor.js'
 import {FakeEngine} from './fake-engine.js'
 
 const audio: FormatRequest = {type: 'audio', target: 'mp3', quality: 'best'}
+const video: FormatRequest = {type: 'video', codec: 'auto', container: 'mp4'}
 
 async function setup(people: PeopleRules) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-people-'))
@@ -43,9 +44,10 @@ test('a download with no space goes to the person\'s own default, not the librar
     await f.manager.updateSettings({library: {spaces: [...spaces, {...spaces.find((space) => space.id === 'music')!, id: 'mia-music', name: 'Mia music', folder: path.join(os.tmpdir(), 'mia-music-folder')}]}})
     await asPerson(stampFor('mia', 'local'), () => f.manager.inspect('https://vimeo.com/1'))
     await f.manager.inspect('https://vimeo.com/2')
-    await asPerson(stampFor('mia', 'local'), () => f.manager.enqueue('https://vimeo.com/1', audio))
-    await asPerson(stampFor('local', 'local'), () => f.manager.enqueue('https://vimeo.com/2', audio))
-    assert.deepEqual(f.manager.snapshot().jobs.map((job) => job.space), ['mia-music', 'downloads'])
+    await asPerson(stampFor('mia', 'local'), () => f.manager.enqueue('https://vimeo.com/1', video))
+    await asPerson(stampFor('local', 'local'), () => f.manager.enqueue('https://vimeo.com/2', video))
+    // the library's own Videos space is not hers: her video goes to her other route
+    assert.deepEqual(f.manager.snapshot().jobs.map((job) => job.space), ['mia-music', 'videos'])
   } finally {
     await f.cleanup()
   }

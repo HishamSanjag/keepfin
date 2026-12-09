@@ -28,6 +28,7 @@ test('a device away while hundreds of changes were made and compacted catches up
   for (let n = 1; n <= 12; n++) await busy.put(n, `Song ${n}`)
   await until(() => away.titles().length === 12 && away.titles().every((t) => away.hasFile(t)), 'the away device to hold the first twelve songs')
   await away.link.stop()
+  await away.flush() // the placements this PC recorded for the files that came down
   const before = await vectorText(away)
 
   // weeks of changes: 600 renames in 20 flushes (20 history files), then the device merges its history files
@@ -48,5 +49,6 @@ test('a device away while hundreds of changes were made and compacted catches up
   away.link.start()
   await until(() => away.titles().join('|') === final.join('|'), 'the returning device to match the busy one', 40_000)
   assert.deepEqual(away.store.findings(), [], 'no finding about the library')
-  assert.equal(await vectorText(away), await vectorText(busy), 'the same history on both')
+  // the placements the away device recorded for its files travel to the other device too
+  await until(async () => (await vectorText(away)) === (await vectorText(busy)), 'the same history on both', 40_000)
 })

@@ -29,7 +29,7 @@ export type MergeMeta = {
   /** `seen:`, `new:` and `removed:` sets of the playlists. */
   sets: Record<string, string[]>
   /** The profile's routes (wire space ids), when set. */
-  routes: {music?: string; other?: string} | null
+  routes: {music?: string; other?: string; video?: string; photo?: string} | null
 }
 
 const wire = (wall: number, counter: number, actor: string) => `${String(wall).padStart(13, '0')}.${String(counter).padStart(6, '0')}.${actor}`
@@ -94,6 +94,6 @@ export function readMeta(store: KeepfinStore): MergeMeta {
   const sets: Record<string, string[]> = {}
   for (const prefix of ['seen:', 'new:', 'removed:']) for (const [name, members] of sql.setsByPrefix(prefix)) sets[name] = members
   const routes = sql.profile().routes
-  const out = routes && typeof routes === 'object' && !Array.isArray(routes) ? (routes as {music?: string; other?: string}) : null
+  const out = routes && typeof routes === 'object' && !Array.isArray(routes) ? (routes as {music?: string; other?: string; video?: string; photo?: string}) : null
   return {spaces, playlists, sets, routes: out}
 }

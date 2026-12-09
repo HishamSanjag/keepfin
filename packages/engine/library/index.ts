@@ -39,7 +39,7 @@ import {
 import {applyPlayback} from '../../shared/playbackRules.js'
 import type {LibraryBatchPush, LibraryDeltaPush, LibraryMeta} from '../../shared/contracts.js'
 import {providerName} from '../../shared/providers.js'
-import {ArtStore, posterFrame} from './art.js'
+import {ArtStore, LibraryArt, posterFrame} from './art.js'
 import {buildLookups, type Lookups} from './parts/lookups.js'
 import {findSidecars, isMusicVideoFile, musicVideoNames, readEmbeddedLyrics, readInfoChapters, readTags} from './tags.js'
 import {fingerprint} from './fingerprint.js'
@@ -50,6 +50,7 @@ import {Slicer} from '../store/slices.js'
 import {LibraryCollections} from './parts/collections.js'
 import type {LibraryCore} from './parts/core.js'
 import {backfillArt} from './parts/artBackfill.js'
+import {ArtFolder} from './parts/artFolder.js'
 import {DeviceMusic} from './parts/deviceMusic.js'
 import {Enrichment} from './parts/enrichment.js'
 import {Relinker} from './parts/relink.js'
@@ -140,6 +141,8 @@ export interface LibraryPersistence {
   onRemoteChange(listener: () => void): () => void
   /** This device saved (or removed) art for an item in `artDir`: what the store projects as hasArt must say so too. */
   noteArt?(id: string, has: boolean): void
+  /** The Keepfin folder's art folder (.keepfin/art) of the library that holds (or will hold, by its space) the item. */
+  artDirOf?(id: string, space?: string): string | undefined
   /** The item's art in the Keepfin folder (.keepfin/art), for art this device has not saved itself. */
   folderArt?(id: string): Promise<string | undefined>
   keepForeign?(): void // this is one library of a union: entries for items of the others are kept and projected
@@ -198,7 +201,8 @@ export class LibraryIndex {
   private readonly entries = new Map<string, LibraryEntry>()
   private readonly byPath = new Map<string, string>()
   private readonly collections = new Map<string, Collection>()
-  private readonly art: ArtStore
+  private readonly art: LibraryArt
+  private readonly artFolder: ArtFolder
   private settings?: LibrarySettings
   private readonly listeners = new Set<(snapshot: LibrarySnapshot) => void>()
   // pushes to the window: deltas by the ids changed since the last push
@@ -238,7 +242,7 @@ export class LibraryIndex {
   private readonly core: LibraryCore
 
   constructor(private readonly options: LibraryOptions) {
-    this.art = new ArtStore(options.artDir)
+    this.art = new LibraryArt(new ArtStore(options.artDir), (id) => this.artFolder.dirOf(id))
     const core: LibraryCore = {
       options,
       entries: () => this.entries,
@@ -267,7 +271,7 @@ export class LibraryIndex {
       relocate: (id, newPath, stat) => this.relocate(id, newPath, stat),
       addFile: (file, addOptions) => this.addFile(file, addOptions),
       syncJobs: () => this.syncJobs(),
-      putArt: (id, bytes, mime) => this.putArt(id, bytes, mime),
+      putArt: (id, bytes, mime, frame) => this.putArt(id, bytes, mime, frame),
       queueEnrich: (id) => this.queueEnrich(id),
       queueLoudness: (id) => this.enrichment.queueLoudness(id),
       relinkEntries: (entries) => this.relinker.relinkEntries(entries),
@@ -276,6 +280,7 @@ export class LibraryIndex {
     this.device = new DeviceMusic(core)
     this.collectionsPart = new LibraryCollections(core)
     this.enrichment = new Enrichment(core)
+    this.artFolder = new ArtFolder(core)
     this.scanner = new Scanner(core)
     this.relinker = new Relinker(core)
   }
@@ -393,6 +398,7 @@ export class LibraryIndex {
       const entry = this.entries.get(id)
       if (entry) entry.hasArt = true
     }
+    void this.artFolder.moveIn(own).catch(() => undefined)
     this.unsubscribeRemote = persistence.onRemoteChange(() => {
       // One at a time and in order: a later fetch must never be applied before an earlier one.
       this.remoteChain = this.remoteChain.then(() => this.reproject()).catch((error) => console.error('Could not apply changes from other devices:', error))
@@ -400,9 +406,12 @@ export class LibraryIndex {
     if (this.options.analyse !== false) setTimeout(() => void backfillArt(this.core, this.enrichment).catch(() => undefined), 5_000).unref?.()
   }
 
+  /** These items' art arrived in the Keepfin folder (a sync brought it): the picture shows without a restart. */
+  artArrived = (ids: readonly string[]) => this.artFolder.arrived(ids)
+
   /** Saves an item's art and tells the store, so the cover shows wherever the item is listed. */
-  private async putArt(id: string, bytes: Uint8Array, mime?: string): Promise<boolean> {
-    const saved = await this.art.put(id, bytes, mime)
+  private async putArt(id: string, bytes: Uint8Array, mime?: string, frame = false): Promise<boolean> {
+    const saved = await this.art.put(id, bytes, mime, frame)
     if (saved) this.options.persistence?.noteArt?.(id, true)
     return saved
   }
@@ -1022,7 +1031,7 @@ export class LibraryIndex {
 
   private spaceForJob(job: Job, file: string): string | undefined {
     if (job.space && this.space(job.space)) return job.space
-    return this.spaceOf(file)?.id ?? (this.settings ? defaultSpaceFor(job.url, this.settings) : undefined)
+    return this.spaceOf(file)?.id ?? (this.settings ? defaultSpaceFor(job.url, this.settings, job.kind) : undefined)
   }
 
   /** Adds a completed job to the library: the saving steps of the after-download plan (the queue runs the others). */

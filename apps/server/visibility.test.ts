@@ -116,14 +116,14 @@ after(async () => {
 test('everyone starts with their own default spaces, empty, in a folder of their own; the first owner\'s are untouched', async () => {
   for (const name of ['bob', 'carol', 'olga']) {
     const mine = (await spaces(name)).filter((space) => space.type === 'folder')
-    assert.deepEqual(mine.map((space) => space.name), ['Downloads', 'Music', 'Videos'], name)
+    assert.deepEqual(mine.map((space) => space.name), ['Downloads', 'Music', 'Videos', 'Photos'], name)
     assert.ok(mine.every((space) => space.from === undefined && space.level === undefined), name)
     // a member is told only folder names; an owner of the server sees their own folders in full
     if (name !== 'olga') assert.ok(mine.every((space) => !space.folder.includes(path.sep)), 'server folders stay on the server')
     assert.equal(fs.existsSync(path.join(media, 'people', ids[name], 'Music')), true, name)
   }
   assert.equal(new Set([own.bob, own.carol, own.olga, 'music']).size, 4, 'space ids are unique across people')
-  assert.deepEqual((await spaces('boss')).filter((space) => space.type === 'folder').map((space) => space.id), ['downloads', 'music', 'videos'])
+  assert.deepEqual((await spaces('boss')).filter((space) => space.type === 'folder').map((space) => space.id), ['downloads', 'music', 'videos', 'photos'])
   assert.ok(audit.some((line) => line === 'default spaces created for "Bob"'))
   assert.equal(audit.filter((line) => line.includes('"Bob"')).length, 1, 'made once')
 })
@@ -314,7 +314,7 @@ test('a person reorders their own spaces; a list that is not exactly theirs is o
   assert.deepEqual((await spaces('bob')).map((space) => space.id), reversed)
   assert.match((await request('bob', {op: 'spaceReorder', ids: reversed.slice(1)})).body.error ?? '', /out of date/)
   assert.match((await request('bob', {op: 'spaceReorder', ids: [...reversed, 'music']})).body.error ?? '', /out of date/)
-  assert.deepEqual((await spaces('boss')).filter((space) => space.type === 'folder').map((space) => space.id), ['downloads', 'music', 'videos'])
+  assert.deepEqual((await spaces('boss')).filter((space) => space.type === 'folder').map((space) => space.id), ['downloads', 'music', 'videos', 'photos'])
 })
 
 test('a person changes their own spaces; settings cannot rewrite the list or reach the first owner\'s folder', async () => {
@@ -335,9 +335,9 @@ test('a person changes their own spaces; settings cannot rewrite the list or rea
 
 test('a person\'s downloads have a space of their own to go to, never the first owner\'s', async () => {
   const routes = ((await request('bob', {op: 'state'})).body.result as Snapshot).settings.library.routes
-  assert.deepEqual(routes, {music: own.bob, other: (await spaces('bob')).find((space) => space.name === 'Downloads')!.id})
+  assert.deepEqual(routes, {music: own.bob, other: (await spaces('bob')).find((space) => space.name === 'Downloads')!.id, photo: (await spaces('bob')).find((space) => space.name === 'Photos')!.id})
   const bossRoutes = ((await request('boss', {op: 'state'})).body.result as Snapshot).settings.library.routes
-  assert.deepEqual(bossRoutes, {music: 'music', other: 'downloads'})
+  assert.deepEqual(bossRoutes, {music: 'music', other: 'downloads', video: 'videos', photo: 'photos'})
   // with no inspected link there is nothing to enqueue, so the answer is the same for everyone and names no one's space
   const text = (who: string) => request(who, {op: 'enqueue', url: 'https://example.com/a', format: {type: 'audio'}})
   assert.deepEqual(await text('bob'), await text('boss'))
@@ -393,7 +393,7 @@ test('removing a person and moving their library gives their spaces to the one r
   const moved = (await spaces('boss')).find((space) => space.id === own.dan)!
   assert.equal(moved.from, undefined, 'it is theirs now')
   assert.equal(moved.access, undefined, 'shared with nobody')
-  assert.ok(audit.some((line) => line === 'library of "Dan" moved to "Boss": 3 spaces, 1 items'))
+  assert.ok(audit.some((line) => line === 'library of "Dan" moved to "Boss": 4 spaces, 1 items'))
   assert.equal((await mediaOf('dan', `/media/v1/art/${GONE}`)).status, 401)
 })
 
@@ -426,9 +426,9 @@ test('a person chooses which of their own spaces take their downloads, and no on
   const downloads = (await spaces('carol')).find((space) => space.name === 'Downloads')!.id
   assert.equal((await request('carol', {op: 'updateSettings', settings: {library: {routes: {music: downloads, other: downloads}}}})).status, 200)
   const routes = ((await request('carol', {op: 'state'})).body.result as Snapshot).settings.library.routes
-  assert.deepEqual(routes, {music: downloads, other: downloads})
+  assert.deepEqual(routes, {music: downloads, other: downloads, photo: (await spaces('carol')).find((space) => space.name === 'Photos')!.id})
   assert.match((await request('carol', {op: 'updateSettings', settings: {library: {routes: {music: 'music', other: downloads}}}})).body.error ?? '', /your spaces/)
   assert.match((await request('carol', {op: 'updateSettings', settings: {library: {routes: {music: own.bob, other: downloads}}}})).body.error ?? '', /your spaces/)
   const first = ((await request('boss', {op: 'state'})).body.result as Snapshot).settings.library.routes
-  assert.deepEqual(first, {music: 'music', other: 'downloads'})
+  assert.deepEqual(first, {music: 'music', other: 'downloads', video: 'videos', photo: 'photos'})
 })

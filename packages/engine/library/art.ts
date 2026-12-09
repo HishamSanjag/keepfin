@@ -24,38 +24,56 @@ export function sniffImage(bytes: Uint8Array): (typeof extensions)[number] | und
   }
 }
 
-export class ArtStore {
-  constructor(private readonly directory: string) {}
+/** A picture cut from a video frame is a stand-in: it is saved as `<id>.frame.<ext>` and any real picture wins over it. */
+export const isFrameArt = (name: string) => /\.frame\.(jpg|png|webp)$/.test(name)
 
-  private file(id: string, ext: string) {
-    return path.join(this.directory, `${id}.${ext}`)
+/** The item id a picture file belongs to (`<id>.jpg` and `<id>.frame.jpg` both name `<id>`). */
+export const artIdOf = (name: string) => name.replace(/\.(jpg|png|webp)(\.tmp)?$/, '').replace(/\.frame$/, '')
+
+/** Removes an item's stand-in pictures from a folder. */
+export async function removeFrameArt(directory: string, id: string) {
+  await Promise.all(extensions.map((ext) => fs.rm(path.join(directory, `${id}.frame.${ext}`), {force: true})))
+}
+
+export class ArtStore {
+  constructor(readonly directory: string) {}
+
+  private file(id: string, ext: string, frame = false) {
+    return path.join(this.directory, `${id}${frame ? '.frame' : ''}.${ext}`)
   }
 
   /** Ids of the items that have stored art. */
   async ids(): Promise<string[]> {
     const names = await fs.readdir(this.directory).catch(() => [] as string[])
-    return names.filter((name) => /\.(jpg|png|webp)$/.test(name)).map((name) => name.replace(/\.(jpg|png|webp)$/, ''))
+    return [...new Set(names.filter((name) => /\.(jpg|png|webp)$/.test(name)).map(artIdOf))]
   }
 
-  /** Path of the stored art for an item, if any. */
+  /** Path of the real picture, or of the stand-in frame when there is no real one. */
   async find(id: string): Promise<string | undefined> {
+    return (await this.findKind(id, false)) ?? this.findKind(id, true)
+  }
+
+  /** Path of one kind of picture: the real one or the video-frame stand-in. */
+  async findKind(id: string, frame: boolean): Promise<string | undefined> {
     for (const ext of extensions) {
-      const candidate = this.file(id, ext)
+      const candidate = this.file(id, ext, frame)
       if ((await fs.stat(candidate).catch(() => undefined))?.isFile()) return candidate
     }
   }
 
-  /** Stores image bytes atomically; returns false when they are not a supported image. */
-  async put(id: string, bytes: Uint8Array, mime?: string): Promise<boolean> {
+  /** Stores image bytes atomically; returns false when they are not a supported image. A frame never replaces a real picture, and a real one removes the frame. */
+  async put(id: string, bytes: Uint8Array, mime?: string, frame = false): Promise<boolean> {
     if (!bytes.length || bytes.length > MAX_ART_BYTES) return false
     const ext = sniffImage(bytes) ?? (mime ? mimeToExt[mime.toLowerCase()] : undefined)
     if (!ext) return false
+    if (frame && (await this.findKind(id, false))) return true
     await fs.mkdir(this.directory, {recursive: true})
-    const target = this.file(id, ext)
+    const target = this.file(id, ext, frame)
     const temporary = `${target}.tmp`
     try {
       await fs.writeFile(temporary, bytes)
-      await this.remove(id)
+      await Promise.all(extensions.map((other) => fs.rm(this.file(id, other, frame), {force: true})))
+      if (!frame) await removeFrameArt(this.directory, id)
       await fs.rename(temporary, target)
     } finally {
       await fs.rm(temporary, {force: true})
@@ -64,23 +82,111 @@ export class ArtStore {
   }
 
   async remove(id: string) {
-    await Promise.all(extensions.map((ext) => fs.rm(this.file(id, ext), {force: true})))
+    await Promise.all(extensions.flatMap((ext) => [fs.rm(this.file(id, ext), {force: true}), fs.rm(this.file(id, ext, true), {force: true})]))
   }
 
   /** Re-keys art when an item's path (and so its id) changes. */
   async rename(from: string, to: string) {
-    const existing = await this.find(from)
-    if (!existing) return
+    const real = await this.findKind(from, false)
+    const stand = await this.findKind(from, true)
+    if (!real && !stand) return
     await this.remove(to)
-    await fs.rename(existing, this.file(to, path.extname(existing).slice(1))).catch(() => {})
+    for (const [existing, frame] of [[real, false], [stand, true]] as const) {
+      if (existing) await fs.rename(existing, this.file(to, path.extname(existing).slice(1), frame)).catch(() => {})
+    }
   }
 
   /** Deletes art files whose item is gone. */
   async prune(keep: Set<string>) {
     for (const name of await fs.readdir(this.directory).catch(() => [] as string[])) {
-      const id = name.replace(/\.(jpg|png|webp)(\.tmp)?$/, '')
-      if (!keep.has(id)) await fs.rm(path.join(this.directory, name), {force: true})
+      if (!keep.has(artIdOf(name))) await fs.rm(path.join(this.directory, name), {force: true})
     }
+  }
+}
+
+/** An item's art lives in its library's Keepfin folder (.keepfin/art); the old device folder is only read, and emptied by migrate(). */
+export class LibraryArt {
+  constructor(
+    private readonly legacy: ArtStore,
+    private readonly folderDir: (id: string) => string | undefined,
+  ) {}
+
+  private folder(id: string) {
+    const dir = this.folderDir(id)
+    return dir ? new ArtStore(dir) : undefined
+  }
+
+  /** True when the item's Keepfin art folder is the legacy folder itself (nothing to move or clean). */
+  private same(id: string) {
+    const dir = this.folderDir(id)
+    return !!dir && path.resolve(dir) === path.resolve(this.legacy.directory)
+  }
+
+  /** The legacy folder's ids (art saved before pictures moved into the Keepfin folder). */
+  ids() {
+    return this.legacy.ids()
+  }
+
+  /** A real picture in either folder wins over any stand-in frame. */
+  async find(id: string): Promise<string | undefined> {
+    const folder = this.folder(id)
+    return (
+      (await folder?.findKind(id, false)) ??
+      (await this.legacy.findKind(id, false)) ??
+      (await folder?.findKind(id, true)) ??
+      this.legacy.findKind(id, true)
+    )
+  }
+
+  /** [frame]: the picture is cut from a video frame (a stand-in a real picture replaces). */
+  async put(id: string, bytes: Uint8Array, mime?: string, frame = false): Promise<boolean> {
+    const folder = this.folder(id)
+    if (!folder) return this.legacy.put(id, bytes, mime, frame)
+    if (frame && (await this.legacy.findKind(id, false))) return true
+    if (!(await folder.put(id, bytes, mime, frame))) return false
+    if (!this.same(id)) {
+      const old = frame ? await this.legacy.findKind(id, true) : undefined
+      if (old) await fs.rm(old, {force: true})
+      else if (!frame) await this.legacy.remove(id)
+    }
+    return true
+  }
+
+  async remove(id: string) {
+    await Promise.all([this.folder(id)?.remove(id), this.same(id) ? undefined : this.legacy.remove(id)])
+  }
+
+  async rename(from: string, to: string) {
+    await this.folder(from)?.rename(from, to)
+    if (!this.same(from)) await this.legacy.rename(from, to)
+  }
+
+  /** Moves an item's art from the legacy folder into its Keepfin folder: copied and size-checked first, never lost. True when it moved or was already there. */
+  async migrate(id: string): Promise<boolean> {
+    const folder = this.folder(id)
+    const old = await this.legacy.find(id)
+    if (!folder || !old || this.same(id)) return false
+    const stand = isFrameArt(old)
+    if (await (stand ? folder.find(id) : folder.findKind(id, false))) {
+      await this.legacy.remove(id)
+      return true
+    }
+    const dir = this.folderDir(id)!
+    const target = path.join(dir, path.basename(old))
+    const temporary = `${target}.tmp`
+    try {
+      await fs.mkdir(dir, {recursive: true})
+      await fs.copyFile(old, temporary)
+      if ((await fs.stat(temporary)).size !== (await fs.stat(old)).size) return false
+      await fs.rename(temporary, target)
+      if (!stand) await removeFrameArt(dir, id)
+    } catch {
+      return false
+    } finally {
+      await fs.rm(temporary, {force: true})
+    }
+    await fs.rm(old, {force: true})
+    return true
   }
 }
 

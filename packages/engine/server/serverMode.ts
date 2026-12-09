@@ -6,7 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import type {RemoteJobRow} from '../../shared/devices.js'
 import type {CombineArgs, CombineState} from '../../shared/combine.js'
-import {idleServerState, type ServerConnectArgs, type ServerConnectResult, type ServerModeState} from '../../shared/serverMode.js'
+import {idleServerState, type FoundServer, type FreeUpResult, type ServerBackupFact, type ServerConnectArgs, type ServerConnectResult, type ServerModeState, type ServerPauseInfo} from '../../shared/serverMode.js'
+import type {ItemServerFacts} from '../../shared/where.js'
 import type {SecretBox} from '../cloud/accounts.js'
 import type {MergeNet} from '../merge/types.js'
 import {netLibraryFor, type StoreLike} from '../net/storeLibrary.js'
@@ -14,14 +15,23 @@ import {ServerAccount, type ServerConnection} from './serverAccount.js'
 import {normalizeServerUrl, transportProblem} from './serverClient.js'
 import type {ServerClient} from './serverClient.js'
 import {pickAddress} from './serverAddresses.js'
-import {ServerFiles, type ServerFilesDeps} from './serverFiles.js'
+import {syncArt} from './serverArt.js'
+import {fetchPhoto, type ServerPhoto} from './serverPhoto.js'
+import {fetchBackups} from './serverBackups.js'
+import {ServerFiles, storePlacer, type ServerFilesDeps} from './serverFiles.js'
 import {ServerShared} from './serverShared.js'
+import {PlaceOps} from './serverPlaceOps.js'
 import {KeepStore} from './serverKeep.js'
+import type {OpDraft} from '../store/mapping.js'
+import {LinkedLibraries, someoneElsesLibrary} from './linkedLibraries.js'
 import {ServerJobs, type ServerDownload} from './serverJobs.js'
+import type {LocalDownload} from './serverHistory.js'
+import type {Job} from '../../shared/contracts.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
+import {LOCAL_DEVICE_ID} from '../merge/localNet.js'
 import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
 
-export type ServerStore = StoreLike & ServerFilesDeps['store']
+export type ServerStore = StoreLike & ServerFilesDeps['store'] & {apply(drafts: readonly OpDraft[], options?: {external?: boolean}): Promise<void>}
 
 /** The library this computer has open. */
 export interface ActiveServerLibrary {
@@ -29,6 +39,10 @@ export interface ActiveServerLibrary {
   name: string
   root: string
   records?: string
+  /** This computer's place id in the library (folder.json): the placements it records are written under it. */
+  replicaId: string
+  /** The library's state database file: the keep set is read from it. */
+  statePath: string
   store: ServerStore
 }
 
@@ -44,8 +58,8 @@ export interface ServerModeDeps {
   /** The name under which this computer already holds [libraryId] as another library, if it does. */
   holds(libraryId: string): string | undefined
   push(event: {type: 'server'; state: ServerModeState}): void
-  /** Files came down: the library looks again for what is in its folders. */
-  filesArrived?(): void
+  /** Files came down (the library looks again for what is in its folders), or pictures of these items did. */
+  filesArrived?(art?: string[]): void
   /** The rows of downloads sent to the server changed. */
   jobsChanged?(): void
   /** Tests poll quickly. */
@@ -57,6 +71,10 @@ export interface ServerModeDeps {
   networkWatchMs?: number
   /** Tests make the address check quick. */
   addresses?: {timeoutMs?: number; staggerMs?: number}
+  /** The search for servers on the networks (serverFind); the app gives the real one. */
+  find?(): Promise<FoundServer[]>
+  /** A copy that was verified holds this item: another place for Remove from this PC and Free up space (the boot gives the copies' answer). */
+  copyHolds?(itemId: string): Promise<boolean> | boolean
   /** Tests make the link quick. */
   link?: Pick<ServerLinkDeps, 'helloTimeoutMs' | 'heartbeatMs' | 'backoffMinMs' | 'backoffMaxMs'>
 }
@@ -76,14 +94,25 @@ export class ServerMode {
   private netTimer: NodeJS.Timeout | undefined
   private keep: KeepStore | undefined
   private shared: ServerShared | undefined
+  private paused = false
+  private localQueue: ((download: ServerDownload) => Promise<unknown>) | undefined
+  /** Files being fetched before pausing ("Get them, then pause"). */
+  private fetching: {done: number; total: number} | undefined
+  private photo: ServerPhoto | undefined
+  private backups: ServerBackupFact[] | undefined
+  private readonly work = new AbortController()
+
+  private readonly linked: LinkedLibraries
 
   constructor(private readonly deps: ServerModeDeps) {
     this.account = new ServerAccount({dir: deps.deviceDir, box: deps.box, platform: deps.platform})
+    this.linked = new LinkedLibraries(path.join(deps.deviceDir, 'server-libraries.json'))
   }
 
   /** On app start: resumes a saved sign-in when the open library is the server's. */
   async start(): Promise<void> {
     this.conn = await this.account.connection()
+    this.paused = this.conn?.paused === true
     this.client = await this.account.client()
     if (this.conn && !this.client) this.deps.log?.('warn', 'the saved server sign-in could not be read')
     await this.linkUp()
@@ -94,14 +123,14 @@ export class ServerMode {
   state(): ServerModeState {
     const conn = this.conn
     if (!conn) return idleServerState
-    const status = this.link?.current() ?? {state: 'idle' as const}
+    const status = this.paused ? {state: 'paused' as const} : this.link?.current() ?? {state: 'idle' as const}
     return {
-      connection: {url: this.client?.url ?? conn.url, personName: conn.personName, libraryId: conn.libraryId, addresses: conn.addresses},
+      connection: {url: this.client?.url ?? conn.url, personName: conn.personName, libraryId: conn.libraryId, addresses: conn.addresses, ...(this.photo ? {photo: this.photo.url} : {}), ...(this.backups?.length ? {backups: this.backups} : {})},
       keep: this.keepState(),
-      status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined},
+      status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined, ...(this.fetching ? {state: 'syncing' as const, pending: this.fetching.total - this.fetching.done, note: `Getting your files on this PC: ${this.fetching.done} of ${this.fetching.total}`} : {})},
       notOnServer: (this.files?.notOnServer() ?? []).map(({item, message}) => ({item, message})),
       ...(this.shared?.current() ? {shared: this.shared.current()} : {}),
-      ...(this.link ? {} : {needsCombine: true}),
+      ...(this.link || this.paused ? {} : {needsCombine: true}),
     }
   }
 
@@ -110,15 +139,34 @@ export class ServerMode {
     switch (op) {
       case 'serverConnect':
         return this.connect(args)
+      case 'serverFind':
+        return (this.deps.find?.() ?? Promise.resolve([])).then((servers) => ({servers}))
       case 'serverState':
         return this.state()
       case 'serverSyncNow':
         this.link?.syncNow()
         return this.state()
       case 'serverDisconnect':
-        return this.disconnect()
+        return this.leave()
+      case 'serverPause':
+        return this.pause(args.pause?.getFirst === true)
+      case 'serverResume':
+        return this.resume()
+      case 'serverPauseInfo':
+        return this.pauseInfo()
+      case 'serverItemGet':
+        return this.itemGet(args.items?.[0])
+      case 'serverItemRemove':
+        return this.itemRemove(args.items)
+      case 'serverFreeUp':
+        return this.freeUp(args.freeUp?.preview === true)
       case 'serverKeepSet':
         return this.keepSet(args)
+      case 'serverJobAct':
+      case 'serverHistory':
+      case 'serverHistoryRemove':
+      case 'serverJobPicture':
+        return this.jobs ? this.jobs.handle(op, args) : Promise.reject(new Error('Connect to a server first.'))
       case 'serverAlwaysSet':
         return this.alwaysSet(args)
       case 'serverAddressAdd':
@@ -167,6 +215,12 @@ export class ServerMode {
       await this.disconnect()
       return fail(`This computer already has that library as "${held}". Open it from Settings, Devices, then connect.`)
     }
+    const owner = await this.linked.owner(conn.serverId, library.libraryId)
+    if (owner && owner.personId !== conn.personId) {
+      this.deps.log?.('warn', 'this library belongs to another person on the server: not offering to combine it')
+      await this.disconnect()
+      return fail(someoneElsesLibrary(owner))
+    }
     if (await isEmpty(library.store)) {
       // nothing here to lose or to merge: the server's library becomes this computer's (the app restarts into it)
       this.deps.log?.('info', 'this computer has no library items: taking the server library as its own')
@@ -192,10 +246,140 @@ export class ServerMode {
     this.client?.close()
     this.client = undefined
     this.conn = undefined
+    this.photo = undefined
+    this.backups = undefined
     this.reachable = false
+    this.paused = false
     await this.account.disconnect()
-    this.deps.log?.('info', 'disconnected from the server; the library stays on this computer')
     return this.emit()
+  }
+
+  /** Leave the server: the sign-in and the link are forgotten; every file and the library stay on this computer, and the server's library is untouched. */
+  async leave(): Promise<ServerModeState> {
+    const {conn} = this
+    const removed = this.link?.current().state === 'removed'
+    const log = (line: string) => this.deps.log?.('info', line)
+    if (conn) {
+      const library = await this.deps.library()
+      const combined = await this.deps.combine('combineState', {}).catch(() => undefined)
+      await this.link?.stop()
+      try {
+        if (library && library.libraryId === conn.libraryId) {
+          // a combine with the server still open for Separate again ends here: this PC does not go back, it keeps what it holds
+          if (combined?.combined) {
+            log('leaving the server: the days for separating again end now')
+            await this.deps.combine('combineKeep', {})
+          }
+          // this PC uses the server's library: it gets a new library of its own with only the items it holds a file for (no file moves)
+          log('leaving the server: making this PC\'s own library with the files it holds; the server\'s library stays as it is')
+          await this.deps.combine('combineStart', {deviceId: LOCAL_DEVICE_ID, keep: 'theirs', heldOnly: true})
+        }
+      } catch (error) {
+        this.link?.start()
+        this.deps.log?.('error', `could not leave the server: ${error instanceof Error ? error.message : String(error)}`)
+        throw error
+      }
+      if (library) await this.linked.forget(conn.serverId, library.libraryId).catch(() => undefined)
+    }
+    const state = await this.disconnect()
+    log(removed ? 'this PC forgot the server it was removed from; nothing was deleted here' : 'this PC left the server; every file stays here and the server keeps its library')
+    return state
+  }
+
+  /** What Pause and Leave ask first: the items only the server holds, and what this PC holds. */
+  async pauseInfo(): Promise<ServerPauseInfo> {
+    return (await this.placeOps()).pauseInfo()
+  }
+
+  /** Pause using the server: the sign-in and the library binding are kept, the link rests, and the state survives a restart. With `getFirst`, every file only the server holds comes down first. */
+  async pause(getFirst: boolean): Promise<ServerModeState> {
+    if (!this.conn) return fail('Connect to a server first.')
+    if (getFirst && !this.reachable) return fail('Your server cannot be reached, so the files cannot be fetched first. Pause now, or try again when it is on.')
+    await this.link?.stop()
+    if (getFirst) {
+      this.fetching = {done: 0, total: 0}
+      this.deps.log?.('info', 'pausing: getting the files only the server holds on this PC first')
+      try {
+        const got = await (await this.placeOps()).fetchAll(this.work.signal, (done, total) => ((this.fetching = {done, total}), void this.emit()))
+        this.deps.log?.('info', `pausing: ${got.done} of ${got.total} file${got.total === 1 ? '' : 's'} came to this PC first`)
+        // pausing now would leave files only the server holds: stay connected and say so
+        const short = got.total - got.done
+        if (short > 0) throw new Error(`${short} file${short === 1 ? '' : 's'} could not be fetched; the server stays connected. Try again, or Pause now.`)
+      } catch (error) {
+        this.fetching = undefined
+        this.link?.start()
+        this.emit()
+        throw error
+      }
+      this.fetching = undefined
+    }
+    this.link = undefined
+    this.files = undefined
+    this.keep = undefined
+    await this.shared?.clear()
+    this.shared = undefined
+    this.stopWatching()
+    this.jobs?.close()
+    this.jobs = undefined
+    this.deps.jobsChanged?.()
+    this.reachable = false
+    this.paused = true
+    await this.account.setPaused(true)
+    this.deps.log?.('info', 'paused using the server: the sign-in and the library are kept, this PC works on its own')
+    return this.emit()
+  }
+
+  /** Start using the server again where it stopped. */
+  async resume(): Promise<ServerModeState> {
+    if (!this.conn || !this.paused) return this.state()
+    this.paused = false
+    await this.account.setPaused(false)
+    await this.linkUp()
+    await this.jobsUp()
+    this.deps.log?.('info', 'resumed using the server')
+    return this.emit()
+  }
+
+  /** The pieces Get, Remove and Free up work with, over the open library (the files step and the keep choices exist only while connected). */
+  private async placeOps(): Promise<PlaceOps> {
+    const library = await this.deps.library()
+    if (!library) return fail('Open your Keepfin folder first.')
+    return new PlaceOps({
+      files: this.files,
+      keep: this.keep,
+      root: library.root,
+      replicaId: library.replicaId,
+      views: () => library.store.views(),
+      place: storePlacer(library.store, library.replicaId),
+      reachable: () => this.reachable,
+      copyHolds: this.deps.copyHolds,
+      changed: () => this.deps.filesArrived?.(),
+      log: (line) => this.deps.log?.('info', line),
+    })
+  }
+
+  /** What the card, the item menu and Where is it? need to know about one item on the server (undefined without a server). */
+  async itemFacts(itemId: string): Promise<ItemServerFacts | undefined> {
+    return (await this.placeOps()).facts(itemId, this.work.signal)
+  }
+
+  private async itemGet(id: string | undefined): Promise<ServerModeState> {
+    if (typeof id !== 'string' || !id) return fail('Choose an item first.')
+    await (await this.placeOps()).get(id, this.work.signal)
+    return this.emit()
+  }
+
+  private async itemRemove(ids: string[] | undefined): Promise<FreeUpResult> {
+    if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== 'string')) return fail('Choose an item first.')
+    const result = await (await this.placeOps()).remove(ids, this.work.signal)
+    this.emit()
+    return result
+  }
+
+  private async freeUp(preview: boolean): Promise<FreeUpResult> {
+    const result = await (await this.placeOps()).freeUp(preview, this.work.signal)
+    if (!preview) this.emit()
+    return result
   }
 
   /** The server as the other device of a Combine, while signed in. */
@@ -212,6 +396,7 @@ export class ServerMode {
   }
 
   async close(): Promise<void> {
+    this.work.abort()
     this.stopWatching()
     this.jobs?.close()
     await this.link?.stop()
@@ -238,12 +423,13 @@ export class ServerMode {
   /** Starts the link when the open library is the server's. */
   private async linkUp(): Promise<void> {
     const {conn, client} = this
-    if (!conn || !client || this.link) return
+    if (!conn || !client || this.link || this.paused) return
     const library = await this.deps.library()
     if (!library || library.libraryId !== conn.libraryId) return
+    await this.linked.note(conn.serverId, library.libraryId, {personId: conn.personId, personName: conn.personName}).catch(() => undefined)
     const net = netLibraryFor(library.store, {libraryId: library.libraryId, name: library.name, root: library.root, records: library.records})
     this.keep = new KeepStore(this.deps.deviceDir, library.libraryId)
-    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, keep: this.keep, log: (line) => this.deps.log?.('info', line), freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
+    const files = new ServerFiles({client, lib: {root: library.root, libraryId: library.libraryId}, store: library.store, replicaId: library.replicaId, dbPath: library.statePath, place: storePlacer(library.store, library.replicaId), keep: this.keep, changed: () => this.deps.jobsChanged?.(), log: (line) => this.deps.log?.('info', line), freeBytes: () => (this.deps.freeBytes ?? freeBytesOf)(library.root)})
     this.files = files
     const shared = (this.shared = new ServerShared({dir: path.join(this.deps.deviceDir, 'server-shared'), client, libraryId: library.libraryId, reachable: () => this.reachable, changed: () => void shared.state().then(() => this.emit()), log: (level, line) => this.deps.log?.(level, line)}))
     void shared.state().then(() => this.emit())
@@ -255,7 +441,11 @@ export class ServerMode {
       afterPass: async (signal) => {
         const report = await files.run(signal)
         if (report.downloaded > 0) this.deps.filesArrived?.()
+        const art = await syncArt({client, libraryId: library.libraryId, root: library.root, records: library.records, log: (line) => this.deps.log?.('info', line)}, signal).catch((error) => (signal.throwIfAborted(), this.deps.log?.('warn', `pictures: not moved this time (${error instanceof Error ? error.message : String(error)})`), undefined))
+        if (art?.arrived.length) this.deps.filesArrived?.(art.arrived)
         await shared.refresh(signal)
+        await this.refreshPhoto(signal)
+        await this.refreshBackups(signal)
         return {pending: report.pending}
       },
       onShared: (version) => void shared.noticed(version),
@@ -265,6 +455,24 @@ export class ServerMode {
     })
     this.link.start()
     this.watchNetwork()
+  }
+
+  /** The person's photo for the account button; a failure keeps the one shown. */
+  private async refreshPhoto(signal: AbortSignal): Promise<void> {
+    if (!this.client) return
+    const next = await fetchPhoto(this.client, this.photo, signal).catch(() => this.photo)
+    if (next?.etag === this.photo?.etag && next?.url === this.photo?.url) return
+    this.photo = next
+    this.emit()
+  }
+
+  /** The server's backups of this library, for Where; a failure keeps the ones known. */
+  private async refreshBackups(signal: AbortSignal): Promise<void> {
+    if (!this.client) return
+    const next = await fetchBackups(this.client, signal).catch(() => undefined)
+    if (!next || JSON.stringify(next) === JSON.stringify(this.backups)) return
+    this.backups = next
+    this.emit()
   }
 
   /** The address that answers now (the one used last is asked first); true when it changed. */
@@ -344,7 +552,9 @@ export class ServerMode {
     const a = args.always
     if (!this.keep || !a || typeof a.id !== 'string' || !a.id || !['space', 'playlist', 'item'].includes(a.kind)) return fail('Connect to a server first.')
     await this.keep.setAlways(a.kind, a.id, a.on === true)
-    this.deps.log?.('info', `${a.kind} ${a.on === true ? 'is' : 'is no longer'} always kept on this PC`)
+    // keeping brings back what this PC let go of that item, space or playlist (nothing else); letting a kept thing go does not remove its files
+    if (a.on === true) await this.keep.setLetGo(await (await this.placeOps()).covered(a.kind, a.id), false)
+    this.deps.log?.('info', `${a.kind} ${a.on === true ? 'is' : 'is no longer'} kept on this PC`)
     this.link?.syncNow()
     return this.state()
   }
@@ -384,6 +594,24 @@ export class ServerMode {
     this.emit()
   }
 
+  /** The queue of this PC, for a server download that is taken to this PC instead. */
+  useLocalQueue(enqueue: (download: ServerDownload) => Promise<unknown>): void {
+    this.localQueue = enqueue
+  }
+
+  /** Rows of this PC's own downloads that another device removed from the history (the queue drops them; no file is touched). */
+  private historyGone?: (ids: string[]) => void
+  onHistoryRemoved(listener: (ids: string[]) => void): void {
+    this.historyGone = listener
+  }
+
+  /** This PC's finished downloads join the history every device sees; [itemOf] names the library item each became, for its picture. */
+  noteDownloads(jobs: readonly Job[], itemOf?: (job: Job) => string | undefined): void {
+    if (!this.jobs) return
+    const local = jobs.map((j): LocalDownload => ({id: j.id, url: j.url, title: j.title, label: j.label, kind: j.kind, status: j.status, error: j.error, totalBytes: j.totalBytes, expectedSize: j.expectedSize, fileSize: j.fileSize, createdAt: j.createdAt, startedAt: j.startedAt, completedAt: j.completedAt, ...(j.status === 'completed' && itemOf ? {itemId: itemOf(j)} : {})}))
+    void this.jobs.historyNote(local).catch(() => undefined)
+  }
+
   /** Rows for the downloads this computer sent to the server. */
   jobRows(): RemoteJobRow[] {
     return this.jobs?.rows() ?? []
@@ -409,8 +637,8 @@ export class ServerMode {
   }
 
   private async jobsUp(): Promise<void> {
-    if (this.jobs || !this.conn || !this.client) return
-    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', noteItem: (id) => this.keep?.noteDownloadedHere([id]) ?? Promise.resolve(), changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs})
+    if (this.jobs || !this.conn || !this.client || this.paused) return
+    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', deviceName: this.deps.deviceName, placement: (id) => this.files?.placement(id), downloadHere: (d) => (this.localQueue ? this.localQueue(d).then(() => undefined) : Promise.reject(new Error('This PC cannot download right now.'))), noteItem: (id) => this.keep?.noteDownloadedHere([id]) ?? Promise.resolve(), changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs, removedElsewhere: (ids) => this.historyGone?.(ids)})
   }
 
   private emit(): ServerModeState {

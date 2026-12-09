@@ -6,6 +6,7 @@ import path from 'node:path'
 import {mergeEntityId} from '../../shared/core/merge.js'
 import {until} from '../net/testkit.js'
 import {openKeepfinFolder} from '../store/keepfinFolder.js'
+import {spaceWireId} from '../store/mapping.js'
 import {readJsonLines} from './lines.js'
 import {mapFileOf} from './engine.js'
 import {contentId, mediaTree, mergeRig, uuidN, type MRig} from './testkit.js'
@@ -113,6 +114,32 @@ test('"Keep my settings": the other library\'s routes follow this library\'s', a
     const live = await rig.openActive()
     try {
       assert.deepEqual(live.store.views().profile.routes, {music: mergeEntityId(mergeId, 'space', music), other: mergeEntityId(mergeId, 'space', other)})
+    } finally {
+      await live.store.close()
+    }
+  } finally {
+    await rig.cleanup()
+  }
+})
+
+test('Downloads, Music, Videos, Favorites and Photos are one space each after a combine; only this library\'s own spaces come across new', async () => {
+  const rig = await mergeRig()
+  try {
+    const fixed = (names: string[]) => names.map((id) => ({kind: 'space.add', body: {space: spaceWireId(id), fields: {name: id[0].toUpperCase() + id.slice(1), ...(id === 'photos' ? {legacyId: id} : {})}}}))
+    await rig.a.put(1, 'Music/a.mp3', song(1))
+    await rig.a.store.apply(fixed(['downloads', 'music', 'videos', 'favorites']) as never)
+    await rig.a.store.flush()
+    await rig.b.put(11, 'Music/b.mp3', song(11))
+    const mine = uuidN(903)
+    await rig.b.store.apply([...fixed(['downloads', 'music', 'videos', 'favorites', 'photos']), {kind: 'space.add', body: {space: mine, fields: {name: 'Road trip'}}}] as never)
+    await rig.b.store.flush()
+    const {live, tOf, mergeId} = await finish(rig)
+    try {
+      const views = live.store.views()
+      const names = views.spaces.filter((s) => s.present).map((s) => s.fields.name).sort()
+      assert.deepEqual(names, ['Downloads', 'Favorites', 'Music', 'Photos', 'Road trip', 'Videos'])
+      assert.equal(views.items.find((i) => i.id === tOf(11))!.fields.space, spaceWireId('music'), 'the phone\'s song is in the one Music')
+      assert.ok(views.spaces.some((s) => s.id === mergeEntityId(mergeId, 'space', mine)))
     } finally {
       await live.store.close()
     }

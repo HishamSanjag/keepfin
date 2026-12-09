@@ -29,10 +29,12 @@ COPY --from=modules /app/node_modules ./node_modules
 COPY --from=build /src/package.json ./package.json
 COPY --from=build /src/build/server ./build/server
 COPY --from=build /src/build/web ./build/web
-ENV NODE_ENV=production KEEPFIN_CONFIG=/config KEEPFIN_MEDIA=/media PORT=8420
-USER node
+# Starts as root only to prepare the two folders, then runs the server as PUID:PGID.
+COPY apps/server/entrypoint.sh ./entrypoint.sh
+RUN sed -i 's/\r$//' entrypoint.sh && chmod +x entrypoint.sh
+ENV NODE_ENV=production KEEPFIN_CONFIG=/config KEEPFIN_MEDIA=/media PORT=8420 PUID=1000 PGID=1000 HOME=/home/node
 VOLUME ["/config", "/media"]
 EXPOSE 8420
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||8420)+'/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]
 CMD ["node", "build/server/server.js"]

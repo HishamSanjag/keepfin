@@ -20,10 +20,12 @@ export interface KeepSettings {
   always: {spaces: string[]; playlists: string[]; items: string[]}
   /** Items this PC made or downloaded itself: first in the automatic part. */
   downloadedHere: string[]
+  /** Items this PC let go on purpose (Remove from this PC): the files step never brings them back. */
+  letGo: string[]
 }
 
 type Stored = KeepSettings & {v: 1; libraryId: string}
-export const emptyKeep = (): KeepSettings => ({choice: {}, always: {spaces: [], playlists: [], items: []}, downloadedHere: []})
+export const emptyKeep = (): KeepSettings => ({choice: {}, always: {spaces: [], playlists: [], items: []}, downloadedHere: [], letGo: []})
 const LISTS = {space: 'spaces', playlist: 'playlists', item: 'items'} as const
 
 export class KeepStore {
@@ -54,6 +56,14 @@ export class KeepStore {
     const now = await this.read()
     const list = now.always[LISTS[kind]].filter((x) => x !== id)
     await this.save({...now, always: {...now.always, [LISTS[kind]]: on ? [...list, id] : list}})
+  }
+
+  /** Marks items as let go on this PC (or, with on false, as wanted here again). */
+  async setLetGo(ids: readonly string[], on: boolean): Promise<void> {
+    const now = await this.read()
+    const rest = now.letGo.filter((id) => !ids.includes(id))
+    const next = on ? [...rest, ...ids] : rest
+    if (next.length !== now.letGo.length || next.some((id, i) => id !== now.letGo[i])) await this.save({...now, letGo: next})
   }
 
   async noteDownloadedHere(ids: string[]): Promise<void> {

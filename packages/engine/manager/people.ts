@@ -1,6 +1,6 @@
 // A server with several people: where each person's downloads go by default, and what each may look at or add to.
 import type {CookieSource} from '../../shared/policy.js'
-import {defaultSpaceFor, folderSpaces, type LibrarySettings} from '../../shared/library.js'
+import {defaultSpaceFor, folderSpaces, type DownloadKind, type LibrarySettings} from '../../shared/library.js'
 
 export type PeopleRules = {
   /** The two default spaces of a person (undefined: the library's own routes). */
@@ -26,7 +26,9 @@ export function sizeThatFits(rules: PeopleRules | undefined, owner: string | und
 /** The library settings with the routes of the person [owner] (a server gives each person their own spaces). */
 export function routedLibrary(rules: PeopleRules | undefined, library: LibrarySettings, owner: string | undefined): LibrarySettings {
   const routes = rules?.routesFor(owner)
-  return routes ? {...library, routes} : library
+  // only the person's routed spaces count, so a video never finds someone else's video space by kind
+  const ids = new Set(Object.values(routes ?? {}))
+  return routes ? {...library, routes, spaces: library.spaces.filter((space) => ids.has(space.id))} : library
 }
 
 /** Refuses a space the person may not add to; with no choice made, it says they have no space of their own yet. */
@@ -36,9 +38,9 @@ export function requireMayAdd(rules: PeopleRules | undefined, owner: string | un
 }
 
 /** The space a new download saves into: the person's choice, else their default. Smart spaces store nothing, so they are never a place to save to. */
-export function chooseSpace(rules: PeopleRules | undefined, library: LibrarySettings, url: string, input: unknown, owner: string | undefined): string {
+export function chooseSpace(rules: PeopleRules | undefined, library: LibrarySettings, url: string, input: unknown, owner: string | undefined, kind?: DownloadKind): string {
   const asked = input !== undefined && input !== null
-  const chosen = asked ? input : defaultSpaceFor(url, routedLibrary(rules, library, owner))
+  const chosen = asked ? input : defaultSpaceFor(url, routedLibrary(rules, library, owner), kind)
   if (typeof chosen !== 'string' || !folderSpaces(library.spaces).some((space) => space.id === chosen)) throw new Error('Choose one of your spaces to save to.')
   requireMayAdd(rules, owner, chosen, asked)
   rules?.checkRoom?.(owner, chosen)

@@ -10,6 +10,7 @@
 // connection resends the same id. Its jobs are shown as remote rows, not in the local queue.
 import {createHash, randomUUID} from 'node:crypto'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
+import type {Job} from '../../shared/contracts.js'
 import type {RemoteJobView} from '../manager.js'
 import {guardUrl, UrlRefused} from './guard.js'
 
@@ -117,6 +118,17 @@ export class JobsHost {
   originOf(jobId: string): {device: string} | undefined {
     const entry = this.byJob.get(jobId)
     return entry && !entry.refused ? {device: entry.peerName} : undefined
+  }
+
+  /** The job made for one request of a device (undefined: never seen or refused). */
+  jobIdOf(peerId: string, requestId: string): string | undefined {
+    const entry = this.entries.get(`${peerId}:${requestId.toLowerCase()}`)
+    return entry && !entry.refused ? entry.jobId : undefined
+  }
+
+  /** Every request that made a job: who asked, when, and the job's id. */
+  requests(): {peerId: string; peerName: string; requestId: string; jobId: string; createdAt: number}[] {
+    return [...this.entries.values()].filter((entry) => !entry.refused).map(({peerId, peerName, requestId, jobId, createdAt}) => ({peerId, peerName, requestId, jobId, createdAt}))
   }
 
   /** What is known of one request of a device: its job's view, or why it was refused (undefined: never seen). */
@@ -260,7 +272,10 @@ export interface OutgoingJob {
   url: string
   format: unknown
   options?: unknown
+  /** The space id asked for (sent again, and used when the download moves here); never replaced by the other device's answer. */
   space?: string
+  /** The name of the space the other device saves it in, for the row. */
+  spaceName?: string
   /** Also keep the song's music video on the other device (sent only when true). */
   musicVideo?: boolean
   /** Add the song to this playlist when it is saved on the other device (sent only when set). */
@@ -277,6 +292,15 @@ export interface OutgoingJob {
   error?: string
   /** The finished job's library item on the other device. */
   itemId?: string
+  picture?: boolean
+  kind?: 'video' | 'audio' | 'gallery'
+  provider?: string
+  finishedAt?: number
+  /** The whole job as the other device's queue shows it (no file paths); an older device sends none. */
+  job?: Job
+  /** Moved to this device: the other one is asked to cancel its copy as soon as it can be reached. */
+  cancelPending?: boolean
+  movedHere?: boolean
 }
 
 type OutFile = {v: 1; jobs: OutgoingJob[]}
@@ -327,7 +351,15 @@ export class OutgoingJobs {
 
   /** Applies what the other device said about the job. */
   async applyView(requestId: string, view: RemoteJobView): Promise<void> {
-    await this.update(requestId, {state: view.state, percent: view.percent, title: view.title, label: view.label, speed: view.speed, eta: view.eta, totalBytes: view.totalBytes, error: view.error, ...(view.itemId ? {itemId: view.itemId} : {})})
+    await this.update(requestId, {state: view.state, percent: view.percent, title: view.title, label: view.label, speed: view.speed, eta: view.eta, totalBytes: view.totalBytes, error: view.error, picture: view.picture, kind: view.kind, provider: view.provider, spaceName: view.space, finishedAt: view.finishedAt, ...(view.job ? {job: view.job} : {}), ...(view.itemId ? {itemId: view.itemId} : {})})
+  }
+
+  /** A finished job asked to run again (retry on the other device): it is open once more. */
+  async reopen(requestId: string, patch: Partial<OutgoingJob>): Promise<void> {
+    const job = this.jobs.get(requestId)
+    if (!job) return
+    Object.assign(job, patch, {updatedAt: this.now(), error: undefined, finishedAt: undefined})
+    await this.save()
   }
 
   async dismiss(requestId: string): Promise<void> {

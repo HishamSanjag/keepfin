@@ -2,9 +2,9 @@
 // take their downloads. Pure: nothing here reads or writes a disk.
 import {createHash} from 'node:crypto'
 import path from 'node:path'
-import {defaultLibrarySettings, type Space} from '../../shared/library.js'
+import {defaultLibrarySettings, type LibraryRoutes, type Space} from '../../shared/library.js'
 
-type Routes = {music: string; other: string}
+type Routes = LibraryRoutes
 
 const tagOf = (personId: string) => createHash('sha256').update(personId).digest('hex').slice(0, 8)
 
@@ -14,7 +14,7 @@ export const personFolder = (root: string, personId: string) => path.join(root, 
 /** The default spaces of a fresh install, empty and owned by this person, each in their own folder (ids stay unique across people). */
 export function defaultSpacesFor(root: string, personId: string): Space[] {
   const base = personFolder(root, personId)
-  const fresh = defaultLibrarySettings({downloads: path.join(base, 'Downloads'), music: path.join(base, 'Music'), videos: path.join(base, 'Videos')})
+  const fresh = defaultLibrarySettings({downloads: path.join(base, 'Downloads'), music: path.join(base, 'Music'), videos: path.join(base, 'Videos'), photos: path.join(base, 'Photos')})
   const tag = tagOf(personId)
   return fresh.spaces.filter((space) => space.type === 'folder').map((space) => ({...space, id: `${space.id}-${tag}`}))
 }
@@ -36,12 +36,14 @@ export function folderForNewSpace(root: string, personId: string, name: unknown,
   }
 }
 
-/** The two spaces that take this person's downloads: the ones they chose while those still exist and are theirs, else their first music space and their first other space. */
+/** The spaces that take this person's downloads: the ones they chose while those still exist and are theirs, else their first music space and their first other space (videos and photos only when chosen: unset, they go by kind). A person with no record yet gets their Photos space for photos. */
 export function routesFor(owned: readonly Space[], chosen?: Routes): Routes | undefined {
   const folders = owned.filter((space) => space.type === 'folder')
   if (!folders.length) return undefined
   const has = (id: string | undefined) => !!id && folders.some((space) => space.id === id)
   const music = has(chosen?.music) ? chosen!.music : (folders.find((space) => space.kind === 'music') ?? folders[0]).id
   const other = has(chosen?.other) ? chosen!.other : (folders.find((space) => space.kind === 'mixed') ?? folders[0]).id
-  return {music, other}
+  const video = has(chosen?.video) ? chosen!.video : undefined
+  const photo = has(chosen?.photo) ? chosen!.photo : chosen ? undefined : folders.find((space) => space.id.startsWith('photos-'))?.id
+  return {music, other, ...(video ? {video} : {}), ...(photo ? {photo} : {})}
 }

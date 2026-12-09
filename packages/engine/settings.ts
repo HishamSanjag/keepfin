@@ -37,9 +37,10 @@ export const MAX_CONCURRENCY = 6
 
 export function defaultSettings(
   outDir: string,
-  folders: {music: string; videos: string} = {
+  folders: {music: string; videos: string; photos?: string} = {
     music: path.join(path.dirname(outDir), 'Keepfin Music'),
     videos: path.join(path.dirname(outDir), 'Keepfin Videos'),
+    photos: path.join(path.dirname(outDir), 'Keepfin Photos'),
   },
 ): Settings {
   return {
@@ -375,15 +376,23 @@ export function validateSpace(input: unknown): Space {
 
 const sameFolder = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
 
-/** The whole space list: kept spaces (Downloads, Music, Videos, Favorites) present, ids and folders unique. */
-export function validateSpaces(input: unknown): Space[] {
+const clash = (a: Space, b: Space) => a.type === 'folder' && b.type === 'folder' && sameFolder(a.folder, b.folder)
+
+/**
+ * The whole space list: kept spaces (Downloads, Music, Videos, Favorites) present, ids and folders unique. A clash the list
+ * already had in [before] stays allowed, so removing or editing the spaces involved can clear it.
+ */
+export function validateSpaces(input: unknown, before: readonly Space[] = []): Space[] {
   if (!Array.isArray(input) || !input.length || input.length > MAX_SPACES) throw new Error('Invalid spaces.')
   const spaces = input.map(validateSpace)
+  const had = (a: Space, b: Space) => {
+    const [x, y] = [before.find((s) => s.id === a.id), before.find((s) => s.id === b.id)]
+    return !!x && !!y && clash(x, y)
+  }
   let custom = 0
   for (const [index, space] of spaces.entries()) {
     if (spaces.findIndex((other) => other.id === space.id) !== index) throw new Error('Two spaces cannot share an id.')
-    if (space.type === 'folder' && spaces.some((other, at) => at < index && other.type === 'folder' && sameFolder(other.folder, space.folder)))
-      throw new Error('Two spaces cannot use the same folder.')
+    if (spaces.some((other, at) => at < index && clash(other, space) && !had(other, space))) throw new Error('Two spaces cannot use the same folder.')
     // the kept spaces (the built-ins and Favorites) have their own colors and take no turn of the palette
     if (!isKeptSpace(space.id)) {
       // Custom spaces take the next palette color once and keep it.
@@ -403,6 +412,12 @@ function routeTarget(value: unknown, fallback: string) {
   return value
 }
 
+/** A video or photo route: absent keeps the current one, null or empty means automatic. */
+function optionalRoute(value: unknown, current: string | undefined) {
+  if (value === undefined) return current
+  return value === null || value === '' ? undefined : routeTarget(value, '')
+}
+
 function mergeLibrary(current: LibrarySettings, input: unknown): LibrarySettings {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Invalid library settings.')
   const patch = input as Record<string, unknown>
@@ -420,7 +435,7 @@ function mergeLibrary(current: LibrarySettings, input: unknown): LibrarySettings
     if (typeof patch.crossfade !== 'number' || !Number.isFinite(patch.crossfade)) throw new Error('Crossfade is a number of seconds.')
     next.crossfade = Math.round(Math.min(12, Math.max(0, patch.crossfade)) * 10) / 10
   }
-  if (patch.spaces !== undefined) next.spaces = validateSpaces(patch.spaces)
+  if (patch.spaces !== undefined) next.spaces = validateSpaces(patch.spaces, current.spaces)
   if (patch.routes !== undefined) {
     const routes = patch.routes as Record<string, unknown>
     if (!routes || typeof routes !== 'object' || Array.isArray(routes)) throw new Error('Invalid routes.')
@@ -428,6 +443,10 @@ function mergeLibrary(current: LibrarySettings, input: unknown): LibrarySettings
       music: routeTarget(routes.music, current.routes.music),
       other: routeTarget(routes.other, current.routes.other),
     }
+    const video = optionalRoute(routes.video, current.routes.video)
+    const photo = optionalRoute(routes.photo, current.routes.photo)
+    if (video) next.routes.video = video
+    if (photo) next.routes.photo = photo
   }
   if (patch.importTags !== undefined) {
     if (typeof patch.importTags !== 'boolean') throw new Error('Invalid library settings.')
@@ -443,6 +462,14 @@ function mergeLibrary(current: LibrarySettings, input: unknown): LibrarySettings
       if (patch.routes !== undefined) throw new Error('Choose one of your spaces.')
       next.routes[key] = key === 'music' ? 'music' : 'downloads'
     }
+  // a video or photo route to a space that is gone just goes back to automatic
+  for (const key of ['video', 'photo'] as const) {
+    const wanted = next.routes[key]
+    if (wanted && !folderSpaces(next.spaces).some((space) => space.id === wanted)) {
+      if (patch.routes !== undefined && (patch.routes as Record<string, unknown>)[key] === wanted) throw new Error('Choose one of your spaces.')
+      delete next.routes[key]
+    }
+  }
   return next
 }
 

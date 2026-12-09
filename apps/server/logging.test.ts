@@ -93,7 +93,7 @@ test('a job logs its changes once: queued, finished with size and place, failed 
   activity.observe(snapshot([job({id: 'j2', owner: 'p2', title: 'Broken', status: 'failed', error: 'This video is private.'})]))
   assert.equal(out.length, 4)
   assert.match(out[0], /INFO {2}download: queued "A video" \(Example\) for Owner/)
-  assert.match(out[1], /finished "A video" \(Example, 5\.0 MB\) saved in "Example" for Owner/)
+  assert.match(out[1], /finished "A video" \(Example, 5\.0 MB\), saved in "Example" for Owner/)
   assert.match(out[3], /failed "Broken" for Sam: This video is private\./)
   assert.equal(out.join('').includes('x=1'), false)
 })

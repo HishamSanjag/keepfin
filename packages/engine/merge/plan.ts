@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
-import {createMergePlan, mergeEntityId, type ArtSource, type BatchOut, type MapLine, type Metadata, type ReviewLine, type SourceItem, type TargetItem} from '../../shared/core/merge.js'
+import {createMergePlan, mergeSpaceId, type ArtSource, type BatchOut, type MapLine, type Metadata, type ReviewLine, type SourceItem, type TargetItem} from '../../shared/core/merge.js'
 import type {MergeMeta, ScanRow} from '../store/mergeScan.js'
 import {Scratch} from './scratch.js'
 import type {MergeDeps, MergeStore} from './types.js'
@@ -130,6 +130,7 @@ export interface PlanInput {
   s: MergeStore
   t: MergeStore
   keep: 'mine' | 'theirs'
+  heldOnly?: boolean
   /** Where plan files go; undefined for the dry run. */
   planDir?: string
   work: string
@@ -213,7 +214,7 @@ export async function runPlan(input: PlanInput, hashes: HashCache): Promise<Plan
       return entity ? named(entity.fields) : undefined
     }
     const plan = createMergePlan(
-      {mergeId: input.mergeId, actor: input.actor, replicaId: input.replicaId, firstSpaceOrder},
+      {mergeId: input.mergeId, actor: input.actor, replicaId: input.replicaId, firstSpaceOrder, targetSpaces: tMeta.spaces.map((s) => s.id), ...(input.heldOnly ? {heldOnly: true} : {})},
       stores,
       {
         batch(batch: BatchOut, raw: string) {
@@ -307,8 +308,8 @@ export async function runPlan(input: PlanInput, hashes: HashCache): Promise<Plan
     result.keptDuplicate = counts.keptDuplicate
     if (files && input.keep === 'mine') {
       // "Keep my settings": T's routes follow this library's, pointed at the spaces that came across
-      const wire = (v: unknown) => (typeof v === 'string' ? mergeEntityId(input.mergeId, 'space', v) : undefined)
-      const routes = {music: wire(sMeta.routes?.music), other: wire(sMeta.routes?.other)}
+      const wire = (v: unknown) => (typeof v === 'string' ? mergeSpaceId(input.mergeId, v) : undefined)
+      const routes = {music: wire(sMeta.routes?.music), other: wire(sMeta.routes?.other), video: wire(sMeta.routes?.video), photo: wire(sMeta.routes?.photo)}
       if (routes.music || routes.other) {
         const drafts = [{kind: 'profile.set', body: {field: 'routes', value: Object.fromEntries(Object.entries(routes).filter(([, v]) => v))}}]
         const batch: BatchOut = {index: result.batches, drafts, draftsHash: sha256Hex(canonical(drafts.map((d) => ({body: d.body, kind: d.kind}))))}

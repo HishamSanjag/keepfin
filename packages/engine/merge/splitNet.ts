@@ -1,9 +1,10 @@
 // One MergeNet for a Combine that can name two kinds of "other device": a paired computer or phone (the network service) and the
 // Keepfin Server (device id 'server'). Calls about a device go to its own side; calls about a library go to whoever can answer.
+import {LOCAL_DEVICE_ID} from './localNet.js'
 import type {MergeNet} from './types.js'
 
-export function splitNet(devices: MergeNet, server: () => MergeNet | undefined, serverId: string): MergeNet {
-  const side = (deviceId: string): MergeNet | undefined => (deviceId === serverId ? server() : devices)
+export function splitNet(devices: MergeNet, server: () => MergeNet | undefined, serverId: string, local?: MergeNet): MergeNet {
+  const side = (deviceId: string): MergeNet | undefined => (deviceId === serverId ? server() : deviceId === LOCAL_DEVICE_ID ? local : devices)
   const needs = (deviceId: string) => {
     const net = side(deviceId)
     if (!net) throw new Error('Connect to the server first.')

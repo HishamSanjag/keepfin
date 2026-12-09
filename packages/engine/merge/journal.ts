@@ -69,6 +69,8 @@ export interface Journal {
   s: LibraryRef
   t: LibraryRef & {name: string; peerId: string; hostActor: string}
   keep: 'mine' | 'theirs'
+  /** Leave the server: only the items this device holds a file for come across. */
+  heldOnly?: boolean
   /** The person pressed Combine on the review (before that, recovery leaves a joined T alone). */
   started?: boolean
   preview?: PreviewNumbers

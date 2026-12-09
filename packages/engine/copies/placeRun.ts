@@ -184,7 +184,7 @@ export async function runPlace(job: PlaceRunJob, host: MainHost | undefined, onP
       placeId: place.id,
       mode: place.mode,
       device: job.device,
-      desired: desiredEntries(db, job.mainReplica, place.holds, place.options.companions, placeMusicVideos(place), smart),
+      desired: desiredEntries(db, job.mainReplica, place.holds, place.options.companions, placeMusicVideos(place), smart, undefined, true),
       deleted: deletedItems(db),
       confirmedDeletes: job.confirmedDeletes,
       holdsKey: holdsKey(place.holds),

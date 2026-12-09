@@ -148,3 +148,27 @@ test('leaving the server keeps the library and every file, and stops the sync', 
   assert.equal(later.mode.state().connection, undefined)
   assert.deepEqual(later.titles(), kept)
 })
+
+test("a library that is one person's is never combined into another person's library", async () => {
+  await webSong(91)
+  const pc = await newPc(stack.root, 'shared-pc')
+  pcs.push(pc)
+  await pc.mode.connect(credentials())
+  await until(() => pc.relaunches === 1, 'the join to finish')
+  await pc.stop()
+  const bobs = await pc.boot()
+  pcs.push(bobs)
+  await until(() => connected(bobs), 'the link to connect')
+  await until(() => bobs.titles().length >= 1, 'Bob\'s library on the computer')
+  const kept = bobs.titles()
+  await bobs.mode.disconnect()
+  const combines = bobs.combines.length
+
+  await assert.rejects(bobs.mode.connect({url: stack.url, person: stack.owner.name, password: stack.owner.password}), /Bob's on this server/)
+  assert.equal(bobs.mode.state().connection, undefined, 'the owner is not left signed in')
+  assert.equal(bobs.combines.length, combines, 'no combine was started')
+  assert.deepEqual(bobs.titles(), kept, 'Bob\'s library stays as it is')
+  // Bob himself still gets back in
+  await bobs.mode.connect(credentials())
+  await until(() => connected(bobs), 'Bob\'s link to resume')
+})

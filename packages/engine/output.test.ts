@@ -28,11 +28,12 @@ test('flat organization preserves existing files and persists the preference', a
     await manager.init()
     await manager.updateSettings({organization: 'flat'})
     await manager.inspect('https://youtube.com/watch?v=x')
+    // aimed at Downloads, where the existing file is (a video would otherwise go to the Videos space)
     await manager.enqueue('https://youtube.com/watch?v=x', {
       type: 'video',
       codec: 'auto',
       container: 'mp4',
-    })
+    }, undefined, 'downloads')
     for (
       let i = 0;
       i < 100 && manager.snapshot().jobs[0].status !== 'completed';

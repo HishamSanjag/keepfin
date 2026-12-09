@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import type {Job} from '../shared/contracts.js'
 import type {CopiesArgs, CopiesState, CopyDraft, CopyPreview} from '../shared/copies.js'
 import type {DevicesArgs, DevicesState, LibraryProfile, PlayFromResult} from '../shared/devices.js'
 import type {LibrarySettings} from '../shared/library.js'
@@ -23,6 +24,7 @@ import type {PlayFromOutcome} from './library/ops.js'
 import {playFromItem} from './net/playFromItem.js'
 import {combineSupport} from './merge/support.js'
 import {ServerMode} from './server/serverMode.js'
+import {findServersHere} from './server/serverFind.js'
 import type {ServerDownload} from './server/serverJobs.js'
 import {idleServerState, type ServerConnectArgs, type ServerModeState} from '../shared/serverMode.js'
 import {emptyCombineState, type CombineArgs, type CombineState} from '../shared/combine.js'
@@ -93,10 +95,16 @@ export type KeepfinBoot = {
   handleCombine(op: string, args: CombineArgs): Promise<CombineState>
   /** The server* requests (this computer and a Keepfin Server: packages/shared/serverMode.ts). */
   handleServer(op: string, args: ServerConnectArgs, combine?: CombineArgs): Promise<unknown>
-  /** What to do when files came down from the server: the library looks again for what its folders hold. */
-  onServerFiles(listener: () => void): void
+  /** What to do when files came down from the server (the library looks again for what its folders hold), or pictures of these items. */
+  onServerFiles(listener: (art?: string[]) => void): void
   /** Sends a download to the server when it is reachable and the person did not choose this computer; false: the caller downloads here. */
   serverEnqueue(input: ServerDownload | ServerDownload[], downloadHere: boolean): Promise<boolean>
+  /** The queue of this PC, for a server download that is taken to this PC instead. */
+  useLocalQueue(enqueue: (download: ServerDownload) => Promise<unknown>): void
+  /** The downloads of this PC's queue as they are now: finished ones join the history every device sees. */
+  noteDownloads(jobs: readonly Job[], itemOf?: (job: Job) => string | undefined): void
+  /** Another device removed some of this PC's own downloads from the history: the queue drops their rows (no file is touched). */
+  onHistoryRemoved(listener: (ids: string[]) => void): void
   /** The device that asked for a download (survives restarts), for the queue to mark and to check its link. */
   jobOrigin(jobId: string): {device: string} | undefined
   /** The source behind a `keepfin-media://peer/<token>` URL, or undefined. */
@@ -284,6 +292,11 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       devices: () => devices?.state(),
       push: deps.push,
       thisName: () => os.hostname(),
+      server: () => {
+        const state = serverMode?.state()
+        return state?.connection ? {state: state.status.state === 'idle' ? 'offline' : state.status.state, at: state.status.lastSyncAt, backups: state.connection.backups} : undefined
+      },
+      serverFacts: (id) => serverMode?.itemFacts(id) ?? Promise.resolve(undefined),
     })
     where = host
     // a library change (ours or another device's) makes the counts stale
@@ -292,7 +305,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
 
   // Server mode (the desktop app only: a server has no sign-in to another server). It uses the Combine of the next block for its way in.
   let serverMode: ServerMode | undefined
-  let serverFiles: (() => void) | undefined
+  let serverFiles: ((art?: string[]) => void) | undefined
   if (live && profile && opened_ && deps.cloud && !deps.beforeOpen) {
     const session = library.persistence
     const folder = opened_
@@ -300,11 +313,16 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
       deviceDir,
       box: deps.cloud.box,
       deviceName: os.hostname().slice(0, 40) || 'This PC',
-      library: async () => (await session.ready, {libraryId: folder.libraryId, name: profile.name, root: folder.root, records: folder.records, store: session.store}),
+      library: async () => (await session.ready, {libraryId: folder.libraryId, name: profile.name, root: folder.root, records: folder.records, replicaId: folder.replicaId, statePath: path.join(profileDir(deviceDir, profile.id), 'state', 'library-state.v1.db'), store: session.store}),
       combine: (op, args) => merging.service.handle(op, args),
       holds: (libraryId) => profileList.find((p) => p.libraryId === libraryId)?.name,
-      push: deps.push,
-      filesArrived: () => serverFiles?.(),
+      push: (event) => {
+        deps.push(event)
+        where?.noteOthersChanged()
+      },
+      copyHolds: async (id) => (await where?.item(id))?.places.some((p) => p.kind === 'drive' || p.kind === 'cloud') ?? false,
+      filesArrived: (art) => serverFiles?.(art),
+      find: () => findServersHere(),
       jobsChanged: () => deps.push({type: 'devices', state: withProfiles(devices ? devices.state() : unavailableState(''))}),
       log: (level, line) => console[level === 'info' ? 'log' : level](`Server mode: ${line}`),
     })
@@ -554,6 +572,9 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     },
     onServerFiles: (listener) => void (serverFiles = listener),
     serverEnqueue: async (input, downloadHere) => (await serverMode?.enqueueOnServer(input, downloadHere)) ?? false,
+    useLocalQueue: (enqueue) => serverMode?.useLocalQueue(enqueue),
+    noteDownloads: (jobs, itemOf) => serverMode?.noteDownloads(jobs, itemOf),
+    onHistoryRemoved: (listener) => serverMode?.onHistoryRemoved(listener),
     jobOrigin: (jobId) => devices?.jobsHost?.originOf(jobId),
     peerSource: (token) => devices?.peerSource(token),
     sharedSource: (id, art) => (art ? serverMode?.sharedArt(id) : serverMode?.sharedSource(id)),

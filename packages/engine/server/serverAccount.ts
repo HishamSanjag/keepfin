@@ -6,7 +6,7 @@ import type {SecretBox} from '../cloud/accounts.js'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import {ServerClient, enrollDevice, normalizeServerUrl, transportProblem} from './serverClient.js'
 
-export type ServerConnection = {url: string; serverId: string; personId: string; libraryId: string; deviceId: string; /** What the person typed to sign in (shown as who is connected). */ personName?: string; /** Every address of the server this computer knows (home, Tailscale, a name); `url` is the one that answered last. */ addresses: string[]}
+export type ServerConnection = {url: string; serverId: string; personId: string; libraryId: string; deviceId: string; /** What the person typed to sign in (shown as who is connected). */ personName?: string; /** Every address of the server this computer knows (home, Tailscale, a name); `url` is the one that answered last. */ addresses: string[]; /** Paused: the sign-in and the library binding are kept, the link is off. */ paused?: boolean}
 type Stored = ServerConnection & {v: 1; token: string}
 
 export class ServerAccountError extends Error {
@@ -42,6 +42,11 @@ export class ServerAccount {
     if (!stored) return undefined
     const {v: _v, token: _token, ...connection} = stored
     return {...connection, addresses: normalizedAddresses(stored)}
+  }
+
+  /** Pause (or resume) using the server: kept across restarts. */
+  async setPaused(paused: boolean): Promise<void> {
+    await this.change((stored) => ({...stored, paused: paused || undefined}))
   }
 
   /** Keeps the address that answered last (it is tried first next time). */

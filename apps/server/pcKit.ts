@@ -6,6 +6,7 @@ import path from 'node:path'
 import {SeparateEngine} from '../../packages/engine/merge/separate.js'
 import {CombineService} from '../../packages/engine/merge/service.js'
 import {netPortFor} from '../../packages/engine/merge/netPort.js'
+import {localEmptyNet} from '../../packages/engine/merge/localNet.js'
 import {splitNet} from '../../packages/engine/merge/splitNet.js'
 import {directStore} from '../../packages/engine/merge/stores.js'
 import type {MergeStore} from '../../packages/engine/merge/types.js'
@@ -88,7 +89,7 @@ async function bootPc(deviceDir: string, root: string, clock: {t: number}, relau
       return wrapped
     },
     setProfileLibrary: async (id, library) => void (await setProfileLibrary(deviceDir, id, library)),
-    net: splitNet(netPortFor(() => undefined, () => []), () => mode.mergeNet(), 'server'),
+    net: splitNet(netPortFor(() => undefined, () => []), () => mode.mergeNet(), 'server', localEmptyNet({newId: randomUUID})),
     fences: {enter: async () => undefined, leave: async () => undefined, blockers: async () => []},
     relaunch: () => void pc.relaunches++,
     push: (state) => combines.push(state as CombineState),
@@ -109,7 +110,7 @@ async function bootPc(deviceDir: string, root: string, clock: {t: number}, relau
   await engine.recover()
   ;({current, folder, dir} = await readProfile(deviceDir))
   store = await open({root: folder.root, records: folder.records, libraryId: current.libraryId, actor: current.actorId, outboxDir: path.join(dir, 'outbox')})
-  const library: ActiveServerLibrary = {libraryId: current.libraryId, name: current.name, root: folder.root, records: folder.records, store}
+  const library: ActiveServerLibrary = {libraryId: current.libraryId, name: current.name, root: folder.root, records: folder.records, replicaId: folder.replicaId, statePath: path.join(dir, 'state', 'library-state.v1.db'), store}
   await mode.start()
   const result: Pc = {
     deviceDir,

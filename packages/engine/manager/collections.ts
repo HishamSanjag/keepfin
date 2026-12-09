@@ -284,7 +284,7 @@ export class Collections {
     }
     if (!fresh.length) throw new Error('These entries are already queued.')
     // Validated once up front so a bad choice queues nothing.
-    const spaces = new Map(fresh.map((entry) => [entry.url, this.core.resolveSpace(entry.url, spaceInput)]))
+    const spaces = new Map(fresh.map((entry) => [entry.url, this.core.resolveSpace(entry.url, spaceInput, format.type)]))
     this.core.checkCapacity(fresh.length)
     const group = grouped === false ? undefined : this.sessionGroup(session)
     const collection = this.collectionFor(session, spaces.get(fresh[0].url), keepInSyncHours)

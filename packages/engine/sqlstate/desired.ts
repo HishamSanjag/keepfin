@@ -3,8 +3,10 @@
 // `placeConfigFrom`), which reads the in-memory State; desired.test.ts proves the two equal on random histories. The
 // copies worker uses this: the store's state lives in a database file, and the app no longer holds a State in memory.
 import type {DatabaseSync} from 'node:sqlite'
-import {autoPicks, companionCandidatesOf, conflictPath, fastKey, keepCompanions, type AutoKeepConfig, type DesiredEntry, type KeepCandidate, type NameRulesId} from '../../shared/core/copies.js'
+import {autoPicks, companionCandidatesOf, conflictPath, fastKey, keepCompanions, type AutoKeepConfig, type DesiredEntry as CoreDesiredEntry, type KeepCandidate, type NameRulesId} from '../../shared/core/copies.js'
 import {sqlQueries, type SyncHead, type SyncJson} from '../../shared/core/sync.js'
+
+type DesiredEntry = CoreDesiredEntry & {mainHolds?: boolean}
 
 export type CopyModeId = 'twoWay' | 'backup' | 'mirror'
 
@@ -147,12 +149,14 @@ export function playlistItems(db: DatabaseSync, playlist: string): string[] {
   return (db.prepare(q.songs).all(playlist) as {item: string}[]).map((r) => r.item)
 }
 
-type Row = {id: string; space: string | null; heads: string; path: string | null; companions: string | null; played: number | null}
+type Row = {id: string; space: string | null; heads: string; path: string | null; companions: string | null; played: number | null; ownPath: string | null}
 
 /** What the automatic tier needs besides the place: items downloaded from this device (device-local knowledge) and the clock. */
 export interface KeepContext {
   downloadedHere?: ReadonlySet<string>
   nowMs: number
+  /** An item this device did not place itself takes the path another replica gave it (the server keep downloads what came with the library). */
+  anyPlacement?: boolean
 }
 
 /**
@@ -170,6 +174,8 @@ export function* desiredEntries(
   musicVideos = holds.all,
   smart?: ReadonlySet<string>,
   keep?: KeepContext,
+  /** A copy run: an item this device let go keeps its entry at another replica's path, marked mainHolds false, so the copy keeps it (R3). */
+  borrow = false,
 ): Generator<DesiredEntry> {
   const favouriteSet = new Set(setMembers(db, 'favourites'))
   const favourites = holds.favourites ? favouriteSet : new Set<string>()
@@ -181,24 +187,28 @@ export function* desiredEntries(
   // the fields only of an item that records a companion (most have none); read here, natively
   const gather = companions || musicVideos
   const companionSql = gather ? "CASE WHEN instr(v.fields, '\"companion:') > 0 THEN v.fields END" : 'NULL'
+  const own = "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?1)"
+  const any = "(SELECT json_extract(q.value, '$') FROM regs q WHERE q.scope = 'placement' AND q.k1 = v.id AND json_type(q.value) = 'text' ORDER BY q.k2 LIMIT 1)"
   const stmt = db.prepare(
     "SELECT v.id AS id, json_extract(v.fields, '$.space') AS space, v.heads AS heads, json_extract(v.fields, '$.lastPlayedAt') AS played, " +
-      "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?) AS path, " +
-      `${companionSql} AS companions FROM item_view v WHERE v.status = 'present'`,
+      `${keep?.anyPlacement || borrow ? `COALESCE(${own}, ${any})` : own} AS path, ` +
+      `${own} AS ownPath, ${companionSql} AS companions FROM item_view v WHERE v.status = 'present'`,
   )
   const mediaKeys = new Set<string>()
   const withCompanions: {itemId: string; path: string; heads: number; fields: Record<string, unknown>}[] = []
+  const released = new Set<string>()
   const autoIds = new Set<string>()
   const pool = new Map<string, Row>()
   const poolInfo: KeepCandidate[] = []
   const companionOf = (r: Row, heads: number) => ({itemId: r.id, path: r.path as string, heads, fields: JSON.parse(r.companions as string) as Record<string, unknown>})
   function* media(r: Row, heads: SyncHead[], tier: 'auto' | undefined): Generator<DesiredEntry> {
     const path = r.path as string
+    if (r.ownPath === null) released.add(r.id)
     for (let i = 0; i < heads.length; i++) {
       const h = heads[i]
       const p = i === 0 ? path : conflictPath(path, h.content)
       if (gather) mediaKeys.add(fastKey('ascii', p))
-      yield {path: p, itemId: r.id, revisionOp: h.op, contentId: h.content, bytes: h.size, ...(tier ? {tier} : {})}
+      yield {path: p, itemId: r.id, revisionOp: h.op, contentId: h.content, bytes: h.size, ...(r.ownPath === null ? {mainHolds: false} : {}), ...(tier ? {tier} : {})}
     }
     if (r.companions) withCompanions.push(companionOf(r, heads.length))
   }
@@ -225,7 +235,7 @@ export function* desiredEntries(
     }
   }
   if (withCompanions.length) {
-    for (const e of keepCompanions(companionCandidatesOf(withCompanions, musicVideos, companions), (key) => mediaKeys.has(key))) yield autoIds.has(e.itemId) ? {...e, tier: 'auto'} : e
+    for (const e of keepCompanions(companionCandidatesOf(withCompanions, musicVideos, companions), (key) => mediaKeys.has(key))) yield {...e, ...(autoIds.has(e.itemId) ? {tier: 'auto' as const} : {}), ...(released.has(e.itemId) ? {mainHolds: false} : {})}
   }
 }
 /** D sorted the way the planner needs it: by (name key, path). */

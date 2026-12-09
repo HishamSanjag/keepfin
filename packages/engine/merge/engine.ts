@@ -114,7 +114,7 @@ export class MergeEngine {
   // ---- starting --------------------------------------------------------------------------------------------------------------
 
   /** Joins T in beside S and makes the review (a dry run). Nothing about S changes. */
-  async preview(deviceId: string, keep: 'mine' | 'theirs' = 'theirs'): Promise<CombineState> {
+  async preview(deviceId: string, keep: 'mine' | 'theirs' = 'theirs', options: {heldOnly?: boolean} = {}): Promise<CombineState> {
     const existing = await this.current()
     if (existing) {
       if (existing.t.peerId !== deviceId) throw new Error('Another library is being combined. Finish or cancel that first.')
@@ -157,6 +157,7 @@ export class MergeEngine {
         s: {libraryId: profile.libraryId, replicaId: profile.replicaId, actor: profile.actorId, records: ''},
         t: {libraryId: offer.libraryId, replicaId: '', actor: '', records, name: offer.name, peerId: deviceId, hostActor: ''},
         keep,
+        ...(options.heldOnly ? {heldOnly: true} : {}),
         batchesDone: 0,
         after: {},
       },
@@ -168,11 +169,11 @@ export class MergeEngine {
   }
 
   /** The person pressed Combine on the review: describe, apply, verify, switch. */
-  async start(deviceId: string, keep: 'mine' | 'theirs'): Promise<CombineState> {
+  async start(deviceId: string, keep: 'mine' | 'theirs', options: {heldOnly?: boolean} = {}): Promise<CombineState> {
     const j = await this.current()
     if (!j || j.t.peerId !== deviceId) {
-      await this.preview(deviceId, keep)
-      return this.start(deviceId, keep)
+      await this.preview(deviceId, keep, options)
+      return this.start(deviceId, keep, options)
     }
     const journal = (await this.journalOf(j.mergeId))!
     if (journal.state.stage === 'planned' || journal.state.stage === 'joined') {
@@ -378,6 +379,7 @@ export class MergeEngine {
       s,
       t,
       keep: j.keep,
+      heldOnly: j.heldOnly,
       planDir,
       work: journal.work,
       sArtDir: path.join(recordsPath(j.folder, j.s.records), 'art'),
@@ -542,7 +544,8 @@ export class MergeEngine {
         mapped.add(m.s)
         if (!has.get(m.t)) throw new Error('An item of this library is missing from the other library after the batches. Nothing was switched.')
       }
-      if (lines !== j.plan!.sItems) throw new Error('Not every item of this library is accounted for. Nothing was switched.')
+      // Leave the server skips the items with no file here on purpose, so fewer lines are fine
+      if (j.heldOnly ? lines > j.plan!.sItems : lines !== j.plan!.sItems) throw new Error('Not every item of this library is accounted for. Nothing was switched.')
     } finally {
       verify.close()
     }

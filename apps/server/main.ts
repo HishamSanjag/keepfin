@@ -8,6 +8,8 @@ import pkg from '../../package.json' with {type: 'json'}
 import {startHost, type Host} from '../../packages/engine/host.js'
 import {People} from './people/registry.js'
 import {Accounts} from './accounts.js'
+import {banner, notSaved} from './banner.js'
+import {describeHostFolder, hostFolder, type HostFolder} from './hostPaths.js'
 import {runCommand} from './cli.js'
 import {ActivityLog} from './activity-log.js'
 import {Devices} from './devices.js'
@@ -145,6 +147,24 @@ async function run() {
   })
   host.start()
   log.info('server', `Keepfin Server ${version} listening on :${port}`)
+  announce(port, setupCode)
+}
+
+/** The startup block for people reading the log, and a warning for folders whose files would not survive the container. */
+function announce(port: number, setupCode: string | undefined) {
+  let mountinfo: string | undefined
+  try {
+    mountinfo = fs.readFileSync('/proc/self/mountinfo', 'utf8')
+  } catch {
+    // not Linux (a developer's own computer): the paths are already the real ones
+  }
+  const where = (dir: string): HostFolder => (mountinfo === undefined ? {kind: 'folder', path: dir, exact: true} : hostFolder(dir, mountinfo))
+  const info = {version, port, setupCode, uid: process.getuid?.(), gid: process.getgid?.(), config: {inside: config, host: where(config)}, media: {inside: media, host: where(media)}, color: !process.env.NO_COLOR}
+  for (const [name, folder] of [['media', info.media], ['config', info.config]] as const) {
+    if (notSaved(folder.host)) log.warn('server', `the ${name} folder (${folder.inside}) is ${describeHostFolder(folder.host)}; mount a folder there to keep its files`)
+    else log.info('server', `${name} folder: ${describeHostFolder(folder.host)}`)
+  }
+  if ((process.env.KEEPFIN_LOG_FORMAT ?? '').trim().toLowerCase() !== 'json') process.stdout.write(`${banner(info).join('\n')}\n`)
 }
 
 run().catch((error) => {

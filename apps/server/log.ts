@@ -1,7 +1,7 @@
 // The server's log: one line per event with a level and an area, to stdout (errors and warnings to stderr).
 // Environment: KEEPFIN_LOG_LEVEL (error, warn, info, debug; default info), KEEPFIN_LOG_FORMAT=json for one JSON object per line.
 export type Level = 'error' | 'warn' | 'info' | 'debug'
-export type Area = 'server' | 'auth' | 'people' | 'download' | 'library' | 'upload' | 'play'
+export type Area = 'server' | 'auth' | 'people' | 'download' | 'library' | 'files' | 'upload' | 'play'
 
 export type Logger = {
   error(area: Area, message: string): void

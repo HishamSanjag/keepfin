@@ -6,11 +6,13 @@ import path from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 import type {SecretBox} from '../../packages/engine/cloud/accounts.js'
 import {listSegments} from '../../packages/engine/net/segments.js'
+import type {NetLibrary} from '../../packages/engine/net/types.js'
 import {netLibraryFor} from '../../packages/engine/net/storeLibrary.js'
 import {ServerAccount, type ServerConnection} from '../../packages/engine/server/serverAccount.js'
-import {ServerFiles} from '../../packages/engine/server/serverFiles.js'
+import {ServerFiles, type ServerFilesDeps} from '../../packages/engine/server/serverFiles.js'
 import {ServerLink, type ServerStatus} from '../../packages/engine/server/serverLink.js'
 import type {KeepfinStore} from '../../packages/engine/store/store.js'
+import {ownOf} from './filesKit.js'
 import {openDeviceStore, type Stack} from './stackKit.js'
 
 const box: SecretBox = {available: () => true, encrypt: (plain) => Buffer.from(plain, 'utf8').reverse(), decrypt: (blob) => Buffer.from(blob).reverse().toString('utf8')}
@@ -32,6 +34,10 @@ export interface Device {
   root: string
   store: KeepfinStore
   files: ServerFiles
+  /** What a ServerFiles over this device needs besides the client and store (another keep choice in a test). */
+  /** The library as the network layer sees it (a test runs a sync pass by hand). */
+  lib: NetLibrary
+  filesDeps: Pick<ServerFilesDeps, 'client' | 'lib' | 'store' | 'replicaId' | 'dbPath' | 'place'>
   link: ServerLink
   connection: ServerConnection
   status(): ServerStatus
@@ -61,7 +67,8 @@ export async function joinDevice(stack: Stack, base: string, name: string, who: 
   const clock = {t: Date.now()}
   const store = await openDeviceStore(root, connection.libraryId, path.join(base, name, 'state'), () => (clock.t += 1))
   const lib = netLibraryFor(store, {libraryId: connection.libraryId, name: 'Library', root})
-  const files = new ServerFiles({client, lib, store})
+  const filesDeps = {client, lib, store, ...(await ownOf(root, path.join(base, name, 'state'), store))}
+  const files = new ServerFiles(filesDeps)
   let status: ServerStatus = {state: 'offline'}
   const link = new ServerLink({client, library: () => lib, serverId: connection.serverId, afterPass: async (signal) => ({pending: (await files.run(signal)).pending}), onStatus: (s) => void (status = s), backoffMinMs: 50, backoffMaxMs: 200, heartbeatMs: 400})
   if (start) link.start()
@@ -71,6 +78,8 @@ export async function joinDevice(stack: Stack, base: string, name: string, who: 
     root,
     store,
     files,
+    filesDeps,
+    lib,
     link,
     connection,
     clock,
