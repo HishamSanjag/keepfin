@@ -43,7 +43,7 @@ import app.keepfin.ui.settings.SettingsTarget
 import app.keepfin.ui.theme.Studio
 import kotlin.concurrent.thread
 
-// What the rest of the app shows of server mode: the names of kept things, the status chip, and "Always on this phone" in the menus.
+// What the rest of the app shows of server mode: the names of kept things, and "Keep on this phone" in the menus.
 
 /** The library's names for the keep list and its picker. */
 @Composable
@@ -67,44 +67,7 @@ fun rememberKeepNames(vm: StudioViewModel): KeepNames = remember(vm) {
     )
 }
 
-object ServerChipTags {
-    const val CHIP = "server-chip"
-}
-
-/** The status chip, floating above the bottom of the content so that it never moves the page: only while the server is off, syncing, or has ended this phone's sign-in. */
-@Composable
-fun ServerChipHost(vm: StudioViewModel, modifier: Modifier = Modifier) {
-    val api = rememberServerApi() ?: return
-    val state by api.state.collectAsStateWithLifecycle()
-    val chip = chipFor(state) ?: return
-    ServerChip(chip, onClick = { vm.openSettings(SettingsTarget(SettingsCategory.SERVER)) }, modifier)
-}
-
-@Composable
-fun ServerChip(chip: ChipView, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val (container, content) = when (chip.tone) {
-        ChipTone.Warning -> Studio.colors.raised to scheme.onSurface
-        ChipTone.Busy -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        ChipTone.Danger -> scheme.errorContainer to scheme.onErrorContainer
-    }
-    Surface(
-        onClick = onClick, shape = RoundedCornerShape(24.dp), color = container, contentColor = content, shadowElevation = 3.dp,
-        border = BorderStroke(1.dp, Studio.colors.separator),
-        modifier = modifier.widthIn(max = 360.dp).heightIn(min = 48.dp).testTag(ServerChipTags.CHIP).semantics { role = Role.Button; contentDescription = "${chip.label}. Open server settings." },
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            when (chip.tone) {
-                ChipTone.Busy -> CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = content)
-                ChipTone.Warning -> Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = Studio.colors.warning, modifier = Modifier.size(20.dp))
-                ChipTone.Danger -> Icon(Icons.Outlined.ErrorOutline, contentDescription = null, modifier = Modifier.size(20.dp))
-            }
-            Text(chip.label, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-/** "Always on this phone" for a space, a playlist or an item: reads and writes the keep rules of the connected server. */
+/** "Keep on this phone" for a space, a playlist or an item: reads and writes the keep rules of the connected server. */
 object ServerKeepActions {
     private fun api(): ServerModeApi? = ServerRuntime.api()?.takeIf { it.state.value.connection != null }
 
@@ -118,7 +81,7 @@ object ServerKeepActions {
         thread(isDaemon = true, name = "keepfin-server-keep") { runCatching { api.setKeepRules(api.keepRules().with(kind, id, on)) } }
     }
 
-    fun label(kept: Boolean) = if (kept) "Stop keeping on this phone" else "Always on this phone"
+    fun label(kept: Boolean) = if (kept) app.keepfin.core.places.Vocabulary.stopKeeping(THIS_PHONE) else app.keepfin.core.places.Vocabulary.keepOn(THIS_PHONE)
 }
 
 /** The menu entry of a space or playlist menu; nothing while no server is connected. */
@@ -139,7 +102,13 @@ object AlwaysTags {
 }
 
 /** What the library rows show of the server: whether it is connected, whether it can be reached now, and which items still wait to go up. */
-class ServerMarks(val connected: Boolean = false, val offline: Boolean = false, val waitingUpload: Set<String> = emptySet())
+class ServerMarks(
+    val connected: Boolean = false, val offline: Boolean = false, val waitingUpload: Set<String> = emptySet(),
+    /** Items whose file is coming to this phone now, with the percent (-1 while not known). */
+    val coming: Map<String, Int> = emptyMap(),
+    /** Items the server had no room for. */
+    val noRoom: Set<String> = emptySet(),
+)
 
 val LocalServerMarks = androidx.compose.runtime.compositionLocalOf { ServerMarks() }
 
@@ -155,42 +124,10 @@ fun ProvideServerMarks(content: @Composable () -> Unit) {
     val state = api?.state?.collectAsStateWithLifecycle()?.value
     val connected = state?.connection != null
     val offline = connected && !state!!.canStream
-    val marks = remember(connected, offline, state?.waitingUpload) { ServerMarks(connected, offline, state?.waitingUpload.orEmpty()) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalServerMarks provides marks, content)
-}
-
-/** The small mark at the end of a library row: "on the server" for a file this phone does not hold, "waiting to upload" for one only this phone holds. */
-@Composable
-fun ServerRowMark(itemId: String, remote: Boolean) {
-    val marks = LocalServerMarks.current
-    if (!marks.connected) return
-    when {
-        remote -> Icon(
-            Icons.Outlined.Cloud, contentDescription = "On the server", tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 6.dp).size(16.dp).testTag(ServerMarkTags.onServer(itemId)),
-        )
-        itemId in marks.waitingUpload -> Icon(
-            Icons.Outlined.CloudUpload, contentDescription = "Waiting to upload", tint = Studio.colors.warning,
-            modifier = Modifier.padding(horizontal = 6.dp).size(16.dp).testTag(ServerMarkTags.upload(itemId)),
-        )
+    val marks = remember(connected, offline, state?.waitingUpload, state?.coming, state?.notOnServer) {
+        ServerMarks(connected, offline, state?.waitingUpload.orEmpty(), state?.coming.orEmpty(), state?.notOnServer.orEmpty().mapTo(HashSet()) { it.itemId })
     }
-}
-
-/** The line under a row: what the mark means, in words. Null when there is nothing to say. */
-fun serverRowLine(marks: ServerMarks, itemId: String, remote: Boolean): String? = when {
-    !marks.connected -> null
-    remote -> if (marks.offline) "On the server · plays when connected" else "On the server"
-    itemId in marks.waitingUpload -> if (marks.offline) "Only on this phone · sent when the server is back" else "Only on this phone · sending to the server"
-    else -> null
-}
-
-@Composable
-fun ServerRowLine(itemId: String, remote: Boolean, modifier: Modifier = Modifier) {
-    val text = serverRowLine(LocalServerMarks.current, itemId, remote) ?: return
-    Text(
-        text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = modifier.padding(top = 1.dp).testTag(ServerMarkTags.waitingLine(itemId)),
-    )
+    androidx.compose.runtime.CompositionLocalProvider(LocalServerMarks provides marks, content)
 }
 
 object OnThisPhoneTags {

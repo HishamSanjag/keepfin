@@ -13,6 +13,7 @@ import app.keepfin.folder.sql.WhereHolding
 import app.keepfin.folder.sql.WhereSingleRow
 import app.keepfin.net.DevicesState
 import app.keepfin.net.NetRuntime
+import app.keepfin.server.ServerRuntime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -71,8 +72,14 @@ internal class WhereFilesEngine(
     private val copies: CopiesManager?,
     devices: Flow<DevicesState?>,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The server's state as Where shows it; null when no server is used. */
+    private val server: () -> app.keepfin.server.ServerModeState? = { null },
+    serverChanges: Flow<Any?> = emptyFlow(),
 ) : WhereFilesSource {
-    private class Read(val total: Long, val holdings: List<WhereHolding>, val singles: List<WhereSingleRow>, val replica: String, val libraryId: String, val videoBytes: Long)
+    private class Read(val total: Long, val holdings: List<WhereHolding>, val singles: List<WhereSingleRow>, val replica: String, val libraryId: String, val videoBytes: Long) {
+        /** What the library's files weigh: the largest placement, since the server holds everything. */
+        val totalBytes: Long get() = holdings.maxOfOrNull { it.bytes } ?: 0L
+    }
 
     private val flow = MutableStateFlow(WhereFilesUi())
     override val state: StateFlow<WhereFilesUi> = flow.asStateFlow()
@@ -90,6 +97,7 @@ internal class WhereFilesEngine(
                 libraryChanges.map { dirty = true; 1 },
                 copiesFlow.map { 2 },
                 devices.map { devicesNow = it; 3 },
+                serverChanges.map { 4 },
             ).debounce(300).collect { runCatching { refresh() } }
         }
         scope.launch(Dispatchers.IO) {
@@ -120,6 +128,7 @@ internal class WhereFilesEngine(
             WhereInputs(
                 r.replica, r.libraryId, r.total, r.holdings, r.singles, ui?.places.orEmpty(),
                 held.mapValues { it.value.items to it.value.bytes }, devicesNow?.paired.orEmpty(), ui?.spaces.orEmpty(), ui?.playlists.orEmpty(), now(), r.videoBytes,
+                server = server()?.takeIf { it.connection != null && !it.paused }?.let { ServerFacts(it.canStream, it.status.lastSyncAt, r.totalBytes, it.connection?.backups.orEmpty()) },
             ),
         )
     }
@@ -145,6 +154,8 @@ internal class WhereFilesEngine(
             if (d == null) { if (seen.add("?")) out.add(ItemPlace("another device", true)); continue }
             if (seen.add(d.deviceId)) out.add(ItemPlace(d.name, !d.online, deviceId = d.deviceId))
         }
+        // the server holds what it lists and what this phone has already sent
+        server()?.let { s -> if (s.connection != null && !s.paused && itemId !in s.waitingUpload) out.add(ItemPlace(app.keepfin.core.spaces.WhereWords.SERVER_NAME, !s.canStream)) }
         val c = content
         val p = path
         if (c != null && p != null) for (card in ui?.places.orEmpty()) {
@@ -170,7 +181,7 @@ internal object WhereFilesRuntime {
             val devices: Flow<DevicesState?> = if (NetRuntime.available) flow {
                 while (true) { emit(NetRuntime.peek()); delay(3_000) }
             }.distinctUntilChanged().flatMapLatest { s -> (s?.state as Flow<DevicesState?>?) ?: kotlinx.coroutines.flow.flowOf<DevicesState?>(null) } else emptyFlow()
-            val e = WhereFilesEngine(scope, { repo.copiesBackend() }, repo.library, copies, devices)
+            val e = WhereFilesEngine(scope, { repo.copiesBackend() }, repo.library, copies, devices, server = { ServerRuntime.api()?.state?.value }, serverChanges = ServerRuntime.api()?.state?.map { it.connection to it.status.state to it.paused }?.distinctUntilChanged() ?: emptyFlow())
             engine = e
             owner = repo
             return e

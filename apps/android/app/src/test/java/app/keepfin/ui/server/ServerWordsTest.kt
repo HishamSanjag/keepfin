@@ -21,24 +21,11 @@ class ServerWordsTest {
         status = ServerStatus(state, lastSync, pending), waitingUpload = waiting, canStream = canStream,
     )
 
-    @Test fun `the chip shows only while something needs saying`() {
-        assertNull(chipFor(ServerModeState()))
-        assertNull(chipFor(connected(ServerLinkState.Connected)))
-        assertNull(chipFor(connected(ServerLinkState.Idle)))
-        assertEquals("Server offline · working on this phone", chipFor(connected(ServerLinkState.Offline))!!.label)
-        assertEquals(ChipTone.Warning, chipFor(connected(ServerLinkState.Offline))!!.tone)
-        assertEquals("Syncing…", chipFor(connected(ServerLinkState.Syncing))!!.label)
-        assertEquals(ChipTone.Busy, chipFor(connected(ServerLinkState.Syncing))!!.tone)
-        assertEquals("Removed from the server", chipFor(connected(ServerLinkState.Removed))!!.label)
-        assertEquals("Sign in to the server again", chipFor(connected(ServerLinkState.SignedOut))!!.label)
-        assertEquals(ChipTone.Danger, chipFor(connected(ServerLinkState.SignedOut))!!.tone)
-    }
-
     @Test fun `the state line counts the files still to go`() {
         assertEquals("Connected", stateLine(connected(ServerLinkState.Connected)))
         assertEquals("Connected · 1 file to go", stateLine(connected(ServerLinkState.Connected, pending = 1)))
         assertEquals("Syncing… · 12 files to go", stateLine(connected(ServerLinkState.Syncing, pending = 12)))
-        assertEquals("Server offline · working on this phone", stateLine(connected(ServerLinkState.Offline)))
+        assertEquals("Server off · working on this phone", stateLine(connected(ServerLinkState.Offline)))
         assertEquals("Waiting for the server…", stateLine(connected(ServerLinkState.Idle)))
     }
 
@@ -80,15 +67,15 @@ class ServerWordsTest {
         assertEquals(listOf(KeepKind.Space to "s1", KeepKind.Item to "i1"), rules.kept())
     }
 
-    @Test fun `library rows say what the mark means`() {
+    @Test fun `a card says where the file is, in the core's words`() {
         val offline = ServerMarks(connected = true, offline = true, waitingUpload = setOf("up"))
-        val online = ServerMarks(connected = true, offline = false, waitingUpload = setOf("up"))
-        assertEquals("On the server · plays when connected", serverRowLine(offline, "far", remote = true))
-        assertEquals("On the server", serverRowLine(online, "far", remote = true))
-        assertEquals("Only on this phone · sent when the server is back", serverRowLine(offline, "up", remote = false))
-        assertEquals("Only on this phone · sending to the server", serverRowLine(online, "up", remote = false))
-        assertNull(serverRowLine(offline, "here", remote = false))
-        assertNull(serverRowLine(ServerMarks(), "far", remote = true))
+        val online = ServerMarks(connected = true, offline = false, waitingUpload = setOf("up"), coming = mapOf("on-its-way" to 40), noRoom = setOf("up"))
+        assertEquals("On your server · connect to play", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(offline, "far", remote = true))))
+        assertEquals("On your server", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "far", remote = true))))
+        assertEquals("Only on this phone", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(offline, "up", remote = false))))
+        assertEquals("Only on this phone · no room on the server", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "up", remote = false))))
+        assertEquals("Coming to this phone · 40%", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "on-its-way", remote = true))))
+        assertNull(placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "here", remote = false))))
     }
 
     @Test fun `server jobs read like other devices' jobs`() {

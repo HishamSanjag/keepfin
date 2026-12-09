@@ -218,7 +218,13 @@ data class Job(
     val tags: List<String> = emptyList(),
     /** The row text when the download used a sign-in a site asked for ("Signed in"); its presence also tells the runner to use Keepfin's sign-in from the first try. */
     val signedIn: String? = null,
+    /** Set when the download runs on the person's Keepfin Server: the row then says so and shows its stage. */
+    val onServer: ServerRun? = null,
 )
+
+/** What a row of a download on the server adds: its stage line, whether "Download on this phone instead" is offered, and whether the saved file is on this phone. */
+/** [refused]: the server would not take the request; asking again changes nothing, so the row offers Remove, not Retry. */
+data class ServerRun(val stage: String?, val canDownloadHere: Boolean = false, val itemHere: Boolean = false, val itemId: String? = null, val refused: Boolean = false)
 
 /** Collection a job belongs to when the user chose "Keep together". Immutable and shared by every child. */
 data class JobGroup(

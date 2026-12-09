@@ -7,11 +7,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToLog
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +31,7 @@ import app.keepfin.merge.CombinePreview
 import app.keepfin.merge.CombineState
 import app.keepfin.net.OutgoingJob
 import app.keepfin.net.PeerHttpError
+import app.keepfin.server.FoundServer
 import app.keepfin.server.HTTPS_NEEDED
 import app.keepfin.server.KeepRules
 import app.keepfin.server.KeepUsage
@@ -42,6 +54,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
+import app.keepfin.server.RemoveOutcome
+import androidx.compose.ui.test.assertTextEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -53,10 +67,13 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
     var rules = KeepRules()
     var connectFails: Throwable? = null
     var connectResult: (ServerModeState) -> ServerConnectResult = { ServerConnectResult(it) }
+    var found = listOf(FoundServer("http://192.168.1.20:8080", "1.2.3", setup = false), FoundServer("http://192.168.1.30:8080", "1.2.3", setup = true))
     var previewResult = CombinePreview(SERVER_DEVICE_ID, "Server", "lib2", "This phone", null)
 
     override val state: StateFlow<ServerModeState> get() = flow
     override val jobs: StateFlow<List<OutgoingJob>> get() = jobFlow
+    val historyFlow = MutableStateFlow(app.keepfin.server.HistoryState())
+    override val history: StateFlow<app.keepfin.server.HistoryState> get() = historyFlow
 
     override fun connect(url: String, person: String, password: String, deviceName: String?): ServerConnectResult {
         calls += "connect:$url:$person:$deviceName"
@@ -67,7 +84,23 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
     }
 
     override fun syncNow() { calls += "sync" }
+    override fun findServers(): List<FoundServer> { calls += "find"; return found }
     override fun disconnect() { calls += "disconnect"; flow.value = ServerModeState() }
+    var onlyServer = app.keepfin.server.OnlyOnServer(12, 3_650_000_000L)
+    var held = 412L
+    var freePlan = RemoveOutcome(0, 0, 0)
+    val extras = HashMap<String, app.keepfin.server.ServerJobExtra>()
+    override fun jobExtra(requestId: String) = extras[requestId]
+    override fun jobAction(requestId: String, verb: String): String? { calls += "job:$verb:$requestId"; return null }
+    override fun downloadHereInstead(requestId: String): String? { calls += "here-instead:$requestId"; return null }
+    override fun removeHistory(id: String) { calls += "history-remove:$id" }
+    override fun freeUp(apply: Boolean): RemoveOutcome { calls += "freeUp:$apply"; return freePlan }
+    override fun pause() { calls += "pause"; flow.value = flow.value.copy(paused = true) }
+    override fun resume() { calls += "resume"; flow.value = flow.value.copy(paused = false) }
+    override fun leave(): String? { calls += "leave"; disconnect(); return null }
+    override fun onlyOnServer() = onlyServer
+    override fun heldHere() = held
+    override fun getOnlyOnServer(): Int { calls += "getAll"; return 0 }
     override fun addAddress(url: String): Boolean { calls += "add:$url"; flow.value.connection?.let { flow.value = flow.value.copy(connection = it.copy(urls = it.urls + url)) }; return true }
     override fun removeAddress(url: String) { calls += "remove:$url"; flow.value.connection?.let { flow.value = flow.value.copy(connection = it.copy(urls = it.urls - url)) } }
     override fun combinePreview(): CombinePreview { calls += "preview"; return previewResult }
@@ -118,55 +151,154 @@ class ServerScreensUiTest {
     }
 
     private fun type(tag: String, text: String) = rule.onNodeWithTag(tag).performScrollTo().performTextInput(text)
-    private fun fill(url: String) { type(ServerTags.ADDRESS, url); type(ServerTags.PERSON, "Sama"); type(ServerTags.PASSWORD, "secret") }
+    private fun tagCount(tag: String) = rule.onAllNodesWithTagCount(tag)
+    private fun waitFor(tag: String) = rule.waitUntil(5_000) { tagCount(tag) > 0 }
 
-    @Test fun notConnectedExplainsAndAsksForTheSignIn() {
-        showPage(FakeServerApi())
+    /** Settings › Server > "Connect to a server" > the typed address > Continue: the sign-in step. */
+    private fun openSignInFor(url: String) {
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        // the search on opening has finished
+        waitFor(ServerTags.LOOK_AGAIN)
+        type(ServerTags.ADDRESS, url)
+        rule.onNodeWithTag(ServerTags.CONTINUE).performScrollTo().assertIsEnabled()
+        // the keyboard's Go key continues (a tap on Continue can land while the keyboard is still sliding in)
+        rule.onNodeWithTag(ServerTags.ADDRESS).performImeAction()
+        waitFor(ServerTags.PERSON)
+    }
+    private fun signIn() { type(ServerTags.PERSON, "Sama"); type(ServerTags.PASSWORD, "secret") }
+
+    @Test fun notConnectedExplainsAndConnectsThroughTheScreen() {
+        val api = FakeServerApi()
+        showPage(api)
         rule.onNodeWithTag(ServerTags.INTRO).assertIsDisplayed()
-        rule.onNodeWithTag(ServerTags.CONNECT).assertIsNotEnabled()
-        fill("192.168.1.20:8080")
-        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(ServerTags.FACTS) > 0 }
+        openSignInFor("192.168.1.20:8080")
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsNotEnabled()
+        signIn()
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsEnabled().performClick()
+        waitFor(ServerTags.FACTS)
+        assertTrue(api.calls.contains("connect:http://192.168.1.20:8080:Sama:${android.os.Build.MODEL}"))
+        rule.onNodeWithTag(ServerTags.CONNECT_CLOSE).assertDoesNotExist()
+    }
+
+    @Test fun theSearchRunsByItselfAndOnlyASetUpServerCanBePicked() {
+        val api = FakeServerApi()
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        waitFor("server-found-http://192.168.1.20:8080")
+        assertTrue(api.calls.contains("find"))
+        rule.onNodeWithText("Found on your networks:").assertIsDisplayed()
+        rule.onNodeWithText("Not set up yet: open http://192.168.1.30:8080 in a browser to create the owner first.").assertIsDisplayed()
+        rule.onNodeWithTag("server-found-http://192.168.1.30:8080").assertHasNoClickAction()
+        rule.onNodeWithTag("server-found-http://192.168.1.20:8080").assertHasClickAction().performClick()
+        waitFor(ServerTags.PERSON)
+        // the picture and the line above the form both name the chosen server
+        rule.onAllNodesWithText("192.168.1.20:8080").onFirst().assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.BACK).performClick()
+        waitFor(ServerTags.ADDRESS)
+    }
+
+    @Test fun whenNoServerAnswersTheScreenSaysSo() {
+        showPage(FakeServerApi().apply { found = emptyList() })
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(NO_SERVER_ANSWERED).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun closingTheScreenConnectsNothing() {
+        val api = FakeServerApi()
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        waitFor(ServerTags.CONNECT_CLOSE)
+        rule.onNodeWithTag(ServerTags.CONNECT_CLOSE).performClick()
+        waitFor(ServerTags.INTRO)
+        assertTrue(api.calls.none { it.startsWith("connect") })
+        // and the system Back button closes it as well
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        waitFor(ServerTags.CONNECT_CLOSE)
+        androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()).pressBack()
+        rule.waitUntil(5_000) { tagCount(ServerTags.CONNECT_CLOSE) == 0 }
     }
 
     @Test fun anAddressNeedingHttpsIsRefusedWithoutAskingTheServer() {
         val api = FakeServerApi()
         showPage(api)
-        fill("http://example.com")
-        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
-        rule.onNodeWithTag(ServerTags.ERROR).assertIsDisplayed()
-        rule.onNodeWithText(HTTPS_NEEDED).assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.OPEN_CONNECT).performClick()
+        waitFor(ServerTags.ADDRESS)
+        type(ServerTags.ADDRESS, "http://example.com")
+        rule.onNodeWithTag(ServerTags.ADDRESS).performImeAction()
+        waitFor(ServerTags.ERROR)
+        // the keyboard stays up after Go, so the words may sit under it
+        rule.onNodeWithTag(ServerTags.ERROR).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(HTTPS_NEEDED).assertExists()
         assertTrue(api.calls.none { it.startsWith("connect") })
     }
 
     @Test fun aWrongPasswordShowsTheServersWordsInline() {
         val api = FakeServerApi().apply { connectFails = PeerHttpError(401, "password", "The name or password is not right.") }
         showPage(api)
-        fill("http://192.168.1.20:8080")
+        openSignInFor("http://192.168.1.20:8080")
+        signIn()
         rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(ServerTags.ERROR) > 0 }
+        waitFor(ServerTags.ERROR)
+        rule.onNodeWithTag(ServerTags.ERROR).performScrollTo()
         rule.onNodeWithText("The name or password is not right.").assertIsDisplayed()
-        rule.onNodeWithTag(ServerTags.CONNECT).assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun aPhoneWithItsOwnLibraryGoesThroughTheCombineReview() {
-        val api = FakeServerApi(connected(needsCombine = true))
+    @Test fun anUnreachableServerIsExplainedInlineAndTheScreenStays() {
+        val api = FakeServerApi().apply { connectFails = java.net.ConnectException("refused") }
+        showPage(api)
+        openSignInFor("http://192.168.1.20:8080")
+        signIn()
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
+        waitFor(ServerTags.ERROR)
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun anEmptyPhoneJoinsTheServersLibraryAndSaysSo() {
+        // as the real server mode: while the server's library comes over, the libraries still differ
+        val api = FakeServerApi()
+        api.connectResult = { api.flow.value = it.copy(needsCombine = true); ServerConnectResult(api.flow.value, joining = true) }
+        showPage(api)
+        openSignInFor("http://192.168.1.20:8080")
+        signIn()
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
+        waitFor(ServerTags.JOINING)
+        rule.onNodeWithText("Bringing your library from the server…").assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.CONNECT_CLOSE).assertDoesNotExist()
+        // the library has come over: the screen closes and the page shows the connected server
+        api.flow.value = api.flow.value.copy(needsCombine = false)
+        waitFor(ServerTags.FACTS)
+        rule.onNodeWithTag(ServerTags.JOINING).assertDoesNotExist()
+    }
+
+    @Test fun aPhoneWithItsOwnLibraryReachesStepThreeAndTheCombineReview() {
+        val api = FakeServerApi()
+        api.connectResult = { api.flow.value = it.copy(needsCombine = true); ServerConnectResult(api.flow.value, needsCombine = true) }
         val combine = FakeDeviceCombine()
         showPage(api, combine)
-        rule.onNodeWithTag(ServerTags.COMBINE_INTRO).assertIsDisplayed()
+        openSignInFor("http://192.168.1.20:8080")
+        signIn()
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
+        waitFor(ServerTags.COMBINE_REVIEW)
+        rule.onNodeWithText("Step 3 of 3").assertIsDisplayed()
         rule.onNodeWithTag(ServerTags.COMBINE_REVIEW).performScrollTo().performClick()
         rule.waitUntil(5_000) { combine.calls.contains("review:$SERVER_DEVICE_ID") }
         combine.flow.value = CombineState(
             mergeId = "m1", stage = "planned", peerDeviceId = SERVER_DEVICE_ID, libraryName = "Library", started = false,
             preview = CombineDryRun(items = 10, added = 5, linked = 2, keptDuplicates = 0, missingFiles = 0, differing = 0, playlists = 1, spaces = 2, reviewTotal = 0, otherItems = 40, review = emptyList()),
         )
-        rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(CombineTags.REVIEW) > 0 }
+        waitFor(CombineTags.REVIEW)
         rule.onNodeWithTag(CombineTags.REVIEW).performClick()
-        rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(CombineTags.COMBINE) > 0 }
+        waitFor(CombineTags.COMBINE)
         rule.onNodeWithTag(CombineTags.COMBINE).performClick()
         rule.waitUntil(5_000) { combine.calls.any { it.startsWith("start:$SERVER_DEVICE_ID") } }
     }
 
+    @Test fun aPhoneWithItsOwnLibraryAlreadyConnectedShowsTheCombineOnThePage() {
+        showPage(FakeServerApi(connected(needsCombine = true)))
+        rule.onNodeWithTag(ServerTags.COMBINE_INTRO).assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.COMBINE_REVIEW).performScrollTo().assertIsDisplayed()
+    }
     @Test fun connectedShowsWhoAndHowItIsGoing() {
         showPage(FakeServerApi(connected()))
         // the address in use is shown in the summary and again in the address list
@@ -178,31 +310,42 @@ class ServerScreensUiTest {
 
     @Test fun offlineIsToldOnThePage() {
         showPage(FakeServerApi(connected(ServerLinkState.Offline)))
-        rule.onNodeWithText("Server offline · working on this phone").assertIsDisplayed()
+        rule.onNodeWithText("Server off · working on this phone").assertIsDisplayed()
     }
 
-    @Test fun theChipIsQuietWhileConnectedAndSpeaksWhenTheServerIsOff() {
-        val state = connected(ServerLinkState.Offline)
-        assertEquals(null, chipFor(connected()))
-        val chip = chipFor(state)!!
-        var tapped = false
-        rule.setContent { KeepfinTheme(ThemeMode.LIGHT) { ServerChip(chip, onClick = { tapped = true }) } }
-        rule.onNodeWithTag(ServerChipTags.CHIP).assertIsDisplayed()
-        rule.onNodeWithText("Server offline · working on this phone").assertIsDisplayed()
-        rule.onNodeWithTag(ServerChipTags.CHIP).performClick()
-        assertTrue(tapped)
-    }
-
-    @Test fun stoppingAsksFirstAndKeepsTheLibrary() {
+    @Test fun pauseAsksWithTheRealCountAndCanBringThemFirst() {
         val api = FakeServerApi(connected())
         showPage(api)
-        rule.onNodeWithTag(ServerTags.STOP).performScrollTo().performClick()
-        rule.onNodeWithText("This phone keeps its library and every file. Changes stop going to the server.").assertIsDisplayed()
-        rule.onNodeWithTag(ServerTags.STOP_CANCEL).performClick()
-        assertFalse(api.calls.contains("disconnect"))
-        rule.onNodeWithTag(ServerTags.STOP).performScrollTo().performClick()
-        rule.onNodeWithTag(ServerTags.STOP_CONFIRM).performClick()
-        rule.waitUntil(5_000) { api.calls.contains("disconnect") }
+        rule.onNodeWithTag(ServerTags.PAUSE).performScrollTo().performClick()
+        rule.onNodeWithText("12 items (3.4 GB) are only on your server. Get them on this phone first?").assertIsDisplayed()
+        rule.onNodeWithTag(PauseLeaveTags.PAUSE_CANCEL).performClick()
+        assertFalse(api.calls.contains("pause"))
+        rule.onNodeWithTag(ServerTags.PAUSE).performScrollTo().performClick()
+        rule.onNodeWithTag(PauseLeaveTags.PAUSE_PRIMARY).performClick()
+        rule.waitUntil(5_000) { api.calls.contains("pause") }
+        assertTrue(api.calls.indexOf("getAll") in 0 until api.calls.indexOf("pause"))
+        rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(ServerTags.RESUME) > 0 }
+    }
+
+    @Test fun pauseNowDoesNotBringAnything() {
+        val api = FakeServerApi(connected())
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.PAUSE).performScrollTo().performClick()
+        rule.onNodeWithTag(PauseLeaveTags.PAUSE_NOW).performClick()
+        rule.waitUntil(5_000) { api.calls.contains("pause") }
+        assertFalse(api.calls.contains("getAll"))
+    }
+
+    @Test fun leaveSaysWhatThePhoneKeepsAndWhatStaysOnTheServer() {
+        val api = FakeServerApi(connected())
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.LEAVE).performScrollTo().performClick()
+        rule.onNodeWithText("This phone keeps the 412 items it holds. 12 items stay only on your server and leave this phone's list.").assertIsDisplayed()
+        rule.onNodeWithTag(PauseLeaveTags.LEAVE_CANCEL).performClick()
+        assertFalse(api.calls.contains("leave"))
+        rule.onNodeWithTag(ServerTags.LEAVE).performScrollTo().performClick()
+        rule.onNodeWithTag(PauseLeaveTags.LEAVE_CONFIRM).performClick()
+        rule.waitUntil(5_000) { api.calls.contains("leave") }
         rule.waitUntil(5_000) { rule.onAllNodesWithTagCount(ServerTags.INTRO) > 0 }
     }
 
@@ -240,26 +383,116 @@ class ServerScreensUiTest {
         rule.waitUntil(5_000) { api.calls.contains("here:true") }
     }
 
-    @Test fun serverDownloadsShowLikeDownloadOnRowsAndRefusalsCarryTheServersWords() {
-        val job = OutgoingJob("r1", "server", "Server", "https://example.com/a", JSONObject(), null, null, 1, 1, "downloading", percent = 42.0, title = "A song")
-        val refused = OutgoingJob("r2", "server", "Server", "https://example.com/b", JSONObject(), null, null, 2, 2, "refused", error = "That link is not allowed on this server.")
-        var dismissed: String? = null
-        rule.setContent { KeepfinTheme(ThemeMode.LIGHT) { ServerJobsSection(listOf(job, refused)) { dismissed = it } } }
-        rule.onNodeWithText("A song").assertIsDisplayed()
-        rule.onNodeWithText("On the server · Downloading · 42%").assertIsDisplayed()
-        rule.onNodeWithText("On the server · Refused").assertIsDisplayed()
-        rule.onNodeWithText("That link is not allowed on this server.").assertIsDisplayed()
-        rule.onNodeWithTag(ServerJobTags.dismiss("r2")).performClick()
-        assertEquals("r2", dismissed)
+    private fun phoneActions(calls: MutableList<String>) = app.keepfin.ui.jobs.JobActions(
+        open = {}, share = {}, saveCopy = {}, showSource = {}, pause = { calls += "local:pause:$it" }, resume = {}, cancel = {}, retry = {}, retrySave = {}, remove = {}, delete = {},
+    )
+
+    private fun serverJob(state: String, reachable: Boolean = true, coming: Int? = null, picture: String? = null) = ServerJobModel.toJob(
+        OutgoingJob(
+            "r1", "server", "Server", "https://example.com/a", JSONObject().put("type", "video"), null, null, 1, 1, state, percent = 42.0,
+            job = JSONObject().put("title", "A long documentary").put("label", "1080p · MP4").put("provider", "YouTube").put("duration", 3600.0).put("percent", 42.0)
+                .put("speed", 2_000_000).put("eta", 90).put("downloadedBytes", 21_000_000).put("totalBytes", 50_000_000),
+        ),
+        null, reachable, coming, itemHere = false, picture = picture,
+    )
+
+    @Test fun aServerDownloadIsTheSameRowAsALocalOneWithOnlyOnYourServerAdded() {
+        val api = FakeServerApi(connected())
+        val calls = CopyOnWriteArrayList<String>()
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val pic = java.io.File(context.cacheDir, "server-row.png")
+        android.graphics.Bitmap.createBitmap(32, 18, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.rgb(200, 60, 40)) }
+            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, pic.outputStream())
+        val server = serverJob("downloading", picture = android.net.Uri.fromFile(pic).toString())
+        val local = server.copy(id = "local-1", onServer = null)
+        val actions = phoneActions(calls).withServer(api, null)
+        rule.setContent {
+            KeepfinTheme(ThemeMode.LIGHT) {
+                Column { app.keepfin.ui.jobs.JobRow(local, actions); app.keepfin.ui.jobs.JobRow(server, actions) }
+            }
+        }
+        // the same fields in both rows
+        assertEquals(2, rule.onAllNodesWithText("A long documentary", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(2, rule.onAllNodesWithText("YouTube · 1080p · MP4", useUnmergedTree = true).fetchSemanticsNodes().size)
+        fun statusOf(id: String) = rule.onNodeWithTag(app.keepfin.ui.UiTags.jobStatus(id), useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+        assertEquals(statusOf("local-1"), statusOf("server:r1"))
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobThumb("local-1"), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobThumb("server:r1"), useUnmergedTree = true).assertIsDisplayed()
+        // only the server row says where it runs, next to its title, and there is no separate section
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobOnServer("server:r1"), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobOnServer("local-1"), useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(1, rule.onAllNodesWithText("on your server", useUnmergedTree = true).fetchSemanticsNodes().size)
+        rule.onNodeWithText("Downloads on your server").assertDoesNotExist()
+        rule.onNodeWithTag("server-jobs").assertDoesNotExist()
+        // the buttons of the two rows do their own thing
+        val pauses = rule.onAllNodesWithContentDescription("Pause A long documentary")
+        pauses[0].performClick()
+        pauses[1].performClick()
+        rule.waitUntil(5_000) { api.calls.contains("job:pause:r1") && calls.contains("local:pause:local-1") }
+        saveScreenshot("phone-server-rows.png")
     }
 
-    @Test fun signedOutAsksToSignInAgainAndRemovedOffersToForget() {
-        val signedOut = FakeServerApi(connected(ServerLinkState.SignedOut))
-        showPage(signedOut)
-        rule.onNodeWithText("Sign in to the server again").assertIsDisplayed()
-        rule.onNodeWithTag(ServerTags.CONNECT).assertIsNotEnabled()
+    private fun saveScreenshot(name: String) {
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val file = java.io.File(context.getExternalFilesDir(null), name)
+        file.outputStream().use { rule.onRoot().captureToImage().asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    @Test fun aServerDownloadShowsItsStagesAndOffersThisPhoneWhenTheServerIsGone() {
+        val api = FakeServerApi(connected())
+        val actions = phoneActions(CopyOnWriteArrayList()).withServer(api, null)
+        val job = androidx.compose.runtime.mutableStateOf(serverJob("downloading", coming = null))
+        rule.setContent { KeepfinTheme(ThemeMode.LIGHT) { app.keepfin.ui.jobs.JobRow(job.value, actions) } }
+        rule.onRoot().printToLog("DBG")
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobOnServer("server:r1"), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobHere("server:r1")).assertDoesNotExist()
+        job.value = serverJob("completed", coming = 60)
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobOnServer("server:r1"), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobStatus("server:r1"), useUnmergedTree = true).assertTextContains("Coming to this phone", substring = true)
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobStatus("server:r1"), useUnmergedTree = true).assertTextContains("60%", substring = true)
+        job.value = serverJob("downloading", reachable = false)
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobOnServer("server:r1"), useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobStatus("server:r1"), useUnmergedTree = true).assertTextContains("Waiting for your server", substring = true)
+        rule.onNodeWithTag(app.keepfin.ui.UiTags.jobHere("server:r1")).performClick()
+        rule.waitUntil(5_000) { api.calls.contains("here-instead:r1") }
+    }
+
+    @Test fun theMergedHistoryShowsWhereEachRanAndRemovesEverywhere() {
+        val api = FakeServerApi(connected())
+        val server = app.keepfin.server.HistoryRecord("h1", "https://e.com/1", "completed", "server", "Home server", 3_000, title = "From the server")
+        val other = app.keepfin.server.HistoryRecord("h2", "https://e.com/2", "failed", "device", "Desk PC", 2_000, title = "From the PC", error = "No network")
+        val mine = app.keepfin.server.HistoryRecord("h3", "https://e.com/3", "completed", "device", "Pixel", 1_000, title = "Sent by this phone")
+        val rows = app.keepfin.server.HistoryMerge.rows(emptyList(), listOf(mine, other, server), setOf("h3"))
+        rule.setContent { KeepfinTheme(ThemeMode.LIGHT) { androidx.compose.foundation.layout.Column { for (r in rows) HistoryRecordRow(r, onRemove = { api.removeHistory(r.record.id) }) } } }
+        rule.onNodeWithTag(ServerJobTags.historyRan("h1")).assertTextEquals("on your server")
+        rule.onNodeWithTag(ServerJobTags.historyRan("h2")).assertTextEquals("on Desk PC")
+        rule.onNodeWithTag(ServerJobTags.historyRan("h3")).assertTextEquals("on this phone")
+        rule.onNodeWithTag(ServerJobTags.historyRemove("h2")).performClick()
+        assertTrue(api.calls.contains("history-remove:h2"))
+    }
+
+    @Test fun signedOutOpensTheSignInStepPrefilledAndConnectsToTheSameServer() {
+        val api = FakeServerApi(connected(ServerLinkState.SignedOut))
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.SIGN_IN_AGAIN).assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.SIGN_IN_AGAIN).performClick()
+        waitFor(ServerTags.PASSWORD)
+        rule.onNodeWithTag(ServerTags.BACK).assertDoesNotExist()
+        rule.onNodeWithText("The server signed this phone out. Sign in again to keep your library in step.").assertIsDisplayed()
+        rule.onNodeWithTag(ServerTags.PERSON).assertTextContains("Sama")
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsNotEnabled()
+        type(ServerTags.PASSWORD, "secret")
+        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
+        rule.waitUntil(5_000) { api.calls.any { it.startsWith("connect:http://192.168.1.20:8080:Sama") } }
+        assertTrue(api.calls.contains("disconnect"))
+        waitFor(ServerTags.FACTS)
+    }
+
+    @Test fun removedOffersToForget() {
+        val api = FakeServerApi(connected(ServerLinkState.Removed))
+        showPage(api)
+        rule.onNodeWithTag(ServerTags.FORGET).assertIsDisplayed()
+    }
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String): Int =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size
 }

@@ -34,6 +34,8 @@ class RemoteJobView(
     val eta: Long? = null,
     val totalBytes: Long? = null,
     val error: String? = null,
+    /** The server's own job record, when it sent one. */
+    val job: JSONObject? = null,
 ) {
     fun json(): JSONObject = JSONObject().put("state", state).put("percent", percent).apply {
         title?.let { put("title", it) }
@@ -48,7 +50,7 @@ class RemoteJobView(
         fun of(o: JSONObject) = RemoteJobView(
             o.optString("state", "queued"), o.optDouble("percent", 0.0), o.optString("title").ifEmpty { null }, o.optString("label").ifEmpty { null },
             if (o.has("speed")) o.optLong("speed") else null, if (o.has("eta")) o.optLong("eta") else null, if (o.has("totalBytes")) o.optLong("totalBytes") else null,
-            o.optString("error").ifEmpty { null },
+            o.optString("error").ifEmpty { null }, o.optJSONObject("job"),
         )
     }
 }
@@ -306,6 +308,8 @@ class OutgoingJob(
     val musicVideo: Boolean = false,
     /** Also add the finished item to this playlist on the other device (sent only when set). */
     val joinPlaylist: String? = null,
+    /** The server's full job record from its last answer (title, quality, sizes, phase, times); null before one came. */
+    var job: JSONObject? = null,
 ) {
     fun json(): JSONObject = JSONObject().put("requestId", requestId).put("deviceId", deviceId).put("deviceName", deviceName).put("url", url).put("format", format)
         .put("createdAt", createdAt).put("updatedAt", updatedAt).put("state", state).put("percent", percent).apply {
@@ -319,6 +323,7 @@ class OutgoingJob(
             eta?.let { put("eta", it) }
             totalBytes?.let { put("totalBytes", it) }
             error?.let { put("error", it) }
+            job?.let { put("job", it) }
         }
 
     companion object {
@@ -327,6 +332,7 @@ class OutgoingJob(
             o.optString("space").ifEmpty { null }, o.optLong("createdAt"), o.optLong("updatedAt"), o.optString("state", "sending"), o.optDouble("percent", 0.0),
             o.optString("title").ifEmpty { null }, o.optString("label").ifEmpty { null }, if (o.has("speed")) o.optLong("speed") else null, if (o.has("eta")) o.optLong("eta") else null,
             if (o.has("totalBytes")) o.optLong("totalBytes") else null, o.optString("error").ifEmpty { null }, o.optBoolean("musicVideo", false), o.optString("joinPlaylist").ifEmpty { null },
+            o.optJSONObject("job"),
         )
     }
 }
@@ -383,6 +389,18 @@ class OutgoingJobs private constructor(private val file: File, private val now: 
         it.eta = view.eta
         it.totalBytes = view.totalBytes
         it.error = view.error
+        it.job = view.job ?: it.job
+    }
+
+    /** Retry of a failed or stopped job: the row is open (waiting) again so the answers and the poll reach it. */
+    @Synchronized fun reopen(requestId: String) {
+        val job = jobs[requestId] ?: return
+        if (!isTerminalJob(job.state)) return
+        job.state = "queued"
+        job.error = null
+        job.percent = 0.0
+        job.updatedAt = now()
+        save()
     }
 
     @Synchronized fun dismiss(requestId: String) {

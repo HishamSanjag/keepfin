@@ -163,7 +163,7 @@ internal class MigrationRunner(
         sweepStaleStaging()
         try {
             if (!fold.run.layout) {
-                target.layout(layoutSpaces(), LibRoutes(inventory.settings.musicRoute, inventory.settings.otherRoute))
+                target.layout(layoutSpaces(), LibRoutes(inventory.settings.musicRoute, inventory.settings.otherRoute, inventory.settings.videoRoute, inventory.settings.photoRoute))
                 journal.run("layout")
             }
             if (copyAndCommit()) { sweepStaleStaging(); return RunOutcome.Paused }

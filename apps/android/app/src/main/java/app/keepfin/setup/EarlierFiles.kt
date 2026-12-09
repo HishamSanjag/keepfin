@@ -1,5 +1,7 @@
 package app.keepfin.setup
 
+import app.keepfin.AppEdition
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -44,7 +46,7 @@ internal data class EarlierRow(
  */
 internal object EarlierFiles {
     /** The folders an earlier Keepfin used below Music, Movies and Download. */
-    val FOLDERS = listOf("Keepfin", "Keepfin Music", "Keepfin Videos")
+    val FOLDERS = listOf(AppEdition.folder, AppEdition.folder("Music"), AppEdition.folder("Videos"))
 
     /** The space an earlier file belongs to by the root it sits in; null for anything outside Music, Movies and Download. */
     fun spaceFor(relativePath: String): String? = when (relativePath.trim('/').substringBefore('/').lowercase()) {
@@ -113,8 +115,8 @@ internal object EarlierFiles {
     @Suppress("DEPRECATION")
     fun hint(): Boolean = try {
         fun dir(type: String, name: String) = File(Environment.getExternalStoragePublicDirectory(type), name).exists()
-        dir(Environment.DIRECTORY_MUSIC, "Keepfin") || dir(Environment.DIRECTORY_MUSIC, "Keepfin Music") ||
-            dir(Environment.DIRECTORY_MOVIES, "Keepfin") || dir(Environment.DIRECTORY_MOVIES, "Keepfin Videos") || dir(Environment.DIRECTORY_DOWNLOADS, "Keepfin")
+        FOLDERS.any { dir(Environment.DIRECTORY_MUSIC, it) } ||
+            FOLDERS.any { dir(Environment.DIRECTORY_MOVIES, it) } || dir(Environment.DIRECTORY_DOWNLOADS, AppEdition.folder)
     } catch (e: Exception) {
         false
     }

@@ -23,7 +23,7 @@ import kotlin.coroutines.resume
 
 /** Take screenshot in the video player: the current frame from the video surface, saved as a PNG to Pictures/Keepfin. */
 object FrameCapture {
-    const val FOLDER = "Pictures/Keepfin"
+    val FOLDER = "Pictures/${app.keepfin.AppEdition.folder}"
 
     /** The visible video surface under [root] (the largest one, there is normally just the player's). */
     fun findSurface(root: View): SurfaceView? {

@@ -124,6 +124,7 @@ import app.keepfin.ui.jobs.entryKeys
 import app.keepfin.ui.jobs.groupMemberItems
 import app.keepfin.ui.jobs.orderedChildren
 import app.keepfin.ui.jobs.JobRow
+import app.keepfin.ui.server.withServer
 import app.keepfin.ui.theme.Studio
 import kotlinx.coroutines.delay
 
@@ -170,14 +171,25 @@ data class ClipboardHint(val label: String?)
 @Composable
 fun DownloadsScreen(
     vm: StudioViewModel,
-    actions: JobActions,
+    phoneActions: JobActions,
     groupActions: GroupActions,
     clipboard: ClipboardHint?,
     onPaste: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val jobs by vm.engine.jobs.collectAsStateWithLifecycle()
+    val phoneJobs by vm.engine.jobs.collectAsStateWithLifecycle()
+    // downloads running on the person's server are rows of this same list, drawn by the same row
+    val serverJobs = app.keepfin.ui.server.rememberServerJobs(vm)
+    // All devices, or this phone only (as on Windows): what ran elsewhere (the server, other devices) leaves the history lists and their counts
+    var historyHere by rememberSaveable { mutableStateOf(false) }
+    val serverEnded = remember(serverJobs) { serverJobs.filter { it.status == JobStatus.COMPLETED || it.status == JobStatus.FAILED || it.status == JobStatus.CANCELLED } }
+    val jobs = remember(phoneJobs, serverJobs, serverEnded, historyHere) {
+        val shown = if (historyHere) serverJobs - serverEnded.toSet() else serverJobs
+        if (shown.isEmpty()) phoneJobs else phoneJobs + shown
+    }
+    val serverApi = app.keepfin.ui.server.rememberServerApi()
+    val actions = remember(phoneActions, serverApi) { if (serverApi == null) phoneActions else phoneActions.withServer(serverApi, vm) }
     val settings by vm.engine.settings.collectAsStateWithLifecycle()
     val libraryOn = settings.library.enabled
     val filter = if (libraryOn) vm.downloadsFilter else DownloadsFilter.ALL
@@ -193,6 +205,14 @@ fun DownloadsScreen(
     val history = remember(jobs, historyQuery, historyKind, historyStatus, historySort, filter) {
         if (filter == DownloadsFilter.FINISHED) libraryEntries(jobs, historyQuery, historyKind, historyStatus, historySort) else emptyList()
     }
+    // a finished server download is already a row here: its history record (same request id) is not listed twice
+    val allForeign = app.keepfin.ui.server.rememberForeignHistory(remember(phoneJobs, serverJobs) { (phoneJobs + serverJobs).map { app.keepfin.ui.server.ServerJobModel.requestIdOf(it.id) ?: it.id }.toSet() }, emptyList())
+    val foreign = if (historyHere) emptyList() else allForeign
+    // anything at all to list, whichever devices are chosen: the first-run picture is only for a page with nothing
+    val anything = phoneJobs.isNotEmpty() || serverJobs.isNotEmpty() || allForeign.isNotEmpty()
+    // the records of the server and other devices each view lists: newest first (finished, then the rest), and as History shows them
+    val others = remember(foreign) { app.keepfin.ui.server.filterForeignHistory(foreign, "", KindFilter.ALL, StatusFilter.ANY, LibrarySort.NEWEST).partition { it.record.state == "completed" } }
+    val othersFinished = remember(foreign, historyQuery, historyKind, historyStatus, historySort) { app.keepfin.ui.server.filterForeignHistory(foreign, historyQuery, historyKind, historyStatus, historySort) }
     val failedEntries = remember(jobs, filter) {
         if (filter != DownloadsFilter.FAILED) emptyList<QueueEntry>() else {
             val problems = jobs.filter { it.status == JobStatus.FAILED || (it.status == JobStatus.COMPLETED && it.saveError != null) || it.status == JobStatus.CANCELLED }
@@ -211,14 +231,22 @@ fun DownloadsScreen(
                 add("banner"); add("capture"); if (vm.capture is Capture.Empty) add("works-with"); add("state"); add("engine"); add("device-jobs"); add("collection")
                 if (libraryOn) add("filters")
                 when (filter) {
+                    // the same keys in the same order as the list below draws them
                     DownloadsFilter.ALL -> {
                         if (sections.active.isNotEmpty()) { add("h-active"); addEntries(sections.active, groupChoices) }
-                        if (sections.attention.isNotEmpty()) { add("h-attention"); addEntries(sections.attention, groupChoices) }
-                        if (sections.saved.isNotEmpty()) { add("h-saved"); addEntries(sections.saved, groupChoices) }
+                        addMerged(sections.attention, others.second, LibrarySort.NEWEST, groupChoices, "Needs attention")
+                        addMerged(sections.saved, others.first, LibrarySort.NEWEST, groupChoices, "Saved")
                     }
-                    DownloadsFilter.ACTIVE -> if (sections.active.isNotEmpty()) { add("h-active"); addEntries(sections.active, groupChoices) } else add("none")
-                    DownloadsFilter.FAILED -> if (failedEntries.isNotEmpty()) { add("h-attention"); addEntries(failedEntries, groupChoices) } else add("none")
-                    DownloadsFilter.FINISHED -> { add("history-tools"); addEntries(history, groupChoices) }
+                    DownloadsFilter.ACTIVE -> if (sections.active.isNotEmpty()) { add("h-active"); addEntries(sections.active, groupChoices) } else if (anything) add("none")
+                    DownloadsFilter.FAILED -> {
+                        addMerged(failedEntries, others.second, LibrarySort.NEWEST, groupChoices, "Needs attention")
+                        if (failedEntries.isEmpty() && others.second.isEmpty() && anything) add("none")
+                    }
+                    DownloadsFilter.FINISHED -> {
+                        add("history-tools")
+                        if (history.isEmpty() && othersFinished.isEmpty() && anything) add("none")
+                        addMerged(history, othersFinished, historySort, groupChoices)
+                    }
                 }
             }
             keys.indexOf(target)
@@ -261,15 +289,13 @@ fun DownloadsScreen(
                 modifier = Modifier.padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp),
             )
         }
-        if (vm.capture is Capture.Empty) item("works-with", contentType = "works-with") { WorksWith(compact = jobs.isNotEmpty(), Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp)) }
+        if (vm.capture is Capture.Empty) item("works-with", contentType = "works-with") { WorksWith(compact = anything,Modifier.padding(horizontal = 20.dp).padding(bottom = 4.dp)) }
         item("state", contentType = "capture-state") {
             CaptureState(vm, Modifier.padding(horizontal = 16.dp))
         }
         item("engine", contentType = "engine") { app.keepfin.ui.EngineNotice(vm) }
         // Download on...: what other devices asked of this phone and what this phone sent them (shows nothing without any)
         item("device-jobs", contentType = "device-jobs") { app.keepfin.ui.devices.DeviceJobsHost(vm) }
-        // what this phone asked its server to download (shows nothing without any)
-        item("server-jobs", contentType = "server-jobs") { app.keepfin.ui.server.ServerJobsHost() }
         item("collection", contentType = "collection-summary") {
             val review = vm.collection
             if (review != null && !vm.collectionOpen) {
@@ -277,35 +303,42 @@ fun DownloadsScreen(
             }
         }
         if (libraryOn) item("filters", contentType = "filters") {
-            DownloadFilters(vm, filter, sections.active.size, jobs.count { it.status == JobStatus.FAILED || (it.status == JobStatus.COMPLETED && it.saveError != null) })
+            // Failed counts what its list shows: failed, cancelled and unsaved downloads here, and failed ones of the server and other devices
+            val problems = jobs.count { it.status == JobStatus.FAILED || it.status == JobStatus.CANCELLED || (it.status == JobStatus.COMPLETED && it.saveError != null) }
+            Column {
+                DownloadFilters(vm, filter, sections.active.size, problems + foreign.count { it.record.state != "completed" })
+                if ((allForeign.isNotEmpty() || serverEnded.isNotEmpty()) && filter != DownloadsFilter.ACTIVE) HistoryDevices(historyHere) { historyHere = it }
+            }
         }
         val toggle: (String, Boolean) -> Unit = { key, open -> groupChoices = groupChoices.choose(key, open) }
         when (filter) {
             DownloadsFilter.ALL -> {
                 entrySection("h-active", "In progress", sections.active, actions, groupActions, reveal?.target, groupChoices, toggle, detail = "${sections.active.size}")
-                entrySection("h-attention", "Needs attention", sections.attention, actions, groupActions, reveal?.target, groupChoices, toggle)
-                entrySection("h-saved", "Saved", sections.saved, actions, groupActions, reveal?.target, groupChoices, toggle, detail = "${sections.saved.size}")
+                // other devices' records join the lists they belong to, newest first
+                mergedHistory(sections.attention, others.second, LibrarySort.NEWEST, vm, actions, groupActions, reveal?.target, groupChoices, toggle, header = "Needs attention")
+                mergedHistory(sections.saved, others.first, LibrarySort.NEWEST, vm, actions, groupActions, reveal?.target, groupChoices, toggle, header = "Saved", detail = "${sections.saved.size + others.first.size}")
             }
             DownloadsFilter.ACTIVE -> {
                 entrySection("h-active", "In progress", sections.active, actions, groupActions, reveal?.target, groupChoices, toggle, detail = "${sections.active.size}")
-                if (sections.active.isEmpty() && jobs.isNotEmpty()) item("none", contentType = "note") { FilterNote("Nothing is downloading", "Active downloads and anything waiting to start show up here.") }
+                if (sections.active.isEmpty() && anything) item("none", contentType = "note") { FilterNote("Nothing is downloading", "Active downloads and anything waiting to start show up here.") }
             }
             DownloadsFilter.FAILED -> {
-                entrySection("h-attention", "Needs attention", failedEntries, actions, groupActions, reveal?.target, groupChoices, toggle)
-                if (failedEntries.isEmpty() && jobs.isNotEmpty()) item("none", contentType = "note") { FilterNote("No failed downloads", "Failed, cancelled and unsaved downloads show up here with Retry.") }
+                mergedHistory(failedEntries, others.second, LibrarySort.NEWEST, vm, actions, groupActions, reveal?.target, groupChoices, toggle, header = "Needs attention")
+                if (failedEntries.isEmpty() && others.second.isEmpty() && anything) item("none", contentType = "note") { FilterNote("No failed downloads", "Failed, cancelled and unsaved downloads show up here with Retry.") }
             }
             DownloadsFilter.FINISHED -> {
                 item("history-tools", contentType = "history-tools") {
                     HistoryTools(vm, historyQuery, { historyQuery = it }, historyKind, { historyKind = it }, historyStatus, { historyStatus = it }, historySort, { historySort = it })
                 }
-                if (history.isEmpty() && jobs.isNotEmpty()) item("none", contentType = "note") {
+                if (history.isEmpty() && othersFinished.isEmpty() && anything) item("none", contentType = "note") {
                     val searching = historyQuery.isNotBlank() || historyKind != KindFilter.ALL || historyStatus != StatusFilter.ANY
                     FilterNote(if (searching) "Nothing matches" else "No finished downloads yet", if (searching) "Try another search, or clear the filters." else "Downloads that finish appear here. Clearing history never deletes saved files.")
                 }
-                historyEntries(history, actions, groupActions, reveal?.target, groupChoices, toggle)
+                // one list: this phone's finished downloads and the server's and other devices' records, in the chosen order
+                mergedHistory(history, othersFinished, historySort, vm, actions, groupActions, reveal?.target, groupChoices, toggle)
             }
         }
-        if (jobs.isEmpty() && vm.capture is Capture.Empty && (vm.collection == null || vm.collectionOpen)) {
+        if (!anything && vm.capture is Capture.Empty && (vm.collection == null || vm.collectionOpen)) {
             item("empty", contentType = "empty") { EmptyQueue(onPaste, Modifier.height(emptyHeight)) }
         }
     }
@@ -317,6 +350,74 @@ fun DownloadsScreen(
 
 private fun MutableList<String>.addEntries(entries: List<QueueEntry>, expanded: GroupChoices) {
     entries.forEach { entry -> addAll(entryKeys(entry, expanded)) }
+}
+
+/**
+ * The rows of this phone and the records of the server and other devices as one list in the chosen [sort]; with a [header] the section
+ * appears when either has rows. Without records it is the plain section.
+ */
+private fun LazyListScope.mergedHistory(
+    entries: List<QueueEntry>,
+    records: List<app.keepfin.server.HistoryRow>,
+    sort: LibrarySort,
+    vm: StudioViewModel,
+    actions: JobActions,
+    groupActions: GroupActions,
+    reveal: String?,
+    expanded: GroupChoices,
+    onToggle: (String, Boolean) -> Unit,
+    header: String? = null,
+    detail: String? = null,
+) {
+    if (records.isEmpty() && header != null) { entrySection(sectionKey(header), header, entries, actions, groupActions, reveal, expanded, onToggle, detail = detail); return }
+    if (header != null && (entries.isNotEmpty() || records.isNotEmpty())) item(sectionKey(header), contentType = "header") {
+        SectionHeader(header, Modifier.padding(start = 16.dp, end = 8.dp), detail = detail)
+    }
+    var run = ArrayList<QueueEntry>()
+    fun flush() { if (run.isNotEmpty()) { historyEntries(run, actions, groupActions, reveal, expanded, onToggle); run = ArrayList() } }
+    for (m in mergeOrder(entries, records, sort)) when (m) {
+        is Merged.Entry -> run.add(m.entry)
+        is Merged.Record -> {
+            flush()
+            item(recordKey(m.row), contentType = "history-record") {
+                app.keepfin.ui.server.HistoryRecordRow(m.row, onRemove = { vm.jobs.removeHistoryRow(m.row.record.id) }, vm = vm)
+            }
+        }
+    }
+    flush()
+}
+
+/** The keys [mergedHistory] gives its rows, in the same order, so a reveal finds its row. */
+private fun MutableList<String>.addMerged(entries: List<QueueEntry>, records: List<app.keepfin.server.HistoryRow>, sort: LibrarySort, expanded: GroupChoices, header: String? = null) {
+    if (header != null && (entries.isNotEmpty() || records.isNotEmpty())) add(sectionKey(header))
+    for (m in mergeOrder(entries, records, sort)) when (m) {
+        is Merged.Entry -> addAll(entryKeys(m.entry, expanded))
+        is Merged.Record -> add(recordKey(m.row))
+    }
+}
+
+private fun sectionKey(header: String) = if (header == "Saved") "h-saved" else "h-attention"
+private fun recordKey(row: app.keepfin.server.HistoryRow) = "history:" + row.record.id
+
+/** One row of the merged history: this phone's entry, or a record of the server or another device. */
+private sealed interface Merged {
+    class Entry(val entry: QueueEntry) : Merged
+    class Record(val row: app.keepfin.server.HistoryRow) : Merged
+}
+
+/** This phone's rows and the other records as one list in [sort]: each record goes before the first row it precedes. */
+private fun mergeOrder(entries: List<QueueEntry>, records: List<app.keepfin.server.HistoryRow>, sort: LibrarySort): List<Merged> {
+    fun stamp(e: QueueEntry) = when (e) { is QueueEntry.Single -> e.job.completedAt ?: e.job.createdAt; is QueueEntry.Group -> e.children.maxOf { it.completedAt ?: it.createdAt } }
+    fun title(e: QueueEntry) = when (e) { is QueueEntry.Single -> e.job.title; is QueueEntry.Group -> e.group.title }
+    fun size(e: QueueEntry) = when (e) { is QueueEntry.Single -> e.job.fileSize ?: e.job.totalBytes ?: 0L; is QueueEntry.Group -> e.children.sumOf { it.fileSize ?: it.totalBytes ?: 0L } }
+    val pending = ArrayDeque(records)
+    return buildList {
+        for (entry in entries) {
+            while (pending.isNotEmpty() && app.keepfin.ui.server.precedes(pending.first(), sort, stamp(entry), title(entry), size(entry))) add(Merged.Record(pending.removeFirst()))
+            add(Merged.Entry(entry))
+        }
+        pending.forEach { add(Merged.Record(it)) }
+    }
 }
 
 /** Renders singles and kept-together collections; an expanded collection contributes its members as individual lazy rows. */
@@ -465,6 +566,15 @@ private fun DownloadFilters(vm: StudioViewModel, selected: DownloadsFilter, acti
                 Modifier.testTag(UiTags.downloadsFilter(option.name)),
             )
         }
+    }
+}
+
+/** All devices / This phone: whether the downloads of the server and the person's other devices join the lists. */
+@Composable
+private fun HistoryDevices(here: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).testTag(UiTags.HISTORY_DEVICES), verticalAlignment = Alignment.CenterVertically) {
+        FilterPill("All devices", !here, { onChange(false) })
+        FilterPill("This phone", here, { onChange(true) })
     }
 }
 

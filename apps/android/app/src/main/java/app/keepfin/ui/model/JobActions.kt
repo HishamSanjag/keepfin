@@ -36,7 +36,14 @@ internal class JobActions(private val host: JobActionsHost) {
     fun retrySave(id: String) = jobAction(id, "save again") { retryPublicSave(it) }
     fun downloadAnyway(id: String) = jobAction(id, "download it again") { StudioEngine.withServiceWork(host.getApplication()) { downloadAnyway(it) } }
     /** Takes a record off the list and out of history (a waiting automatic retry is cancelled first). Saved media is never touched. */
+    /** A row of the history that is not this phone's own job: removed everywhere with a tombstone; no media is touched. */
+    fun removeHistoryRow(id: String) {
+        host.scope.launch { withContext(Dispatchers.IO) { runCatching { app.keepfin.server.ServerRuntime.api()?.removeHistory(id) } } }
+    }
+
     fun remove(id: String) {
+        // the server hears of it too, so the row goes from every device
+        host.scope.launch { withContext(Dispatchers.IO) { runCatching { app.keepfin.server.ServerRuntime.api()?.removeHistory(id) } } }
         host.scope.launch {
             try {
                 withContext(Dispatchers.IO) {

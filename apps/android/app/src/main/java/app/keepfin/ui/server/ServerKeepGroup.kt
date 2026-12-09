@@ -104,7 +104,7 @@ fun ServerKeepGroup(api: ServerModeApi, state: ServerModeState, names: KeepNames
     Column(Modifier.fillMaxWidth().testTag(ServerKeepTags.GROUP)) {
         Heading("On this phone")
         UsageCard(usage)
-        Heading("Always on this phone")
+        Heading(app.keepfin.core.places.Vocabulary.keepOn("this phone"))
         Pane(Modifier.padding(horizontal = 0.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
             val kept = current.kept()
             for ((kind, id) in kept) KeptRow(kind, id, names, onRemove = { change(current.with(kind, id, false)) })

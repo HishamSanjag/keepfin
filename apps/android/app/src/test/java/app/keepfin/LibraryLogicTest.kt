@@ -69,6 +69,33 @@ class LibraryLogicTest {
         assertEquals("downloads", SpaceLogic.route(s.copy(musicRoute = "gone", spaces = s.spaces.filter { it.id != "music" }), "https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT"))
     }
 
+    @Test fun routingByWhatYouGet() {
+        val yt = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+        val old = LibrarySettings()
+        // an older library names no video or photo route: video goes to its Videos space, photos to everything else
+        assertEquals("videos", SpaceLogic.route(old, yt, kind = "video"))
+        assertEquals("music", SpaceLogic.route(old, yt, kind = "audio"))
+        assertEquals("downloads", SpaceLogic.route(old, "https://example.com/p/1", kind = "gallery"))
+        assertEquals("downloads", SpaceLogic.route(old, "https://example.com/p/1"))
+        // a video from a music source still goes to Music
+        assertEquals("music", SpaceLogic.route(old, "https://music.youtube.com/watch?v=aqz-KE-bpKQ", kind = "video"))
+        val named = old.copy(spaces = old.spaces + photosSpace("Photos"), videoRoute = "downloads", photoRoute = "photos")
+        assertEquals("downloads", SpaceLogic.route(named, yt, kind = "video"))
+        assertEquals("photos", SpaceLogic.route(named, "https://example.com/p/1", kind = "gallery"))
+        // a route to a space that is gone falls back instead of failing
+        assertEquals("downloads", SpaceLogic.route(named.copy(photoRoute = "gone"), "https://example.com/p/1", kind = "gallery"))
+    }
+
+    @Test fun videoAndPhotoRoutesSurviveSavingAndReading() {
+        val s = LibrarySettings(spaces = defaultSpaces() + photosSpace("Photos"), videoRoute = "videos", photoRoute = "photos")
+        val back = SpaceLogic.decode(SpaceLogic.encode(s))
+        assertEquals("videos", back.videoRoute); assertEquals("photos", back.photoRoute)
+        assertNull(SpaceLogic.decode(SpaceLogic.encode(LibrarySettings())).photoRoute)
+        assertNull(SpaceLogic.sanitize(s.copy(photoRoute = "gone")).photoRoute)
+        assertTrue(LibrarySettings().needsPhotosSpace())
+        assertFalse(s.copy(photoRoute = null).needsPhotosSpace())
+    }
+
     // ---- settings migration ------------------------------------------------------------------
     @Test fun settingsAbsentMigratesToDefaults() {
         val d = SpaceLogic.decode(null)

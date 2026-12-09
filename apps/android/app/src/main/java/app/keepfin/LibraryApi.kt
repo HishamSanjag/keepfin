@@ -251,5 +251,5 @@ interface LibraryApi : DeviceMusicApi {
     fun existingFor(spaceId: String, media: MediaInfo): ExistingMatch?
 
     /** The default space for a link: the music route for music-service/YouTube Music links, else the other route. Null while the library is off. */
-    fun defaultSpaceFor(url: String, uploader: String? = null): String?
+    fun defaultSpaceFor(url: String, uploader: String? = null, kind: String? = null): String?
 }

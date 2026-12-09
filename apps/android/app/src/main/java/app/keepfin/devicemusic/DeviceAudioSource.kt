@@ -1,5 +1,7 @@
 package app.keepfin.devicemusic
 
+import app.keepfin.AppEdition
+
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
@@ -137,5 +139,5 @@ internal class AndroidDeviceMusicPlatform(private val context: Context, keepfinF
         return { context.contentResolver.unregisterContentObserver(observer) }
     }
 
-    override val ownRoots: List<String> = listOf("Music/Keepfin", "Movies/Keepfin", "Download/Keepfin") + listOfNotNull(keepfinFolder?.trim('/')?.takeIf { it.isNotEmpty() }?.let { "$it/" })
+    override val ownRoots: List<String> = listOf("Music/${AppEdition.folder}", "Movies/${AppEdition.folder}", "Download/${AppEdition.folder}") + listOfNotNull(keepfinFolder?.trim('/')?.takeIf { it.isNotEmpty() }?.let { "$it/" })
 }

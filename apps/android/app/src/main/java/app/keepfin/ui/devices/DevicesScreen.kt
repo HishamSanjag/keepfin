@@ -204,7 +204,7 @@ internal val ACTION_LABELS: List<Triple<NetAction, String, String>> = listOf(
     Triple(NetAction.MetadataWrite, "Send changes to it", "Lets it add and edit things in the library."),
     Triple(NetAction.InventoryRead, "See which files you hold", "Needed for it to keep a copy."),
     Triple(NetAction.MediaRead, "Play and copy your files", "Lets it stream or copy your music and videos."),
-    Triple(NetAction.CopyMutate, "Keep a copy on this phone", "Lets it write copies of its library into your Keepfin folder."),
+    Triple(NetAction.CopyMutate, app.keepfin.core.places.Vocabulary.KEEP_COPY_HERE, "Lets it write copies of its library into your Keepfin folder."),
     Triple(NetAction.Jobs, "Download for it", "Lets it ask this phone to download links."),
     Triple(NetAction.MembershipAdmin, "Manage devices", "Lets it add and remove devices in the library."),
 )

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Pause
@@ -107,6 +108,10 @@ class JobActions(
     /** True when [open] plays in Keepfin's own player (library on); the menu then also offers [openExternal]. */
     val inApp: Boolean = false,
     val openExternal: (Job) -> Unit = open,
+    /** A download on the server: run it on this phone instead (by job id). */
+    val downloadHere: (String) -> Unit = {},
+    /** A download on the server that is saved here: show its item in the library. */
+    val showInLibrary: (Job) -> Unit = {},
 )
 
 /**
@@ -119,6 +124,8 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
     var showDetails by remember { mutableStateOf(false) }
     if (showDetails) ErrorDetailsDialog(job) { showDetails = false }
     val completed = job.status == JobStatus.COMPLETED
+    // a download on the server opens only once its file is on this phone
+    val openable = completed && !job.filesRemoved && (job.onServer?.itemHere ?: true)
     val reduced = Studio.reducedMotion
     val highlight by animateColorAsState(
         if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = .10f) else Color.Transparent,
@@ -126,7 +133,7 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
     )
     Column(
         modifier.fillMaxWidth().background(highlight)
-            .clickable(enabled = completed && !job.filesRemoved, onClickLabel = if (job.existing != null || actions.inApp) "Play" else "Open") { if (job.existing != null) actions.playExisting(job) else actions.open(job) }
+            .clickable(enabled = openable, onClickLabel = if (job.existing != null || actions.inApp) "Play" else "Open") { if (job.existing != null) actions.playExisting(job) else actions.open(job) }
             .testTag(UiTags.job(job.id))
             .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
     ) {
@@ -138,6 +145,7 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).padding(top = 1.dp)) {
                 Text(job.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (job.onServer != null) OnServerTag(job.id)
                 val meta = listOfNotNull(job.provider ?: Format.host(job.url), job.label.takeIf { it.isNotBlank() }, job.signedIn)
                 Text(
                     meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
@@ -152,7 +160,7 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
             // At most two visible actions: a finished row has Play/Open and the menu; a running row has Pause/Resume and the
             // menu (see TransferBlock). Everything else lives in the menu.
             if (!(job.status.active || job.status == JobStatus.PAUSED)) {
-                if (completed && !job.filesRemoved && job.existing == null) {
+                if (openable && job.existing == null) {
                     val label = if (actions.inApp) "Play" else "Open"
                     IconButton(onClick = { actions.open(job) }, modifier = Modifier.testTag(UiTags.jobOpen(job.id))) {
                         Icon(if (actions.inApp) Icons.Outlined.PlayArrow else Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "$label ${job.title}")
@@ -163,6 +171,9 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
         }
         when {
             job.status.active || job.status == JobStatus.PAUSED -> TransferBlock(job, actions)
+            job.status == JobStatus.FAILED && job.onServer?.refused == true -> ProblemBlock(
+                job.error ?: "Your server did not take this download.", "Remove", Icons.Outlined.DeleteOutline, retryTag = UiTags.jobRetry(job.id),
+            ) { actions.remove(job.id) }
             job.status == JobStatus.FAILED -> ProblemBlock(
                 job.error ?: "The download failed.", "Retry", Icons.Outlined.Refresh, retryTag = UiTags.jobRetry(job.id),
                 details = { showDetails = true }, detailsTag = UiTags.jobDetails(job.id),
@@ -180,6 +191,19 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
                 retryTag = UiTags.jobRetry(job.id), details = { showDetails = true }, detailsTag = UiTags.jobDetails(job.id),
             ) { actions.retrySave(job.id) }
         }
+        job.onServer?.takeIf { it.canDownloadHere }?.let {
+            TextButton(onClick = { actions.downloadHere(job.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.jobHere(job.id))) { Text("Download on this phone instead") }
+        }
+    }
+}
+
+/** The quiet mark of a download that runs on the person's server: a small server icon and "on your server", right under the title, in every state. */
+@Composable
+private fun OnServerTag(id: String) {
+    Row(Modifier.testTag(UiTags.jobOnServer(id)), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Dns, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("on your server", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -224,7 +248,9 @@ private fun StatusLine(job: Job, spaceName: String?) {
                 )
                 Spacer(Modifier.width(4.dp))
                 val size = Format.bytes(job.fileSize ?: job.totalBytes).takeIf { (job.fileSize ?: job.totalBytes) != null }
-                val text = if (ok) listOfNotNull(size, "Saved to ${spaceName ?: Format.savedFolder(job)}").joinToString(" · ")
+                val server = job.onServer
+                val text = if (server != null) listOfNotNull(size, if (server.itemHere) "Saved" else server.stage).joinToString(" · ")
+                else if (ok) listOfNotNull(size, "Saved to ${spaceName ?: Format.savedFolder(job)}").joinToString(" · ")
                 else listOfNotNull(size, "Not saved yet").joinToString(" · ")
                 Text(text, style = MaterialTheme.typography.bodySmall.tabular(), color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -346,6 +372,12 @@ private fun JobMenu(job: Job, actions: JobActions) {
             if (job.status == JobStatus.COMPLETED && job.existing != null) {
                 item("Play", Icons.Outlined.PlayArrow) { actions.playExisting(job) }()
                 item("Download anyway", Icons.Outlined.Refresh) { actions.downloadAnyway(job.id) }()
+            } else if (job.status == JobStatus.COMPLETED && job.onServer != null) {
+                // the file is the server's until it is here: no sharing, copying or deleting from this row
+                if (job.onServer.itemHere) {
+                    item("Play", Icons.Outlined.PlayArrow) { actions.open(job) }()
+                    item("Show in library", Icons.Outlined.Link) { actions.showInLibrary(job) }()
+                }
             } else if (job.status == JobStatus.COMPLETED) {
                 if (actions.inApp) {
                     item("Play", Icons.Outlined.PlayArrow) { actions.open(job) }()
@@ -355,12 +387,12 @@ private fun JobMenu(job: Job, actions: JobActions) {
                 item("Save a copy to…", Icons.Outlined.SaveAlt) { actions.saveCopy(job) }()
                 if (job.saveError != null) item("Save again", Icons.Outlined.Refresh) { actions.retrySave(job.id) }()
             }
-            if (job.status == JobStatus.FAILED || job.status == JobStatus.CANCELLED) item("Retry", Icons.Outlined.Refresh) { actions.retry(job.id) }()
+            if ((job.status == JobStatus.FAILED || job.status == JobStatus.CANCELLED) && job.onServer?.refused != true) item("Retry", Icons.Outlined.Refresh) { actions.retry(job.id) }()
             if (job.status == JobStatus.FAILED) item("Error details", Icons.Outlined.Info, tag = UiTags.jobMenuDetails(job.id)) { showDetails = true }()
             item("Show source", Icons.Outlined.Link) { actions.showSource(job) }()
             if (!terminal) item("Cancel download", Icons.Outlined.Close) { actions.cancel(job.id) }()
             if (terminal || job.retryAt != null) item("Remove from history", Icons.Outlined.ClearAll, tag = UiTags.jobRemove(job.id)) { actions.remove(job.id) }()
-            if (job.status == JobStatus.COMPLETED && job.existing == null) item("Delete file…", Icons.Outlined.DeleteOutline, MaterialTheme.colorScheme.error) { actions.delete(job) }()
+            if (job.status == JobStatus.COMPLETED && job.existing == null && job.onServer == null) item("Delete file…", Icons.Outlined.DeleteOutline, MaterialTheme.colorScheme.error) { actions.delete(job) }()
         }
     }
 }

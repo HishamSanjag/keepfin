@@ -116,7 +116,7 @@ internal class CollectionFlow(private val host: CollectionFlowHost) {
 
     /** The space a collection will be saved to (the user's pick or the default for its link). */
     fun collectionSpace(review: CollectionReview): String? =
-        if (!host.libraryEnabled) null else (review.space ?: host.lib.defaultSpaceFor(review.url, review.entries.firstOrNull()?.uploader))?.takeIf { id -> host.engine.settings.value.library.folderSpaces.any { it.id == id } }
+        if (!host.libraryEnabled) null else (review.space ?: host.lib.defaultSpaceFor(review.url, review.entries.firstOrNull()?.uploader, if (review.preset.isAudio()) "audio" else "video"))?.takeIf { id -> host.engine.settings.value.library.folderSpaces.any { it.id == id } }
 
     fun chooseCollectionSpace(review: CollectionReview, space: String) {
         review.space = space

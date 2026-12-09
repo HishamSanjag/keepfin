@@ -105,8 +105,8 @@ import java.io.File
 /** What a library item shows as artwork: its cover or poster file, else the cover inside the song or video (or a frame) / the photo itself. */
 fun LibraryItem.artModel(): Any? = art?.takeIf { it.isNotBlank() }?.let(::File)
     ?: when (kind) {
-        LibraryItemKind.VIDEO, LibraryItemKind.AUDIO -> uri.takeIf { it.isNotBlank() }?.let { app.keepfin.ui.components.MediaCover(Uri.parse(it), modifiedAt) }
-        LibraryItemKind.IMAGE -> Uri.parse(uri)
+        // a file that is not on this phone has no cover to read: its picture is the one synced into the Keepfin folder
+        LibraryItemKind.VIDEO, LibraryItemKind.AUDIO, LibraryItemKind.IMAGE -> if (remote) app.keepfin.ui.components.FolderArt(id, app.keepfin.ui.components.ArtFiles.version) else if (kind == LibraryItemKind.IMAGE) Uri.parse(uri) else uri.takeIf { it.isNotBlank() }?.let { app.keepfin.ui.components.MediaCover(Uri.parse(it), modifiedAt) }
         else -> null
     }
 
@@ -251,6 +251,8 @@ sealed interface LibrarySheet {
     data class EditSpace(val space: Space?) : LibrarySheet
     data class RemoveSpace(val space: Space) : LibrarySheet
     data class Info(val item: LibraryItem) : LibrarySheet
+    /** "Where is it?": every place that holds the item. */
+    data class Where(val item: LibraryItem) : LibrarySheet
     /** The library picker of "Add" on a folder space. */
     data class AddFromLibrary(val space: Space) : LibrarySheet
     /** "From a link" on a folder space: paste a link, then review it with Save to on this space. */
@@ -369,9 +371,11 @@ fun ItemRow(
             .semantics { if (selection.mode) { selected = picked; stateDescription = if (picked) "Selected" else "Not selected" } }
             .testTag(UiTags.libItem(item.id)),
     ) {
-        // a file that lives only on the server is dimmed while the server is off: it plays when connected
-        val serverOff = item.remote && app.keepfin.ui.server.LocalServerMarks.current.let { it.connected && it.offline }
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 64.dp).padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp).alpha(if (serverOff) .55f else 1f), verticalAlignment = Alignment.CenterVertically) {
+        // where the file is now (plan FILES-AND-PLACES section 6); words and mark come from the shared core
+        val place = app.keepfin.ui.server.rememberItemPlace(item, ui.vm.whereSource)
+        // a file that cannot be reached now is dimmed, its picture is not: it plays when its place is back
+        val unreachable = place?.kind == app.keepfin.core.places.PlaceKind.Unreachable
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 64.dp).padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selection.mode) { SelectBox(picked, Modifier.padding(end = 12.dp)) }
             if (leadingNumber != null) {
                 Text(leadingNumber, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
@@ -388,7 +392,7 @@ fun ItemRow(
                 }
                 Spacer(Modifier.width(12.dp))
             }
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).alpha(if (unreachable) .55f else 1f)) {
                 Text(
                     item.title, style = MaterialTheme.typography.bodyLarge.let { if (compact) it.copy(fontSize = 15.sp, lineHeight = 20.sp) else it },
                     maxLines = if (video) 2 else 1, overflow = TextOverflow.Ellipsis,
@@ -405,11 +409,11 @@ fun ItemRow(
                     }
                     Text(subtitle, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (app.keepfin.ui.server.LocalServerMarks.current.connected && (item.remote || item.id in app.keepfin.ui.server.LocalServerMarks.current.waitingUpload)) app.keepfin.ui.server.ServerRowLine(item.id, item.remote)
+                if (place != null) app.keepfin.ui.server.PlaceLine(item.id, place)
                 else if (item.remote) RemoteHint(item.id, ui.vm.whereSource)
             }
             extra()
-            app.keepfin.ui.server.ServerRowMark(item.id, item.remote)
+            app.keepfin.ui.server.PlaceMark(item.id, place)
             if (item.favorite) Icon(Icons.Filled.Favorite, contentDescription = "Favorite", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 6.dp).size(16.dp))
             if (!selection.mode) ItemMenu(item, ui) else Spacer(Modifier.width(16.dp))
         }

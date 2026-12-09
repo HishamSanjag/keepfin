@@ -929,7 +929,7 @@ internal class CopiesManager(
             lockHeartbeatMs = if (onCloud) 30_000L else if (onPeer) 15_000L else CopyLock.HEARTBEAT_MS, lockStaleMs = if (onCloud) 300_000L else CopyLock.STALE_MS,
             relistDelayMs = if (onCloud) 1_500L else 300L,
             main = b.folder, copy = copy, stateDir = dir, placeId = place.id, mode = place.mode, device = if (onCloud) "$device (${b.replicaId.take(8)})" else device,
-            desired = heldSmart(place.holds).let { smart -> b.read { it.desiredEntries(b.replicaId, place.holds, place.options.companions, place.options.musicVideos, smart).toList().asSequence() } },
+            desired = heldSmart(place.holds).let { smart -> b.read { it.desiredEntries(b.replicaId, place.holds, place.options.companions, place.options.musicVideos, smart, borrow = true).toList().asSequence() } },
             volumeFormat = if (onCloud || onPeer) null else VolumeFormat.of(tree),
             deleted = deleted, confirmedDeletes = confirmed,
             holdsKey = holdsKey(place.holds), optionsKey = optionsKey(place.options), deleteGuardPercent = place.options.deleteGuardPercent, companions = place.options.companions, musicVideos = place.options.musicVideos,

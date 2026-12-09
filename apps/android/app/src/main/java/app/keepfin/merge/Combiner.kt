@@ -70,7 +70,7 @@ class Combiner(
         val hashes = HashCache(env.sqlHost, journals.hashFile(start.mergeId).path)
         try {
             listener(start, 0, -1)
-            val planner = ForwardPlanner(env, folder, s, st, start.mergeId, journals.workDir(start.mergeId), keepMine = start.keepMine, dryRun = true, hashes = hashes, cancelled = cancelled) { done, total -> listener(start, done, total) }
+            val planner = ForwardPlanner(env, folder, s, st, start.mergeId, journals.workDir(start.mergeId), keepMine = start.keepMine, heldOnly = start.heldOnly, dryRun = true, hashes = hashes, cancelled = cancelled) { done, total -> listener(start, done, total) }
             val plan = planner.run()
             val c = planner.counts
             val numbers = PreviewNumbers(plan.items, c.added, c.linked, c.keptDuplicates, c.missingFiles, c.differing, c.playlists, c.spaces, c.reviewTotal, other)
@@ -113,7 +113,7 @@ class Combiner(
             listener(j, 0, -1)
             val hashes = HashCache(env.sqlHost, journals.hashFile(j.mergeId).path)
             val plan = try {
-                ForwardPlanner(env, folder, s, st, j.mergeId, dir, keepMine = j.keepMine, hashes = hashes, cancelled = cancelled) { done, total -> listener(j, done, total) }.run()
+                ForwardPlanner(env, folder, s, st, j.mergeId, dir, keepMine = j.keepMine, heldOnly = j.heldOnly, hashes = hashes, cancelled = cancelled) { done, total -> listener(j, done, total) }.run()
             } finally {
                 hashes.close()
             }
@@ -160,7 +160,8 @@ class Combiner(
     /** Every S item has a map line, S did not change while it was described, and the items that were added exist in T (contract section 6). */
     private fun verify(j: MergeJournal, st: Staged, s: OpenLibrary) {
         val plan = j.plan ?: throw MergeFailure("There is no plan to verify.")
-        if (plan.mapLines != plan.items) throw MergeFailure("Not every item of the library was accounted for.")
+        // leaving the server brings only the held items: the others have no map line on purpose
+        if (if (j.heldOnly) plan.mapLines > plan.items else plan.mapLines != plan.items) throw MergeFailure("Not every item of the library was accounted for.")
         val now = LibraryReader(s.store, s.state, s.replicaId).presentCount()
         if (now != plan.items) throw MergeFailure("The library changed while it was being combined. Start again.")
         val sample = ArrayList<String>()

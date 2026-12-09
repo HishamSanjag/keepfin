@@ -16,10 +16,10 @@ import java.io.File
 /** Publishes only the app's completed outputs; no broad media-library permission on Android 10+. */
 internal class PublicDownloads(private val context: Context) {
     data class Saved(val uri: Uri, val path: String)
-    val folder = "${Environment.DIRECTORY_DOWNLOADS}/Keepfin"
-    val videoFolder = "${Environment.DIRECTORY_MOVIES}/Keepfin"
-    val audioFolder = "${Environment.DIRECTORY_MUSIC}/Keepfin"
-    val imageFolder = "${Environment.DIRECTORY_PICTURES}/Keepfin"
+    val folder = "${Environment.DIRECTORY_DOWNLOADS}/${AppEdition.folder}"
+    val videoFolder = "${Environment.DIRECTORY_MOVIES}/${AppEdition.folder}"
+    val audioFolder = "${Environment.DIRECTORY_MUSIC}/${AppEdition.folder}"
+    val imageFolder = "${Environment.DIRECTORY_PICTURES}/${AppEdition.folder}"
 
     /**
      * Where a job's files go inside a space: one root-relative folder per storage root, e.g.

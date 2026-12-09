@@ -23,7 +23,7 @@ import org.junit.Test
 
 class ServerModeTest {
     private val dir: File = Files.createTempDirectory("keepfin-smode").toFile()
-    private val enrolled = Enrolled("dev1", "TOKEN", "p1", "lib-server", "srv1")
+    private var enrolled = Enrolled("dev1", "TOKEN", "p1", "lib-server", "srv1")
     private val current = AtomicReference<CurrentLibrary?>(CurrentLibrary("lib-own", isEmpty = false))
     private val open = AtomicReference<NetLibrary?>(null)
     private val held = AtomicReference<String?>(null)
@@ -101,6 +101,23 @@ class ServerModeTest {
         assertTrue(combines.isEmpty())
         Thread.sleep(150)
         assertEquals(ServerLinkState.Idle, m.state.value.status.state) // the library is not the server's, so the link only waits
+    }
+
+    @Test fun `a library that is one person's is never offered to combine into another person's`() {
+        current.set(CurrentLibrary("lib-server", false))
+        open.set(FakeNetLibrary(libraryId = "lib-server"))
+        val m = make()
+        m.connect("http://host.local:8080", "Sama", "pw")
+        m.disconnect()
+
+        enrolled = Enrolled("dev2", "TOKEN2", "p2", "lib-ola", "srv1")
+        val e = assertThrows(ServerAccountError::class.java) { m.connect("http://host.local:8080", "Ola", "pw") }
+        assertTrue(e.message!!.contains("Sama's on this server"))
+        assertNull(m.state.value.connection)
+        assertTrue(combines.isEmpty())
+        // Sama herself still gets back in
+        enrolled = Enrolled("dev3", "TOKEN3", "p1", "lib-server", "srv1")
+        assertFalse(m.connect("http://host.local:8080", "Sama", "pw").needsCombine)
     }
 
     @Test fun `an empty phone library just joins without a review`() {

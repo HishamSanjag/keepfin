@@ -444,8 +444,32 @@ class StudioViewModel(
 
     // Player surfaces -------------------------------------------------------------------------
     var fullPlayer by mutableStateOf(false)
-    var video by mutableStateOf<VideoRequest?>(null)
-        private set
+    private var openVideo by mutableStateOf<VideoRequest?>(null)
+    /** The open video, in any mode. Setting none resets where it is shown. */
+    var video: VideoRequest?
+        get() = openVideo
+        private set(value) { openVideo = value; if (value == null) videoShell = app.keepfin.ui.player.VideoShell() }
+    /** Where the open video is shown: Full, the Mini bar or picture-in-picture (see [app.keepfin.ui.player.VideoShell]). */
+    var videoShell by mutableStateOf(app.keepfin.ui.player.VideoShell())
+    /** The video the full screen shows now; a music video and a video kept as a song never go to Mini. */
+    val videoFull: VideoRequest? get() = video?.takeIf { videoShell.showsFull || !app.keepfin.ui.player.VideoShell.canMini(it) }
+    /** The video the Mini bar shows now. */
+    val videoMini: VideoRequest? get() = video?.takeIf { videoShell.showsMini && app.keepfin.ui.player.VideoShell.canMini(it) }
+    /** Expand from the bar; when a song took the player meanwhile, the video comes back first, from where it stopped (it was paused, plan R7). */
+    fun expandVideo() {
+        val shown = video ?: return
+        if (app.keepfin.ui.player.VideoShell.holdsPlayer(shown.id, player.ui.value.current?.id)) { videoShell = videoShell.expand(); return }
+        viewModelScope.launch {
+            val item = withContext(Dispatchers.IO) { runCatching { lib.browse.item(shown.id) }.getOrNull() }
+            if (item != null) playVideo(item, context = shown.context) else videoShell = videoShell.expand()
+        }
+    }
+    fun setVideoPip(on: Boolean, dismissed: Boolean = false) { videoShell = if (on) videoShell.enterPip() else if (dismissed) videoShell.pipDismissed() else videoShell.pipExpanded() }
+    /** Back from the full video: a library video keeps playing in the Mini bar; the others go back to their song. */
+    fun leaveVideo() {
+        val request = video ?: return
+        if (app.keepfin.ui.player.VideoShell.canMini(request)) videoShell = videoShell.minimise() else closeVideo()
+    }
     /** The video kept as a song whose picture shows in the full player's cover place. Only what is shown changes; the playback is still the song's. */
     var songPicture by mutableStateOf<String?>(null)
         private set
@@ -458,7 +482,9 @@ class StudioViewModel(
     fun closeVideo() {
         if (video?.fromPlayer == true) { leaveVideoToPicture(); return }
         if (video?.musicVideo == true) { chooseSide(false, keepPlaying = false); return }
-        video = null; player.clearQueue()
+        // a song that replaced the video keeps playing: only a video that holds the player ends it
+        val holds = app.keepfin.ui.player.VideoShell.holdsPlayer(video?.id.orEmpty(), player.ui.value.current?.id)
+        video = null; if (holds) player.clearQueue()
     }
 
     /** The full-screen button on the picture in the full player: the same playback, same place in time, on the video screen. */
@@ -670,6 +696,7 @@ class StudioViewModel(
     /** [context] is the list this video was opened from (previous/next/autoplay follow it); empty means "its folder". */
     fun playVideo(item: LibraryItem, startOver: Boolean = false, context: List<String> = emptyList()) {
         val start = if (startOver) 0L else app.keepfin.ui.player.VideoLogic.resumeStartMs(item.position, item.duration, item.watched)
+        videoShell = videoShell.expand()
         video = VideoRequest(item.id, start, resumed = start > 0, context = context)
         player.playNow(listOf(item.id), 0, start, watch = true)
     }
@@ -755,7 +782,7 @@ class StudioViewModel(
     /** System Back: sub-page → its parent; secondary destination → Downloads; otherwise the system. */
     fun back(): Boolean {
         if (photos != null) { photos = null; return true }
-        if (video != null) { closeVideo(); return true }
+        if (videoFull != null) { leaveVideo(); return true }
         if (fullPlayer) { fullPlayer = false; return true }
         if (subPage != null) { closeSubPage(); return true }
         if (destination == Destination.LIBRARY && libraryEnabled && libraryBack()) return true
@@ -1003,8 +1030,11 @@ class StudioViewModel(
     fun keepCaptureVideo(on: Boolean) { captureVideo = captureVideo?.let { if (it.lookup is app.keepfin.MusicVideoLookup.Found) it.copy(keep = on) else it } }
 
     /** The space a link will be saved to, or null while the library is off. */
-    fun targetSpace(url: String, uploader: String?): String? =
-        if (!libraryEnabled) null else (saveTo ?: lib.defaultSpaceFor(url, uploader))?.takeIf { id -> engine.settings.value.library.folderSpaces.any { it.id == id } }
+    fun targetSpace(url: String, uploader: String?, kind: String? = shownKind()): String? =
+        if (!libraryEnabled) null else (saveTo ?: lib.defaultSpaceFor(url, uploader, kind))?.takeIf { id -> engine.settings.value.library.folderSpaces.any { it.id == id } }
+
+    /** What the link on screen will be saved as: photos for a photo post, else audio or video by the choice. */
+    private fun shownKind(): String = if ((capture as? Capture.Single)?.media?.gallery != null) "gallery" else if (choice.audioMode) "audio" else "video"
 
     /** The Save to chip for one link; null while the library is off. */
     fun saveToFor(url: String, uploader: String?): app.keepfin.ui.downloads.SaveToUi? {
@@ -1029,7 +1059,7 @@ class StudioViewModel(
         if (!libraryEnabled || links.isEmpty()) return null
         val spaces = engine.settings.value.library.folderSpaces
         val picked = saveTo
-        val ids = links.mapNotNull { lib.defaultSpaceFor(it.webpageUrl ?: it.url, it.uploader) }.distinct()
+        val ids = links.mapNotNull { lib.defaultSpaceFor(it.webpageUrl ?: it.url, it.uploader, if (batchPreset.isAudio()) "audio" else "video") }.distinct()
         return when {
             picked != null -> app.keepfin.ui.downloads.SaveToUi(spaceName(picked) ?: picked, picked, spaces, false, ::chooseSaveTo, { saveTo = null }, ::openLibrarySettings)
             ids.size == 1 -> app.keepfin.ui.downloads.SaveToUi(spaceName(ids.first()) ?: ids.first(), ids.first(), spaces, false, ::chooseSaveTo, null, ::openLibrarySettings)

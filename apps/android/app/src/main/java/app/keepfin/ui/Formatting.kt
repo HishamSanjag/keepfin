@@ -110,7 +110,7 @@ object Format {
     } catch (_: Exception) { url }
 
     fun phase(job: Job): String = when (job.status) {
-        JobStatus.QUEUED -> if (job.retryAt != null) job.phase ?: "Retrying" else "Waiting"
+        JobStatus.QUEUED -> if (job.retryAt != null) job.phase ?: "Retrying" else job.onServer?.stage ?: "Waiting"
         JobStatus.PREPARING -> job.phase ?: "Preparing"
         JobStatus.DOWNLOADING -> job.phase ?: "Downloading"
         JobStatus.PROCESSING -> job.phase ?: "Processing"
@@ -120,7 +120,7 @@ object Format {
         JobStatus.CANCELLED -> "Cancelled"
     }
 
-    /** "Movies/Keepfin" from a public path; falls back to the folder implied by the media kind. */
+    /** "Movies/${app.keepfin.AppEdition.folder}" from a public path; falls back to the folder implied by the media kind. */
     fun savedFolder(job: Job): String {
         val path = job.publicPath
         if (!path.isNullOrBlank()) {
@@ -130,9 +130,9 @@ object Format {
             if (parent.isNotBlank()) return parent
         }
         return when (job.kind) {
-            app.keepfin.MediaKind.AUDIO -> "Music/Keepfin"
-            app.keepfin.MediaKind.PHOTOS -> "Pictures/Keepfin"
-            app.keepfin.MediaKind.VIDEO -> "Movies/Keepfin"
+            app.keepfin.MediaKind.AUDIO -> "Music/${app.keepfin.AppEdition.folder}"
+            app.keepfin.MediaKind.PHOTOS -> "Pictures/${app.keepfin.AppEdition.folder}"
+            app.keepfin.MediaKind.VIDEO -> "Movies/${app.keepfin.AppEdition.folder}"
         }
     }
 }

@@ -73,14 +73,14 @@ object Staging {
 private val ZERO_ID = "00000000-0000-4000-8000-000000000000"
 
 /** The ids the planner gives S's entities: the same formula, asked of a planner nobody feeds. Spaces and collections have no map file. */
-class IdMapper(mergeId: String) {
+class IdMapper(private val mergeId: String) {
     private val planner = MergePlanner(
         MergeConfig(mergeId, ZERO_ID, ZERO_ID), app.keepfin.core.merge.InMemoryTHashIndex(emptyList()),
         app.keepfin.core.merge.InMemoryMergeLedger(), app.keepfin.core.merge.CollectedMerge(),
     )
 
     fun collection(sId: String): String = planner.entityId("playlist", sId)
-    fun space(sId: String): String = planner.entityId("space", LibraryMapping.spaceWireId(sId))
+    fun space(sId: String): String = app.keepfin.core.merge.mergeSpaceId(mergeId, sId)
     fun item(sId: String): String = planner.entityId("item", sId)
     fun art(kind: String, sId: String): String = planner.entityId("art:$kind", sId)
 }
@@ -130,6 +130,8 @@ class ForwardPlanner(
     private val dir: File,
     private val linked: LinkedLookup = LinkedLookup { null },
     private val keepMine: Boolean = false,
+    /** Leave the server: only items this device holds a file for come across; references to the others are dropped. */
+    private val heldOnly: Boolean = false,
     /** Non-null for Separate again: describes what B added to T since activation into the library [staged] holds (contract 7.4). */
     private val reverse: Reverse? = null,
     /** The dry run of the review: counts and the first review rows with titles, nothing else written (no batches, map or artwork files). */
@@ -171,7 +173,8 @@ class ForwardPlanner(
             }
             val total = scratch.orderCount()
             val tSpaces = if (reverse == null) staged.reader.spacesAndRoutes().first else emptyList()
-            val planner = MergePlanner(MergeConfig(mergeId, staged.actor, staged.replicaId, tSpaces.size.toLong()), TargetIndex(staged.reader), scratch, sink)
+            val config = MergeConfig(mergeId, staged.actor, staged.replicaId, tSpaces.size.toLong(), tSpaces.map { LibraryMapping.spaceWireId(it.id) }.toSet(), heldOnly)
+            val planner = MergePlanner(config, TargetIndex(staged.reader), scratch, sink)
 
             // 2. the items, in order, 200 at a time
             var key: Pair<Long, String>? = null
@@ -219,7 +222,12 @@ class ForwardPlanner(
 
             // 4. "keep my library's" routing: B's default places for music and other downloads, as the combined library's defaults
             if (keepMine && writer != null) {
-                val value = JObj(linkedMapOf("music" to JStr(planner.entityId("space", LibraryMapping.spaceWireId(routes.music))), "other" to JStr(planner.entityId("space", LibraryMapping.spaceWireId(routes.other)))))
+                fun wire(id: String) = JStr(app.keepfin.core.merge.mergeSpaceId(mergeId, id))
+                val fields = linkedMapOf<String, app.keepfin.core.sync.Jv>("music" to wire(routes.music), "other" to wire(routes.other))
+                // video and photo go along only when B named them
+                routes.video?.let { fields["video"] = wire(it) }
+                routes.photo?.let { fields["photo"] = wire(it) }
+                val value = JObj(fields)
                 val draft = app.keepfin.core.library.OpDraft("profile.set", mapOf("field" to JStr("routes"), "value" to value))
                 File(File(dir, "batches"), batches.toString().padStart(6, '0') + ".json").writeText(MergeWire.batch(Batch.of(batches, listOf(draft))), Charsets.UTF_8)
                 batches++

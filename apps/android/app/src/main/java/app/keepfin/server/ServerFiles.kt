@@ -34,6 +34,9 @@ internal class HeldFile(val itemId: String, val path: String, val contentId: Str
 internal interface ServerFilesPort {
     val folder: FolderAccess
 
+    /** Where the library's pictures are in the folder. */
+    val artDir: String get() = ".keepfin/art"
+
     /** The keep set for [holds]: every wanted file and the path it goes to (an item this phone did not place takes another replica's path). */
     fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry>
     fun held(): List<HeldFile>
@@ -55,6 +58,9 @@ internal interface ServerFilesPort {
 /** A file this phone holds for an item that was deleted. */
 internal class HeldDeleted(val itemId: String, val path: String, val record: ByteArray? = null)
 
+/** What removing files from this phone did: [removed] files and their [bytes]; [refused] were kept, not confirmed elsewhere, or failed. */
+class RemoveOutcome(val removed: Int, val bytes: Long, val refused: Int)
+
 class FilesOutcome(val downloaded: Int, val uploaded: Int, val evicted: Int, val pending: Int, val trashed: Int = 0)
 
 /** An item whose file the server would not take for lack of room. */
@@ -70,6 +76,10 @@ internal class ServerFiles(
     private val log: (String) -> Unit = {},
     /** Items the server made for this phone's own download requests (they rank first in the automatic tier, with the phone's own downloads). */
     private val downloadedOnServer: () -> Set<String> = { emptySet() },
+    /** Items let go of, and items wanted once (plan FILES-AND-PLACES R3). */
+    private val choices: HeldChoices = HeldChoices(),
+    /** Called while a file comes, at most twice a second, so the screens can show the progress. */
+    private val onProgress: () -> Unit = {},
 ) {
     private val known = HashSet<String>() // content the server was seen to hold
     private val refused = HashSet<String>() // content the server refused for a reason that will not change
@@ -82,13 +92,30 @@ internal class ServerFiles(
 
     fun waitingUpload(): Set<String> = waiting
 
-    fun run(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome {
+    /** Items whose file is coming to this phone now, with the percent (-1 when not known yet). */
+    private val comingNow = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    private val runLock = Any()
+    @Volatile private var lastProgressAt = 0L
+
+    fun coming(): Map<String, Int> = HashMap(comingNow)
+
+    fun run(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome = synchronized(runLock) {
+        try { runPass(client, cancelled) } finally { comingNow.clear() }
+    }
+
+    private fun runPass(client: PeerHttp, cancelled: () -> Boolean): FilesOutcome {
         val trashed = trashDeleted(cancelled)
         val rules = keep()
-        val holds = rules.holds(port.folder.freeBytes())
+        val once = choices.once()
+        val holds = rules.copy(items = rules.items + once).holds(port.folder.freeBytes())
         var held = port.held()
         val heldIds = held.mapTo(HashSet()) { it.itemId }
+        val letGo = choices.released()
+        // what the person or the automatic tier let go of stays away until it is kept or got again
         val wanted = port.desired(holds, KeepContext(port.downloadedHere() + downloadedOnServer(), now(), anyPlacement = true))
+            .filter { it.itemId !in letGo || it.itemId in rules.items || it.itemId in once }
+        if (canMoveFiles()) for (e in wanted) if (e.itemId !in heldIds) comingNow[e.itemId] = -1
+        if (comingNow.isNotEmpty()) onProgress()
         var downloaded = 0
         var left = 0
         val move = canMoveFiles()
@@ -99,12 +126,13 @@ internal class ServerFiles(
             if (port.folder.stat(e.path)?.isDirectory == false) continue
             val free = port.folder.freeBytes()
             if (!move || (free != null && free - SPARE_BYTES < e.bytes)) { left++; continue }
-            if (download(client, hex, e.bytes, e.path, cancelled)) {
+            if (download(client, hex, e.bytes, e.path, cancelled, e.itemId)) {
                 downloaded++
                 if (e.itemId !in heldIds && companionOfEntry(e.revisionOp) == null && placed.add(e.itemId)) port.place(e.itemId, e.path)
             } else left++
         }
         if (downloaded > 0) held = port.held()
+        if (once.isNotEmpty()) choices.arrived(held.mapTo(HashSet()) { it.itemId }.filter { it in once })
 
         var uploaded = 0
         if (move) {
@@ -165,6 +193,7 @@ internal class ServerFiles(
             try {
                 port.folder.remove(f.path)
                 port.place(f.itemId, null)
+                choices.release(listOf(f.itemId))
                 removed++
             } catch (e: FolderError) {
                 log("a file could not be removed: ${e.message}")
@@ -180,7 +209,7 @@ internal class ServerFiles(
     }
 
     /** True when the file is now in place. A file the server does not have yet is left for a later pass. */
-    private fun download(client: PeerHttp, hex: String, bytes: Long, target: String, cancelled: () -> Boolean): Boolean {
+    private fun download(client: PeerHttp, hex: String, bytes: Long, target: String, cancelled: () -> Boolean, itemId: String? = null): Boolean {
         partsDir.mkdirs()
         val part = File(partsDir, "$hex.part")
         if (part.length() > bytes) part.delete()
@@ -196,6 +225,7 @@ internal class ServerFiles(
                         val n = input.read(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
+                        if (itemId != null) progress(itemId, part.length(), bytes)
                     }
                 }
                 404, 416 -> { if (response.code == 416) part.delete(); return false }
@@ -218,6 +248,73 @@ internal class ServerFiles(
         }
         part.delete()
         return true
+    }
+
+    private fun progress(itemId: String, have: Long, bytes: Long) {
+        if (bytes <= 0) return
+        comingNow[itemId] = (have * 100 / bytes).toInt().coerceIn(0, 99)
+        val t = now()
+        if (t - lastProgressAt >= 500) { lastProgressAt = t; onProgress() }
+    }
+
+    /** True when the server holds this content: seen before, or answered now. */
+    private fun serverConfirms(client: PeerHttp, hex: String): Boolean {
+        if (hex in known) return true
+        if (!serverHas(client, hex)) return false
+        known.add(hex)
+        return true
+    }
+
+    /**
+     * "Remove from this phone" (plan R4): each file goes only when the server confirms it holds the same content, and never when the item
+     * is kept. The placement is cleared and the item is recorded as let go, so no rule brings it back.
+     */
+    fun removeConfirmed(client: PeerHttp, ids: Collection<String>): RemoveOutcome {
+        val rules = keep()
+        val holds = rules.holds(port.folder.freeBytes())
+        // only what is marked Keep on this phone (directly, or by its space or playlist) stays; "Keep every file" is the size of the automatic part and a removed file stays let go (plan FILES-AND-PLACES R3)
+        val kept = port.desired(holds.copy(all = false, auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId }
+        val wanted = ids.toSet()
+        var removed = 0
+        var bytes = 0L
+        var refused = 0
+        val gone = ArrayList<String>()
+        for (h in port.held()) {
+            if (h.itemId !in wanted) continue
+            val hex = CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)
+            // asked again now, never from memory: if the server lost the file this phone's copy may be the last one
+            if (h.itemId in kept || h.itemId in rules.items || hex == null || !serverHas(client, hex)) { refused++; continue }
+            known.add(hex)
+            try {
+                port.folder.remove(h.path)
+                port.place(h.itemId, null)
+                gone.add(h.itemId)
+                removed++
+                bytes += h.bytes
+            } catch (e: FolderError) {
+                log("a file could not be removed: ${e.message}")
+                refused++
+            }
+        }
+        if (gone.isNotEmpty()) choices.release(gone)
+        return RemoveOutcome(removed, bytes, refused)
+    }
+
+    /** The files "Free up space" removes: held here, not kept by a rule, and confirmed on the server. With [apply] false it only counts them. */
+    fun freeUp(client: PeerHttp, apply: Boolean): RemoveOutcome {
+        val rules = keep()
+        val holds = rules.holds(port.folder.freeBytes())
+        // the same reading as Remove: "Keep every file" does not protect what Free up lets go
+        val kept = port.desired(holds.copy(all = false, auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId } + choices.once()
+        val candidates = port.held().filter { it.itemId !in kept }
+        if (apply) return removeConfirmed(client, candidates.map { it.itemId })
+        var files = 0
+        var bytes = 0L
+        for (h in candidates) {
+            val hex = CONTENT.matchEntire(h.contentId)?.groupValues?.get(1) ?: continue
+            if (serverConfirms(client, hex)) { files++; bytes += h.bytes }
+        }
+        return RemoveOutcome(files, bytes, candidates.size - files)
     }
 
     private enum class Upload { Sent, Have, NoRoom, Refused, Later }

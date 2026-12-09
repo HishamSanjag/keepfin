@@ -138,6 +138,7 @@ fun LibraryTopBar(vm: StudioViewModel, scroll: TopAppBarScrollBehavior, sort: Li
         title = { Text("Library") },
         scrollBehavior = scroll,
         actions = {
+            app.keepfin.ui.server.LinkButton({ vm.openSettings(app.keepfin.ui.settings.SettingsTarget(app.keepfin.ui.settings.SettingsCategory.SERVER)) })
             app.keepfin.ui.activity.ActivityBell(vm)
             Box {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort: ${sort.label}") }
@@ -169,7 +170,7 @@ fun LibraryTopBar(vm: StudioViewModel, scroll: TopAppBarScrollBehavior, sort: Li
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear download history?") },
-            text = { Text("Finished, failed and cancelled entries leave this list. Saved files stay in Movies/Keepfin and Music/Keepfin.") },
+            text = { Text("Finished, failed and cancelled entries leave this list. Saved files stay in Movies/${app.keepfin.AppEdition.folder} and Music/${app.keepfin.AppEdition.folder}.") },
             confirmButton = { Button(onClick = { confirmClear = false; vm.jobs.clearHistory() }) { Text("Clear history") } },
             dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep") } },
         )

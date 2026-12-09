@@ -95,7 +95,7 @@ private class FakePort(val catalog: List<Catalog>, override val folder: FakeFold
     override fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry> = catalog.mapNotNull { c ->
         lastKeep = keep
         val tier = when {
-            holds.all || c.id in holds.items -> Tier.Always
+            holds.all || c.id in holds.items || c.space in holds.spaces -> Tier.Always
             holds.auto != null -> Tier.Auto
             else -> return@mapNotNull null
         }
@@ -307,6 +307,91 @@ class ServerFilesTest {
         assertEquals(1, out.evicted)
         assertTrue(port.folder.stat(a.path) != null) // always on this phone
         assertNull(port.folder.stat(b.path))
+    }
+
+    @Test fun `remove from this phone only takes files the server confirms, and no rule brings them back`() {
+        val a = song(1)
+        val b = song(2)
+        val port = FakePort(listOf(a, b))
+        held(port, a, b)
+        server.files[sha(a.bytes)] = a.bytes // only a is on the server
+        val f = files(port, KeepRules(everything = true))
+        val out = f.removeConfirmed(server, listOf("item-1", "item-2"))
+        assertEquals(1, out.removed)
+        assertEquals(1, out.refused)
+        assertNull(port.folder.stat(a.path))
+        assertTrue(port.folder.stat(b.path) != null) // the server does not hold it: it stays
+        f.run(server, never) // keeping everything does not restore what was let go
+        assertNull(port.folder.stat(a.path))
+    }
+
+    @Test fun `getting an item once brings it back after it was let go, and a kept item cannot be removed`() {
+        val a = song(1)
+        val port = FakePort(listOf(a))
+        held(port, a)
+        server.files[sha(a.bytes)] = a.bytes
+        val choices = HeldChoices()
+        val f = ServerFiles(port, keep = { KeepRules(everything = true) }, partsDir = parts, choices = choices)
+        f.removeConfirmed(server, listOf("item-1"))
+        choices.want(listOf("item-1"), once = true)
+        f.run(server, never)
+        assertTrue(port.folder.stat(a.path) != null)
+        val kept = ServerFiles(port, keep = { KeepRules(items = setOf("item-1")) }, partsDir = parts, choices = choices)
+        assertEquals(0, kept.removeConfirmed(server, listOf("item-1")).removed)
+    }
+
+    @Test fun `free up counts first, then removes every confirmed file except the kept ones`() {
+        val a = song(1, size = 300)
+        val b = song(2, size = 400)
+        val c = song(3, size = 500)
+        val port = FakePort(listOf(a, b, c))
+        held(port, a, b, c)
+        for (s in listOf(a, b, c)) server.files[sha(s.bytes)] = s.bytes
+        val f = files(port, KeepRules(items = setOf("item-3"), autoCapBytes = 0))
+        val plan = f.freeUp(server, apply = false)
+        assertEquals(2, plan.removed)
+        assertEquals(700L, plan.bytes)
+        assertTrue(port.folder.stat(a.path) != null) // counting removes nothing
+        assertEquals(2, f.freeUp(server, apply = true).removed)
+        assertNull(port.folder.stat(a.path))
+        assertTrue(port.folder.stat(c.path) != null)
+        assertEquals(0, f.freeUp(server, apply = false).removed)
+    }
+
+    @Test fun `remove asks the server again, never trusting what it held earlier`() {
+        val a = song(1)
+        val port = FakePort(listOf(a))
+        held(port, a)
+        server.files[sha(a.bytes)] = a.bytes
+        val f = files(port, KeepRules(autoCapBytes = 0))
+        assertEquals(1, f.freeUp(server, apply = false).removed) // the server is seen holding it
+        server.files.clear() // then it lost the file: this phone's copy is the last one
+        val out = f.removeConfirmed(server, listOf("item-1"))
+        assertEquals(0, out.removed)
+        assertEquals(1, out.refused)
+        assertTrue(port.folder.stat(a.path) != null)
+    }
+
+    @Test fun `a file kept through its space stays, and keep every file protects nothing`() {
+        val a = song(1)
+        val port = FakePort(listOf(a))
+        held(port, a)
+        server.files[sha(a.bytes)] = a.bytes
+        assertEquals(0, files(port, KeepRules(spaces = setOf("Music"))).removeConfirmed(server, listOf("item-1")).removed)
+        assertTrue(port.folder.stat(a.path) != null)
+        assertEquals(1, files(port, KeepRules(everything = true)).removeConfirmed(server, listOf("item-1")).removed)
+    }
+
+    @Test fun `keeping a space brings back what was let go of that space only`() {
+        val a = song(1)
+        val b = Catalog("item-2", "Videos/v.mp4", ByteArray(40) { 2 }, space = "Videos")
+        val port = FakePort(listOf(a, b))
+        val choices = HeldChoices()
+        choices.release(listOf("item-1", "item-2"))
+        clearLetGoFor(KeepRules(), KeepRules(spaces = setOf("Music")), port, choices, 0L)
+        assertEquals(setOf("item-2"), choices.released())
+        clearLetGoFor(KeepRules(), KeepRules(items = setOf("item-2")), port, choices, 0L)
+        assertEquals(emptySet<String>(), choices.released())
     }
 
     @Test fun `keeping everything evicts nothing and the automatic tier off evicts nothing`() {

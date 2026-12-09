@@ -36,10 +36,11 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The page title of a top-level screen (Library, Downloads, Settings). [display] uses the large display size of the
- * Cobalt Atelier scale (Your library, Downloads); [subtitle] adds one quiet line under it. [trailing] sits at the end of the row.
+ * Cobalt Atelier scale (Your library, Downloads); [subtitle] adds one quiet line under it; [below] anything else under it (the status
+ * pill). [trailing] sits at the end of the row.
  */
 @Composable
-fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null, display: Boolean = false, trailing: @Composable RowScope.() -> Unit = {}) {
+fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? = null, display: Boolean = false, below: @Composable () -> Unit = {}, trailing: @Composable RowScope.() -> Unit = {}) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -50,6 +51,7 @@ fun ScreenTitle(title: String, modifier: Modifier = Modifier, subtitle: String? 
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() },
             )
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            below()
         }
         trailing()
     }

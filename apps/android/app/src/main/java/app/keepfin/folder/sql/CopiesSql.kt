@@ -79,7 +79,7 @@ class CopiesSql(private val query: QueryFn) {
      * `keptCompanionIndices`). A music video (`Song.video.mp4`) follows with [musicVideos], its own option (the place's effective value: what the person
      * chose, else a copy that holds everything has them and a part copy does not; dev-docs/plans/MUSIC-VIDEOS.md, decision 5).
      */
-    fun desiredEntries(mainReplica: String, holds: Holds, companions: Boolean = true, musicVideos: Boolean = holds.all, smart: Set<String> = emptySet(), keep: KeepContext? = null): Sequence<DesiredEntry> = sequence {
+    fun desiredEntries(mainReplica: String, holds: Holds, companions: Boolean = true, musicVideos: Boolean = holds.all, smart: Set<String> = emptySet(), keep: KeepContext? = null, borrow: Boolean = false): Sequence<DesiredEntry> = sequence {
         val auto = if (keep != null) holds.auto else null
         val favouriteSet = if (holds.favourites || auto != null) setMembers("favourites").toHashSet() else emptySet()
         val favourites = if (holds.favourites) favouriteSet else emptySet()
@@ -91,9 +91,11 @@ class CopiesSql(private val query: QueryFn) {
         val own = "(SELECT CASE WHEN json_type(p.value) = 'text' THEN json_extract(p.value, '\$') END FROM regs p WHERE p.scope = 'placement' AND p.k1 = v.id AND p.k2 = ?1)"
         // a device that did not place an item itself (it came with the library) may take the path another replica gave it
         val any = "(SELECT json_extract(q.value, '\$') FROM regs q WHERE q.scope = 'placement' AND q.k1 = v.id AND json_type(q.value) = 'text' ORDER BY q.k2 LIMIT 1)"
-        val pathSql = if (keep?.anyPlacement == true) "COALESCE($own, $any)" else own
+        // borrow (a copy run): an item this device let go keeps its entry, marked mainHolds false, so the copy keeps it (R3)
+        val pathSql = if (keep?.anyPlacement == true || borrow) "COALESCE($own, $any)" else own
         val mediaKeys = HashSet<String>()
         val candidates = ArrayList<DesiredEntry>()
+        val released = HashSet<String>()
         val autoIds = HashSet<String>()
         val alwaysIds = HashSet<String>()
         val pool = HashMap<String, PoolRow>()
@@ -104,15 +106,15 @@ class CopiesSql(private val query: QueryFn) {
             for ((i, h) in heads.withIndex()) {
                 val p = if (i == 0) path else Names.conflictPath(path, h.content)
                 if (withCompanions) mediaKeys.add(companionKey(p))
-                out.add(DesiredEntry(p, id, h.op, h.content, h.size, tier))
+                out.add(DesiredEntry(p, id, h.op, h.content, h.size, tier, mainHolds = id !in released))
             }
-            fields?.let { candidates.addAll(companionsIn(id, path, heads.size, it, musicVideos, companions).map { c -> if (tier == Tier.Auto) c.copy(tier = tier) else c }) }
+            fields?.let { candidates.addAll(companionsIn(id, path, heads.size, it, musicVideos, companions).map { c -> c.copy(tier = tier, mainHolds = id !in released) }) }
             return out
         }
         var after = ""
         while (true) {
             val rows = query(
-                "SELECT v.id, json_extract(v.fields, '\$.space'), v.heads, $pathSql, $companionSql, json_extract(v.fields, '\$.lastPlayedAt') " +
+                "SELECT v.id, json_extract(v.fields, '\$.space'), v.heads, $pathSql, $companionSql, json_extract(v.fields, '\$.lastPlayedAt'), $own " +
                     "FROM item_view v WHERE v.status = 'present' AND v.id > ?2 ORDER BY v.id LIMIT $PAGE",
                 listOf(mainReplica, after),
             )
@@ -121,6 +123,7 @@ class CopiesSql(private val query: QueryFn) {
                 val id = r[0] as String
                 val space = r[1] as? String
                 val path = r[3] as? String ?: continue
+                if (r[6] == null) released.add(id)
                 val selected = holds.all || (space != null && space in holds.spaces) || id in favourites || id in inPlaylists || id in holds.items || id in smart
                 if (selected) {
                     alwaysIds.add(id)

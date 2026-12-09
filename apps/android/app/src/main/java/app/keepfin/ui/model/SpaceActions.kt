@@ -77,6 +77,13 @@ internal class SpaceActions(private val host: SpaceActionsHost) {
         }
     }
 
+    /** Makes the Photos space (a mixed folder) and sends photo posts to it. The same id as on Windows, so two devices that both make it share one. */
+    fun makePhotosSpace() {
+        fun route() = host.updateSettings { s -> s.copy(library = s.library.copy(photoRoute = "photos")) }
+        if (host.engine.settings.value.library.spaces.any { it.id == "photos" }) route()
+        else saveSpace(app.keepfin.photosSpace("Photos"), false) { problem -> if (problem == null) route() else host.say(problem) }
+    }
+
     /** Persists the Spaces order shown on Library Home (the order of the spaces list in the library settings). */
     fun reorderSpaces(order: List<String>) = host.updateSettings { settings ->
         val library = settings.library

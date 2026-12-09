@@ -118,6 +118,8 @@ object UiTags {
     /** The visible Play/Open icon of a finished queue row. */
     fun jobOpen(id: String) = "job-open-$id"
     fun jobThumb(id: String) = "job-thumb-$id"
+    fun jobOnServer(id: String) = "job-on-server-$id"
+    fun jobHere(id: String) = "job-here-$id"
     fun quality(id: String) = "quality-$id"
     fun convertedNote(id: String) = "converted-note-$id"
     /** The one-link preview: the list of sizes (video), the Format row (container or audio format), the qualities (audio) and the original streams. */
@@ -138,6 +140,7 @@ object UiTags {
 
     // Library, players, Save to, onboarding.
     const val DOWNLOADS_FILTERS = "downloads-filters"
+    const val HISTORY_DEVICES = "history-devices"
     const val LIB_SPACES_GRID = "library-spaces"
     const val LIB_SPACES_EDIT = "library-spaces-edit"
     const val LIB_SPACE_NEW = "library-space-new"

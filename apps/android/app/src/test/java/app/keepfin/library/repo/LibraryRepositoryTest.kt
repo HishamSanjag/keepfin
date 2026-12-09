@@ -142,12 +142,14 @@ class LibraryRepositoryTest {
         val a = replica()
         val spaces = a.host.settings.value.library.spaces
         // Favorites is a kept space, as on Windows and the phone's own library: a new library has it
-        assertEquals(listOf("downloads", "music", "videos", "favorites"), spaces.map { it.id })
-        assertEquals(listOf("Downloads", "Music", "Videos", ""), spaces.map { it.folder })
+        assertEquals(listOf("downloads", "music", "videos", "photos", "favorites"), spaces.map { it.id })
+        assertEquals(listOf("Downloads", "Music", "Videos", "Photos", ""), spaces.map { it.folder })
         assertEquals("music", a.host.settings.value.library.musicRoute)
+        // a new library names a video and a photo route; an older one never gets them written
+        assertEquals("videos", a.host.settings.value.library.videoRoute); assertEquals("photos", a.host.settings.value.library.photoRoute)
         assertTrue(a.repo.allItems().isEmpty())
         val ops = a.ops()
-        assertEquals(listOf("space.add", "space.add", "space.add", "space.add", "profile.set"), ops.kinds())
+        assertEquals(listOf("space.add", "space.add", "space.add", "space.add", "space.add", "profile.set"), ops.kinds())
     }
 
     @Test fun addingAFileWritesTheItemItsPlacementAndItsRevision() {

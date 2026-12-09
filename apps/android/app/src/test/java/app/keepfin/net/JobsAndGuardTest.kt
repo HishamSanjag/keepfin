@@ -213,6 +213,31 @@ class JobsHostTest {
         assertEquals(PEER, notices.last().first)
     }
 
+    @Test fun aRunningJobCanBeMarkedStoppedAndDismissedAtOnce() {
+        val out = OutgoingJobs.open(File(dir, "moved.json")) { clock }
+        val job = out.create("dev", "Phone", "https://x.com/v", JSONObject("""{"type":"audio","target":"mp3","quality":"best"}"""), null, null)
+        out.applyView(job.requestId, RemoteJobView("downloading", 30.0, "Title"))
+        out.dismiss(job.requestId) // a running job is not dismissed by itself
+        assertEquals("downloading", out.get(job.requestId)!!.state)
+        out.update(job.requestId) { it.state = "cancelled" }
+        out.dismiss(job.requestId)
+        assertNull(out.get(job.requestId))
+    }
+
+    @Test fun retryReopensAFailedRowSoItsAnswersReachIt() {
+        val out = OutgoingJobs.open(File(dir, "retry.json")) { clock }
+        val job = out.create("dev", "Phone", "https://x.com/v", JSONObject("""{"type":"audio","target":"mp3","quality":"best"}"""), null, null)
+        out.applyView(job.requestId, RemoteJobView("failed", 10.0, "Title", error = "boom"))
+        assertTrue(out.openFor("dev").isEmpty())
+        out.reopen(job.requestId)
+        assertEquals("queued", out.openFor("dev").single().state)
+        assertNull(out.get(job.requestId)!!.error)
+        out.applyView(job.requestId, RemoteJobView("downloading", 5.0, "Title"))
+        assertEquals("downloading", out.get(job.requestId)!!.state)
+        out.reopen(job.requestId) // an open job is left as it is
+        assertEquals("downloading", out.get(job.requestId)!!.state)
+    }
+
     @Test fun theSenderWritesTheRequestBeforeItIsSentAndResendsTheSameId() {
         val file = File(dir, "out.json")
         val out = OutgoingJobs.open(file) { clock }

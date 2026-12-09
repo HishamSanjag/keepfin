@@ -25,6 +25,7 @@ object SettingsGroups {
     const val SIGN_IN = "signin"
     const val SPEED = "speed"
     const val LIBRARY = "library"
+    const val VIDEO_PLAYER = "video-player"
     const val STORAGE = "storage"
     const val TRASH = "trash"
     const val DEVICES = "devices"
@@ -122,6 +123,11 @@ object SettingsIndex {
         SettingsEntry("Volume normalisation", SettingsCategory.LIBRARY, SettingsGroups.LIBRARY, "playback loudness volume normalization", "setting-normalize"),
         SettingsEntry("Import tags from sources", SettingsCategory.LIBRARY, SettingsGroups.LIBRARY, "genre tags categories", "setting-import-tags"),
         SettingsEntry("Show new releases on Home", SettingsCategory.LIBRARY, SettingsGroups.LIBRARY, "follow following artists new releases card home dismiss hide", "setting-home-releases"),
+        SettingsEntry("Video list style", SettingsCategory.LIBRARY, SettingsGroups.VIDEO_PLAYER, "video player list side panel bottom shelf playlist episodes", "setting-video-list-style-panel"),
+        SettingsEntry("See-through", SettingsCategory.LIBRARY, SettingsGroups.VIDEO_PLAYER, "video list transparency opacity panel", "setting-video-see-through"),
+        SettingsEntry("What the video list shows", SettingsCategory.LIBRARY, SettingsGroups.VIDEO_PLAYER, "video list this list continue watching same channel recently added", "setting-video-list-this-list"),
+        SettingsEntry("Show frame controls when paused", SettingsCategory.LIBRARY, SettingsGroups.VIDEO_PLAYER, "video frame by frame step advanced", "setting-video-frame-controls"),
+        SettingsEntry("Autoplay", SettingsCategory.LIBRARY, SettingsGroups.VIDEO_PLAYER, "video next video play automatically", "setting-video-autoplay"),
         SettingsEntry("Find my earlier Keepfin files", SettingsCategory.LIBRARY, SettingsGroups.LIBRARY, "reinstall adopt old files"),
         // Storage & copies
         SettingsEntry("Keepfin folder", SettingsCategory.STORAGE, SettingsGroups.STORAGE, "storage free space path check files memory card"),
@@ -137,7 +143,7 @@ object SettingsIndex {
         SettingsEntry("Turn off devices", SettingsCategory.DEVICES, SettingsGroups.DEVICES_ADVANCED, "disable sync advanced"),
         // Server
         SettingsEntry("Connect to a server", SettingsCategory.SERVER, SettingsGroups.SERVER, "keepfin server address sign in password home tailscale"),
-        SettingsEntry("Always on this phone", SettingsCategory.SERVER, SettingsGroups.SERVER, "server keep files offline spaces playlists automatic size"),
+        SettingsEntry(app.keepfin.core.places.Vocabulary.keepOn("this phone"), SettingsCategory.SERVER, SettingsGroups.SERVER, "server keep files offline spaces playlists automatic size"),
         SettingsEntry("Download on this phone even when the server is reachable", SettingsCategory.SERVER, SettingsGroups.SERVER, "server downloads here"),
         // Appearance
         SettingsEntry("Theme", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "light dark system"),

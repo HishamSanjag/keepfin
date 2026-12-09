@@ -1,5 +1,6 @@
 package app.keepfin
 
+import app.keepfin.core.library.LibRoutes as CoreRoutes
 import app.keepfin.core.spaces.Space as CoreSpace
 import app.keepfin.core.spaces.Spaces as CoreSpaces
 import app.keepfin.core.providers.Naming
@@ -161,7 +162,7 @@ object SpaceLogic {
         return shown.map { byId.getValue(it) }
     }
 
-    private fun Space.toCore() = CoreSpace(id, type.wire, pinned)
+    private fun Space.toCore() = CoreSpace(id, type.wire, pinned, kind.wire)
 
     /** How many spaces "All spaces · N more" stands for. */
     fun moreSpaces(spaces: List<Space>): Int = CoreSpaces.more(spaces.map { it.toCore() })
@@ -180,11 +181,24 @@ object SpaceLogic {
         return order.map { byId.getValue(it.id) }
     }
 
-    /** Default space id for a link: the music route for music-service / YouTube Music links, else the other route. Null when the library is off. */
-    fun route(settings: LibrarySettings, url: String, uploader: String? = null, groupUrl: String? = null): String? {
+    /** What a download is, in the words the core routes by: "audio", "video" or "gallery"; null when not known. */
+    fun downloadKind(format: FormatRequest?): String? = when (format) {
+        is FormatRequest.Audio -> "audio"
+        is FormatRequest.Video -> "video"
+        is FormatRequest.Gallery -> "gallery"
+        null -> null
+    }
+
+    /**
+     * Default space id for a download that is [kind] ("audio", "video", "gallery", or null when not known): audio and music sources
+     * go to the music route, video to the video route, photos to the photo route, the rest to the other route. Null when the library is off.
+     */
+    fun route(settings: LibrarySettings, url: String, uploader: String? = null, groupUrl: String? = null, kind: String? = null): String? {
         if (!settings.enabled) return null
-        // The core decides from the link; Android also knows from the uploader and the collection link.
-        return CoreSpaces.defaultSpace(url, settings.musicRoute, settings.otherRoute, settings.spaces.map { it.toCore() }, music = Restriction.isMusicLike(url, uploader, groupUrl))
+        // The core decides from the kind and the link; Android also knows from the uploader and the collection link.
+        val what = if (Restriction.isMusicLike(url, uploader, groupUrl)) "audio" else kind
+        val routes = CoreRoutes(settings.musicRoute, settings.otherRoute, settings.videoRoute, settings.photoRoute)
+        return CoreSpaces.defaultSpace(url, what, routes, settings.spaces.map { it.toCore() })
     }
 
     /** [wanted] unless a file of that name (case-insensitive) exists; then "name (2).ext", "name (3).ext"… */
@@ -203,7 +217,7 @@ object SpaceLogic {
 
     fun encode(settings: LibrarySettings): JSONObject = JSONObject()
         .put("enabled", settings.enabled).put("builtInPlayer", settings.builtInPlayer).put("normalize", settings.normalize)
-        .put("crossfade", settings.crossfade).put("musicRoute", settings.musicRoute).put("otherRoute", settings.otherRoute).put("importTags", settings.importTags)
+        .put("crossfade", settings.crossfade).put("musicRoute", settings.musicRoute).put("otherRoute", settings.otherRoute).put("videoRoute", settings.videoRoute).put("photoRoute", settings.photoRoute).put("importTags", settings.importTags)
         .put("spaces", JSONArray().also { array -> settings.spaces.forEach { array.put(encode(it)) } })
         .put("offered", JSONArray(settings.offered))
 
@@ -273,12 +287,14 @@ object SpaceLogic {
         if (spaces.none { it.id == "downloads" }) spaces.add(0, defaultSpaces().first())
         val filled = withDefaults(spaces)
         fun route(key: String, fallback: String) = json.optString(key, fallback).takeIf { id -> filled.any { it.id == id && it.type == SpaceType.FOLDER } } ?: if (filled.any { it.id == fallback }) fallback else "downloads"
+        fun optional(key: String) = json.optString(key, "").takeIf { id -> filled.any { it.id == id && it.type == SpaceType.FOLDER } }
         val offered = json.optJSONArray("offered")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { id -> id.isNotBlank() && id.length <= 64 } } }.orEmpty().distinct()
         return withKept(
             LibrarySettings(
                 enabled = json.optBoolean("enabled", defaults.enabled), builtInPlayer = json.optBoolean("builtInPlayer", defaults.builtInPlayer),
                 normalize = json.optBoolean("normalize", defaults.normalize), crossfade = json.optInt("crossfade", 0).coerceIn(0, 12),
                 spaces = filled, musicRoute = route("musicRoute", defaults.musicRoute), otherRoute = route("otherRoute", defaults.otherRoute),
+                videoRoute = optional("videoRoute"), photoRoute = optional("photoRoute"),
                 importTags = json.optBoolean("importTags", defaults.importTags), offered = offered,
             ),
         )
@@ -310,7 +326,11 @@ object SpaceLogic {
         if (cleaned.none { it.id == "downloads" }) cleaned.add(0, defaultSpaces().first())
         val filled = withDefaults(withKeptSpaces(cleaned))
         fun route(id: String, fallback: String) = if (filled.any { it.id == id && it.type == SpaceType.FOLDER }) id else if (filled.any { it.id == fallback }) fallback else "downloads"
-        return settings.copy(spaces = filled, crossfade = settings.crossfade.coerceIn(0, 12), musicRoute = route(settings.musicRoute, "music"), otherRoute = route(settings.otherRoute, "downloads"))
+        fun optional(id: String?) = id?.takeIf { want -> filled.any { it.id == want && it.type == SpaceType.FOLDER } }
+        return settings.copy(
+            spaces = filled, crossfade = settings.crossfade.coerceIn(0, 12), musicRoute = route(settings.musicRoute, "music"), otherRoute = route(settings.otherRoute, "downloads"),
+            videoRoute = optional(settings.videoRoute), photoRoute = optional(settings.photoRoute),
+        )
     }
 }
 

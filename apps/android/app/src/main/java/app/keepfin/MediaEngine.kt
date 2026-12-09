@@ -542,11 +542,11 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         pump()
     }
 
-    /** The space a new job saves to: the requested one if it exists, else the route for the link. Null while the library is off. */
-    private fun spaceFor(requested: String?, url: String, uploader: String?, groupUrl: String? = null): String? {
+    /** The space a new job saves to: the requested one if it exists, else the route for what the download is (its [format]) and its link. Null while the library is off. */
+    private fun spaceFor(requested: String?, url: String, uploader: String?, groupUrl: String? = null, format: FormatRequest? = null): String? {
         val library = settingsFlow.value.library
         if (!library.enabled) return null
-        return requested?.takeIf { id -> library.folderSpaces.any { it.id == id } } ?: SpaceLogic.route(library, url, uploader, groupUrl)
+        return requested?.takeIf { id -> library.folderSpaces.any { it.id == id } } ?: SpaceLogic.route(library, url, uploader, groupUrl, SpaceLogic.downloadKind(format))
     }
 
     override fun enqueue(media: MediaInfo, format: FormatRequest, options: DownloadOptions, space: String?) = enqueue(media, format, options, space, null, null)
@@ -567,9 +567,9 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         // a connected, reachable server makes the download (spec S4); a song's own video, a playlist join and a song join stay on this phone
         // (the music video is asked of the server as a flag on the song; a video download that carries one stays here, as on Windows)
         if (join == null && (musicVideo == null || format is FormatRequest.Audio) &&
-            app.keepfin.server.ServerRuntime.enqueue(url, format, options, spaceFor(space, media.url, media.uploader), musicVideo != null, playlist.takeIf { settingsFlow.value.library.enabled })) return
+            app.keepfin.server.ServerRuntime.enqueue(url, format, options, spaceFor(space, media.url, media.uploader, format = format), musicVideo != null, playlist.takeIf { settingsFlow.value.library.enabled })) return
         val job = newJob(downloadUrl, media.title, media.thumbnail, media.uploader, media.duration, media.provider, join?.format ?: format, media, match)
-            .copy(space = join?.space ?: spaceFor(space, media.url, media.uploader), signedIn = media.signedIn)
+            .copy(space = join?.space ?: spaceFor(space, media.url, media.uploader, format = format), signedIn = media.signedIn)
         add(listOf(JobRecord(job, join?.format ?: format, join?.options ?: options, source = source, attachTo = join?.itemId, joinPlaylist = playlist.takeIf { settingsFlow.value.library.enabled })))
         // the music video is its own job, linked to the song's job (its library item does not exist yet), queued after it: a full queue refuses only the video
         musicVideo?.let { runCatching { add(listOf(videoJob(it, job.space, job.id))) }.onFailure { e -> Log.w(TAG, "music video not queued", e) } }
@@ -604,7 +604,7 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         val downloads = authorized.sortedBy { it.entry.position }.map { (entry, source) ->
             val format = ArgsPolicy.preset(preset).let { if (source != null && it is FormatRequest.Video) FormatRequest.Audio("mp3", "320") else it }
             app.keepfin.server.ServerDownload(entry.url, app.keepfin.ui.devices.formatJson(format), app.keepfin.ui.devices.optionsJson(options),
-                spaceFor(space, entry.url, entry.uploader ?: entry.artist, group?.url), musicVideo = findVideo && format is FormatRequest.Audio && library.enabled, joinPlaylist = playlist.takeIf { library.enabled })
+                spaceFor(space, entry.url, entry.uploader ?: entry.artist, group?.url, format), musicVideo = findVideo && format is FormatRequest.Audio && library.enabled, joinPlaylist = playlist.takeIf { library.enabled })
         }
         if (!app.keepfin.server.ServerRuntime.enqueueMany(downloads)) return null
         inspector.consume(session, authorized.map { it.entry.url })
@@ -626,7 +626,8 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         val sorted = authorized.sortedBy { it.entry.position }
         val first = sorted.first().entry
         val librarySettings = settingsFlow.value.library
-        val targetSpace = spaceFor(space, first.url, first.uploader ?: first.artist, group?.url)
+        val firstFormat = formatOverride ?: ArgsPolicy.preset(preset).let { if (sorted.first().source != null && it is FormatRequest.Video) FormatRequest.Audio("mp3", "320") else it }
+        val targetSpace = spaceFor(space, first.url, first.uploader ?: first.artist, group?.url, firstFormat)
         val info = inspector.sessionInfo(session)
         val plan = if (librarySettings.enabled && info != null && targetSpace != null && librarySettings.folderSpaces.any { it.id == targetSpace }) collectionIdFor(info.url, collectionId ?: group?.id) else null
         val records = sorted.mapIndexed { index, (entry, source) ->
@@ -635,7 +636,7 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
             val job = newJob(entry.url, entry.title ?: "Item ${entry.position}", entry.thumbnail, entry.uploader ?: entry.artist, entry.duration,
                 if (music) "YouTube Music" else Providers.name(entry.url), format, null,
                 if (music) MusicMatch(Providers.musicSource(entry.url) ?: "spotify", entry.url, null, null, null) else null)
-            JobRecord(job.copy(group = group, createdAt = job.createdAt + index, space = spaceFor(space, entry.url, entry.uploader ?: entry.artist, group?.url),
+            JobRecord(job.copy(group = group, createdAt = job.createdAt + index, space = spaceFor(space, entry.url, entry.uploader ?: entry.artist, group?.url, format),
                 collectionId = plan, collectionIndex = entry.position.takeIf { plan != null && it > 0 }), format, options, source = source,
                 // only a song kept as audio in the library has a video to keep beside it
                 findVideo = findVideo && format is FormatRequest.Audio && librarySettings.enabled, joinPlaylist = playlist.takeIf { librarySettings.enabled })
@@ -1096,7 +1097,7 @@ class MediaEngine(internal val context: Context) : EngineApi, app.keepfin.setup.
         require(Regex("[A-Za-z0-9_-]{11}").matches(video.videoId)) { "This isn't a music video Keepfin can download." }
         // one download per song (asked for here, or by its playlist): a second finished video would be a stray file
         require(!videoComingFor(songId)) { "The music video for this song is already downloading." }
-        add(listOf(videoJob(video, spaceFor(space, video.url, video.channel), song = songId)))
+        add(listOf(videoJob(video, spaceFor(space, video.url, video.channel, format = FormatRequest.Video(maxHeight = 1080, container = "mp4")), song = songId)))
     }
 
     override fun clearCookies() {

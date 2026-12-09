@@ -1,12 +1,14 @@
 package app.keepfin.server
 
 import app.keepfin.cloud.SecretBox
+import app.keepfin.core.copies.Holds
 import app.keepfin.folder.sql.KeepContext
 import app.keepfin.folder.writeLocalAtomic
 import app.keepfin.merge.CombinePreview
 import app.keepfin.net.NetLibrary
 import app.keepfin.net.OutgoingJob
 import app.keepfin.net.PeerHttp
+import app.keepfin.net.PeerHttpError
 import app.keepfin.net.Sync
 import app.keepfin.net.SyncReport
 import java.io.File
@@ -40,6 +42,17 @@ internal class ServerModeDeps(
     /** True on mobile data: files wait unless the person allowed them there. */
     val metered: () -> Boolean = { false },
     val log: (String) -> Unit = {},
+    val find: () -> List<FoundServer> = { emptyList() },
+    /** Leave: gives this phone its own library back when it was combined with the server (Separate again), waiting until done. Null when there is nothing to separate; words when it failed. */
+    val separate: (anyway: Boolean) -> String? = { null },
+    /** This phone's finished, failed and cancelled downloads, as history records (each is sent to the server once). */
+    val localFinished: () -> List<HistoryRecord> = { emptyList() },
+    /** A row of this phone's own downloads was removed from the history on another device: remove it here too (never the file; active downloads stay). */
+    val removeLocalHistory: (List<String>) -> Unit = {},
+    /** Starts a download on this phone from a request the server could not finish; words when it did not start. */
+    val startHere: (url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean, requestId: String) -> String? = { _, _, _, _, _, _ -> "Downloads on this phone are not available here." },
+    /** New pictures came from the server: cards that had none read again. */
+    val picturesChanged: () -> Unit = {},
     val clientFor: (url: String, token: String?) -> PeerHttp = { url, token -> ServerClient(url, token) },
     val enroll: ((String, String, String, String, String) -> Enrolled)? = null,
     val tuning: ServerLinkTuning = ServerLinkTuning(),
@@ -49,12 +62,19 @@ internal class ServerModeDeps(
 )
 
 /** Tests make the link quick. */
-internal class ServerLinkTuning(val helloTimeoutMs: Long = 5_000, val heartbeatMs: Long = 60_000, val backoffMinMs: Long = 2_000, val backoffMaxMs: Long = 30 * 60_000L, val libraryWaitMs: Long = 2_000, val jobsPollMs: Long = 2_000)
+internal class ServerLinkTuning(val helloTimeoutMs: Long = 5_000, val heartbeatMs: Long = 60_000, val backoffMinMs: Long = 2_000, val backoffMaxMs: Long = 30_000L, val libraryWaitMs: Long = 2_000, val jobsPollMs: Long = 2_000)
 
 internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     private val account = deps.enroll?.let { ServerAccount(deps.dir, deps.box, enroll = it) } ?: ServerAccount(deps.dir, deps.box)
     private val keepStore = KeepStore(File(deps.dir, "server-keep.json"))
+    private val choices = HeldChoices(File(deps.dir, "server-held.json"))
+    private val historyStore = HistoryStore(File(deps.dir, "server-history.json"))
+    private val photo = ServerPhoto(File(deps.dir, "photo"))
+    @Volatile private var backups: List<ServerBackup> = emptyList()
+    private val owed = OwedCancels(File(deps.dir, "server-cancels.json"), deps.now)
+    private val historyFlow = MutableStateFlow(HistoryState())
     private val settingsFile = File(deps.dir, "server-settings.json")
+    private val linked = LinkedLibraries(File(deps.dir, "server-libraries.json"))
     private val flow = MutableStateFlow(ServerModeState())
     private val jobsFlow = MutableStateFlow<List<OutgoingJob>>(emptyList())
     private var conn: ServerConnection? = null
@@ -64,20 +84,55 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     private var filesPortOf: ServerFilesPort? = null
     @Volatile private var reachable = false
     @Volatile private var token: String? = null
-    private var downloadHere = readDownloadHere()
+    private var downloadHere = readSetting("downloadHere")
+    private var paused = readSetting("paused")
     private val sharedStore = ServerShared(File(deps.dir, "shared"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log)
 
     override val state: StateFlow<ServerModeState> get() = flow
     override val jobs: StateFlow<List<OutgoingJob>> get() = jobsFlow
     override val shared: StateFlow<SharedState> get() = sharedStore.state
+    override val history: StateFlow<HistoryState> get() = historyFlow
+
+    private fun publishHistory() { historyFlow.value = HistoryState(historyStore.records(), historyStore.sent()) }
+
+    override fun jobExtra(requestId: String): ServerJobExtra? = serverJobs?.extra(requestId)
+
+    override fun jobPicture(requestId: String): File? = serverJobs?.picture(requestId)
+
+    override fun jobAction(requestId: String, verb: String): String? {
+        val j = serverJobs ?: return "This phone is not using a server."
+        return try { j.act(requestId, verb); null } catch (e: java.io.IOException) { "Your server cannot be reached right now." } catch (e: PeerHttpError) { e.message?.takeIf { it.isNotBlank() } ?: "The server did not accept that." }
+    }
+
+    override fun downloadHereInstead(requestId: String): String? {
+        val j = serverJobs ?: return "This phone is not using a server."
+        val job = j.request(requestId) ?: return "That download is not known any more."
+        val started = deps.startHere(job.url, job.format, job.options, job.space, job.musicVideo, requestId)
+        if (started != null) return started
+        // the same request runs here now; the server is told to stop when it can be reached
+        // a cancel that fails (offline, busy, an error) stays owed on disk and is made again on every pass
+        owed.add(requestId)
+        liveClient()?.let { c -> try { cancelsPass(c) } catch (e: Exception) { deps.log("the server was not told to stop a download: ${e.message}") } }
+        j.moveAway(requestId)
+        deps.log("a download was moved from the server to this phone")
+        return null
+    }
+
+    override fun removeHistory(id: String) {
+        historyStore.remove(id)
+        publishHistory()
+        link?.syncNow()
+    }
 
     /** On app start: resumes a saved sign-in. */
     @Synchronized fun start() {
         conn = account.connection()
         token = account.token()
         if (conn != null && token == null) deps.log("the saved server sign-in could not be read")
-        linkUp()
-        jobsUp()
+        if (!paused) {
+            linkUp()
+            jobsUp()
+        }
         emit()
     }
 
@@ -96,6 +151,11 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
                 disconnect()
                 throw ServerAccountError("This phone already has that library as \"$held\". Open it from Settings, Devices, then connect.")
             }
+            linked.owner(c.serverId, cur.libraryId)?.takeIf { it.personId != c.personId }?.let { owner ->
+                deps.log("this library belongs to another person on the server: not offering to combine it")
+                disconnect()
+                throw ServerAccountError(someoneElsesLibrary(owner))
+            }
         }
         linkUp()
         jobsUp()
@@ -108,6 +168,8 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         }
         return ServerConnectResult(emit(), needsCombine = true)
     }
+
+    override fun findServers(): List<FoundServer> = deps.find()
 
     override fun syncNow() {
         link?.syncNow()
@@ -132,8 +194,119 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         token = null
         reachable = false
         account.disconnect()
+        paused = false
+        writeSettings()
+        choices.clear()
+        historyStore.clear()
+        photo.clear()
+        backups = emptyList()
+        owed.clear()
+        publishHistory()
         deps.log("disconnected from the server; the library stays on this phone")
         emit()
+    }
+
+    @Synchronized override fun pause() {
+        if (conn == null || paused) return
+        paused = true
+        writeSettings()
+        link?.stop()
+        link = null
+        files = null
+        filesPortOf = null
+        serverJobs?.close()
+        serverJobs = null
+        sharedStore.clear() // a shared space's kept files are not this person's: they leave while paused
+        jobsFlow.value = emptyList()
+        reachable = false
+        deps.log("paused using the server; the sign-in and the library stay, nothing was deleted")
+        emit()
+    }
+
+    @Synchronized override fun resume() {
+        if (conn == null || !paused) return
+        paused = false
+        writeSettings()
+        linkUp()
+        jobsUp()
+        deps.log("started using the server again")
+        emit()
+    }
+
+    override fun leave(): String? {
+        val c = conn ?: return null
+        // the link stops while the library is made over; if that fails it starts again as it was
+        val wasPaused = paused
+        pause()
+        val problem = try { deps.separate(!reachable) } catch (e: Exception) { e.message ?: "That did not work." }
+        if (problem != null) {
+            if (!wasPaused) resume()
+            deps.log("leaving the server stopped: $problem")
+            return problem
+        }
+        runCatching { linked.forget(c.serverId) }
+        disconnect()
+        deps.log("left the server; this phone's library is its own and nothing was deleted")
+        return null
+    }
+
+    override fun onlyOnServer(): OnlyOnServer {
+        val c = conn ?: return OnlyOnServer()
+        val port = deps.filesPort(c.libraryId) ?: return OnlyOnServer()
+        return onlyOnServerOf(port).let { OnlyOnServer(it.size.toLong(), it.values.sum()) }
+    }
+
+    override fun heldHere(): Long {
+        val c = conn ?: return 0
+        return deps.filesPort(c.libraryId)?.held()?.mapTo(HashSet()) { it.itemId }?.size?.toLong() ?: 0
+    }
+
+    /** Item id to bytes of the items the library lists but this phone holds no file of. */
+    private fun onlyOnServerOf(port: ServerFilesPort): Map<String, Long> {
+        val here = port.held().mapTo(HashSet()) { it.itemId }
+        val out = LinkedHashMap<String, Long>()
+        for (e in port.desired(Holds(all = true), KeepContext(nowMs = deps.now(), anyPlacement = true))) {
+            if (e.itemId !in here) out[e.itemId] = (out[e.itemId] ?: 0L) + e.bytes
+        }
+        return out
+    }
+
+    override fun getOnlyOnServer(): Int {
+        val c = conn ?: return 0
+        val port = deps.filesPort(c.libraryId) ?: return 0
+        val ids = onlyOnServerOf(port).keys
+        if (ids.isEmpty()) return 0
+        choices.want(ids, once = true)
+        val client = liveClient() ?: throw IllegalStateException("The server cannot be reached right now. Check that it is on and try again.")
+        val outcome = filesFor(c.libraryId)?.run(client) { false }
+        emit()
+        return outcome?.pending ?: 0
+    }
+
+    override fun getItems(itemIds: List<String>) {
+        if (itemIds.isEmpty()) return
+        choices.want(itemIds, once = true)
+        link?.syncNow()
+    }
+
+    override fun removeFromPhone(itemIds: List<String>): RemoveOutcome {
+        val c = conn ?: return RemoveOutcome(0, 0, itemIds.size)
+        val client = liveClient() ?: return RemoveOutcome(0, 0, itemIds.size) // another place must be confirmed first
+        val out = filesFor(c.libraryId)?.removeConfirmed(client, itemIds) ?: RemoveOutcome(0, 0, itemIds.size)
+        if (out.removed > 0) deps.log("removed ${out.removed} files from this phone; the server still holds them")
+        emit()
+        return out
+    }
+
+    override fun freeUp(apply: Boolean): RemoveOutcome {
+        val c = conn ?: return RemoveOutcome(0, 0, 0)
+        val client = liveClient() ?: return RemoveOutcome(0, 0, 0)
+        val out = filesFor(c.libraryId)?.freeUp(client, apply) ?: RemoveOutcome(0, 0, 0)
+        if (apply) {
+            deps.log("freed up space: ${out.removed} files removed from this phone; the server still holds them")
+            emit()
+        }
+        return out
     }
 
     override fun addAddress(url: String): Boolean = account.addAddress(url).also { if (it) { conn = account.connection(); emit() } }
@@ -175,18 +348,21 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     override fun keepRules(): KeepRules = keepStore.get()
 
     override fun setKeepRules(rules: KeepRules) {
+        // kept again means no longer let go, for exactly the items the new rule covers
+        runCatching { clearLetGoFor(keepStore.get(), rules, conn?.let { deps.filesPort(it.libraryId) }, choices, deps.now()) }
         keepStore.set(rules)
         link?.syncNow() // a new rule shows its effect at once
     }
 
     override fun setItemAlways(itemId: String, always: Boolean) {
+        if (always) choices.want(listOf(itemId), once = false) // kept again: no longer "let go"
         val rules = keepStore.get()
         setKeepRules(rules.copy(items = if (always) rules.items + itemId else rules.items - itemId))
     }
 
     override fun setDownloadHere(on: Boolean) {
         downloadHere = on
-        writeLocalAtomic(settingsFile, JSONObject().put("downloadHere", on).toString().toByteArray(Charsets.UTF_8))
+        writeSettings()
         emit()
     }
 
@@ -256,6 +432,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     private fun linkUp() {
         val c = conn ?: return
         if (link != null || token == null) return
+        if (deps.current()?.libraryId == c.libraryId) runCatching { linked.note(c.serverId, c.libraryId, LibraryOwner(c.personId, c.personName)) }
         link = ServerLink(
             ServerLinkDeps(
                 urls = { account.connection()?.urls ?: c.urls },
@@ -281,6 +458,11 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     /** The files step, then the shared spaces; a failure of the shared step is a note, never an offline server. */
     private fun afterPass(libraryId: String, client: PeerHttp, cancelled: () -> Boolean): Int? {
         val files = filesPass(libraryId, client, cancelled)
+        deps.filesPort(libraryId)?.let { picturesPass(it, libraryId, client, cancelled) }
+        photoPass(client)
+        backupsPass(client)
+        try { cancelsPass(client) } catch (e: ServerRemoved) { throw e } catch (e: ServerSignedOut) { throw e } catch (e: Exception) { deps.log("cancels not made: ${e.message}") }
+        historyPass(client, cancelled)
         val sharedLeft = try {
             sharedStore.pass(client, cancelled)
         } catch (e: ServerRemoved) {
@@ -294,19 +476,86 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         return if (sharedLeft > 0) (files ?: 0) + sharedLeft else files
     }
 
-    private fun filesPass(libraryId: String, client: PeerHttp, cancelled: () -> Boolean): Int? {
+    /** The files step of the open library, made once per open library. */
+    private fun filesFor(libraryId: String): ServerFiles? {
         val port = deps.filesPort(libraryId) ?: return null
-        val f = synchronized(this) {
+        return synchronized(this) {
             if (files == null || filesPortOf !== port) {
                 filesPortOf = port
-                files = ServerFiles(port, keep = { keepStore.get() }, partsDir = File(deps.dir, "server-parts"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log, downloadedOnServer = { serverJobs?.downloadedItems().orEmpty() })
+                files = ServerFiles(
+                    port, keep = { keepStore.get() }, partsDir = File(deps.dir, "server-parts"), canMoveFiles = { !deps.metered() }, now = deps.now, log = deps.log,
+                    downloadedOnServer = { serverJobs?.downloadedItems().orEmpty() }, choices = choices, onProgress = { emit() },
+                )
             }
             files!!
         }
+    }
+
+    private fun filesPass(libraryId: String, client: PeerHttp, cancelled: () -> Boolean): Int? {
+        val f = filesFor(libraryId) ?: return null
         val outcome = f.run(client, cancelled)
         if (outcome.downloaded > 0 || outcome.evicted > 0) deps.log("files: ${outcome.downloaded} came, ${outcome.uploaded} went, ${outcome.evicted} removed")
         emit()
         return outcome.pending
+    }
+
+    /** The history both ways; a failure is a note, never an offline server. */
+    private fun historyPass(client: PeerHttp, cancelled: () -> Boolean) {
+        try {
+            val jobs = serverJobs
+            // removed on another device: a server download this phone asked for leaves its list, this phone's own downloads its queue
+            HistorySync.run(client, historyStore, deps.localFinished(), cancelled, owns = { jobs?.owns(it) == true }) { ids ->
+                val (server, here) = ids.partition { jobs?.owns(it) == true }
+                jobs?.forget(server)
+                if (here.isNotEmpty()) deps.removeLocalHistory(here)
+            }
+            publishHistory()
+        } catch (e: ServerRemoved) {
+            throw e
+        } catch (e: ServerSignedOut) {
+            throw e
+        } catch (e: Exception) {
+            deps.log("history not synced: ${e.message}")
+        }
+    }
+
+    /** The person's photo for the account button; a failure keeps the one shown. */
+    private fun photoPass(client: PeerHttp) {
+        try {
+            if (photo.refresh(client)) emit()
+        } catch (e: Exception) {
+            deps.log("photo not refreshed: ${e.message}")
+        }
+    }
+
+    /** Makes the cancels the server still owes for downloads that moved to this phone. */
+    private fun cancelsPass(client: PeerHttp) {
+        if (owed.pending().isEmpty()) return
+        val left = owed.pass { id -> client.request("POST", "/v1/jobs/$id/cancel", json = org.json.JSONObject(), timeoutMs = 30_000).use { it.code } }
+        if (left > 0) deps.log("$left cancels are still owed to the server")
+    }
+
+    /** The server's backups for the Where list; a failure keeps the known ones. */
+    private fun backupsPass(client: PeerHttp) {
+        try {
+            val now = ServerBackups.fetch(client) ?: return
+            if (now != backups) { backups = now; emit() }
+        } catch (e: Exception) {
+            deps.log("backups not read: ${e.message}")
+        }
+    }
+
+    /** The pictures both ways; a failure is a note, never an offline server. */
+    private fun picturesPass(port: ServerFilesPort, libraryId: String, client: PeerHttp, cancelled: () -> Boolean) {
+        try {
+            if (ServerArt(port.folder, port.artDir, deps.log).run(client, libraryId, cancelled, canMove = { !deps.metered() }).downloaded > 0) deps.picturesChanged()
+        } catch (e: ServerRemoved) {
+            throw e
+        } catch (e: ServerSignedOut) {
+            throw e
+        } catch (e: Exception) {
+            deps.log("pictures not synced: ${e.message}")
+        }
     }
 
     private fun onStatus(status: ServerStatus) {
@@ -329,18 +578,25 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         val s = if (c == null) ServerModeState(downloadHere = downloadHere) else {
             val status = link?.current() ?: ServerStatus()
             ServerModeState(
-                connection = ServerConnectionInfo(c.urls, c.personName, c.libraryId),
+                connection = photo.file().let { ServerConnectionInfo(c.urls, c.personName, c.libraryId, it?.absolutePath, it?.lastModified() ?: 0, backups) },
                 status = status,
                 notOnServer = files?.notOnServer().orEmpty().map { NotOnServerItem(it.itemId, it.message) },
                 needsCombine = deps.current()?.libraryId != c.libraryId,
                 downloadHere = downloadHere,
                 canStream = reachable,
                 waitingUpload = files?.waitingUpload().orEmpty(),
+                coming = files?.coming().orEmpty(),
+                paused = paused,
             )
         }
         flow.value = s
         return s
     }
 
-    private fun readDownloadHere(): Boolean = try { JSONObject(settingsFile.readText(Charsets.UTF_8)).optBoolean("downloadHere") } catch (e: Exception) { false }
+    private fun readSetting(name: String): Boolean = try { JSONObject(settingsFile.readText(Charsets.UTF_8)).optBoolean(name) } catch (e: Exception) { false }
+
+    private fun writeSettings() {
+        settingsFile.parentFile?.mkdirs()
+        writeLocalAtomic(settingsFile, JSONObject().put("downloadHere", downloadHere).put("paused", paused).toString().toByteArray(Charsets.UTF_8))
+    }
 }

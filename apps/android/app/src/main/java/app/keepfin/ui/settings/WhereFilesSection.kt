@@ -68,7 +68,7 @@ internal fun WhereFilesGroup(ui: WhereFilesUi, onOpen: (WhereTap) -> Unit, onKee
 
 internal fun placeIcon(p: WherePlace): ImageVector = when (p.kind) {
     PlaceKind.THIS_DEVICE -> Icons.Outlined.PhoneAndroid
-    PlaceKind.CLOUD -> Icons.Outlined.Cloud
+    PlaceKind.CLOUD, PlaceKind.SERVER -> Icons.Outlined.Cloud
     PlaceKind.DRIVE -> Icons.Outlined.Usb
     PlaceKind.DEVICE -> when (p.platform) {
         "android", "ios" -> Icons.Outlined.PhoneAndroid

@@ -10,6 +10,8 @@ internal class CopiesBackend(
     val libraryId: String,
     /** Where this library keeps what a delete moved out of the way (`trash/<item id>/`). */
     val trashDir: String = ".keepfin/trash",
+    /** Where this library keeps its pictures (rt/<item id>.<ext>). */
+    val artDir: String = ".keepfin/art",
     private val reader: ((CopiesSql) -> Any?) -> Any?,
 ) {
     @Suppress("UNCHECKED_CAST")

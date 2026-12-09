@@ -109,7 +109,8 @@ import app.keepfin.ui.player.PlayerOverlay
 import app.keepfin.ui.player.rememberPlayerMotion
 import app.keepfin.ui.player.MiniPlayer
 import app.keepfin.ui.player.PhotoViewer
-import app.keepfin.ui.player.VideoPlayerScreen
+import app.keepfin.ui.player.VideoHost
+import app.keepfin.ui.player.VideoMiniBar
 import androidx.activity.result.IntentSenderRequest
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -267,7 +268,7 @@ private fun StudioScaffold(vm: StudioViewModel) {
         else vm.loadLink(text)
     }
 
-    BackHandler(enabled = vm.subPage != null || vm.destination != Destination.DOWNLOADS || vm.fullPlayer || vm.video != null || vm.photos != null) { vm.back() }
+    BackHandler(enabled = vm.subPage != null || vm.destination != Destination.DOWNLOADS || vm.fullPlayer || vm.videoFull != null || vm.photos != null) { vm.back() }
 
     val motion = rememberPlayerMotion()
     CompositionLocalProvider(LocalPlayerMotion provides motion, app.keepfin.ui.media.LocalCardPrefs provides vm.prefs.cardPrefs) {
@@ -295,14 +296,14 @@ private fun StudioScaffold(vm: StudioViewModel) {
             LaunchedEffect(vm.fullPlayer && miniVisible, reduced) { motion.settle(vm.fullPlayer && miniVisible, reduced) }
             val showPlayer by remember { derivedStateOf { (vm.fullPlayer && miniVisible) || motion.p.value > 0.001f } }
             if (showPlayer) PlayerOverlay(vm, motion)
-            vm.video?.let { VideoPlayerScreen(vm, it) }
+            VideoHost(vm)
             vm.photos?.let { PhotoViewer(vm, it) }
         }
-        val covered = vm.video != null || vm.photos != null || (vm.fullPlayer && miniVisible)
+        val covered = vm.videoFull != null || vm.photos != null || (vm.fullPlayer && miniVisible)
         SnackbarHost(
             snackbar,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding()
-                .padding(bottom = if (covered) 16.dp else (if (page == null && !wide) 80.dp else 0.dp) + (if (miniVisible && page == null) 120.dp else 0.dp)),
+                .padding(bottom = if (covered) 16.dp else (if (page == null && !wide) 80.dp else 0.dp) + (if ((miniVisible || vm.videoMini != null) && page == null) 120.dp else 0.dp)),
         ) { data -> StudioSnackbar(data) }
     }
     }
@@ -395,7 +396,7 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
                 // A selection in the Library swaps the bottom navigation for its own action bar.
                 if (!(destination == Destination.LIBRARY && libraryOn && vm.librarySelecting)) Column {
                     // The mini player sits above the bottom navigation on every tab while the library is on.
-                    if (libraryOn) MiniPlayer(vm)
+                    if (libraryOn) { VideoMiniBar(vm); MiniPlayer(vm) }
                     if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                         items.forEach { item ->
                             NavigationBarItem(
@@ -434,10 +435,6 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
                     Destination.SETTINGS -> SettingsScreen(vm, bottom)
                 }
               }
-              // the server's status floats above the bottom of the page, so it never moves what is under it; Settings > Server says the same itself
-              if (!(destination == Destination.SETTINGS && vm.settingsPage == app.keepfin.ui.settings.SettingsCategory.SERVER)) {
-                  app.keepfin.ui.server.ServerChipHost(vm, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp, start = 16.dp, end = 16.dp))
-              }
             }
         }
     }
@@ -445,9 +442,10 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
     if (libraryOn) app.keepfin.ui.library.LibrarySheets(libraryUi, sheets.sheet) { sheets.sheet = null }
 }
 
-/** The trailing actions every top-level tab shows, in this order: activity (the bell, with its badge), then settings (the gear). */
+/** The trailing actions every top-level tab shows, in this order: the server link (account picture), activity (the bell, with its badge), then settings (the gear). */
 @Composable
 fun TabActions(vm: StudioViewModel) {
+    app.keepfin.ui.server.LinkButton({ vm.openSettings(app.keepfin.ui.settings.SettingsTarget(app.keepfin.ui.settings.SettingsCategory.SERVER)) })
     app.keepfin.ui.activity.ActivityBell(vm)
     SettingsButton(vm)
 }

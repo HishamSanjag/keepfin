@@ -61,6 +61,8 @@ import androidx.compose.ui.unit.dp
 import app.keepfin.LibraryItem
 import app.keepfin.LibraryItemKind
 import app.keepfin.PlaybackItems
+import app.keepfin.core.places.ActionInput
+import app.keepfin.core.places.PlaceInput
 import app.keepfin.ui.UiTags
 
 /**
@@ -84,7 +86,7 @@ private val matchedSources = listOf("spotify:", "apple-music:", "deezer:")
  * The actions of one item, in order. The same list opens from Home, Search, the Library, an album page and the player, so there is
  * one place to learn it. Entries that do not apply to the item stay in the list, disabled with the reason.
  */
-fun itemActions(ui: LibraryUi, item: LibraryItem, from: OwnCollection? = null): List<ItemAction> {
+fun itemActions(ui: LibraryUi, item: LibraryItem, from: OwnCollection? = null, facts: PlaceInput? = null): List<ItemAction> {
     val vm = ui.vm
     val one = listOf(item)
     val song = item.kind == LibraryItemKind.AUDIO
@@ -124,10 +126,8 @@ fun itemActions(ui: LibraryUi, item: LibraryItem, from: OwnCollection? = null): 
             val followed = vm.engine.following.value.isFollowing(artist)
             add(ItemAction("follow", if (followed) "Unfollow $artist" else "Follow $artist", if (followed) Icons.Outlined.PersonRemove else Icons.Outlined.PersonAdd) { vm.following.toggle(artist) })
         }
-        if (app.keepfin.ui.server.ServerKeepActions.available()) {
-            val kept = app.keepfin.ui.server.ServerKeepActions.isKept(app.keepfin.ui.server.KeepKind.Item, item.id)
-            add(ItemAction("always", app.keepfin.ui.server.ServerKeepActions.label(kept), Icons.Outlined.DownloadForOffline) { app.keepfin.ui.server.ServerKeepActions.set(app.keepfin.ui.server.KeepKind.Item, item.id, !kept) })
-        }
+        // Keep, Get, Remove and Where is it?: the same in every state, from the shared core (greyed with the reason). Shown while a server is connected.
+        if (facts != null) addAll(placeActions(ui, item, facts))
         add(ItemAction("showfile", "Show file", Icons.Outlined.FindInPage) { ui.sheet(LibrarySheet.Info(item)) })
         add(ItemAction("edit", "Edit info", Icons.Outlined.Edit, enabled = sound, why = "Photos and other files have no tags to edit. Use Rename for the file name.".takeIf { !sound }) { ui.sheet(LibrarySheet.EditInfo(item)) })
         add(ItemAction("move", "Move to space…", Icons.Outlined.DriveFileMove) { ui.sheet(LibrarySheet.MoveTo(listOf(item.id))) })
@@ -153,6 +153,7 @@ private val deviceHides = setOf("getmusicvideo", "findlyrics", "move", "copy", "
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemActionSheet(ui: LibraryUi, item: LibraryItem, from: OwnCollection?, onDismiss: () -> Unit) {
+    val facts = rememberPlaceFacts(item, ui.vm.whereSource)
     StudioSheet(
         onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = Modifier.testTag(UiTags.ACTION_SHEET),
@@ -166,7 +167,7 @@ fun ItemActionSheet(ui: LibraryUi, item: LibraryItem, from: OwnCollection?, onDi
                     Text(subtitleOf(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            itemActions(ui, item, from).forEach { action ->
+            itemActions(ui, item, from, facts).forEach { action ->
                 ActionRow(action) { onDismiss(); action.run() }
             }
         }

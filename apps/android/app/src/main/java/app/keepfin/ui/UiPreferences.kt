@@ -137,6 +137,34 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
     var videoAutoplay by mutableStateOf(prefs.getBoolean("videoAutoplay", true))
         private set
     fun chooseVideoAutoplay(value: Boolean) { videoAutoplay = value; prefs.edit().putBoolean("videoAutoplay", value).apply() }
+    // The video list and the paused frame controls (Settings › Video player).
+    var videoListStyle by mutableStateOf(prefs.getString("videoListStyle", "panel") ?: "panel")
+        private set
+    fun chooseVideoListStyle(value: String) { videoListStyle = value; prefs.edit().putString("videoListStyle", value).apply() }
+    var videoListOpen by mutableStateOf(prefs.getBoolean("videoListOpen", false))
+        private set
+    fun chooseVideoListOpen(value: Boolean) { videoListOpen = value; prefs.edit().putBoolean("videoListOpen", value).apply() }
+    var videoPanelWidthDp by mutableStateOf(prefs.getFloat("videoPanelWidthDp", 340f))
+        private set
+    fun chooseVideoPanelWidth(value: Float) { videoPanelWidthDp = value; prefs.edit().putFloat("videoPanelWidthDp", value).apply() }
+    var videoPanelOpacity by mutableStateOf(prefs.getFloat("videoPanelOpacity", 0.85f))
+        private set
+    fun chooseVideoPanelOpacity(value: Float) { videoPanelOpacity = value; prefs.edit().putFloat("videoPanelOpacity", value).apply() }
+    var videoListThisList by mutableStateOf(prefs.getBoolean("videoListThisList", true))
+        private set
+    fun chooseVideoListThisList(value: Boolean) { videoListThisList = value; prefs.edit().putBoolean("videoListThisList", value).apply() }
+    var videoListContinue by mutableStateOf(prefs.getBoolean("videoListContinue", true))
+        private set
+    fun chooseVideoListContinue(value: Boolean) { videoListContinue = value; prefs.edit().putBoolean("videoListContinue", value).apply() }
+    var videoListSameChannel by mutableStateOf(prefs.getBoolean("videoListSameChannel", true))
+        private set
+    fun chooseVideoListSameChannel(value: Boolean) { videoListSameChannel = value; prefs.edit().putBoolean("videoListSameChannel", value).apply() }
+    var videoListRecent by mutableStateOf(prefs.getBoolean("videoListRecent", true))
+        private set
+    fun chooseVideoListRecent(value: Boolean) { videoListRecent = value; prefs.edit().putBoolean("videoListRecent", value).apply() }
+    var videoFrameControls by mutableStateOf(prefs.getBoolean("videoFrameControls", false))
+        private set
+    fun chooseVideoFrameControls(value: Boolean) { videoFrameControls = value; prefs.edit().putBoolean("videoFrameControls", value).apply() }
     /** The Song | Video choice of the full player (dev-docs/plans/MUSIC-VIDEOS.md), remembered: while Video is on, a song that has a music video starts as that video. */
     var musicVideo by mutableStateOf(prefs.getBoolean("musicVideo", false))
         private set

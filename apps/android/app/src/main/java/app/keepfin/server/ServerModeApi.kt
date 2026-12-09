@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.StateFlow
 // leaves this package; screens see who is connected and what the connection is doing.
 
 /** The server this phone is signed in to. [urls] are the addresses it answers at, the one that worked last first. */
-data class ServerConnectionInfo(val urls: List<String>, val personName: String?, val libraryId: String)
+/** [photo]: the person's profile photo file (null: initials); [photoVersion] changes when it does. */
+data class ServerConnectionInfo(val urls: List<String>, val personName: String?, val libraryId: String, val photo: String? = null, val photoVersion: Long = 0, val backups: List<ServerBackup> = emptyList())
 
 /** An item whose file the server had no room for: "Only on this phone · no room on the server". */
 data class NotOnServerItem(val itemId: String, val message: String)
@@ -25,7 +26,17 @@ data class ServerModeState(
     val canStream: Boolean = false,
     /** Items whose file only this phone holds and the server does not yet: the library marks them "waiting to upload". */
     val waitingUpload: Set<String> = emptySet(),
+    /** Items whose file is coming to this phone now, with the percent (-1 while not known). */
+    val coming: Map<String, Int> = emptyMap(),
+    /** The person paused using the server: the sign-in and the library stay, the link is stopped. */
+    val paused: Boolean = false,
 )
+
+/** The server's history records and the ids this phone sent (they are listed once, as this phone's own). */
+data class HistoryState(val records: List<HistoryRecord> = emptyList(), val sent: Set<String> = emptySet())
+
+/** What only the server holds: [items] and their [bytes] (not on this phone). */
+data class OnlyOnServer(val items: Long = 0, val bytes: Long = 0)
 
 /** What this phone keeps of the server's files: [chosenBytes] is what the person marked "Always on this phone", [autoBytes] what the automatic part holds, [capBytes] the automatic size. */
 data class KeepUsage(val chosenBytes: Long = 0, val autoBytes: Long = 0, val capBytes: Long = 0, val freeBytes: Long? = null)
@@ -44,8 +55,38 @@ interface ServerModeApi {
 
     fun syncNow()
 
-    /** Stops using the server; the library and its files stay on this phone as its own. */
+    /** Looks for Keepfin Servers on the home network. Blocks (network): call off the main thread. */
+    fun findServers(): List<FoundServer> = emptyList()
+
+    /** Forgets the server without any other step; the library and its files stay on this phone as its own. [leave] is what the screens offer. */
     fun disconnect()
+
+    /** Pause using the server: the sign-in and the library binding stay, the link stops. Nothing is deleted. */
+    fun pause() {}
+
+    /** Starts using the server again after [pause]; the link carries on where it stopped. */
+    fun resume() {}
+
+    /** Leave the server (and "Forget the server" once removed): this phone's library becomes its own, the sign-in is forgotten. Blocks: call off the main thread. Returns words when it could not finish, else null. */
+    fun leave(): String? { disconnect(); return null }
+
+    /** The items only the server holds. Reads the library: call off the main thread. */
+    fun onlyOnServer(): OnlyOnServer = OnlyOnServer()
+
+    /** The items this phone holds a file of (what Leave keeps). Call off the main thread. */
+    fun heldHere(): Long = 0
+
+    /** Brings every item only the server holds to this phone, then returns how many are still to come. Blocks (network): call off the main thread. */
+    fun getOnlyOnServer(): Int = 0
+
+    /** "Get it on this phone": the items come now and are kept as the person's choice until they are let go. */
+    fun getItems(itemIds: List<String>) {}
+
+    /** "Remove from this phone": only files the server confirms it holds go. Blocks (network): call off the main thread. */
+    fun removeFromPhone(itemIds: List<String>): RemoveOutcome = RemoveOutcome(0, 0, itemIds.size)
+
+    /** What "Free up space on this phone" would remove, and with [apply] removes it. Blocks (network): call off the main thread. */
+    fun freeUp(apply: Boolean): RemoveOutcome = RemoveOutcome(0, 0, 0)
 
     /** Another address of the same server (home, Tailscale); the app uses whichever answers first. False when it is not an address; throws [ServerAccountError] ([HTTPS_NEEDED]) for a plain-http address that is not private or Tailscale. */
     fun addAddress(url: String): Boolean
@@ -62,13 +103,31 @@ interface ServerModeApi {
     fun keepRules(): KeepRules
     fun setKeepRules(rules: KeepRules)
 
-    /** "Always on this phone" for one item. */
+    /** "Keep on this phone" for one item. */
     fun setItemAlways(itemId: String, always: Boolean)
 
     fun setDownloadHere(on: Boolean)
 
     /** Removes a finished or refused download row. */
     fun dismissJob(requestId: String)
+
+    /** What the server's view of a download adds: the item it became, its picture, when it finished. */
+    fun jobExtra(requestId: String): ServerJobExtra? = null
+
+    /** Pause, resume, cancel or retry a download on the server. Returns words when it could not (the server is off), else null. Blocks (network): call off the main thread. */
+    fun jobAction(requestId: String, verb: String): String? = null
+
+    /** The picture of a server download; null when there is none. Blocks: call off the main thread. */
+    fun jobPicture(requestId: String): java.io.File? = null
+
+    /** "Download on this phone instead": the same request runs here and is cancelled on the server when it can be reached. Returns words when it could not start. Blocks. */
+    fun downloadHereInstead(requestId: String): String? = null
+
+    /** The download history of the person, from the server; this phone's own finished downloads are sent to it. */
+    val history: StateFlow<HistoryState> get() = kotlinx.coroutines.flow.MutableStateFlow(HistoryState())
+
+    /** Removes a row from the history everywhere (a tombstone on the server). Never touches media. */
+    fun removeHistory(id: String) {}
 
     /** The spaces other people shared with this person: the last list from the server, readable offline. */
     val shared: StateFlow<SharedState>

@@ -1,11 +1,18 @@
 package app.keepfin.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.test.espresso.Espresso
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -74,6 +81,66 @@ class VideoPlayerUiTest {
         openVideo(h, 203)
         rule.waitForTag(UiTags.VIDEO_CHAPTER_BUTTON)
         rule.onNodeWithTag(UiTags.VIDEO_CHAPTER_BUTTON).assertIsDisplayed()
+    }
+
+    private val anyListRow = SemanticsMatcher("a video list row") { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("video-list-row-") == true
+    }
+
+    @Test fun theListOpensAsASheetAndAnotherRowSwitchesTheVideo() {
+        val h = Harness("library")
+        openVideo(h, 204)
+        rule.onNodeWithTag("video-list-button").performClick()
+        rule.waitForTag("video-list-sheet")
+        rule.waitUntil(5_000) { rule.onAllNodes(anyListRow).fetchSemanticsNodes().size > 1 }
+        val current = "video-list-row-${video(h, 204).id}"
+        val other = rule.onAllNodes(anyListRow).fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag] }.first { it != current }
+        rule.onNodeWithTag(other).performClick()
+        // the chosen video plays and the list stays open
+        rule.waitUntil(8_000) { rule.onAllNodes(hasTestTag(other) and hasText("Playing", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.exists("video-list-sheet"))
+    }
+
+    @Test fun backClosesTheListBeforeThePlayer() {
+        val h = Harness("library")
+        openVideo(h, 204)
+        rule.onNodeWithTag("video-list-button").performClick()
+        rule.waitForTag("video-list-sheet")
+        Espresso.pressBack()
+        rule.waitUntil(5_000) { !rule.exists("video-list-sheet") }
+        assertTrue(rule.exists(UiTags.VIDEO_PLAYER))
+    }
+
+    @Test fun pausedVideosStepOneFrameAndShowTheTimeWithFrames() {
+        val h = Harness("library")
+        openVideo(h, 204)
+        // hidden by default, like other players: Advanced › Frame by frame pauses and shows them
+        assertFalse(rule.exists("video-frame-forward"))
+        rule.onNodeWithTag(UiTags.VIDEO_MORE).performClick()
+        rule.waitForTag("video-more-sheet")
+        rule.onNodeWithTag("video-advanced").performClick()
+        rule.waitForTag("video-advanced-sheet")
+        rule.onNodeWithTag("video-frame-by-frame").performScrollTo().performClick()
+        rule.waitForTag("video-frame-forward")
+        val shown = { rule.onNodeWithTag("video-frame-time", useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        rule.waitForIdle()
+        val before = shown()
+        rule.onNodeWithTag("video-frame-forward").performClick()
+        rule.waitForIdle()
+        Thread.sleep(600)
+        rule.waitForIdle()
+        val after = shown()
+        assertTrue("frame time before=$before after=$after", before != after)
+    }
+
+    @Test fun advancedOpensFromThePlayersMenu() {
+        val h = Harness("library")
+        openVideo(h, 204)
+        rule.onNodeWithTag(UiTags.VIDEO_MORE).performClick()
+        rule.waitForTag("video-more-sheet")
+        rule.onNodeWithTag("video-advanced").performClick()
+        rule.waitForTag("video-advanced-sheet")
+        assertTrue(rule.hasText("Loop A–B"))
     }
 
     @Test fun repeatedDoubleTapsOnOneSideAddUpInTheBubble() {

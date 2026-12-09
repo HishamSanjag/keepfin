@@ -104,7 +104,7 @@ internal fun Space.countLabel(count: Int): String = when (kind) {
 
 /** What a space card says under its name: "240 songs", "Smart · 58 songs" and, when a followed collection found news, "3 new · 31 songs". */
 internal fun spaceLine(space: Space, count: Int, news: Int, smart: Counts? = null): String {
-    if (space.device) return "Only on this phone"
+    if (space.device) return app.keepfin.core.places.Vocabulary.deviceMusic("this phone")
     val base = if (space.smart) "Smart · " + RuleText.countLabel(smart ?: Counts()) else space.countLabel(count)
     return if (news > 0) "$news new · $base" else base
 }
@@ -285,8 +285,11 @@ fun HubEditScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
             item(key = "routes", span = { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text("Where downloads go", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
-                    RouteChoice("Music links", library.musicRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_MUSIC) { id -> vm.updateSettings { it.copy(library = it.library.copy(musicRoute = id)) } }
-                    RouteChoice("Everything else", library.otherRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_OTHER) { id -> vm.updateSettings { it.copy(library = it.library.copy(otherRoute = id)) } }
+                    RouteChoice("Music goes to", library.musicRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_MUSIC) { id -> vm.updateSettings { it.copy(library = it.library.copy(musicRoute = id ?: it.library.musicRoute)) } }
+                    RouteChoice("Videos go to", library.videoRoute, library.folderSpaces, "route-video", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(videoRoute = id)) } }
+                    RouteChoice("Photos go to", library.photoRoute, library.folderSpaces, "route-photo", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(photoRoute = id)) } }
+                    if (library.needsPhotosSpace()) TextButton(onClick = vm.spaces::makePhotosSpace, modifier = Modifier.heightIn(min = 48.dp).testTag("make-photos-space")) { Text("Make a Photos space") }
+                    RouteChoice("Everything else goes to", library.otherRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_OTHER) { id -> vm.updateSettings { it.copy(library = it.library.copy(otherRoute = id ?: it.library.otherRoute)) } }
                     Text("Save to on any download overrides this once.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
@@ -376,7 +379,7 @@ private fun NewSpaceTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun RouteChoice(label: String, current: String, spaces: List<Space>, tag: String, onPick: (String) -> Unit) {
+private fun RouteChoice(label: String, current: String?, spaces: List<Space>, tag: String, automatic: Boolean = false, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -384,9 +387,10 @@ private fun RouteChoice(label: String, current: String, spaces: List<Space>, tag
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${spaces.firstOrNull { it.id == current }?.name ?: "Not set"} ▾", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
+            Text("${spaces.firstOrNull { it.id == current }?.name ?: if (automatic) "Automatic" else "Not set"} ▾", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (automatic) DropdownMenuItem(text = { Text("Automatic") }, onClick = { open = false; onPick(null) }, modifier = Modifier.testTag(UiTags.setting("$tag-automatic")))
             spaces.forEach { space -> DropdownMenuItem(text = { Text(space.name) }, onClick = { open = false; onPick(space.id) }, modifier = Modifier.testTag(UiTags.setting("$tag-${space.id}"))) }
         }
     }

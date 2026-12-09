@@ -46,5 +46,5 @@ object NoLibrary : LibraryApi {
     override fun adoptEarlierFiles(): Int = 0
     override fun existing(spaceId: String, entries: List<PlaylistEntry>): Set<String> = emptySet()
     override fun existingFor(spaceId: String, media: MediaInfo): ExistingMatch? = null
-    override fun defaultSpaceFor(url: String, uploader: String?): String? = null
+    override fun defaultSpaceFor(url: String, uploader: String?, kind: String?): String? = null
 }

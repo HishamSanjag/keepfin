@@ -135,6 +135,7 @@ private fun CategoryPage(
         SettingsCategory.LIBRARY -> listOf(
             Section(SettingsGroups.MODE) { ModeGroup(vm, settings) },
             Section(SettingsGroups.LIBRARY) { LibraryGroup(vm, settings) },
+            Section(SettingsGroups.VIDEO_PLAYER) { VideoPlayerGroup(vm) },
         )
         SettingsCategory.STORAGE -> listOf(
             Section(SettingsGroups.STORAGE) { StorageGroup(vm) },
@@ -230,7 +231,7 @@ private fun DownloadsGroup(vm: StudioViewModel, settings: EngineSettings, onOpti
         }
         RowSeparator()
         SupportingText(if (settings.library.enabled) "Each space decides where its files go; change them in Library below. Public copies stay after uninstalling."
-            else "Videos save to Movies/Keepfin, audio to Music/Keepfin, subtitles and artwork to Download/Keepfin. Public copies stay after uninstalling.")
+            else "Videos save to Movies/${app.keepfin.AppEdition.folder}, audio to Music/${app.keepfin.AppEdition.folder}, subtitles and artwork to Download/${app.keepfin.AppEdition.folder}. Public copies stay after uninstalling.")
     }
 }
 

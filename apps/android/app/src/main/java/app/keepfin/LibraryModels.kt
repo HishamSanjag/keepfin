@@ -110,10 +110,13 @@ sealed interface DeviceMusicState {
 fun defaultSpaces(): List<Space> = defaultFolderSpaces() + favoritesSpace()
 
 fun defaultFolderSpaces(): List<Space> = listOf(
-    Space("downloads", "Downloads", SpaceKind.MIXED, "Keepfin", FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = false, color = SpaceColor.SLATE, icon = SpaceIcon.FOLDER, pinned = true),
-    Space("music", "Music", SpaceKind.MUSIC, "Keepfin Music", FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = true, color = SpaceColor.COBALT, icon = SpaceIcon.MUSIC, pinned = true),
-    Space("videos", "Videos", SpaceKind.VIDEO, "Keepfin Videos", FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = false, color = SpaceColor.VIOLET, icon = SpaceIcon.VIDEO, pinned = true),
+    Space("downloads", "Downloads", SpaceKind.MIXED, AppEdition.folder, FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = false, color = SpaceColor.SLATE, icon = SpaceIcon.FOLDER, pinned = true),
+    Space("music", "Music", SpaceKind.MUSIC, AppEdition.folder("Music"), FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = true, color = SpaceColor.COBALT, icon = SpaceIcon.MUSIC, pinned = true),
+    Space("videos", "Videos", SpaceKind.VIDEO, AppEdition.folder("Videos"), FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = false, color = SpaceColor.VIOLET, icon = SpaceIcon.VIDEO, pinned = true),
 )
+
+/** The Photos space (a mixed folder: there is no photo kind) that photo posts go to; made with a new library or on request, never added to an existing one by itself. */
+fun photosSpace(folder: String): Space = Space("photos", "Photos", SpaceKind.MIXED, folder, FolderLayout.COLLECTION, SpaceNaming.TITLE, skipExisting = false, color = SpaceColor.TEAL, icon = SpaceIcon.FOLDER, pinned = true)
 
 /**
  * Favorites: everything marked with a heart, from every space. A kept smart space: every library has it, it can be renamed and its
@@ -155,11 +158,17 @@ data class LibrarySettings(
     /** Default space ids for music-service / YouTube Music links and for everything else. */
     val musicRoute: String = "music",
     val otherRoute: String = "downloads",
+    /** Where videos and photo posts go; null until named (videos then go to the Videos space, photos to [otherRoute]). */
+    val videoRoute: String? = null,
+    val photoRoute: String? = null,
     /** Take genre, tags and categories from a download's metadata. Existing items are not backfilled. */
     val importTags: Boolean = true,
     /** Old data from when Favorites was offered once and could be removed. Still read and kept; nothing relies on it any more (kept spaces are ensured by id). */
     val offered: List<String> = emptyList(),
 ) {
+    /** True while photos have no route and no space is called Photos: the settings then offer to make one. */
+    fun needsPhotosSpace(): Boolean = photoRoute == null && folderSpaces.none { it.name.trim().equals("Photos", ignoreCase = true) }
+
     /** Spaces that store files and can receive downloads, routes and moves. Smart spaces are never in this list. */
     val folderSpaces: List<Space> get() = spaces.filter { it.type == SpaceType.FOLDER && !it.device }
 }

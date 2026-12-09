@@ -11,7 +11,13 @@ android {
     namespace = "app.keepfin"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.keepfin"
+        // Opt-in test edition (-PkeepfinTest): installs next to the real app with its own id, label and public folders.
+        val testEdition = project.hasProperty("keepfinTest")
+        applicationId = if (testEdition) "app.keepfin.test" else "app.keepfin"
+        // the device tests' own package; the default (app.keepfin.test) is the test edition's id, so one would block installing the other
+        testApplicationId = "app.keepfin.devicetests"
+        buildConfigField("boolean", "TEST_EDITION", testEdition.toString())
+        manifestPlaceholders["appLabel"] = if (testEdition) "Keepfin Test" else "Keepfin"
         minSdk = 26
         targetSdk = 36
         versionCode = 31
@@ -25,7 +31,7 @@ android {
             buildConfigField("String", name, "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         }
         // The custom-scheme redirect of the browser sign-in (Microsoft, Dropbox): app.keepfin:/oauth
-        manifestPlaceholders["appAuthRedirectScheme"] = "app.keepfin"
+        manifestPlaceholders["appAuthRedirectScheme"] = if (testEdition) "app.keepfin.test" else "app.keepfin"
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     packaging { jniLibs.useLegacyPackaging = true }

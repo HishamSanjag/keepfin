@@ -19,7 +19,7 @@ import java.io.InputStream
 internal class RepoImports(private val core: RepoCore) {
     private fun settingsOf(s: Small): LibrarySettings {
         val spaces = s.spaces.map { it.toSpace() }
-        return core.host.settings.value.library.copy(spaces = spaces, musicRoute = s.routes.music, otherRoute = s.routes.other)
+        return core.host.settings.value.library.copy(spaces = spaces, musicRoute = s.routes.music, otherRoute = s.routes.other, videoRoute = s.routes.video, photoRoute = s.routes.photo)
     }
 
     /**
@@ -146,7 +146,8 @@ internal class RepoImports(private val core: RepoCore) {
         core.commitSpaces { current, routes ->
             val kept = current.filter { it.id != id }
             fun route(chosen: String, fallback: String) = if (kept.any { it.id == chosen && it.type == "folder" }) chosen else if (kept.any { it.id == fallback && it.type == "folder" }) fallback else "downloads"
-            kept to LibRoutes(route(routes.music, "music"), route(routes.other, "downloads"))
+            fun optional(chosen: String?) = chosen?.takeIf { id -> kept.any { it.id == id && it.type == "folder" } }
+            kept to LibRoutes(route(routes.music, "music"), route(routes.other, "downloads"), optional(routes.video), optional(routes.photo))
         }
     }
 
@@ -162,5 +163,5 @@ internal class RepoImports(private val core: RepoCore) {
         }
     }
 
-    fun defaultSpaceFor(url: String, uploader: String?): String? = SpaceLogic.route(settingsOf(core.small), url, uploader)
+    fun defaultSpaceFor(url: String, uploader: String?, kind: String?): String? = SpaceLogic.route(settingsOf(core.small), url, uploader, kind = kind)
 }

@@ -30,22 +30,6 @@ fun checkAddress(text: String): AddressCheck {
     return AddressCheck.Ok(url)
 }
 
-enum class ChipTone { Warning, Busy, Danger }
-
-class ChipView(val label: String, val tone: ChipTone)
-
-/** The status chip: only while a connection exists and something needs saying. Quiet when connected and idle. */
-fun chipFor(state: ServerModeState): ChipView? {
-    if (state.connection == null) return null
-    return when (state.status.state) {
-        ServerLinkState.Offline -> ChipView("Server offline · working on this phone", ChipTone.Warning)
-        ServerLinkState.Syncing -> ChipView("Syncing…", ChipTone.Busy)
-        ServerLinkState.Removed -> ChipView("Removed from the server", ChipTone.Danger)
-        ServerLinkState.SignedOut -> ChipView("Sign in to the server again", ChipTone.Danger)
-        else -> null
-    }
-}
-
 private fun files(n: Int) = "$n ${if (n == 1) "file" else "files"}"
 
 /** The state line on the connected page. */
@@ -53,7 +37,7 @@ fun stateLine(state: ServerModeState): String {
     val pending = state.status.pending?.takeIf { it > 0 }
     return when (state.status.state) {
         ServerLinkState.Syncing -> if (pending != null) "Syncing… · ${files(pending)} to go" else "Syncing…"
-        ServerLinkState.Offline -> "Server offline · working on this phone"
+        ServerLinkState.Offline -> app.keepfin.core.places.Vocabulary.SERVER_OFF + " · working on this phone"
         ServerLinkState.Connected -> if (pending != null) "Connected · ${files(pending)} to go" else "Connected"
         else -> "Waiting for the server…"
     }

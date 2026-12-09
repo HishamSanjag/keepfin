@@ -4,6 +4,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText as hasTextNode
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -57,11 +58,12 @@ class MusicVideoUiTest {
     @Test fun gettingTheMusicVideoShowsWhatWasFoundAndDownloadsOnlyWhenAsked() {
         val h = openMusic()
         h.engine.musicVideoLookup = MusicVideoLookup.Found(match)
-        h.engine.musicVideoDelayMs = 600
+        // long enough that a slow device still opens the sheet before the answer comes
+        h.engine.musicVideoDelayMs = 2_000
         openMenu(sintel)
         rule.onNodeWithTag(UiTags.itemAction("getmusicvideo")).performClick()
         rule.waitForTag(UiTags.MUSIC_VIDEO_SHEET)
-        rule.onNodeWithText("Looking for the official music video…").assertExists()
+        rule.waitUntil(2_000) { rule.onAllNodesWithText("Looking for the official music video…").fetchSemanticsNodes().isNotEmpty() }
         rule.waitForTag(UiTags.MUSIC_VIDEO_DOWNLOAD)
         rule.onNodeWithText("Sintel Theme (Official Video)").assertExists()
         rule.onNode(hasTextNode("Blender Studio") and hasAnyAncestor(hasTestTag(UiTags.MUSIC_VIDEO_SHEET))).assertExists()

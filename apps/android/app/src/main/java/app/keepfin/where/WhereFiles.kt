@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 // "Where your files are" (dev-docs/plans/WHERE-FILES.md): one row per place that holds part of this library, with what it holds in words,
 // the size and its state, and one warning per kind of file that only one place has. The words are the shared core's (WhereWords), the same as on Windows, with "this phone".
 
-enum class PlaceKind { THIS_DEVICE, DEVICE, DRIVE, CLOUD }
+enum class PlaceKind { THIS_DEVICE, SERVER, DEVICE, DRIVE, CLOUD }
 
 /** Where a tap on a row goes: a paired device opens its card in Devices; a drive or cloud copy opens its copy in Storage. */
 sealed interface WhereTap {
@@ -37,9 +37,11 @@ data class WherePlace(
     val tap: WhereTap?,
     /** A copy's type: "Backup", "Mirror" or "Two-way". */
     val type: String? = null,
+    /** Files a place with no size of its own holds (a server backup): the row shows the count where a size would be. */
+    val files: Long? = null,
 ) {
     /** "12.4 GB · up to date". */
-    val sizeAndState: String get() = Format.bytes(bytes) + " · " + state
+    val sizeAndState: String get() = listOfNotNull(if (files != null) files.takeIf { it > 0 }?.let { String.format(java.util.Locale.US, "%,d", it) + (if (it == 1L) " file" else " files") } else Format.bytes(bytes), state).joinToString(" · ")
 }
 
 enum class SingleKind { SONGS, VIDEOS, OTHER }
@@ -108,6 +110,9 @@ object WhereWords {
     fun single(kind: SingleKind, n: Long, place: String): String =
         CoreWhere.single(when (kind) { SingleKind.SONGS -> "songs"; SingleKind.VIDEOS -> "videos"; SingleKind.OTHER -> "other" }, n, place)
 
+    /** A cloud copy whose sign-in ended reads as the core's "sign in again" state. */
+    fun signInAgain(): String = CoreWhere.state(PlaceStatus("signIn"), true, 0L)
+
     fun deviceState(p: PairedDeviceUi, now: Long): String = when {
         p.online && p.lastSync != null -> CoreWhere.state(PlaceStatus("upToDate", p.lastSync.at), false, now)
         p.online -> "catching up"
@@ -127,7 +132,7 @@ object WhereWords {
             CopyStatus.PAUSED -> "paused"
             CopyStatus.NEW -> "not copied yet"
             CopyStatus.DISCONNECTED -> when {
-                c.cloud?.needsSignIn == true -> "sign in again"
+                c.cloud?.needsSignIn == true -> signInAgain()
                 c.cloud != null || c.peer != null -> waiting ?: state(PlaceStatus("offline", c.lastVerifiedAt))
                 else -> state(PlaceStatus("offline", c.lastVerifiedAt, unplugged = true))
             }
@@ -164,7 +169,12 @@ class WhereInputs(
     val playlists: List<Pair<String, String>>,
     val now: Long,
     val musicVideoBytes: Long = 0L,
+    /** The server this phone uses, when it uses one: whether it answers now, when it was last in step, and what it holds of this library. */
+    val server: ServerFacts? = null,
 )
+
+/** What the Where page knows of the server: [at] is the last sync. */
+class ServerFacts(val reachable: Boolean, val at: Long?, val bytes: Long, val backups: List<app.keepfin.server.ServerBackup> = emptyList())
 
 object WhereCompose {
     /** The device that wrote the placements of a replica: by the actor it joined this library as. */
@@ -178,6 +188,11 @@ object WhereCompose {
         val selfItems = self?.items ?: 0L
         val places = ArrayList<WherePlace>()
         places.add(WherePlace("this", PlaceKind.THIS_DEVICE, "android", "This phone", WhereWords.heldOf(selfItems, i.totalItems), self?.bytes ?: 0L, "up to date", null))
+        // the server is a place, first after this phone: it holds everything of the library (plan FILES-AND-PLACES section 3)
+        i.server?.let { places.add(WherePlace("server", PlaceKind.SERVER, null, CoreWhere.SERVER_NAME, CoreWhere.SERVER_HOLDS, it.bytes, CoreWhere.serverState(it.reachable, it.at, i.now), null))
+            // and the backups the server makes of it, as on Windows: everything, as of the last run
+            for (b in it.backups) places.add(WherePlace("server-backup:" + b.id, PlaceKind.DRIVE, null, CoreWhere.backupName(b.mirror), CoreWhere.SERVER_HOLDS, 0L, CoreWhere.backupState(b.lastRun, b.problem, b.running, i.now), null, files = b.files ?: 0L))
+        }
         val deviceByReplica = HashMap<String, PairedDeviceUi>()
         for (h in i.holdings) if (h.replica != i.selfReplica) deviceOf(h, i.libraryId, i.devices)?.let { deviceByReplica[h.replica] = it }
         // a device with more than one replica in this library is one place

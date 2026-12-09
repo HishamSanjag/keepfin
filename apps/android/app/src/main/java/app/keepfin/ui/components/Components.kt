@@ -74,6 +74,8 @@ object StudioImages {
     fun addTo(components: ComponentRegistry.Builder, context: Context) {
         components.add(MediaCoverFetcher.Factory(context.applicationContext))
         components.add(MediaCoverKeyer())
+        components.add(FolderArtFetcher.Factory(context.applicationContext))
+        components.add(FolderArtKeyer())
         components.add(VideoFrameDecoder.Factory())
     }
 }

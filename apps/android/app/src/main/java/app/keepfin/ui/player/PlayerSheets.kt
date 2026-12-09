@@ -40,7 +40,7 @@ import app.keepfin.ui.theme.tabular
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlayerSheet(title: String, tag: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun PlayerSheet(title: String, tag: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
     StudioSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), modifier = Modifier.testTag(tag)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() })

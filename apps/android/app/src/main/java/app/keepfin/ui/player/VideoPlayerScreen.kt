@@ -103,6 +103,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -161,7 +166,7 @@ import kotlin.math.abs
 
 private enum class Aspect(val label: String, val ratio: Float?) { FIT("Fit", null), FILL("Fill", null), ZOOM("Zoom", null), R16_9("16:9", 16f / 9f), R4_3("4:3", 4f / 3f) }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.findActivity(); else -> null }
+internal tailrec fun Context.findActivity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.findActivity(); else -> null }
 
 /**
  * Full-screen video. The Media3 controller from [StudioViewModel.player] drives a Compose surface; the controls are Keepfin's own:
@@ -177,6 +182,11 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val item: LibraryItem? = app.keepfin.ui.library.rememberItem(vm.lib.browse, request.id).value
+    // Switching videos changes only the video: the list keeps showing the last one's sections until the new one is read.
+    val lastItem = remember { arrayOfNulls<LibraryItem>(1) }
+    if (item != null) lastItem[0] = item
+    val listItem = item ?: lastItem[0]
+    DisposableEffect(Unit) { PlayerProbe.screens++; onDispose { } }
     val port = vm.player
     val ui by port.ui.collectAsStateWithLifecycle()
     val tracks by port.tracks.collectAsStateWithLifecycle()
@@ -185,11 +195,13 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
 
     var controls by rememberSaveable { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
-    var inPip by remember { mutableStateOf(activity?.isInPictureInPictureMode == true) }
+    val inPip = vm.videoShell.pip
     var aspect by rememberSaveable { mutableStateOf(Aspect.FIT) }
     var landscape by rememberSaveable { mutableStateOf(false) }
     var rotationLocked by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    // asked for from Advanced: the frame buttons stay until the video plays again
+    var frameMode by rememberSaveable { mutableStateOf(false) }
     var hud by remember { mutableStateOf<Hud?>(null) }
     var hudTick by remember { mutableIntStateOf(0) }
     var skip by remember { mutableStateOf<SkipRun?>(null) }
@@ -206,6 +218,10 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
     val heldFrom = remember { floatArrayOf(1f) }
     var loopA by rememberSaveable { mutableLongStateOf(-1L) }
     var loopB by rememberSaveable { mutableLongStateOf(-1L) }
+    // the video list keeps one scroll state across the sheet and the side panel, so a rotation keeps the place
+    val listState = rememberLazyListState()
+    var sheetFraction by rememberSaveable { mutableFloatStateOf(VideoListLogic.SHEET_HALF) }
+    var panelWidth by remember { mutableFloatStateOf(vm.prefs.videoPanelWidthDp) }
     var resumePrompt by rememberSaveable(request.id) { mutableStateOf(request.resumed) }
     var captionChoice by rememberSaveable(request.id) { mutableStateOf<String?>(null) }
     var captionDelay by rememberSaveable { mutableLongStateOf(0L) }
@@ -239,35 +255,14 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
             activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             window?.attributes = window.attributes.also { it.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
-            // a switch to the song continues playing there; leaving any other way pauses
-            if (activity?.isInPictureInPictureMode != true && !vm.sideSwitching) port.pause()
+            // the video goes on in the Mini bar, in the picture-in-picture window and on the song's side; closing it clears the queue
+            if (vm.video == null && activity?.isInPictureInPictureMode != true && !vm.sideSwitching) port.pause()
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { port.pause() }
-
-    // Picture-in-picture: on demand, and automatically when the user leaves to the home screen while playing.
-    fun pipParams(auto: Boolean): PictureInPictureParams {
-        val w = tracks.videoWidth.takeIf { it > 0 } ?: 16
-        val h = tracks.videoHeight.takeIf { it > 0 } ?: 9
-        val ratio = (w.toFloat() / h).coerceIn(0.5f, 2.2f)
-        return PictureInPictureParams.Builder().setAspectRatio(Rational((ratio * 1000).toInt(), 1000)).apply { if (Build.VERSION.SDK_INT >= 31) setAutoEnterEnabled(auto) }.build()
-    }
-    val pipSupported = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
-    fun enterPip() { if (pipSupported) try { activity?.enterPictureInPictureMode(pipParams(false)) } catch (_: Exception) { vm.say("Picture-in-picture isn't available right now.") } }
-    DisposableEffect(ui.playing, tracks.videoWidth, tracks.videoHeight) {
-        val component = activity as? ComponentActivity
-        val leave = Runnable { if (ui.playing) enterPip() }
-        // a window that refuses picture-in-picture (some multi-window modes, a host without it) throws: the player goes on without it
-        if (pipSupported && Build.VERSION.SDK_INT >= 31) runCatching { activity?.setPictureInPictureParams(pipParams(ui.playing)) }
-        else if (pipSupported) component?.addOnUserLeaveHintListener(leave)
-        val pipListener = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> { inPip = it.isInPictureInPictureMode }
-        component?.addOnPictureInPictureModeChangedListener(pipListener)
-        onDispose {
-            if (pipSupported && Build.VERSION.SDK_INT >= 31) runCatching { activity?.setPictureInPictureParams(PictureInPictureParams.Builder().setAutoEnterEnabled(false).build()) }
-            else component?.removeOnUserLeaveHintListener(leave)
-            component?.removeOnPictureInPictureModeChangedListener(pipListener)
-        }
-    }
+    // Picture-in-picture belongs to VideoHost, so it works the same from the Mini bar.
+    val videoPip = LocalVideoPip.current
+    val pipSupported = videoPip.supported
+    fun enterPip() = videoPip.enter()
 
     LaunchedEffect(controls, ui.playing, poke, sheet, scrubbing) { if (controls && ui.playing && sheet == null && !scrubbing) { delay(3500); controls = false } }
     LaunchedEffect(hudTick, holding) { if (hud != null && !holding) { delay(900); hud = null } }
@@ -282,8 +277,11 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
     DisposableEffect(Unit) { onDispose { if (holding) port.setSpeed(heldFrom[0]) } }
     LaunchedEffect(resumePrompt) { if (resumePrompt) { delay(7000); resumePrompt = false } }
     LaunchedEffect(loopA, loopB) {
-        if (loopA >= 0 && loopB > loopA) port.position.collect { if (it.positionMs >= loopB) port.seekTo(loopA) }
+        val loop = LoopAB(loopA, loopB)
+        if (loop.active) port.position.collect { loop.jumpFor(it.positionMs)?.let(port::seekTo) }
     }
+    val closeList = { vm.prefs.chooseVideoListOpen(false) }
+    androidx.activity.compose.BackHandler(enabled = vm.prefs.videoListOpen && !locked && !inPip) { closeList() }
 
     // Chapters: read from the library when the screen opens (the lists do not carry them), cleaned the way the Windows player does.
     val chapters by produceState(emptyList<LibraryChapter>(), request.id) {
@@ -356,6 +354,20 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
         }
     }
 
+    // The video list: read only while it is open; the sections the person turned off are left out.
+    val listOpen = vm.prefs.videoListOpen
+    val listSections = if (listOpen) {
+        VideoListShow(vm.prefs.videoListThisList, vm.prefs.videoListContinue, vm.prefs.videoListSameChannel, vm.prefs.videoListRecent)
+            .apply(rememberVideoListSections(vm, listItem, ctx, useList = !queueNav))
+    } else VideoListSections()
+    val scrollTarget = listSections.scrollTarget()
+    LaunchedEffect(item?.id, listOpen, scrollTarget) {
+        if (listOpen && scrollTarget >= 0 && listState.layoutInfo.visibleItemsInfo.none { it.index == scrollTarget }) listState.scrollToItem(scrollTarget)
+    }
+    val fps = remember(tracks.videoWidth, tracks.videoHeight, ui.current?.id) { videoFps(port.player) }
+    LaunchedEffect(ui.playing) { if (ui.playing) frameMode = false }
+    fun pickFromList(next: LibraryItem) { vm.playVideo(next, context = if (next.id in ctx) ctx else emptyList()) }
+
     // Preview frames for the seek bar: from the file on this phone only, opened on the first scrub, freed when the screen leaves.
     val frameAspect = item?.takeIf { !request.musicVideo }?.let { i -> val w = i.width; val h = i.height; if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else null } ?: (16f / 9f)
     val musicVideoUri by produceState<String?>(null, request.id, request.musicVideo) { value = if (request.musicVideo) withContext(Dispatchers.IO) { runCatching { vm.lib.musicVideoUri(request.id) }.getOrNull() } else null }
@@ -376,13 +388,21 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
         else if (!out && aspect != Aspect.FIT) { aspect = Aspect.FIT; showNote("Original") }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag(UiTags.VIDEO_PLAYER)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag(UiTags.VIDEO_PLAYER)) {
+        // the window decides (a split-screen or folded window too), not the device orientation
+        val layout = VideoListLogic.layout(maxWidth.value, maxHeight.value, vm.prefs.videoListStyle)
+        val listShown = listOpen && !locked && !inPip
+        val panelDp = VideoListLogic.clampPanelWidth(panelWidth, maxWidth.value)
         val player = port.player
         val scale = when (aspect) { Aspect.FIT -> ContentScale.Fit; Aspect.ZOOM -> ContentScale.Crop; else -> ContentScale.FillBounds }
         if (player != null) {
-            val frame = if (aspect.ratio != null) Modifier.align(Alignment.Center).aspectRatio(aspect.ratio!!) else Modifier.fillMaxSize()
-            ContentFrame(player, frame, SURFACE_TYPE_SURFACE_VIEW, scale, false) { Box(Modifier.fillMaxSize().background(Color.Black)) }
-        } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            val frame = if (listShown && layout == ListLayout.SHEET) Modifier.align(Alignment.TopCenter).fillMaxWidth().fillMaxHeight(1f - sheetFraction)
+            else if (aspect.ratio != null) Modifier.align(Alignment.Center).aspectRatio(aspect.ratio!!) else Modifier.fillMaxSize()
+            // the new video's poster shows until its first frame
+            ContentFrame(player, frame.testTag(VIDEO_SURFACE_TAG), SURFACE_TYPE_SURFACE_VIEW, scale, false) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) { if (item != null && !request.musicVideo) app.keepfin.ui.library.ItemArt(item, Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape) }
+            }
+        } else Box(Modifier.fillMaxSize().testTag(VIDEO_SURFACE_TAG), contentAlignment = Alignment.Center) {
             Text("Preview only: this item has no video file.", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodyMedium)
         }
 
@@ -439,16 +459,19 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
                 .pointerInput(Unit) {
                     var side = 0
                     var level = 0f
+                    var down = 0f
                     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
+                            down = 0f
                             side = if (offset.x < size.width * .33f) -1 else if (offset.x > size.width * .67f) 1 else 0
                             val window = activity?.window
                             level = if (side < 0) (window?.attributes?.screenBrightness?.takeIf { it >= 0 } ?: systemBrightness(context)) else audio.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                         },
-                        onDragEnd = { side = 0 }, onDragCancel = { side = 0 },
+                        // a long drag down in the middle puts the video in the Mini bar (the sides keep brightness and volume)
+                        onDragEnd = { if (side == 0 && VideoShell.dragMinimises(down, 96.dp.toPx())) vm.leaveVideo(); side = 0 }, onDragCancel = { side = 0 },
                         onVerticalDrag = { change, dy ->
-                            if (side == 0) return@detectVerticalDragGestures
+                            if (side == 0) { down += dy; return@detectVerticalDragGestures }
                             change.consume()
                             level = (level - dy / (size.height * .8f)).coerceIn(0f, 1f)
                             if (side < 0) {
@@ -473,12 +496,16 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
             skip?.let { SkipBubble(it, Modifier.align(if (it.forward) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 24.dp)) }
             AnnounceRegion(announce, Modifier.align(Alignment.TopCenter))
             if (locked && lockHint) LockedPill({ locked = false; lockHint = false; controls = true; poke++ }, Modifier.align(Alignment.Center))
-            AnimatedVisibility(controls && !locked, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            // an open list makes room: the controls shrink beside the side panel or above the sheet instead of sitting under it
+            val controlsBox = if (listShown && layout == ListLayout.SHEET) Modifier.fillMaxWidth().fillMaxHeight(1f - sheetFraction)
+            else if (listShown && layout == ListLayout.PANEL) Modifier.fillMaxSize().padding(end = panelDp.dp) else Modifier.fillMaxSize()
+            AnimatedVisibility(controls && !locked, enter = fadeIn(), exit = fadeOut(), modifier = controlsBox) {
                 Controls(
+                    fps = fps, frameControls = frameMode || vm.prefs.videoFrameControls, loop = LoopAB(loopA, loopB), listOpen = listOpen, onList = { vm.prefs.chooseVideoListOpen(!listOpen); poke++ },
                     vm = vm, title = title, ui = ui, chapters = chapters, pipSupported = pipSupported, captionsOn = captionChoice != null && captionChoice != "off", landscape = landscape,
                     thumbs = thumbs, thumbAspect = frameAspect, autoplay = autoplay, several = queueNav || inContext || up != null || before != null,
                     hasPrevious = if (queueNav) ui.hasPrevious else before != null, hasNext = if (queueNav) ui.hasNext else up != null, musicVideo = request.musicVideo,
-                    onBack = vm::closeVideo, onPip = { enterPip() }, onMore = { sheet = "more" }, onSpeed = { sheet = "speed" },
+                    onBack = vm::leaveVideo, onPip = { enterPip() }, onMore = { sheet = "more" }, onSpeed = { sheet = "speed" },
                     onSong = item?.takeIf { !request.musicVideo && vm.isVideoSong(it) }?.let { song -> { vm.listenToVideoSong(song) } },
                     onCaptions = { sheet = "captions" }, onChapters = { sheet = "chapters" }, onScrub = { scrubbing = it },
                     onAutoplay = vm.prefs::chooseVideoAutoplay,
@@ -496,6 +523,13 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
             }
             if (ui.ended && up != null && !cancelledUpNext) UpNextCard(up.title, if (counting) countdown else null, { cancelledUpNext = true }, { vm.playVideo(up, context = ctx) }, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp).padding(bottom = 96.dp))
             ui.error?.let { message -> ErrorCard(message, item, vm, Modifier.align(Alignment.Center)) }
+            if (listShown) when (layout) {
+                ListLayout.SHEET -> VideoListSheet(listSections, listState, vm.prefs.videoPanelOpacity, sheetFraction, { sheetFraction = it }, ::pickFromList, closeList)
+                ListLayout.PANEL -> VideoListPanel(
+                    listSections, listState, vm.prefs.videoPanelOpacity, panelDp, maxWidth.value, { panelWidth = it }, { vm.prefs.chooseVideoPanelWidth(panelWidth) }, ::pickFromList, closeList,
+                )
+                ListLayout.SHELF -> VideoListShelf(listSections, vm.prefs.videoPanelOpacity, 150.dp, ::pickFromList, closeList)
+            }
         }
     }
 
@@ -507,9 +541,13 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
             files = files, embedded = embedded, choice = captionChoice ?: "off", delay = captionDelay, scale = vm.prefs.subtitleScale,
             onChoice = { captionChoice = it; vm.prefs.chooseCaptions(it != "off") }, onDelay = { captionDelay = it }, onScale = vm.prefs::chooseSubtitleScale, onDismiss = { sheet = null },
         )
+        "advanced" -> AdvancedSheet(
+            port, ui.speed, fps, LoopAB(loopA, loopB), { loopA = it.a; loopB = it.b }, ::takeScreenshot,
+            onFrameByFrame = { port.pause(); frameMode = true; controls = true; poke++; sheet = null },
+        ) { sheet = null }
         "more" -> MoreSheet(
-            vm = vm, ui = ui, tracks = tracks, item = item, onScreenshot = ::takeScreenshot, aspect = aspect, onAspect = { aspect = it }, loopA = loopA, loopB = loopB,
-            onLoop = { a, b -> loopA = a; loopB = b }, rotationLocked = rotationLocked,
+            vm = vm, ui = ui, tracks = tracks, item = item, onScreenshot = ::takeScreenshot, aspect = aspect, onAspect = { aspect = it },
+            onAdvanced = { sheet = "advanced" }, rotationLocked = rotationLocked,
             onLock = { rotationLocked = it; activity?.requestedOrientation = if (it) ActivityInfo.SCREEN_ORIENTATION_LOCKED else if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_SENSOR },
             onLockScreen = { sheet = null; locked = true; controls = false; lockHint = false },
             onSleep = { sheet = "sleep" },
@@ -551,6 +589,11 @@ private fun FileCaptions(vm: StudioViewModel, cues: List<SubtitleCue>, delayMs: 
 
 @Composable
 private fun Controls(
+    fps: Float,
+    frameControls: Boolean,
+    loop: LoopAB,
+    listOpen: Boolean,
+    onList: () -> Unit,
     vm: StudioViewModel,
     title: String,
     ui: PlayerUi,
@@ -609,7 +652,8 @@ private fun Controls(
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
-            VideoSeek(vm, chapters, thumbs, thumbAspect, onChapters, onScrub, onPoke)
+            if (!ui.playing && frameControls) FrameControls(port, fps, onPoke, Modifier.align(Alignment.CenterHorizontally))
+            VideoSeek(vm, chapters, thumbs, thumbAspect, loop, onChapters, onScrub, onPoke)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onSpeed, modifier = Modifier.heightIn(min = 48.dp).testTag("video-speed")) {
                     Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp), tint = Color.White); Spacer(Modifier.width(6.dp)); Text(speedLabel(ui.speed), color = Color.White, style = MaterialTheme.typography.labelLarge.tabular())
@@ -619,6 +663,9 @@ private fun Controls(
                 }
                 IconButton(onClick = onRotate, modifier = Modifier.size(48.dp).testTag("video-rotate")) {
                     Icon(Icons.Outlined.ScreenRotation, contentDescription = if (landscape) "Back to portrait" else "Landscape", tint = Color.White)
+                }
+                IconButton(onClick = onList, modifier = Modifier.size(48.dp).testTag("video-list-button").semantics { stateDescription = if (listOpen) "Open" else "Closed" }) {
+                    Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = "Video list", tint = if (listOpen) Studio.colors.action else Color.White)
                 }
             }
         }
@@ -642,7 +689,7 @@ private fun AutoplaySwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class) // the Slider with our own thumb and track
 @Composable
-private fun VideoSeek(vm: StudioViewModel, chapters: List<LibraryChapter>, thumbs: VideoThumbnails, thumbAspect: Float, onChapters: () -> Unit, onScrub: (Boolean) -> Unit, onPoke: () -> Unit) {
+private fun VideoSeek(vm: StudioViewModel, chapters: List<LibraryChapter>, thumbs: VideoThumbnails, thumbAspect: Float, loop: LoopAB, onChapters: () -> Unit, onScrub: (Boolean) -> Unit, onPoke: () -> Unit) {
     val position by vm.player.position.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -676,7 +723,7 @@ private fun VideoSeek(vm: StudioViewModel, chapters: List<LibraryChapter>, thumb
                     Box(Modifier.size(if (dragging != null) 20.dp else 13.dp).clip(CircleShape).background(played))
                 }
             },
-            track = { SegmentedTrack(fraction, cuts, thick = dragging != null, played = played) },
+            track = { SegmentedTrack(fraction, cuts, thick = dragging != null, played = played, loopFrom = loopFraction(loop.a, position.durationMs), loopTo = if (loop.active) loopFraction(loop.b, position.durationMs) else -1f) },
             modifier = Modifier.fillMaxWidth().testTag(UiTags.VIDEO_SEEK).semantics { stateDescription = "${LibraryViews.mmss(shown / 1000.0)} of ${LibraryViews.mmss(position.durationMs / 1000.0)}" },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -695,7 +742,7 @@ private fun VideoSeek(vm: StudioViewModel, chapters: List<LibraryChapter>, thumb
 
 /** The seek bar's track: one rounded piece per chapter with a small gap between them, coloured up to [fraction]. Decorative. */
 @Composable
-private fun SegmentedTrack(fraction: Float, cuts: List<Float>, thick: Boolean, played: Color) {
+private fun SegmentedTrack(fraction: Float, cuts: List<Float>, thick: Boolean, played: Color, loopFrom: Float = -1f, loopTo: Float = -1f) {
     val height = if (thick) 8.dp else 4.dp
     Canvas(Modifier.fillMaxWidth().height(height).testTag(if (cuts.isEmpty()) "video-seek-track" else "video-chapter-segments").clearAndSetSemantics { }) {
         val gap = if (cuts.isEmpty()) 0f else 3.dp.toPx()
@@ -709,8 +756,16 @@ private fun SegmentedTrack(fraction: Float, cuts: List<Float>, thick: Boolean, p
             val filled = (size.width * fraction).coerceIn(from, to)
             if (filled > from) drawRoundRect(played, Offset(from, 0f), androidx.compose.ui.geometry.Size(filled - from, size.height), radius)
         }
+        // the A-B loop in amber: the stretch between A and B, or a mark at A until B is set
+        if (loopFrom >= 0f) {
+            val x = size.width * loopFrom
+            val end = if (loopTo > loopFrom) size.width * loopTo else x + 3.dp.toPx()
+            drawRoundRect(Color(0xFFFFB300), Offset(x, 0f), androidx.compose.ui.geometry.Size((end - x).coerceAtLeast(3.dp.toPx()), size.height), radius)
+        }
     }
 }
+
+private fun loopFraction(ms: Long, durationMs: Long): Float = if (ms < 0 || durationMs <= 0) -1f else (ms.toFloat() / durationMs).coerceIn(0f, 1f)
 
 @Composable
 private fun ResumeCard(seconds: Double, modifier: Modifier, onDismiss: () -> Unit, onStartOver: () -> Unit) {
@@ -816,9 +871,8 @@ private fun ChaptersSheet(vm: StudioViewModel, chapters: List<LibraryChapter>, o
 @Composable
 private fun MoreSheet(
     vm: StudioViewModel, ui: PlayerUi, tracks: MediaTracks, item: LibraryItem?, onScreenshot: () -> Unit, aspect: Aspect, onAspect: (Aspect) -> Unit,
-    loopA: Long, loopB: Long, onLoop: (Long, Long) -> Unit, rotationLocked: Boolean, onLock: (Boolean) -> Unit, onLockScreen: () -> Unit, onSleep: () -> Unit, onDismiss: () -> Unit,
+    onAdvanced: () -> Unit, rotationLocked: Boolean, onLock: (Boolean) -> Unit, onLockScreen: () -> Unit, onSleep: () -> Unit, onDismiss: () -> Unit,
 ) {
-    val position by vm.player.position.collectAsStateWithLifecycle()
     val sleep by vm.player.sleepTimer.collectAsStateWithLifecycle()
     StudioSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), modifier = Modifier.testTag("video-more-sheet")) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -836,13 +890,12 @@ private fun MoreSheet(
                     tracks.audio.forEach { track -> FilterChip(track.selected, { vm.player.selectAudio(track.id) }, label = { Text(track.label) }, modifier = Modifier.heightIn(min = 48.dp)) }
                 }
             }
-            Text("A-B loop", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { onLoop(position.positionMs, -1L) }, modifier = Modifier.heightIn(min = 48.dp).testTag("loop-a")) { Text(if (loopA >= 0) "A ${LibraryViews.mmss(loopA / 1000.0)}" else "Set A") }
-                OutlinedButton(onClick = { if (loopA >= 0 && position.positionMs > loopA) onLoop(loopA, position.positionMs) }, enabled = loopA >= 0, modifier = Modifier.heightIn(min = 48.dp).testTag("loop-b")) {
-                    Text(if (loopB >= 0) "B ${LibraryViews.mmss(loopB / 1000.0)}" else "Set B")
+            TextButton(onClick = onAdvanced, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("video-advanced")) {
+                Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Advanced")
+                    Text("Fine speed, A–B loop, save this frame, go to a time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onLoop(-1L, -1L) }, enabled = loopA >= 0, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear") }
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

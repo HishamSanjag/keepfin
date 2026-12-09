@@ -121,6 +121,7 @@ class AppUpdates(private val context: Context) {
         }
     }
     fun check() {
+        if (AppEdition.test) return // the test edition never offers the real app release (it would install as the real app)
         if (state.phase == "ready" || state.phase == "downloading") return
         submit {
             val asked = channel
@@ -148,6 +149,7 @@ class AppUpdates(private val context: Context) {
         }
     }
     fun download() {
+        if (AppEdition.test) return
         if (state.phase !in setOf("available", "error") || release == null) return
         submit {
             val found = release ?: error("Check for updates first.")

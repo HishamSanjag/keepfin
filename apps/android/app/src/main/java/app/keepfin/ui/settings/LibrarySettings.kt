@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -82,9 +83,12 @@ fun LibraryGroup(vm: StudioViewModel, settings: EngineSettings) {
         RowSeparator()
         Column(Modifier.padding(top = 8.dp)) {
             Text("Where downloads go", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
-            Text("Save to on any download overrides this once. Music services and YouTube Music links go to the music space; everything else goes to the other.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
-            SpaceDropdown("Music links go to", library.musicRoute, library.folderSpaces, "route-music") { id -> vm.updateSettings { it.copy(library = it.library.copy(musicRoute = id)) } }
-            SpaceDropdown("Everything else goes to", library.otherRoute, library.folderSpaces, "route-other") { id -> vm.updateSettings { it.copy(library = it.library.copy(otherRoute = id)) } }
+            Text("Save to on any download overrides this once. Music and anything from a music service go to the music space, videos to your videos space, photo posts to your photos space, and the rest to the other. Automatic uses the Videos space for videos and the other space for photos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+            SpaceDropdown("Music goes to", library.musicRoute, library.folderSpaces, "route-music") { id -> vm.updateSettings { it.copy(library = it.library.copy(musicRoute = id ?: it.library.musicRoute)) } }
+            SpaceDropdown("Videos go to", library.videoRoute, library.folderSpaces, "route-video", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(videoRoute = id)) } }
+            SpaceDropdown("Photos go to", library.photoRoute, library.folderSpaces, "route-photo", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(photoRoute = id)) } }
+            if (library.needsPhotosSpace()) TextButton(onClick = vm.spaces::makePhotosSpace, modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp).testTag("make-photos-space")) { Text("Make a Photos space") }
+            SpaceDropdown("Everything else goes to", library.otherRoute, library.folderSpaces, "route-other") { id -> vm.updateSettings { it.copy(library = it.library.copy(otherRoute = id ?: it.library.otherRoute)) } }
         }
         RowSeparator()
         Text("Spaces", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp))
@@ -142,14 +146,15 @@ fun LibraryGroup(vm: StudioViewModel, settings: EngineSettings) {
 }
 
 @Composable
-private fun SpaceDropdown(label: String, current: String, spaces: List<Space>, tag: String, onPick: (String) -> Unit) {
+private fun SpaceDropdown(label: String, current: String?, spaces: List<Space>, tag: String, automatic: Boolean = false, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         NavRow(
-            label, subtitle = spaces.firstOrNull { it.id == current }?.name ?: "Not set", modifier = Modifier.testTag(UiTags.setting(tag)),
+            label, subtitle = spaces.firstOrNull { it.id == current }?.name ?: if (automatic) "Automatic" else "Not set", modifier = Modifier.testTag(UiTags.setting(tag)),
             trailing = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
         ) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (automatic) DropdownMenuItem(text = { Text("Automatic") }, onClick = { open = false; onPick(null) }, modifier = Modifier.testTag(UiTags.setting("$tag-automatic")))
             spaces.forEach { space -> DropdownMenuItem(text = { Text(space.name) }, onClick = { open = false; onPick(space.id) }, modifier = Modifier.testTag(UiTags.setting("$tag-${space.id}"))) }
         }
     }

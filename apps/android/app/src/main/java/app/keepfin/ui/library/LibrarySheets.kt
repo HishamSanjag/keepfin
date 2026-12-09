@@ -108,6 +108,7 @@ fun LibrarySheets(ui: LibraryUi, sheet: LibrarySheet?, onDismiss: () -> Unit) {
             dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Keep") } },
         )
         is LibrarySheet.Info -> InfoDialog(ui.vm.whereSource, sheet.item, onDismiss)
+        is LibrarySheet.Where -> WhereItemDialog(ui.vm.whereSource, sheet.item, onDismiss)
         is LibrarySheet.NewSmart -> SpaceEditorSheet(ui.vm, null, onDismiss, preset = sheet)
         is LibrarySheet.AddFromLibrary -> AddFromLibrarySheet(ui, sheet.space, onDismiss)
         is LibrarySheet.AddFromLink -> AddFromLinkSheet(ui, sheet.space, onDismiss)

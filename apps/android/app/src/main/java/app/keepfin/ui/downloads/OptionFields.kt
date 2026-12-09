@@ -68,7 +68,7 @@ internal fun SubtitleDetails(media: MediaInfo?, options: DownloadOptions, onOpti
         }
     }
     SwitchRow("Include automatic captions", subs.auto, { setSubs(subs.copy(auto = it)) })
-    SwitchRow("Embed in the video", subs.embed, { setSubs(subs.copy(embed = it)) }, subtitle = "Otherwise saved as separate files in Download/Keepfin")
+    SwitchRow("Embed in the video", subs.embed, { setSubs(subs.copy(embed = it)) }, subtitle = "Otherwise saved as separate files in Download/${app.keepfin.AppEdition.folder}")
 }
 
 @Composable

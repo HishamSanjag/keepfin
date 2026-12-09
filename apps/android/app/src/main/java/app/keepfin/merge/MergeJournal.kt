@@ -150,6 +150,8 @@ data class MergeJournal(
     /** False while only the review (the dry run) was made: the person has not pressed Combine, so recovery leaves it alone. */
     val started: Boolean = true,
     val preview: PreviewNumbers? = null,
+    /** Leave the server: only the items this device holds a file for come across into the new library. */
+    val heldOnly: Boolean = false,
 ) {
     fun json(): JSONObject = JSONObject().put("v", 1).put("mergeId", mergeId).put("stage", stage.wire).put("paused", paused)
         .put("peerDeviceId", peerDeviceId).put("keepMine", keepMine).put("treeUri", treeUri).put("sProfileId", sProfileId).put("tProfileId", tProfileId)
@@ -160,7 +162,7 @@ data class MergeJournal(
         .put("activationSeq", activationSeq ?: JSONObject.NULL).put("activatedAt", activatedAt ?: JSONObject.NULL).put("keepUntil", keepUntil ?: JSONObject.NULL)
         .put("profileSwitched", profileSwitched).put("outsideRemapped", outsideRemapped)
         .put("separate", separate?.json() ?: JSONObject.NULL).put("error", error ?: JSONObject.NULL)
-        .put("started", started).put("preview", preview?.json() ?: JSONObject.NULL)
+        .put("started", started).put("preview", preview?.json() ?: JSONObject.NULL).apply { if (heldOnly) put("heldOnly", true) }
 
     companion object {
         fun parse(text: String): MergeJournal? = try {
@@ -178,7 +180,7 @@ data class MergeJournal(
                 activationSeq = l("activationSeq"), activatedAt = l("activatedAt"), keepUntil = l("keepUntil"),
                 profileSwitched = o.optBoolean("profileSwitched"), outsideRemapped = o.optBoolean("outsideRemapped"),
                 separate = SeparateState.of(o.optJSONObject("separate")), error = s("error"),
-                started = o.optBoolean("started", true), preview = PreviewNumbers.of(o.optJSONObject("preview")),
+                started = o.optBoolean("started", true), preview = PreviewNumbers.of(o.optJSONObject("preview")), heldOnly = o.optBoolean("heldOnly"),
             )
         } catch (e: JSONException) {
             null

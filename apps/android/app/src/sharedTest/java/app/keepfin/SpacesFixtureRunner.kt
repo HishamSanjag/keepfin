@@ -73,7 +73,7 @@ object SpacesFixtureRunner {
     private fun obj(vararg pairs: Pair<String, Any?>) = JSONObject().also { o -> pairs.forEach { (k, v) -> o.put(k, v ?: JSONObject.NULL) } }
     private fun arr(items: Iterable<Any?>) = JSONArray().also { a -> items.forEach { a.put(it ?: JSONObject.NULL) } }
 
-    private fun spaceOf(raw: JSONObject) = Space(raw.getString("id"), raw.str("type") ?: "folder", raw.bool("pinned"))
+    private fun spaceOf(raw: JSONObject) = Space(raw.getString("id"), raw.str("type") ?: "folder", raw.bool("pinned"), raw.str("kind"))
 
     private fun ruleSetOf(r: JSONObject) = RuleSet(
         matchAll = r.str("match") == "all",
@@ -158,7 +158,7 @@ object SpacesFixtureRunner {
         }
         "route" -> {
             val routes = input.getJSONObject("routes")
-            Spaces.defaultSpace(input.getString("url"), routes.getString("music"), routes.getString("other"), input.getJSONArray("spaces").objects().map(::spaceOf))
+            Spaces.defaultSpace(input.getString("url"), input.str("kind"), app.keepfin.core.library.LibRoutes(routes.getString("music"), routes.getString("other"), routes.str("video"), routes.str("photo")), input.getJSONArray("spaces").objects().map(::spaceOf))
         }
         "ruleWords" -> {
             val names = input.optJSONObject("names")

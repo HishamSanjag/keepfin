@@ -126,6 +126,24 @@ class MergeService(private val env: MergeEnv, val journals: JournalStore = Journ
         return result
     }
 
+    /**
+     * Leave the server: a combine of this library (S) into a brand-new empty library of this phone (T) that takes only the items this phone
+     * holds a file for ([MergeJournal.heldOnly]); nothing else changes, no file moves, S's records stay where they are. Returns the merge id,
+     * or throws with words when it cannot start now. Runs in the background: wait with [idle], then read the journal.
+     */
+    fun leaveCombine(): String {
+        val mine = env.currentProfile() ?: throw IllegalStateException("This phone has no Keepfin folder yet.")
+        journals.unfinished()?.let { throw IllegalStateException("Another combine is waiting to finish.") }
+        if (ownUnreadable()) throw IllegalStateException(MergeRefusals.OWN_UNREADABLE)
+        env.refusal()?.let { throw IllegalStateException(it) }
+        val preview = CombinePreview(OWN_DEVICE_ID, mine.name, env.newId(), mine.name, null)
+        val j = newJournal(preview, keepMine = true, started = true).let { journals.update(it.mergeId) { x -> x.copy(heldOnly = true) } }
+        MergeFence.enter(j.sLibraryId)
+        publish(j, 0, -1)
+        launch(j.mergeId, "combine")
+        return j.mergeId
+    }
+
     private fun newJournal(preview: CombinePreview, keepMine: Boolean, started: Boolean): MergeJournal {
         val mine = env.currentProfile()!!
         val s = env.openLibrary()

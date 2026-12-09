@@ -14,7 +14,7 @@ import org.json.JSONObject
 
 // The connection loop to a Keepfin Server: say hello (5 seconds) at the address that answers, sync the person's library, then wait for a
 // change notice, a change of our own library, a change of network or the next minute. An unreachable server is retried with back-off
-// (2 s up to 30 min). A removed device stops for good and deletes nothing. Android may end the process at any time: every step is
+// (2 s up to 30 s). A removed device stops for good and deletes nothing. Android may end the process at any time: every step is
 // resumable (segments by version vector, files by hash-checked parts). Port of packages/engine/server/serverLink.ts.
 
 enum class ServerLinkState { Idle, Connected, Offline, Syncing, Removed, SignedOut }
@@ -52,7 +52,8 @@ class ServerLinkDeps(
     val helloTimeoutMs: Long = 5_000,
     val heartbeatMs: Long = 60_000,
     val backoffMinMs: Long = 2_000,
-    val backoffMaxMs: Long = 30 * 60_000L,
+    /** A server that comes back is found within this long (a hello is cheap), as on Windows. */
+    val backoffMaxMs: Long = 30_000L,
     /** How long the loop waits for a library to be open. */
     val libraryWaitMs: Long = 2_000,
 )

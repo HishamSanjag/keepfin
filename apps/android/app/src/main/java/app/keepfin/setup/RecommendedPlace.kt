@@ -1,5 +1,7 @@
 package app.keepfin.setup
 
+import app.keepfin.AppEdition
+
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
@@ -19,8 +21,8 @@ import java.io.File
  * This object holds the decisions (pure, unit-tested); [PlatformMaker] does the platform calls.
  */
 internal object RecommendedPlace {
-    const val FOLDER = "Documents/Keepfin"
-    const val DOCUMENT_ID = "primary:Documents/Keepfin"
+    val FOLDER = "Documents/${AppEdition.folder}"
+    val DOCUMENT_ID = "primary:Documents/${AppEdition.folder}"
     const val DOCUMENTS_ID = "primary:Documents"
     /** "Choose another place" and "I already have a Keepfin folder" open at the top of the storage. */
     const val STORAGE_ROOT_ID = "primary:"
@@ -72,13 +74,13 @@ internal object RecommendedPlace {
 internal class PlatformMaker(private val context: Context) : RecommendedPlace.Maker {
     private val cr get() = context.contentResolver
 
-    override fun viaMediaStore(): Boolean = logged("folder note") { note("Documents/Keepfin/") }
+    override fun viaMediaStore(): Boolean = logged("folder note") { note("Documents/${AppEdition.folder}/") }
 
     private fun logged(what: String, block: () -> Boolean): Boolean = try { block() } catch (e: Exception) { android.util.Log.w("KeepfinSetup", "recommended place: $what failed", e); throw e }
 
     override fun viaFile(): Boolean {
         @Suppress("DEPRECATION") val documents = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
-        val data = File(documents, "Keepfin/.keepfin")
+        val data = File(documents, "${AppEdition.folder}/.keepfin")
         if (!data.isDirectory && !data.mkdirs()) return false
         val readme = File(data.parentFile, "README.txt")
         if (!readme.exists()) readme.writeText(FOLDER_NOTE, Charsets.UTF_8)

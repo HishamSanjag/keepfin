@@ -64,6 +64,21 @@ class ServerJobsTest {
         assertEquals(setOf("item-$id"), again.downloadedItems())
     }
 
+    @Test fun `removed from the history on another device, a finished download goes now and a running one when it ends, even after a restart`() {
+        val state = java.util.concurrent.atomic.AtomicReference("downloading")
+        fake.list = { ids -> JSONObject().put("requests", JSONObject().apply { ids.forEach { put(it, JSONObject().put("view", JSONObject().put("state", state.get()).put("percent", 50.0))) } }) }
+        val j = jobs()
+        val running = j.send("https://example.com/a", format, null, null)
+        await("downloading") { j.rows().single().state == "downloading" }
+        j.forget(listOf(running))
+        assertEquals("still running: the row stays", listOf(running), j.rows().map { it.requestId })
+        j.close()
+        // after a restart the server says it ended: the row goes
+        state.set("completed")
+        val again = jobs()
+        await("gone after it ended") { again.rows().isEmpty() }
+    }
+
     @Test fun `a job that is not complete or names no item records nothing`() {
         fake.list = { ids -> JSONObject().put("requests", JSONObject().apply { ids.forEach { put(it, JSONObject().put("view", JSONObject().put("state", "downloading").put("percent", 50.0).put("itemId", "early"))) } }) }
         val j = jobs()

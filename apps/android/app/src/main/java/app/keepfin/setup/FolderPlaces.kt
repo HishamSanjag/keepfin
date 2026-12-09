@@ -1,5 +1,7 @@
 package app.keepfin.setup
 
+import app.keepfin.AppEdition
+
 /** Pure rules about the places a Keepfin folder can be (dev-docs/plans/KEEPFIN-FOLDER-ANDROID-SPEC.md section 1). */
 internal object FolderPlaces {
     /**
@@ -28,7 +30,7 @@ internal object FolderPlaces {
      * "I already have a Keepfin folder": when the chosen folder is not one itself, the child directory called Keepfin (any case) is the
      * one to use. [children] are the names of the directories directly inside the chosen folder.
      */
-    fun innerName(children: List<String>): String? = children.firstOrNull { it.equals("Keepfin", ignoreCase = true) }
+    fun innerName(children: List<String>): String? = children.firstOrNull { it.equals(AppEdition.folder, ignoreCase = true) }
 
     /** Only the local external-storage provider is supported (phase 4 handles clouds through their own APIs). */
     fun supportedAuthority(authority: String?): Boolean = authority == "com.android.externalstorage.documents"

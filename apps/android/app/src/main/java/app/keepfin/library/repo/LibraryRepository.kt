@@ -181,7 +181,7 @@ internal class LibraryRepository(
     private val counted = HashSet<String>()
     private val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "keepfin-repo").also { it.isDaemon = true } }
     private val refreshQueued = AtomicBoolean(false)
-    private var lastMirrored: Pair<List<Space>, Pair<String, String>>? = null
+    private var lastMirrored: Pair<List<Space>, LibRoutes>? = null
     private var unsubscribe: (() -> Unit)? = null
 
     /** What the index browse needs to know about the app around it. */
@@ -385,10 +385,10 @@ internal class LibraryRepository(
             Space("downloads", "Downloads", SpaceKind.MIXED, "Downloads", app.keepfin.FolderLayout.COLLECTION, app.keepfin.SpaceNaming.TITLE, color = app.keepfin.SpaceColor.SLATE, icon = app.keepfin.SpaceIcon.FOLDER, pinned = true),
             Space("music", "Music", SpaceKind.MUSIC, "Music", app.keepfin.FolderLayout.COLLECTION, app.keepfin.SpaceNaming.TITLE, skipExisting = true, color = app.keepfin.SpaceColor.COBALT, icon = app.keepfin.SpaceIcon.MUSIC, pinned = true),
             Space("videos", "Videos", SpaceKind.VIDEO, "Videos", app.keepfin.FolderLayout.COLLECTION, app.keepfin.SpaceNaming.TITLE, color = app.keepfin.SpaceColor.VIOLET, icon = app.keepfin.SpaceIcon.VIDEO, pinned = true),
-            app.keepfin.favoritesSpace(),
+            app.keepfin.photosSpace("Photos"), app.keepfin.favoritesSpace(),
         )
         try {
-            commitSpaces(fresh = true) { _, _ -> spaces.map { it.toLib() } to LibRoutes("music", "downloads") }
+            commitSpaces(fresh = true) { _, _ -> spaces.map { it.toLib() } to LibRoutes("music", "downloads", "videos", "photos") }
         } catch (t: Throwable) {
             log("The default spaces could not be written.", t)
         }
@@ -483,11 +483,12 @@ internal class LibraryRepository(
     private fun mirrorSettings() {
         val s = small
         if (s.spaces.isEmpty()) return
-        val projected = s.spaces.map { it.toSpace() } to (s.routes.music to s.routes.other)
+        val projected = s.spaces.map { it.toSpace() } to s.routes
         if (projected == lastMirrored) return
         lastMirrored = projected
         host.updateSettings { st ->
-            val next = st.library.copy(spaces = projected.first, musicRoute = projected.second.first, otherRoute = projected.second.second)
+            val r = projected.second
+            val next = st.library.copy(spaces = projected.first, musicRoute = r.music, otherRoute = r.other, videoRoute = r.video, photoRoute = r.photo)
             if (next == st.library) st else st.copy(library = next)
         }
     }
@@ -495,12 +496,12 @@ internal class LibraryRepository(
     /** A local settings edit (spaces, routes) becomes operations; only what differs from the last mirrored value counts. */
     private fun settingsToOps() {
         val lib = host.settings.value.library
-        val current = lib.spaces to (lib.musicRoute to lib.otherRoute)
+        val current = lib.spaces to LibRoutes(lib.musicRoute, lib.otherRoute, lib.videoRoute, lib.photoRoute)
         val mirrored = lastMirrored ?: return
         if (current == mirrored) return
         if (lib.spaces.isEmpty()) return
         lastMirrored = current
-        commitSpaces { spaces, _ -> lib.spaces.map { s -> s.toLib().keepLinked(spaces) } to LibRoutes(lib.musicRoute, lib.otherRoute) }
+        commitSpaces { spaces, _ -> lib.spaces.map { s -> s.toLib().keepLinked(spaces) } to current.second }
     }
 
     // ------------------------------------------------------------------------------------------------ item reads (a few at a time)
@@ -1094,7 +1095,7 @@ internal class LibraryRepository(
 
     override fun spaceReorder(ids: List<String>) = importsPart.spaceReorder(ids)
 
-    override fun defaultSpaceFor(url: String, uploader: String?): String? = importsPart.defaultSpaceFor(url, uploader)
+    override fun defaultSpaceFor(url: String, uploader: String?, kind: String?): String? = importsPart.defaultSpaceFor(url, uploader, kind)
 
     // ------------------------------------------------------------------------------------------------ collections (RepoCollections)
 
@@ -1231,7 +1232,7 @@ internal class LibraryRepository(
     /** The pieces the copies engine stands on; blocking until the library is open. */
     internal fun copiesBackend(): CopiesBackend {
         val b = backend()
-        return CopiesBackend(b.folder, b.replicaId, b.store.libraryId, b.layout.trash) { block -> block(app.keepfin.folder.sql.CopiesSql(rd()::rows)) }
+        return CopiesBackend(b.folder, b.replicaId, b.store.libraryId, b.layout.trash, b.layout.art) { block -> block(app.keepfin.folder.sql.CopiesSql(rd()::rows)) }
     }
 
     /** What the smart spaces [wireIds] gather (a copy that holds one): see [smartItemIdsOf]. */

@@ -23,6 +23,7 @@ internal class RepoFilesPort(private val lib: CopiesLibrary, private val deviceD
     private val b get() = lib.backend()
 
     override val folder: FolderAccess get() = b.folder
+    override val artDir: String get() = b.artDir
 
     override fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry> = b.read { it.desiredEntries(b.replicaId, holds, keep = keep).toList() }
 

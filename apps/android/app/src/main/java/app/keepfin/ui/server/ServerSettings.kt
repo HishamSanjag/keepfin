@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keepfin.merge.MergeRuntime
 import app.keepfin.server.SERVER_DEVICE_ID
+import app.keepfin.core.places.LinkWords
 import app.keepfin.server.ServerLinkState
 import app.keepfin.server.ServerModeApi
 import app.keepfin.server.ServerModeState
@@ -50,7 +50,6 @@ import app.keepfin.ui.devices.DeviceCombine
 import app.keepfin.ui.devices.SeparateDialog
 import app.keepfin.ui.devices.ServiceDeviceCombine
 import app.keepfin.ui.devices.combineFor
-import app.keepfin.ui.theme.Studio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -76,14 +75,21 @@ object ServerTags {
     const val PASSWORD = "server-field-password"
     const val DEVICE = "server-field-device"
     const val CONNECT = "server-connect"
+    const val OPEN_CONNECT = "server-open-connect"
+    const val SIGN_IN_AGAIN = "server-sign-in-again"
+    const val PAUSED = "server-paused"
+    const val RESUME = "server-resume"
+    const val PAUSE = "server-pause"
+    const val LEAVE = "server-leave"
+    const val CONNECT_CLOSE = "server-connect-close"
+    const val CONTINUE = "server-continue"
+    const val BACK = "server-back"
+    const val LOOK_AGAIN = "server-look-again"
     const val ERROR = "server-error"
     const val JOINING = "server-joining"
     const val FACTS = "server-facts"
     const val STATE_LINE = "server-state-line"
     const val SYNC_NOW = "server-sync-now"
-    const val STOP = "server-stop"
-    const val STOP_CONFIRM = "server-stop-confirm"
-    const val STOP_CANCEL = "server-stop-cancel"
     const val ADDRESSES = "server-addresses"
     const val ADD_ADDRESS_FIELD = "server-add-address-field"
     const val ADD_ADDRESS = "server-add-address"
@@ -121,99 +127,58 @@ private const val INTRO_TEXT = "Use a Keepfin Server as the main home of your li
 fun ServerPageContent(api: ServerModeApi, combine: DeviceCombine, deviceName: String, names: KeepNames) {
     val state by api.state.collectAsStateWithLifecycle()
     var joining by rememberSaveable { mutableStateOf(false) }
-    // typed values survive a sign-in that did not work, and the page changing underneath
-    var address by rememberSaveable { mutableStateOf("") }
-    var person by rememberSaveable { mutableStateOf("") }
+    // the Connect screen: "" closed, "new" from the first step, "again" at the sign-in step after the server signed this phone out
+    var screen by rememberSaveable { mutableStateOf("") }
+    var againUrl by rememberSaveable { mutableStateOf("") }
+    var againPerson by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        ConnectRequest.take()?.let { want ->
+            if (want == "again") { againUrl = state.connection?.urls?.firstOrNull().orEmpty(); againPerson = state.connection?.personName.orEmpty() }
+            screen = want
+        }
+    }
     LaunchedEffect(state.needsCombine, state.connection) { if (joining && !state.needsCombine) joining = false }
     val conn = state.connection
+    // the Connect screen shows the joining and combine steps itself; the page keeps quiet behind it
     Column(Modifier.fillMaxWidth().testTag(ServerTags.PAGE)) {
-        when {
+        if (screen.isEmpty()) when {
             conn != null && state.status.state == ServerLinkState.Removed -> RemovedGroup(api)
+            conn != null && state.paused -> PausedGroup(api)
             conn != null && state.status.state == ServerLinkState.SignedOut -> {
-                SettingsGroup("Sign in to the server again") {
+                SettingsGroup("Sign in again") {
                     SupportingText("This phone was signed out of ${conn.urls.first()}. Sign in again to keep your library in step.")
-                    ConnectForm(api, deviceName, address = conn.urls.first(), person = conn.personName.orEmpty(), again = true, onJoining = { joining = it })
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        PrimaryButton("Sign in again", ServerTags.SIGN_IN_AGAIN) { againUrl = conn.urls.first(); againPerson = conn.personName.orEmpty(); screen = "again" }
+                    }
                 }
             }
             conn != null && joining -> JoiningGroup(state, combine)
-            conn != null && state.needsCombine -> CombineGroup(state, combine)
+            conn != null && state.needsCombine -> CombineGroup(combine)
             conn != null -> ConnectedGroups(api, state, combine, names)
             else -> SettingsGroup("Connect to a server") {
                 SupportingText(INTRO_TEXT, Modifier.testTag(ServerTags.INTRO))
-                ConnectForm(api, deviceName, address, person, again = false, onJoining = { joining = it }, onTyped = { a, p -> address = a; person = p })
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { PrimaryButton("Connect to a server", ServerTags.OPEN_CONNECT) { screen = "new" } }
             }
         }
     }
-}
-
-// ---- the form -------------------------------------------------------------------------------------------------------------------
-
-@Composable
-private fun ConnectForm(
-    api: ServerModeApi, defaultDevice: String, address: String, person: String, again: Boolean,
-    onJoining: (Boolean) -> Unit, onTyped: (String, String) -> Unit = { _, _ -> },
-) {
-    var url by rememberSaveable(address) { mutableStateOf(address) }
-    var name by rememberSaveable(person) { mutableStateOf(person) }
-    var password by rememberSaveable { mutableStateOf("") }
-    var device by rememberSaveable { mutableStateOf(defaultDevice) }
-    var error by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    fun submit() {
-        val checked = checkAddress(url)
-        if (checked is AddressCheck.Bad) { error = checked.words; return }
-        checked as AddressCheck.Ok
-        busy = true
-        error = ""
-        scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    // a phone signed out of a server signs in again: the old sign-in is dropped first (the library stays), then the same steps as a first connection
-                    if (again) api.disconnect()
-                    api.connect(checked.url, name.trim(), password, device.trim().ifEmpty { defaultDevice })
-                }
-            }
-            busy = false
-            result.onSuccess { r ->
-                password = ""
-                onJoining(r.joining)
-            }.onFailure { e ->
-                error = connectErrorWords(e)
-                onTyped(url, name)
-            }
-        }
-    }
-
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field("Server address", url, { url = it; onTyped(it, name) }, ServerTags.ADDRESS, hint = "http://192.168.1.10:8420", keyboard = KeyboardType.Uri)
-        Text("Use https://, a home-network address or a Tailscale address. Keepfin sends your password only to those.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Field("Your name", name, { name = it; onTyped(url, it) }, ServerTags.PERSON, keyboard = KeyboardType.Text)
-        Field("Password", password, { password = it }, ServerTags.PASSWORD, keyboard = KeyboardType.Password, secret = true)
-        Field("This phone’s name", device, { device = it }, ServerTags.DEVICE, keyboard = KeyboardType.Text, help = "How this phone is listed on the server.")
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(ServerTags.ERROR))
-        Button(
-            onClick = ::submit, enabled = !busy && url.isNotBlank() && name.isNotBlank() && password.isNotEmpty(),
-            modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.CONNECT),
-            colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction),
-        ) {
-            if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Studio.colors.onAction)
-            Text(if (busy) "  Connecting…" else if (again) "Sign in" else "Connect")
-        }
+    if (screen.isNotEmpty()) {
+        val start = if (screen == "again") ConnectStart(againUrl, againPerson, again = true) else ConnectStart()
+        ConnectScreen(api, combine, deviceName, start, joining, { joining = it }, onClose = { screen = "" })
     }
 }
 
 @Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, tag: String, keyboard: KeyboardType, hint: String? = null, secret: Boolean = false, help: String? = null) {
+internal fun Field(label: String, value: String, onChange: (String) -> Unit, tag: String, keyboard: KeyboardType, hint: String? = null, secret: Boolean = false, help: String? = null, onGo: (() -> Unit)? = null) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
         placeholder = hint?.let { { Text(it) } }, supportingText = help?.let { { Text(it) } },
         visualTransformation = if (secret) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag),
+        // the keyboard's Go key does what the step's button does
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = if (onGo != null) androidx.compose.ui.text.input.ImeAction.Go else androidx.compose.ui.text.input.ImeAction.Default),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { onGo?.invoke() }),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag),
     )
 }
-
 // ---- other states -----------------------------------------------------------------------------------------------------------
 
 @Composable
@@ -222,9 +187,23 @@ private fun RemovedGroup(api: ServerModeApi) {
     SettingsGroup("Removed from the server", tag = ServerTags.REMOVED) {
         SupportingText("This phone was removed from the server. Its library is now this phone’s own; nothing was deleted.")
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Button(onClick = { scope.launch(Dispatchers.IO) { runCatching { api.disconnect() } } }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.FORGET)) { Text("Forget the server") }
+            Button(onClick = { scope.launch(Dispatchers.IO) { runCatching { api.leave() } } }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.FORGET)) { Text("Forget the server") }
         }
     }
+}
+
+@Composable
+private fun PausedGroup(api: ServerModeApi) {
+    val scope = rememberCoroutineScope()
+    var leaving by remember { mutableStateOf(false) }
+    SettingsGroup("Paused", tag = ServerTags.PAUSED) {
+        SupportingText("Paused. This phone works on its own until you start using the server again. Your sign-in and library are kept.")
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { scope.launch(Dispatchers.IO) { runCatching { api.resume() } } }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.RESUME)) { Text("Start using the server again") }
+            TextButton(onClick = { leaving = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.LEAVE)) { Text(LinkWords.menu("paused").leave.orEmpty()) }
+        }
+    }
+    if (leaving) PauseLeaveDialog(api, "leave") { leaving = false }
 }
 
 @Composable
@@ -241,25 +220,32 @@ private fun JoiningGroup(state: ServerModeState, combine: DeviceCombine) {
 
 /** This phone has a library and the server has another: the same review and Combine as for a paired device. */
 @Composable
-private fun CombineGroup(state: ServerModeState, combine: DeviceCombine) {
-    val merge by combine.state.collectAsStateWithLifecycle()
-    var step by rememberSaveable { mutableStateOf(false) }
-    var separate by rememberSaveable { mutableStateOf(false) }
-    val mine = combineFor(merge, SERVER_DEVICE_ID)
+private fun CombineGroup(combine: DeviceCombine) {
     SettingsGroup("Combine with the server") {
         SupportingText(
             "This phone already has a library, and the server has its own. Review how they would combine; nothing changes until you press Combine.",
             Modifier.testTag(ServerTags.COMBINE_INTRO),
         )
-        if (mine != null) CombineCardBlock(SERVER_DEVICE_ID, SERVER, mine, expanded = true, combine = combine, onSeparate = { separate = true }, onReview = { step = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp)) { CombineContent(combine) }
+    }
+}
+
+/** The combine card, the review button and their dialogs: on the Settings page and in the Connect screen. */
+@Composable
+internal fun CombineContent(combine: DeviceCombine) {
+    val merge by combine.state.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableStateOf(false) }
+    var separate by rememberSaveable { mutableStateOf(false) }
+    val mine = combineFor(merge, SERVER_DEVICE_ID)
+    Column {
+        if (mine != null) CombineCardBlock(SERVER_DEVICE_ID, SERVER, mine, expanded = true, combine = combine, onSeparate = { separate = true }, onReview = { step = true }, modifier = Modifier.padding(vertical = 8.dp))
+        Row(Modifier.padding(vertical = 8.dp)) {
             Button(onClick = { step = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.COMBINE_REVIEW)) { Text("Review and combine") }
         }
     }
     if (step) CombineStepDialog(SERVER_DEVICE_ID, SERVER, otherIsPc = true, combine = combine, followAt = "this page", onClose = { step = false })
     if (separate) SeparateDialog(SERVER, combine) { separate = false }
 }
-
 private const val SERVER = "the server"
 
 // ---- connected --------------------------------------------------------------------------------------------------------------
@@ -269,7 +255,7 @@ private fun ConnectedGroups(api: ServerModeApi, state: ServerModeState, combine:
     val conn = state.connection!!
     val scope = rememberCoroutineScope()
     val merge by combine.state.collectAsStateWithLifecycle()
-    var asking by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf("") }
     val syncing = state.status.state == ServerLinkState.Syncing
     val now = remember(state.status.lastSyncAt, state.status.state) { System.currentTimeMillis() }
 
@@ -284,7 +270,8 @@ private fun ConnectedGroups(api: ServerModeApi, state: ServerModeState, combine:
         state.status.note?.let { SupportingText(it) }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { runCatching { api.syncNow() } } }, enabled = !syncing, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.SYNC_NOW)) { Text("Sync now") }
-            TextButton(onClick = { asking = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.STOP)) { Text("Stop using the server") }
+            TextButton(onClick = { asking = "pause" }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.PAUSE)) { Text(LinkWords.menu("connected").pause.orEmpty()) }
+            TextButton(onClick = { asking = "leave" }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.LEAVE)) { Text(LinkWords.menu("connected").leave.orEmpty()) }
         }
     }
     combineFor(merge, SERVER_DEVICE_ID)?.takeIf { it.started || it.done > 0 }?.let { CombineCardBlock(SERVER_DEVICE_ID, SERVER, it, expanded = false, combine = combine, onSeparate = {}, onReview = {}, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
@@ -297,19 +284,7 @@ private fun ConnectedGroups(api: ServerModeApi, state: ServerModeState, combine:
         )
     }
     if (state.notOnServer.isNotEmpty()) NotOnServerGroup(state, names)
-    if (asking) {
-        AlertDialog(
-            onDismissRequest = { asking = false },
-            title = { Text("Stop using the server?") },
-            text = { Text("This phone keeps its library and every file. Changes stop going to the server.") },
-            dismissButton = { TextButton(onClick = { asking = false }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.STOP_CANCEL)) { Text("Cancel") } },
-            confirmButton = {
-                TextButton(onClick = { asking = false; scope.launch(Dispatchers.IO) { runCatching { api.disconnect() } } }, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerTags.STOP_CONFIRM)) {
-                    Text("Stop using the server", color = MaterialTheme.colorScheme.error)
-                }
-            },
-        )
-    }
+    if (asking.isNotEmpty()) PauseLeaveDialog(api, asking) { asking = "" }
 }
 
 @Composable

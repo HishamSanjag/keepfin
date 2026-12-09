@@ -269,6 +269,6 @@ class FakeLibrary(private val spaceNames: () -> List<Space>, private val editSpa
     override fun existing(spaceId: String, entries: List<PlaylistEntry>): Set<String> = entries.filter { it.title in existingTitles }.map { it.url }.toSet()
     override fun existingFor(spaceId: String, media: MediaInfo): ExistingMatch? =
         media.title.takeIf { it in existingTitles }?.let { t -> state.value.items.firstOrNull { it.title == t }?.let { ExistingMatch(it.id, it.uri, spaceId, "metadata") } }
-    override fun defaultSpaceFor(url: String, uploader: String?): String? =
-        if (app.keepfin.Providers.musicSource(url) != null || app.keepfin.Providers.isYouTubeMusic(url)) "music" else "downloads"
+    override fun defaultSpaceFor(url: String, uploader: String?, kind: String?): String? =
+        if (app.keepfin.Providers.musicSource(url) != null || app.keepfin.Providers.isYouTubeMusic(url) || kind == "audio") "music" else if (kind == "video") "videos" else "downloads"
 }

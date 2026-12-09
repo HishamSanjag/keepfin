@@ -50,6 +50,7 @@ class AndroidMergeEnv(private val application: Application) : MergeEnv {
     }
 
     override fun join(journal: MergeJournal, progress: (String, Int) -> Unit, cancelled: () -> Boolean): JoinOutcome {
+        if (journal.peerDeviceId == OWN_DEVICE_ID) return LocalTarget.create(folder(journal.treeUri), app.keepfin.folder.FolderLayout.forLibrary(journal.tLibraryId), journal.tLibraryId, journal.tName)
         if (journal.peerDeviceId == SERVER_DEVICE_ID) {
             val server = ServerRuntime.mergeNet() ?: throw MergeFailure("Server mode is not running.")
             return server.join(journal.tLibraryId, journal.tName, folder(journal.treeUri), app.keepfin.folder.FolderLayout.forLibrary(journal.tLibraryId), cancelled, progress)
@@ -61,7 +62,7 @@ class AndroidMergeEnv(private val application: Application) : MergeEnv {
         return JoinOutcome(joined.replicaId, joined.actor, joined.name, joined.hostActor)
     }
 
-    override fun peer(journal: MergeJournal): PeerPort? = if (journal.peerDeviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.peer() else NetRuntime.peek()?.mergePeer(journal.peerDeviceId)
+    override fun peer(journal: MergeJournal): PeerPort? = if (journal.peerDeviceId == OWN_DEVICE_ID) null else if (journal.peerDeviceId == SERVER_DEVICE_ID) ServerRuntime.mergeNet()?.peer() else NetRuntime.peek()?.mergePeer(journal.peerDeviceId)
 
     override fun reopen() { engine?.reopenFolderLibrary() }
 

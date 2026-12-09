@@ -21,6 +21,9 @@ import org.json.JSONObject
 
 const val SERVER_DEVICE_ID = "server"
 
+/** What the server's view of a job says beyond the common fields: the item it became (for Open and Show in library), its picture and when it finished. */
+data class ServerJobExtra(val itemId: String? = null, val picture: String? = null, val finishedAt: Long? = null, val kind: String? = null, val provider: String? = null)
+
 /** One download for the server: a single link, or one entry of a collection (the server takes one link per request). */
 class ServerDownload(val url: String, val format: JSONObject, val options: JSONObject? = null, val space: String? = null, val musicVideo: Boolean = false, val joinPlaylist: String? = null)
 
@@ -39,14 +42,11 @@ internal class ServerJobs(
     private val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "keepfin-server-jobs").also { it.isDaemon = true } }
     private var armed: ScheduledFuture<*>? = null
 
-    init {
-        if (open().isNotEmpty()) arm()
-    }
-
     /** True when a new download goes to the server: it is reachable and the person did not ask for this phone to download. */
     fun usable(downloadHere: Boolean): Boolean = !downloadHere && client() != null
 
-    fun rows(): List<OutgoingJob> = out.list().take(100)
+    /** Copies, so the list the screen watches changes whenever a job's own fields do. */
+    fun rows(): List<OutgoingJob> = out.list().take(100).map { OutgoingJob.of(it.json()) }
 
     /** Items the server made for this phone's requests, kept after the rows are dismissed: the keep rules rank them first ("downloaded here"). */
     fun downloadedItems(): Set<String> = synchronized(items) { items.toSet() }
@@ -67,7 +67,106 @@ internal class ServerJobs(
         }
     }
 
+    private val extrasFile = File(file.parentFile, "server-job-extras.json")
+    private val extras = HashMap<String, ServerJobExtra>().apply {
+        try {
+            val o = JSONObject(extrasFile.readText(Charsets.UTF_8))
+            for (k in o.keys()) o.getJSONObject(k).let { e ->
+                put(k, ServerJobExtra(e.optString("itemId").ifEmpty { null }, e.optString("picture").ifEmpty { null }, if (e.has("finishedAt")) e.optLong("finishedAt") else null, e.optString("kind").ifEmpty { null }, e.optString("provider").ifEmpty { null }))
+            }
+        } catch (e: Exception) { /* none yet */ }
+    }
+
+    fun extra(requestId: String): ServerJobExtra? = synchronized(extras) { extras[requestId] }
+
+    private fun noteExtra(requestId: String, view: JSONObject) {
+        fun s(k: String) = view.optString(k, "").takeIf { it.isNotEmpty() && it != "false" }
+        val e = ServerJobExtra(s("itemId"), s("picture"), if (view.has("finishedAt") && !view.isNull("finishedAt")) view.optLong("finishedAt") else null, s("kind"), s("provider"))
+        synchronized(extras) {
+            if (extras[requestId] == e) return
+            extras[requestId] = e
+            val o = JSONObject()
+            for ((k, v) in extras) o.put(k, JSONObject().apply {
+                v.itemId?.let { put("itemId", it) }; v.picture?.let { put("picture", it) }; v.finishedAt?.let { put("finishedAt", it) }; v.kind?.let { put("kind", it) }; v.provider?.let { put("provider", it) }
+            })
+            extrasFile.parentFile?.mkdirs()
+            writeLocalAtomic(extrasFile, o.toString().toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    /** Pause, resume, cancel or retry a download running on the server; the answer is its new view. Throws when the server cannot be reached. */
+    fun act(requestId: String, verb: String) {
+        require(verb in setOf("pause", "resume", "cancel", "retry"))
+        val c = client() ?: throw java.io.IOException("The server cannot be reached right now.")
+        val answer = c.json("POST", "/v1/jobs/$requestId/$verb", JSONObject(), timeoutMs = 30_000)
+        // the server took the retry: the row is open again before its answer is read, and the poll runs again
+        if (verb == "retry") { out.reopen(requestId); arm() }
+        answer.optJSONObject("view")?.let { take(requestId, it) }
+        changed()
+    }
+
+    private val picturesDir = File(file.parentFile, "server-pictures")
+
+    /** The picture of a server job, cached on this phone; null when the server has none or cannot be asked now. Blocks. */
+    fun picture(requestId: String): File? {
+        if (!isRequestId(requestId)) return null // the id names a cache file and an address: only a request id is asked for
+        val cached = File(picturesDir, requestId)
+        if (cached.isFile && cached.length() > 0) return cached
+        val c = client() ?: return null
+        return try {
+            c.request("GET", "/v1/jobs/$requestId/picture", timeoutMs = 20_000).use { r ->
+                if (r.code != 200) return null
+                val bytes = r.body?.bytes() ?: return null
+                if (bytes.isEmpty() || bytes.size > 8_000_000) return null
+                picturesDir.mkdirs()
+                writeLocalAtomic(cached, bytes)
+                cached
+            }
+        } catch (e: java.io.IOException) { null }
+    }
+
+    /** The request as it was made, to run it on this phone instead; null when it is not known. */
+    fun request(requestId: String): OutgoingJob? = out.get(requestId)
+
     fun owns(requestId: String): Boolean = out.get(requestId) != null
+
+    /** Removed from the history on another device while it still ran: kept on disk, so it leaves the list when it ends (the server keeps it removed). */
+    private val goneFile = File(file.parentFile, "server-job-gone.json")
+    private val gone: MutableSet<String> = LinkedHashSet<String>().apply {
+        try { JSONArray(goneFile.readText(Charsets.UTF_8)).let { a -> for (i in 0 until a.length()) add(a.getString(i)) } } catch (e: Exception) { /* none yet */ }
+    }
+
+    // after a restart: the ones that ended meanwhile go now, then the open ones are asked about (every field above is set by now)
+    init {
+        forget(synchronized(gone) { gone.toList() })
+        if (open().isNotEmpty()) arm()
+    }
+
+    /** Records another device removed from the history: a finished download leaves the list now, a running one when it ends. */
+    fun forget(ids: List<String>) {
+        if (ids.isEmpty()) return
+        synchronized(gone) {
+            for (id in ids) {
+                val job = out.get(id)
+                if (job == null || isTerminalJob(job.state)) { out.dismiss(id); gone -= id } else gone += id
+            }
+            goneFile.parentFile?.mkdirs()
+            writeLocalAtomic(goneFile, JSONArray(gone.toList().takeLast(1000)).toString().toByteArray(Charsets.UTF_8))
+        }
+        changed()
+    }
+
+    /** The server's view of a job: its row, the item it became, its picture; one removed from the history while it ran goes once it ends. */
+    private fun take(requestId: String, view: JSONObject) {
+        out.applyView(requestId, RemoteJobView.of(view)); recordItem(view); noteExtra(requestId, view)
+        if (isTerminalJob(view.optString("state")) && synchronized(gone) { requestId in gone }) forget(listOf(requestId))
+    }
+
+    /** The download now runs on this phone: the server row is marked stopped and goes at once, even while it was running (the server is told by the owed cancel). */
+    fun moveAway(requestId: String) {
+        out.update(requestId) { it.state = "cancelled" }
+        dismiss(requestId)
+    }
 
     fun dismiss(requestId: String) {
         out.dismiss(requestId)
@@ -129,7 +228,7 @@ internal class ServerJobs(
         val view = answer?.optJSONObject("view")
         val refused = answer?.optJSONObject("refused")
         when {
-            view != null -> { out.applyView(requestId, RemoteJobView.of(view)); recordItem(view) }
+            view != null -> take(requestId, view)
             refused != null -> out.update(requestId) { it.state = "refused"; it.error = refused.optString("message") }
             answer == null -> deliver(requestId) // the server has no record of it: send it
         }
@@ -163,7 +262,7 @@ internal class ServerJobs(
             val answer = c.json("POST", "/v1/jobs", body, timeoutMs = 60_000)
             unsure.remove(requestId)
             val view = answer.optJSONObject("view")
-            if (view != null) { out.applyView(requestId, RemoteJobView.of(view)); recordItem(view) } else out.update(requestId) { it.state = "queued" }
+            if (view != null) take(requestId, view) else out.update(requestId) { it.state = "queued" }
         } catch (e: PeerHttpError) {
             unsure.remove(requestId)
             when {
@@ -184,3 +283,6 @@ internal class ServerJobs(
         changed()
     }
 }
+
+/** A request id is a UUID. */
+internal fun isRequestId(id: String) = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOption.IGNORE_CASE).matches(id)

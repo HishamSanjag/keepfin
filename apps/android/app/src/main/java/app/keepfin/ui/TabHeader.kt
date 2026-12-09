@@ -65,7 +65,7 @@ fun TabHeader(
             ) {
                 IconButton(onClick = { open = false }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close search") }
                 BigBox(vm, Modifier.weight(1f), autoFocus = true, tag = UiTags.TAB_SEARCH_BOX, hint = "Search or paste a link", onRouted = { open = false })
-            } else ScreenTitle(title, modifier) {
+            } else ScreenTitle(title, modifier, below = { app.keepfin.ui.server.LinkStatus { vm.openSettings(app.keepfin.ui.settings.SettingsTarget(app.keepfin.ui.settings.SettingsCategory.SERVER)) } }) {
                 if (search) AnimatedVisibility(offer, enter = fadeIn() + scaleIn(initialScale = .8f), exit = fadeOut() + scaleOut(targetScale = .8f)) {
                     IconButton(onClick = { open = true }, modifier = Modifier.testTag(UiTags.TAB_SEARCH)) {
                         Icon(Icons.Outlined.Search, contentDescription = "Search or paste a link")
