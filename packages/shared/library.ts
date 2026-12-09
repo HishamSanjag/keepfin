@@ -56,6 +56,11 @@ export type Space = {
   level?: Level
 }
 
+/** What a download is, as a job's kind says: where it goes by default follows this. */
+export type DownloadKind = 'video' | 'audio' | 'gallery'
+
+export type LibraryRoutes = {music: string; other: string; video?: string; photo?: string}
+
 export type LibrarySettings = {
   /** Spaces + gallery. Off = plain downloader: everything goes to outDir, Library shows history. */
   enabled: boolean
@@ -66,8 +71,8 @@ export type LibrarySettings = {
   /** Crossfade seconds between songs, 0 = off (0–12). Windows only; the phone keeps and syncs it but has no crossfade. */
   crossfade: number
   spaces: Space[]
-  /** Default space ids: music-service and YouTube Music links, and everything else. */
-  routes: {music: string; other: string}
+  /** Default space ids by what a download is: music (and music sources), everything else, and optionally videos and photos (unset = the space of kind video, else everything else). */
+  routes: LibraryRoutes
   /** Keep the source's genre, tags and categories on new downloads (existing items are not backfilled). */
   importTags: boolean
   /** Old data from when Favorites was offered once and could be removed. Still read and kept; nothing relies on it any more (kept spaces are ensured by id). */
@@ -349,7 +354,7 @@ export type ExistingMatch = {
 }
 
 /** Built-in spaces and defaults. `folders` come from the platform (Electron app.getPath). */
-export function defaultLibrarySettings(folders: {downloads: string; music: string; videos: string}): LibrarySettings {
+export function defaultLibrarySettings(folders: {downloads: string; music: string; videos: string; photos?: string}): LibrarySettings {
   const library: LibrarySettings = {
     enabled: true,
     openWith: 'keepfin',
@@ -362,8 +367,13 @@ export function defaultLibrarySettings(folders: {downloads: string; music: strin
       // every library has Favorites (a kept space), from the start
       favoritesSpace(),
     ],
-    routes: {music: 'music', other: 'downloads'},
+    routes: {music: 'music', other: 'downloads', video: 'videos'},
     importTags: true,
+  }
+  // a new library also gets a Photos space (a mixed folder: there is no photo kind) that photo posts go to
+  if (folders.photos) {
+    library.spaces.splice(3, 0, {id: 'photos', name: 'Photos', kind: 'mixed', folder: folders.photos, layout: 'collection', naming: 'title', skipExisting: false, type: 'folder', color: 'teal', icon: 'folder', pinned: true})
+    library.routes.photo = 'photos'
   }
   return library
 }

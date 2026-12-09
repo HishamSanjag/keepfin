@@ -621,7 +621,7 @@ function spaces(input: Obj): Json {
       }
     case 'canonical': return {url: canonicalSourceUrl(input.url), id: sourceIdOfCollection(input.url) ?? null}
     case 'sameSource': return {same: canonicalSourceUrl(input.a) === canonicalSourceUrl(input.b)}
-    case 'route': return defaultSpaceFor(input.url, {routes: input.routes, spaces: (input.spaces as Obj[]).map(spaceOf)} as unknown as LibrarySettings)
+    case 'route': return defaultSpaceFor(input.url, {routes: input.routes, spaces: (input.spaces as Obj[]).map(spaceOf)} as unknown as LibrarySettings, input.kind)
     case 'collectionKind': return {kind: collectionKindOf(input.url), infinite: isInfiniteSource(input.url)}
     case 'defaultFollow': {
       const follow = defaultFollow(input.kind as CollectionKind, input.url, input.keepInSyncHours as 1 | 6 | 12 | 24 | 168 | undefined)

@@ -2,11 +2,14 @@
 // sends structured intent only; the connection itself (and its token) never leaves the main process.
 
 /** What the connection to the server is doing. 'idle': nothing is connected, or this computer's library is not the server's yet. */
-export type ServerLinkState = 'idle' | 'connected' | 'offline' | 'syncing' | 'removed' | 'signedOut'
+export type ServerLinkState = 'idle' | 'connected' | 'offline' | 'syncing' | 'removed' | 'signedOut' | 'paused'
+
+/** A backup the server makes of this person's library (the server's answer to /api/v1/me/backups); [problem]: its last run failed; [files]: what it holds, told only for the person's own backup. */
+export type ServerBackupFact = {id: string; mode: 'backup' | 'mirror'; lastRun?: number; problem?: true; running?: true; files?: number}
 
 export interface ServerModeState {
   /** The server this computer is signed in to (absent when none). */
-  connection?: {url: string; personName?: string; libraryId: string; /** Every address kept for the server; `url` is the one in use now. */ addresses: string[]}
+  connection?: {url: string; personName?: string; libraryId: string; /** Every address kept for the server; `url` is the one in use now. */ addresses: string[]; /** The person's profile photo as a data: URL; absent: initials. */ photo?: string; /** The server's backups that hold this person's library. */ backups?: ServerBackupFact[]}
   status: {
     state: ServerLinkState
     lastSyncAt?: number
@@ -25,7 +28,7 @@ export interface ServerModeState {
   shared?: SharedState
 }
 
-/** One thing marked "Always on this PC". */
+/** One thing marked "Keep on this PC". */
 export interface KeptName {
   id: string
   name: string
@@ -47,15 +50,34 @@ export interface ServerKeepState {
 
 export type AlwaysKind = 'space' | 'playlist' | 'item'
 
+/** A Keepfin Server that answered a search (serverFind). */
+export interface FoundServer {
+  url: string
+  version: string
+  /** The server has no owner yet. */
+  setup: boolean
+  route: 'this' | 'lan' | 'tailscale'
+}
+
 export interface ServerConnectArgs {
   /** serverAddressAdd and serverAddressRemove. */
   address?: string
+  /** serverJobAct: pause, resume, cancel or retry a download on the server, or take it to this PC (here). */
+  job?: {requestId: string; action?: 'pause' | 'resume' | 'cancel' | 'retry' | 'here'}
+  /** serverHistoryRemove: the record to remove from the history on every device. */
+  historyId?: string
   /** serverKeepSet. */
   keep?: {mode: 'everything' | 'auto'; capBytes?: number}
   /** serverAlwaysSet: mark or unmark a space, playlist or item as always kept on this PC. */
   always?: {kind: AlwaysKind; id: string; on: boolean}
   /** serverSharedItems (spaceId, after, limit), serverSharedKeep (spaceId, on), serverSharedFavorite (itemId, on), serverSharedAddToPlaylist (itemId, playlistId). */
   shared?: {spaceId?: string; after?: string; limit?: number; on?: boolean; itemId?: string; playlistId?: string}
+  /** serverPause: getFirst fetches every file only the server holds, then pauses. */
+  pause?: {getFirst?: boolean}
+  /** serverItemGet, serverItemRemove (itemIds): one item, or the items, on this PC. */
+  items?: string[]
+  /** serverFreeUp: with preview only counts what would be freed. */
+  freeUp?: {preview?: boolean}
   url?: string
   person?: string
   password?: string
@@ -73,7 +95,7 @@ export interface ServerConnectResult {
 }
 
 /** The server* operations of the request contract (packages/shared/contracts.ts). */
-export const SERVER_OPS = ['serverConnect', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove', 'serverSharedState', 'serverSharedItems', 'serverSharedKeep', 'serverSharedFavorite', 'serverSharedAddToPlaylist'] as const
+export const SERVER_OPS = ['serverConnect', 'serverFind', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove', 'serverSharedState', 'serverSharedItems', 'serverSharedKeep', 'serverSharedFavorite', 'serverSharedAddToPlaylist', 'serverJobAct', 'serverHistory', 'serverHistoryRemove', 'serverJobPicture', 'serverPause', 'serverResume', 'serverPauseInfo', 'serverItemGet', 'serverItemRemove', 'serverFreeUp'] as const
 
 /** A space someone else shares with this person, as this PC knows it (SERVER-MODE-SPEC 4.3.1). */
 export interface SharedSpaceInfo {
@@ -127,4 +149,18 @@ export interface SharedItemsPage {
   next?: string
   online: boolean
 }
+/** What Pause and Leave ask first: how many items only the server holds (and their size), and how many this PC holds. */
+export interface ServerPauseInfo {
+  onlyOnServer: number
+  onlyOnServerBytes: number
+  held: number
+}
+
+/** serverItemRemove and serverFreeUp: what was freed, and the items kept back with the plain reason. */
+export interface FreeUpResult {
+  files: number
+  bytes: number
+  refused: {item: string; reason: string}[]
+}
+
 export const idleServerState: ServerModeState = {status: {state: 'idle'}, notOnServer: []}

@@ -3,7 +3,7 @@
 // placements, the copies and the paired devices, and the renderer turns them into words (packages/ui/settings/where/whereText.ts).
 
 /** The icon of a place: this computer, another computer, a phone, a drive or folder, a cloud account. */
-export type WhereKind = 'this' | 'pc' | 'phone' | 'drive' | 'cloud'
+export type WhereKind = 'this' | 'server' | 'pc' | 'phone' | 'drive' | 'cloud'
 
 /** What a place holds, names ready for words: the spaces and playlists are named, never ids. */
 export type WhereHolds = {
@@ -30,6 +30,12 @@ export type WhereStatus =
   | {state: 'needsDecision'}
   /** Some files could not be copied at the last sync: not a decision, a problem the copy's dialog explains. */
   | {state: 'problem'; count: number}
+  /** The Keepfin Server: reachable now or not, and when the library was last brought up to date (or the server last seen). */
+  | {state: 'server'; reachable: boolean; at?: number}
+  /** A backup the server makes in a folder on its computer: when it last ran, whether that run failed, whether one runs now. */
+  | {state: 'backup'; lastRun?: number; failed?: boolean; running?: boolean}
+  /** A cloud account whose sign-in ended: sign in again. */
+  | {state: 'signIn'}
 
 /** Where a tap on a row goes: a paired device opens its card in Devices; a drive or cloud copy opens its copy in Storage. */
 export type WhereLink = {to: 'device'; id: string} | {to: 'copy'; id: string}
@@ -74,6 +80,31 @@ export type WhereState = {
 export const emptyWhere: WhereState = {available: false, places: [], singles: []}
 
 /** One place a file is on (for the per-file line). */
-export type WhereItemPlace = {name: string; thisDevice?: boolean; /** The paired device behind this place, when it is one (Play from names the holder with it). */ deviceId?: string; /** The place is not reachable now (the library remembers it). */ offline: boolean}
+export type WhereItemPlace = {
+  name: string
+  thisDevice?: boolean
+  /** The paired device behind this place, when it is one (Play from names the holder with it). */
+  deviceId?: string
+  /** The place is not reachable now (the library remembers it). */
+  offline: boolean
+  /** The Keepfin Server that holds the library ("Your server"). */
+  server?: true
+  /** What kind of place a copy or device is, and whether it plays the file (a drive or a cloud copy never does). */
+  kind?: 'device' | 'drive' | 'cloud'
+  playable?: boolean
+}
 
-export type WhereItemView = {places: WhereItemPlace[]}
+/** What the engine knows about an item on the server: for its state on the card, the menu and the Where is it? panel. */
+export type ItemServerFacts = {
+  /** The server holds the file (confirmed, or the library came from it and it was not refused). */
+  holds: boolean
+  reachable: boolean
+  /** The file is coming to this PC now: percent 0-100, or -1 while unknown. */
+  coming?: number
+  /** The server had no room for the file. */
+  noRoom: boolean
+  /** Kept on this PC by choice (the item, its space or its playlist). */
+  kept: boolean
+}
+
+export type WhereItemView = {places: WhereItemPlace[]; server?: ItemServerFacts}

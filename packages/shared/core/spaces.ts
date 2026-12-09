@@ -21,6 +21,11 @@ import {
   spacesWhereHolds,
   spacesWhereItemLine,
   spacesWhereOnePlace,
+  spacesServerName,
+  spacesServerHolds,
+  spacesServerState,
+  spacesBackupName,
+  spacesBackupState,
   spacesWhereSingle,
   spacesWhereState,
   spacesTagFilterName,
@@ -70,7 +75,7 @@ import {
   spacesSortBySourceOrder,
   spacesTagsInScope,
 } from '../../../build/core-js/keepfin-core.mjs'
-import type {Collection, CollectionFollow, CollectionKind, LibraryItem, LibrarySettings, ScopeTag, SmartContext, SmartRule, SmartRules, Space} from '../library.js'
+import type {Collection, CollectionFollow, CollectionKind, DownloadKind, LibraryItem, LibrarySettings, ScopeTag, SmartContext, SmartRule, SmartRules, Space} from '../library.js'
 
 // ---- smart spaces ----------------------------------------------------------------------------------------------
 
@@ -180,6 +185,14 @@ export type WhereStateInput = {state: string; at?: number; done?: number; total?
 /** "up to date 2 min ago", "copying · 40 of 210", "offline · last seen 5 min ago". [toCopy]: the place is a copy, not a device. */
 export const whereState = (status: WhereStateInput, toCopy: boolean, now: number): string =>
   spacesWhereState(status.state, status.at ?? null, status.done ?? 0, status.total ?? 0, status.reason ?? null, status.unplugged ?? false, status.count ?? 0, toCopy, now)
+
+/** The server as a place: its name, what it holds, and "up to date · 2 min ago" / "off · last seen 5 min ago". */
+export const serverPlaceName = (): string => spacesServerName()
+export const serverPlaceHolds = (): string => spacesServerHolds()
+export const serverPlaceState = (reachable: boolean, at: number | undefined, now: number): string => spacesServerState(reachable, at ?? null, now)
+/** A backup the server makes: "Backup on your server" / "Mirror on your server", and "backed up 3 h ago" / "last backup failed · …". */
+export const backupPlaceName = (mirror: boolean): string => spacesBackupName(mirror)
+export const backupPlaceState = (lastRun: number | undefined, failed: boolean, running: boolean, now: number): string => spacesBackupState(lastRun ?? null, failed, running, now)
 
 /** "12 videos are only on Desk PC". [kind] is songs, videos or other. */
 export const whereSingle = (kind: string, count: number, place: string): string => spacesWhereSingle(kind, count, place)
@@ -300,7 +313,7 @@ export function collectionFromPlaylist(playlist: {id: string; name: string; item
 
 // ---- the hub ---------------------------------------------------------------------------------------------------
 
-const toJsSpaces = (spaces: readonly Pick<Space, 'id' | 'type' | 'pinned'>[]) => spaces.map((space) => new JsSpace(space.id, space.type, space.pinned ?? null))
+const toJsSpaces = (spaces: readonly (Pick<Space, 'id' | 'type' | 'pinned'> & Partial<Pick<Space, 'kind'>>)[]) => spaces.map((space) => new JsSpace(space.id, space.type, space.pinned ?? null, space.kind ?? null))
 
 /** Whether a space shows on home: an explicit pin, else the built-ins. */
 export const isPinned = (space: Pick<Space, 'id' | 'pinned'>): boolean => spacesIsPinned(space.id, space.pinned ?? null)
@@ -391,5 +404,5 @@ export function reorderSpaces(spaces: readonly Space[], ids: readonly string[]):
 export const isMusicSource = (url: string): boolean => spacesIsMusicSource(url)
 
 /** The space a download goes to when the user doesn't pick one. Falls back to the first folder space if a route is stale. */
-export const defaultSpaceFor = (url: string, library: Pick<LibrarySettings, 'routes' | 'spaces'>): string =>
-  spacesDefaultSpace(url, library.routes.music, library.routes.other, toJsSpaces(library.spaces))
+export const defaultSpaceFor = (url: string, library: Pick<LibrarySettings, 'routes' | 'spaces'>, kind?: DownloadKind): string =>
+  spacesDefaultSpace(url, kind ?? null, library.routes.music, library.routes.other, library.routes.video ?? null, library.routes.photo ?? null, toJsSpaces(library.spaces))

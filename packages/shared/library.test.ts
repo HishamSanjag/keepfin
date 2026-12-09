@@ -73,7 +73,9 @@ test('matchExisting prefers source id and ignores missing items', () => {
 test('routing and media kinds', () => {
   const library = defaultLibrarySettings({downloads: '/d', music: '/m', videos: '/v'})
   assert.equal(defaultSpaceFor('https://music.youtube.com/watch?v=abc123DEF45', library), 'music')
-  assert.equal(defaultSpaceFor('https://www.youtube.com/watch?v=abc123DEF45', library), 'downloads')
+  assert.equal(defaultSpaceFor('https://www.youtube.com/watch?v=abc123DEF45', library), 'downloads', 'a download of unknown kind goes to the other route')
+  assert.equal(defaultSpaceFor('https://www.youtube.com/watch?v=abc123DEF45', library, 'video'), 'videos')
+  assert.equal(defaultSpaceFor('https://www.youtube.com/watch?v=abc123DEF45', library, 'audio'), 'music')
   library.routes.other = 'gone'
   assert.equal(defaultSpaceFor('https://vimeo.com/1', library), 'downloads')
   assert.equal(mediaKindOf('C:\\x\\a.MKV'), 'video')

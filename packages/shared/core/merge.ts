@@ -3,11 +3,12 @@
 // package. The core performs no I/O: the callbacks it is given are synchronous and cursor-based, and exchange canonical JSON.
 // The host (packages/engine/merge) backs them with an on-disk scratch database and streams what the planner emits to files.
 import {createHash} from 'node:crypto'
-import {NetMergePlanner, NetMergeSeparatePlanner, netMergeRemainingDrafts} from '../../../build/core-js/keepfin-core.mjs'
+import {NetMergePlanner, NetMergeSeparatePlanner, netMergeRemainingDrafts, netMergeSpaceId} from '../../../build/core-js/keepfin-core.mjs'
 
 export type Draft = {kind: string; body: Record<string, unknown>}
 
-export type MergeConfig = {mergeId: string; actor: string; replicaId: string; firstSpaceOrder?: number}
+/** `targetSpaces`: the wire ids of T's spaces, so a fixed space T already has (Downloads, Music …) is not added again. `heldOnly`: Leave the server, only items with a file here come across. */
+export type MergeConfig = {mergeId: string; actor: string; replicaId: string; firstSpaceOrder?: number; targetSpaces?: string[]; heldOnly?: boolean}
 
 /** One S item for the planner (README of the core merge package, "Desktop facade"). */
 export type SourceItem = {
@@ -88,7 +89,7 @@ const emitTo = (out: PlannerOut) => (kind: string, json: string) => {
 /** The planner for S into T (or, with `reverseItems`, T's new items back into S). One pass; never reuse it. */
 export function createMergePlan(config: MergeConfig, stores: PlannerStores, out: PlannerOut): MergePlan {
   const planner = new NetMergePlanner(
-    JSON.stringify({mergeId: config.mergeId, actor: config.actor, replicaId: config.replicaId, firstSpaceOrder: config.firstSpaceOrder ?? 0}),
+    JSON.stringify({mergeId: config.mergeId, actor: config.actor, replicaId: config.replicaId, firstSpaceOrder: config.firstSpaceOrder ?? 0, targetSpaces: config.targetSpaces ?? [], heldOnly: config.heldOnly === true}),
     (hash, after) => stores.nextMatch(hash, after ?? null),
     (id) => JSON.stringify(stores.target(id)),
     (kind, name, after) => stores.nextName(kind, name, after ?? null),
@@ -141,3 +142,6 @@ export function mergeEntityId(mergeId: string, kind: 'item' | 'space' | 'playlis
   const h = createHash('sha256').update(JSON.stringify(['keepfin-merge-v1', mergeId, kind, source])).digest('hex')
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`
 }
+
+/** The T id of S's space [id] (a model or wire id): the fixed spaces (Downloads, Music, Videos, Favorites, Photos) keep theirs. */
+export const mergeSpaceId = (mergeId: string, id: string): string => netMergeSpaceId(mergeId, id)

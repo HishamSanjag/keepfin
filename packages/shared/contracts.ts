@@ -376,6 +376,14 @@ export type Job = {
    * waits for the person here to allow it (it is large, or the connection is metered), why and how large.
    */
   remote?: {device: string; consent?: {reason: 'size' | 'metered'; bytes?: number}}
+  /** Set on this PC's view of a download running on the person's Keepfin Server (never stored): `server:<requestId>` ids. */
+  runsOn?: 'server'
+  /** Where a server download is now: working there, waiting for the server to be back, coming to this PC, or saved. */
+  serverStage?: 'working' | 'waiting' | 'coming' | 'saved'
+  /** How far the finished file has come down to this PC (0-100) while serverStage is 'coming'. */
+  comingPercent?: number
+  /** The library item a finished server download became (on the server). */
+  itemId?: string
 }
 
 /** Lightweight high-frequency update pushed while a job transfers. */
@@ -699,6 +707,7 @@ export type Operation =
   | 'combineKeep'
   // this computer and a Keepfin Server (packages/shared/serverMode.ts)
   | 'serverConnect'
+  | 'serverFind'
   | 'serverState'
   | 'serverSyncNow'
   | 'serverDisconnect'
@@ -714,6 +723,18 @@ export type Operation =
   | 'serverSharedKeep'
   | 'serverSharedFavorite'
   | 'serverSharedAddToPlaylist'
+  // a download on the server: act on it (server.job), the person's download history, removing one record from every device (server.historyId)
+  | 'serverJobAct'
+  | 'serverHistory'
+  | 'serverHistoryRemove'
+  | 'serverJobPicture'
+  // pause or resume the server (leaving is serverDisconnect); what pausing asks first; get one item on this PC, remove items from it, free up space (server.items, server.freeUp)
+  | 'serverPause'
+  | 'serverResume'
+  | 'serverPauseInfo'
+  | 'serverItemGet'
+  | 'serverItemRemove'
+  | 'serverFreeUp'
   // where your files are (packages/shared/where.ts): the places and the files only one place holds; the places one file is on (`id` is the item)
   | 'whereState'
   | 'whereItem'

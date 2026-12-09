@@ -1,5 +1,6 @@
 // Devices on the network (dev-docs/plans/KEEPFIN-NETWORK-SPEC.md): what Settings → Devices shows and asks for. The renderer never
 // sees keys, tokens or nonces: only names, fingerprints, the six comparison digits and the QR link. Pure types and helpers.
+import type {Job} from './contracts.js'
 
 /** What a paired device may do with one library (spec 9.1 #5). Sync is the default; the rest are chosen by the user. */
 export type DeviceAction = 'metadata.read' | 'metadata.write' | 'inventory.read' | 'media.read' | 'copy.mutate' | 'jobs' | 'membership.admin'
@@ -79,6 +80,53 @@ export interface RemoteJobRow {
   totalBytes?: number
   error?: string
   createdAt: number
+  /** Set on a download that runs on this person's server (a normal row, not an `On other devices` one). */
+  runsOn?: 'server'
+  /** Where a server download is now: running there, waiting for the server to be back, coming to this PC, or here. */
+  stage?: 'working' | 'waiting' | 'coming' | 'saved'
+  /** How far the finished file has come down to this PC (0-100) while stage is 'coming'. */
+  comingPercent?: number
+  /** The finished file is on this PC (Open and Show in library work). */
+  fileHere?: boolean
+  /** The server has a picture for this download (the thumbnail op with id = requestId returns it). */
+  picture?: boolean
+  kind?: 'video' | 'audio' | 'gallery'
+  provider?: string
+  /** The finished download's library item (on the server). */
+  itemId?: string
+  /** The name of the space it is saved in. */
+  space?: string
+  finishedAt?: number
+  /** A server download as the server's own queue shows it (no file paths); the app draws its row from this. */
+  job?: Job
+}
+
+/** One finished, failed or cancelled download in a person's history (kept by the server, from every device and from the server itself). */
+export interface DownloadRecord {
+  id: string
+  url: string
+  title?: string
+  /** 'job:<requestId>' (the server's picture route while that job is kept) or 'item:<itemId>'; a device may send none. */
+  picture?: string
+  label?: string
+  /** What was downloaded, so every device's history can filter it by kind (absent in records from older apps). */
+  kind?: 'video' | 'audio' | 'gallery'
+  size?: number
+  state: 'completed' | 'failed' | 'cancelled'
+  error?: string
+  /** 'server': it ran on the server. 'device': it ran on the device named [ranOn]. */
+  where: 'server' | 'device'
+  ranOn: string
+  platform?: 'windows' | 'android'
+  startedAt?: number
+  finishedAt: number
+  itemId?: string
+}
+
+/** A record as a device sees it: [mine] when this device sent it; [removed] is the tombstone (removed from history everywhere). */
+export interface HistoryRow extends DownloadRecord {
+  mine?: boolean
+  removed?: boolean
 }
 
 /** A library profile on this device (the person can open another). */

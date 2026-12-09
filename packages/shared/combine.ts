@@ -100,6 +100,8 @@ export interface CombineArgs {
   keep?: 'mine' | 'theirs'
   /** combineSeparate: which brought items the other library keeps ('all', 'none' or a list of item ids). */
   keepOnPeer?: string[] | 'all' | 'none'
+  /** combinePreview and combineStart with the local device: only the items this device holds a file for come across (Leave the server). */
+  heldOnly?: boolean
   /** combineSeparate: go ahead although the other device cannot be reached. */
   anyway?: boolean
 }
