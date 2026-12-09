@@ -401,7 +401,7 @@ ${themed ? `    <monochrome android:drawable="@drawable/ic_launcher_${key}_monoc
       }
       const alias = androidAliasName(variant.id, accent)
       aliases.push(
-        `        <activity-alias android:name="${alias}" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="Keepfin" android:icon="@mipmap/ic_launcher_${key}" android:roundIcon="@mipmap/ic_launcher_${key}_round">\n            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n        </activity-alias>`,
+        `        <activity-alias android:name="${alias}" android:targetActivity=".MainActivity" android:enabled="false" android:exported="true" android:label="\${appLabel}" android:icon="@mipmap/ic_launcher_${key}" android:roundIcon="@mipmap/ic_launcher_${key}_round">\n            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>\n        </activity-alias>`,
       )
       entry.accents.push({hex: accent, alias, preview: `ic_launcher_${key}`})
     }

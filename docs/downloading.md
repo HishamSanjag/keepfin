@@ -45,7 +45,7 @@ Songs you already have are unticked and labelled. Tick one again, or use **Downl
 
 **Keep in sync:** turn this on when you download a playlist or channel, and Keepfin checks for new items as often as you choose. You can also tap **Check now** on the collection at any time.
 
-## Photo posts (Windows)
+## Photo posts
 
 Links to posts with photos on Instagram, X, Pinterest, Reddit, Tumblr, Flickr and others save every image in the post into one folder.
 
@@ -59,12 +59,12 @@ Keepfin can use your own sign-in, so a site shows it what your account can alrea
 
 Downloads start signed out. Only when a site says it needs a sign-in does Keepfin try yours, once, and the download's row then says "Signed in" (or "Signed in with Firefox" on Windows). To keep every download signed out, turn off **Settings › Downloads › Website sign-in › Use a sign-in when a site asks for one**. On Windows, a cookie source you choose yourself is always used.
 
-Your sign-in is used only for downloads and never leaves your device.
+Your sign-in is used only for downloads and never leaves your device. A [Keepfin Server](server.md) uses only the cookies file you give it yourself.
 
 ## Managing downloads
 
 - **Choose where one download goes:** tap **Save to** next to Download.
-- **Change the defaults:** Library › Edit › Where downloads go.
+- **Change the defaults:** Settings › Library & playback › Where downloads go. Songs go to Music, videos to Videos, photos to Photos and everything else to Downloads, unless you choose another space.
 - **Download on another device:** choose **Download on…** and pick a connected device.
 - **Failed items:** open the playlist group and use **Retry failed** or **Remove failed**, or the menu on one item.
 - **Run more or fewer at once:** Settings › Downloads › Parallel downloads.

@@ -1,5 +1,7 @@
 node_modules/
 build/
+# the build scripts are source, not output
+!scripts/build/
 releases/
 dist/
 *.log

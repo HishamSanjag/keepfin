@@ -6,13 +6,13 @@
 Yes. Keepfin is free and open source under the [MIT License](../LICENSE). If it's useful to you, you can [support its development](https://github.com/sponsors/HishamSanjag).
 
 **Do I need an account?**
-No. There's no Keepfin account and no Keepfin server.
+No. Keepfin works without any account. If you run your own [Keepfin Server](server.md), you sign in to it with the name and password made on that server; nobody else runs it.
 
 **Is there an iPhone or Mac version?**
 Not at the moment. Keepfin is for Windows and Android.
 
 **Are the two apps the same?**
-Almost. A few things exist on one app only: photo posts, crossfade and moving your folder from Settings are on Windows, and sharing a link straight to Keepfin is on Android.
+Almost. A few things exist on one app only: crossfade is on Windows, and sharing a link straight to Keepfin is on Android.
 
 ## Privacy
 
@@ -23,7 +23,7 @@ Only the sites you download from, YouTube Music to match songs, LRCLIB for lyric
 No. There's no analytics or tracking.
 
 **Is my sign-in safe?**
-Your sign-in is used only for downloads and never leaves your device. Keepfin can't open anything your account can't.
+Your sign-in is used only for downloads and never leaves your device. If you use a Keepfin Server, downloads that run on it use only the cookies file you give it yourself, kept for you alone. Keepfin can't open anything your account can't.
 
 **What happens if Keepfin crashes?**
 It offers you the details to copy the next time it opens. They stay on your device unless you send them yourself.

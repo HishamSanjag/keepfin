@@ -4,41 +4,80 @@ Keepfin Server is Keepfin running on a computer that is always on: a home server
 
 ## What you need
 
-- A computer with [Docker](https://docs.docker.com/get-docker/) that runs Linux (64-bit Intel/AMD or ARM).
-- A folder for your media, with room for what you download.
+- A computer that stays on and runs Linux, 64-bit Intel/AMD or ARM: a home server, a NAS, a mini PC, a Raspberry Pi 4 or 5, or a rented server.
+- Room on its disk for what you download.
+- Docker. On a NAS, install it from the NAS's app center. On other Linux computers, run this once, then log out and back in so you can use `docker` without `sudo`:
+
+  ```sh
+  curl -fsSL https://get.docker.com | sudo sh
+  sudo usermod -aG docker $USER
+  ```
 
 ## Install
 
-1. Make a folder for Keepfin, for example `keepfin`, and save [compose.yaml](server/compose.yaml) in it.
-2. Edit `compose.yaml`: replace `/path/to/your/media` with your media folder, and set `user:` to the user and group that own that folder (run `id` to see yours).
-3. In that folder, run:
+1. Make a folder for Keepfin and get its [compose.yaml](server/compose.yaml):
+
+   ```sh
+   mkdir keepfin && cd keepfin
+   curl -fsSLO https://raw.githubusercontent.com/HishamSanjag/keepfin/main/docs/server/compose.yaml
+   ```
+
+2. Start it:
 
    ```sh
    docker compose up -d
    ```
 
-4. Open `http://<the server's address>:8420` in a browser.
+3. Check that it is running: `docker compose ps` shows `keepfin` as `healthy` after about half a minute.
 
-Without Compose, the same in one line:
-
-```sh
-docker run -d --name keepfin --user 1000:1000 -p 8420:8420 \
-  -v /path/to/keepfin/config:/config -v /path/to/your/media:/media \
-  --restart unless-stopped ghcr.io/hishamsanjag/keepfin:latest
-```
-
-| Folder in the container | What it holds |
-|---|---|
-| `/config` | Accounts, settings, the download history and the download engine. Back this folder up. |
-| `/media` | Your Keepfin folder: everything you download and your library. |
-
-## Your existing music and videos
-
-Put your existing music and videos in the media folder's `Music` and `Videos` folders (or point `/media` at your collection) and Keepfin lists them, including files you copy in later over the network. In **Settings › Library & playback**, open a space and turn **Show other files in this folder** off if you only want what Keepfin put there.
+Keepfin makes a `config` and a `media` folder next to `compose.yaml` and keeps everything there. You don't need to create them.
 
 ## First start
 
-The first page asks you to create the **owner** account. It also asks for a **setup code**, so that nobody else on your network can claim the server first. Keepfin prints the code in its log when it starts: run `docker logs keepfin` and look for the line that starts with "First run". (You can choose the code yourself with `KEEPFIN_SETUP_CODE`.) The owner runs the server: adding people, storage, copies, devices, the download engine and the server's settings. Keep the password somewhere safe.
+1. Get the setup code. It stops anyone else on your network from claiming the server before you do:
+
+   ```sh
+   docker compose logs
+   ```
+
+   At the end you see a block under the Keepfin name with the **Setup code**, the address to open, and the folders on this computer where your media and settings are kept. (To choose the code yourself, set `KEEPFIN_SETUP_CODE`.)
+
+2. Find the server's address. On the server, `hostname -I` prints it: use the first number, for example `192.168.1.20`.
+3. On any device at home, open `http://<that address>:8420` in a browser. On the server itself, `http://localhost:8420` works too.
+4. Enter the setup code and create the **owner** account. Keep the password somewhere safe.
+
+Two short welcome pages then open: what the server does, and the folder on the server computer where your files are kept (with a warning if they are not saved there). After them, Home shows a **Get started** list: download your first video or song, connect your phone or PC, and add the people in your home. Each one ticks itself off when it is done, and the list goes away when all are done or when you choose **Hide**. Your picture at the top right › **Setup guide** shows both again.
+
+The owner runs the server: adding people, storage, copies, devices, the download engine and the server's settings. The details are below: [People in your home](#people-in-your-home), [Connect the Windows app](#connect-the-windows-app) and [Using it away from home](#using-it-away-from-home).
+
+## Signing in
+
+The sign-in page asks for your name and password. Your browser offers to save the password, and **Keep me signed in** keeps you signed in for 30 days (untick it on a shared computer: you are then signed out when the browser closes). The names of the people who signed in on this browser before are shown as buttons: choose one and type the password, or let your browser fill it in.
+
+Your picture (your initials until you add a photo) is at the top right of every page. It opens your account menu: **Account**, **Switch person** (another person in your home signs in on this browser) and **Sign out**. Add or change your photo in **Settings › Account**.
+
+Every page has its own address, like `/library` or `/settings/account`: the browser's Back and Forward buttons, reloading and bookmarks work as on any website. A video, a photo and the full music player have one too (`/watch/…`, `/photo/…`, `/playing`): Back closes them and returns to the page you were on, and after switching videos Back goes to the previous one first.
+
+## Where things are kept
+
+| Folder | What it holds |
+|---|---|
+| `config` (`/config` in the container) | Accounts, settings, the download history and the download engine. Back this folder up. |
+| `media` (`/media` in the container) | Your Keepfin folder: everything you download and your library. |
+
+**Using other folders.** To keep media somewhere else, for example on a second disk, change `./media` in `compose.yaml` to that folder's path, keeping `:/media` after it. Keepfin runs as the user and group set by `PUID` and `PGID` (1000, the usual first user on Linux). If your folder belongs to someone else, run `id` on the server and put their numbers there.
+
+**Without Compose**, the same in one line:
+
+```sh
+docker run -d --name keepfin -p 8420:8420 \
+  -v ./config:/config -v ./media:/media \
+  --restart unless-stopped ghcr.io/hishamsanjag/keepfin:latest
+```
+
+## Your existing music and videos
+
+Put your existing music, videos and photos in the media folder's `Music`, `Videos` and `Photos` folders (or point `/media` at your collection) and Keepfin lists them, including files you copy in later over the network. In **Settings › Library & playback**, open a space and turn **Show other files in this folder** off if you only want what Keepfin put there.
 
 ## People in your home
 
@@ -102,15 +141,19 @@ The **Paste** button reads your clipboard only when the page is opened on an `ht
 
 The Keepfin app on Windows can use your server as the main home of its library. This PC keeps the whole library (every song, video, playlist and favorite) and the files you choose under **What this PC keeps**, so it keeps working when the server is off, and catches up when the server is back.
 
-1. In the Windows app, open **Settings › Server**.
-2. Type the server's address (for example `http://192.168.1.10:8420`), your name and your password. **This PC's name** is how it is listed on the server.
-3. Click **Connect**.
+1. In the Windows app, open **Settings › Server** and click **Connect to a server**. A window opens and looks for servers by itself, on this computer, your home network and Tailscale.
+2. Click yours, or type its address under **Not listed? Type its address** (for example `http://192.168.1.10:8420`) and click **Continue**. A server that is not set up yet is listed but cannot be chosen: open it in a browser first to create the owner.
+3. Type your name and your password and click **Sign in**. This PC is listed on the server as its own name; **Change** sets another.
 
 Keepfin sends your password and sign-in only over a secure address. Plain `http://` is accepted for a home-network address (such as `192.168.1.10`, `10.x.x.x` or a name ending in `.local`), for this computer, and for a Tailscale address (a name ending in `.ts.net` or a `100.x.x.x` number). Any other `http://` address is refused: "This address needs https. Use https://, a home-network address, or a Tailscale address." The same goes for every address you add under Addresses.
 
-If this PC's library is empty, it takes your library from the server and restarts into it. If this PC already has a library, Keepfin shows how the two combine first. Your files stay where they are and nothing is deleted. Click **Combine** when you are happy with it.
+A library that belongs to one person on the server is never combined into another person's: if someone else connects this PC, Keepfin says whose library it is and leaves it as it is.
 
-**Settings › Server** then shows the server, who you are signed in as, when it last synced and how it is going. **Sync now** catches up at once. While the server is off, a note in the header says "Server offline · working on this PC"; everything on this PC keeps working and goes to the server when it is back. If the server had no room for some files, they are listed as "only on this PC".
+If this PC's library is empty, it takes your library from the server and restarts into it. If this PC already has a library, the window goes on to a third step: **Review and combine** shows how the two combine first. Downloads, Music, Videos, Photos and Favorites become one space each; your own spaces come along beside the server's. Your files stay where they are and nothing is deleted. Click **Combine** when you are happy with it. If you close the window before that, **Settings › Server** offers the same step.
+
+If the server signs this PC out (for example after the owner changed your password), **Settings › Server** says so; **Sign in again** opens the same window at the sign-in step for that server.
+
+**Settings › Server** then shows the server, who you are signed in as, when it last synced and how it is going. **Sync now** catches up at once. While the server is off, a pill in the middle of the top bar says "Server off · working on this PC"; everything on this PC keeps working and goes to the server when it is back. Keepfin finds the server again by itself within half a minute of it coming back. If the server had no room for some files, they are listed as "only on this PC".
 
 ### Away from home, and several addresses
 
@@ -124,30 +167,42 @@ This PC asks the address that worked last first, then the others, and uses which
 
 - **Keep everything**: every file comes down. This is the start-up choice while this PC has at least 50 GB of free room beyond what your library still needs.
 - **Automatic**: the files you marked, plus what this PC uses most (what it downloaded itself, your favorites, then what you played in the last 30 days) up to the size you set under **Use up to**. When no size is set, it is a fifth of the free space. The bar shows how much of it is used. When the files go over the size, the ones played longest ago are removed from this PC.
-- **Always on this PC**: spaces, playlists or items you marked are never removed to make room, and come down whatever the size. **Remove** lets one go back to the automatic part.
+- **Keep on this PC**: spaces, playlists or items you marked are never removed to make room, and come down whatever the size. **Remove** lets one go back to the automatic part. Any item's menu has the same choice, plus **Get it on this PC** (bring one file down now), **Remove from this PC** (frees space; the file is deleted here only when your server answers that it holds it, and it stays in your library) and **Where is it?**.
+- **Free up space on this PC** (Settings › Storage & copies) shows first how much it frees, then removes every file another place holds, except the ones you keep. A file that is only on this PC is never removed.
 
 A file leaves this PC only when it is in the automatic part and the server is confirmed to hold the same file. A file only this PC has is never removed. Removing a file from this PC never deletes the item from your library.
 
 While this PC can reach the server, the downloads you start run on the server, as you: your spaces, your storage limit and your sign-ins apply, and the files come down here afterwards. While it cannot, this PC downloads them itself and sends them to the server later. Turn on **Download on this PC even when the server is reachable** if you want this PC to always do its own downloads (off by default).
 
-To stop, click **Stop using the server**. This PC keeps its library and every file; changes just stop going to the server. If an owner removes this PC from the server, Settings › Server says so and offers **Forget the server**: the library stays on this PC, nothing is deleted.
+To stop for a while, use **Pause using the server** (Settings › Server or the picture at the top right). If some files are only on your server it offers **Get them, then pause**. Pausing keeps your sign-in and library; **Start using the server again** carries on where it stopped. **Leave the server** forgets the sign-in and gives this PC a library of its own with the items it holds a file for. Items that are only on your server leave this PC's list (they stay on the server), and no file is moved or deleted. If an owner removes this PC from the server, Settings › Server says so and offers **Forget the server**: the library stays on this PC, nothing is deleted.
 
 ### Shared spaces on your devices
 
 When another person shares a space with you, it shows under **Shared with you** in the Windows app's sidebar, with the owner's name and how far you can go (listen and watch, add, or manage). It is read-only here: you can play it, mark favorites, and add its songs to your own playlists. Nothing in the owner's space changes.
 
-- **Keep on this PC** (on the space's page) copies its files to this PC, so they play without the server. Kept files count as **Always on this PC** and are never part of your own library.
+- **Keep on this PC** (on the space's page) copies its files to this PC, so they play without the server. Kept files count as **Keep on this PC** and are never part of your own library.
 - **Without the server**, the list stays and kept songs play. Songs that are not kept are dimmed and say they need the server, and favorites and playlist changes wait for the server.
 - **When an owner stops sharing** a space, it disappears from your sidebar and its kept files are removed from this PC the next time this PC reaches the server. Until then this PC cannot know, so a space can still show for a while after sharing ended.
 ## Connect the Android app
 
-1. On the phone, open **Settings › Server**.
-2. Type the server's address (for example `http://192.168.1.10:8420`), your name and your password, and tap **Connect**. The same rule as on Windows applies: plain `http://` only for home-network and Tailscale addresses.
-3. If the phone already has a library, Keepfin shows how the two combine before anything changes.
+1. On the phone, open **Settings › Server** and tap **Connect to a server**. A full screen opens and looks for servers on your Wi-Fi network by itself.
+2. Tap yours, or type its address under **Not listed? Type its address** (for example `http://192.168.1.10:8420`) and tap **Continue**. The same rule as on Windows applies: plain `http://` only for home-network and Tailscale addresses.
+3. Type your name and your password and tap **Sign in**.
+4. If the phone already has a library, the screen shows how the two combine before anything changes.
 
-Under **On this phone** you choose which files the phone keeps: spaces, playlists or single items marked **Always on this phone**, plus an automatic part up to the size you set (at first 20 GB, or a quarter of the free space if that is less). Files the phone does not keep play from the server while it can be reached; while it cannot, they show "On the server · plays when connected". Files the phone made while the server was off show "Only on this phone · sent when the server is back".
+Under **On this phone** you choose which files the phone keeps: spaces, playlists or single items you **Keep on this phone**, plus an **Automatic** part up to the size you set, or **Keep every file on this phone**. Any item's menu has **Keep on this phone**, **Get it on this phone**, **Remove from this phone** and **Where is it?**, and **Free up space on this phone** works as on Windows. Files the phone does not keep say **On your server** and play from it while it can be reached; files only this phone has say **Only on this phone** until the server holds them too.
 
-A small note at the bottom of the screen says when the server is offline; the phone keeps working and sends its changes when the server is back. **Addresses**, **Download on this phone even when the server is reachable** and **Stop using the server** work as on Windows.
+Your picture at the top of the screen has a dot that shows how the connection is going, and a small line under the page title says when something is not as usual ("Server off", "Server paused", "Sign in again"). Tap either for **Sync now**, **Pause using the server**, **Leave the server** and **Server settings**. The phone keeps working while the server is off and sends its changes when it is back. **Addresses** and **Download on this phone even when the server is reachable** work as on Windows.
+
+## Backups
+
+The server holds the files of every library, so it is the best place to back up from. As an owner, open **Settings › Storage & copies › Backups** on the server's web page and choose **Add backup**:
+
+- **Folder on the server**: a folder on the server computer, for example a USB drive mounted at `/mnt/usb/keepfin`. It must be separate from the media and config folders. In Docker, mount it into the container first (add it under `volumes:` in compose.yaml) and enter the path as the container sees it.
+- **How it follows your library**: **Backup** keeps earlier versions and what you delete; **Mirror** is an exact copy, and files removed from it wait 30 days in its trash.
+- **Whose library**: one person, or **Everyone** (a separate folder per person).
+
+Backups run every 24 hours, and **Back up now** runs one at once. **Remove** stops a backup and keeps its files. If a run would replace or remove more than a few files, it waits and shows **Apply reviewed changes** instead of doing it by itself. Every run is in the log (`backups: …`).
 
 ## Updating
 
@@ -183,10 +238,12 @@ Each line has the time, a level (`ERROR`, `WARN`, `INFO` or `DEBUG`) and what it
 |---|---|---|
 | `PORT` | `8420` | The port inside the container |
 | `TZ` | `Etc/UTC` | Time zone for dates and times |
+| `PUID`, `PGID` | `1000` | The user and group Keepfin runs as and that own its files (run `id` on the server to see yours) |
 | `KEEPFIN_TRUST_PROXY` | (empty) | Comma-separated addresses of your reverse proxies |
 | `KEEPFIN_SETUP_CODE` | (made at start) | The code the first-run page asks for; used only until the owner exists |
 | `KEEPFIN_LOG_LEVEL` | `info` | How much the log says: `error`, `warn`, `info` or `debug` |
 | `KEEPFIN_LOG_FORMAT` | `text` | Set to `json` for one JSON object per line, for log tools |
+| `NO_COLOR` | not set | Set to `1` for a startup screen without colours (the logo in your terminal's own text colour) |
 | `KEEPFIN_ALLOW_LOCAL_LINKS` | (off) | Set to `1` to let links point at addresses on your own network (they are refused by default) |
 
 ## Building the image yourself

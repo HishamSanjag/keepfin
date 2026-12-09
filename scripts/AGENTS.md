@@ -4,7 +4,7 @@ Run through `npm run …` names in `package.json`; those names never change when
 
 | Folder | What is in it |
 |---|---|
-| `build/` | the core, icons, installer art, the bundled tools, the Android build helper |
+| `build/` | the core, icons, installer art, the bundled tools, the Android build helper, the Windows test build (`desktop:test-build`), the server's startup logo |
 | `release/` | sorting builds into `releases/`, checking the update files |
 | `check/` | the guard rails `npm run check` runs: `check-boundaries.mjs` (the layer rules), `check-links.mjs` (no broken links to files), `report-sizes.mjs` (no new file over 1,000 lines, and known big files stay under their limit in `big-files.json`) |
 | `test/` | `run-tests.mjs` (finds every `*.test.ts`; `--slow` runs the scale tests at full size, `--list` prints them), `test-core.mjs`, the engine/desktop/UI smoke tests and their `ui-fixtures/`, the peers the Android device tests talk to |

@@ -1,16 +1,18 @@
-# Keepfin Server with Docker Compose. Put this file in a folder, adjust the two paths on the left, then run: docker compose up -d
+# Keepfin Server with Docker Compose. Put this file in a folder and run: docker compose up -d
 # Open http://<this machine>:8420 and create the owner account.
 services:
   keepfin:
     image: ghcr.io/hishamsanjag/keepfin:latest
     container_name: keepfin
-    # The user and group that own your media folder (run `id` on the server to see yours).
-    user: "1000:1000"
     environment:
       - TZ=Etc/UTC
+      # The user and group that own Keepfin's files (run `id` on the server; 1000 is the usual first user).
+      - PUID=1000
+      - PGID=1000
     volumes:
+      # Keepfin makes these folders next to this file. To use your existing collection, put its path before :/media.
       - ./config:/config
-      - /path/to/your/media:/media
+      - ./media:/media
     ports:
       - "8420:8420"
     read_only: true

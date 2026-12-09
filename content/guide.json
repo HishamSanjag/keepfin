@@ -37,7 +37,7 @@
         {
           "id": "save-to",
           "title": "Choose where it is saved",
-          "summary": "Music links go to Music and everything else to Downloads, unless you choose another space.",
+          "summary": "Songs go to Music, videos to Videos, photos to Photos and anything else to Downloads, unless you choose another space.",
           "steps": ["Next to Download, tap Save to.", "Pick a space. This choice applies to this download only.", "To change the defaults: Library › Edit › Where downloads go."]
         },
         {
@@ -173,7 +173,7 @@
         {
           "id": "add-files",
           "title": "Add files you already have",
-          "summary": "Bring songs and videos from your device into a space. The library only shows what Keepfin saved or what you add.",
+          "summary": "Bring songs and videos from your device into a space. The library shows what Keepfin saved or what you add, and in a space with Show other files in this folder on, the files already in its folder too.",
           "steps": ["Open a space and tap + Add.", "Choose Device files.", "Pick the files. They are copied into the space."]
         },
         {
@@ -241,8 +241,8 @@
         {
           "id": "video-player",
           "title": "Video player",
-          "summary": "Resume where you left off, with chapters, subtitles and their size, speed, audio tracks, picture-in-picture, A-B loop, screenshots, Previous and Next, and Up next.",
-          "steps": ["Tap a video in Library.", "Tap the screen for controls.", "Open the player's menu ⋮ for chapters, speed and Take screenshot."]
+          "summary": "Resume where you left off, with chapters, subtitles and their size, speed, audio tracks, picture-in-picture, A-B loop, screenshots, Previous and Next, and Up next. The video list switches videos without leaving the player, and Advanced steps a paused video frame by frame.",
+          "steps": ["Tap a video in Library.", "Tap the screen for controls.", "Tap the list button at the bottom right to see the rest of the list and more from your library; choose one to switch.", "Open the player's menu ⋮ for chapters, speed, Advanced (fine speed, Loop A–B, Frame by frame, Save this frame, Go to a time) and Take screenshot.", "Frame by frame pauses the video and shows buttons that step one frame back or forward, until you play again.", "Back keeps the video playing in a mini player: a small window on Windows (Expand to watch again, Close video to stop), a bar above the tabs on the phone (tap it or drag it up; ✕ stops it).", "Settings › Library & playback › Video player: list style, see-through, what the list shows, frame buttons and Autoplay."]
         },
         {
           "id": "equalizer",
@@ -304,9 +304,9 @@
           "id": "server",
           "title": "Use a Keepfin Server",
           "summary": "A Keepfin Server can be the main home of your library. This PC keeps a full copy of the library list and the files you choose to keep, so it keeps working when the server is off, and catches up when the server is back.",
-          "steps": ["Settings › Server.", "Type the server address, your name and password, then click Connect.", "If this PC already has a library, review how the two combine, then click Combine.", "A note in the header shows when the server is offline or syncing. Click Sync now in Settings › Server to catch up at once.", "Away from home: add the server's Tailscale address or name under Addresses; this PC uses whichever address answers first, and you can add several.", "Under On this PC, choose Keep everything or Automatic with a size, and mark the spaces and playlists that must always stay on this PC."],
+          "steps": ["Settings › Server › Connect to a server.", "The window finds your server by itself: click it, or type its address and click Continue. Then type your name and password and click Sign in.", "If this PC already has a library, review how the two combine, then click Combine.", "A note in the header shows when the server is offline or syncing. Click Sync now in Settings › Server to catch up at once.", "Away from home: add the server's Tailscale address or name under Addresses; this PC uses whichever address answers first, and you can add several.", "Under On this PC, choose Keep everything or Automatic with a size, and mark the spaces and playlists that must always stay on this PC."],
           "platforms": ["desktop"],
-          "notes": {"desktop": "A file leaves this PC only when it is in the automatic part and the server is confirmed to hold it; a file only this PC has is never removed. To stop, open Settings › Server and click Stop using the server. This PC keeps its library and every file; changes just stop going to the server."}
+          "notes": {"desktop": "A library that belongs to one person on the server is never combined into another person's. A file leaves this PC only when it is in the automatic part, or you choose Remove from this PC or Free up space on this PC, and the server is confirmed to hold it right then; a file only this PC has is never removed. To stop for a while, use Pause using the server in Settings › Server or the menu under your picture; Leave the server forgets the sign-in and gives this PC a library of its own with the items it holds a file for. Either way every file stays on this PC."}
         },
         {
           "id": "server-shared",
@@ -321,16 +321,16 @@
             "desktop"
           ],
           "notes": {
-            "desktop": "If the owner stops sharing a space, it goes from your sidebar and its kept files are removed from this PC the next time this PC reaches the server; until then this PC cannot know. Kept shared files count as Always on this PC in Settings › Server."
+            "desktop": "If the owner stops sharing a space, it goes from your sidebar and its kept files are removed from this PC the next time this PC reaches the server; until then this PC cannot know. Kept shared files count as Keep on this PC in Settings › Server."
           }
         },
         {
           "id": "server-phone",
           "title": "Use a Keepfin Server",
           "summary": "A Keepfin Server can be the main home of your library. This phone keeps the whole library list and the files you choose, plays the rest from the server, and keeps working when the server is off.",
-          "steps": ["Settings › Server.", "Type the server address, your name and password, then tap Connect.", "If this phone already has a library, review how the two combine, then tap Combine.", "Under On this phone, mark spaces, playlists or items as Always on this phone, and set how much more the phone keeps by itself.", "Away from home: add the server's Tailscale address or name under Addresses."],
+          "steps": ["Settings › Server › Connect to a server.", "The screen finds your server by itself: tap it, or type its address and tap Continue. Then type your name and password and tap Sign in.", "If this phone already has a library, review how the two combine, then tap Combine.", "Under On this phone, choose Keep on this phone for spaces, playlists or items, and set how much more the phone keeps by itself (Automatic), or keep every file.", "Away from home: add the server's Tailscale address or name under Addresses."],
           "platforms": ["android"],
-          "notes": {"android": "A note at the bottom of the screen shows when the server is offline. Files the phone does not keep show On the server and play when it can be reached. Stop using the server keeps the phone's library and every file."}
+          "notes": {"android": "A library that belongs to one person on the server is never combined into another person's. A small line under the page title says when the server is off, paused or needs you to sign in; tap it or your picture for Sync now, Pause using the server and Leave the server. Files the phone does not keep say On your server and play when it can be reached. Leaving the server keeps the phone's library with the items it holds a file for, and every file."}
         }
       ]
     },

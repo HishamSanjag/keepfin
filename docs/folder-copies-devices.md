@@ -8,7 +8,7 @@ You pick the folder during first start. You can move it later in **Settings › 
 
 ## Copies
 
-A **copy** keeps your folder safe somewhere else. Set them up in **Settings › Storage & copies**.
+A **copy** keeps your folder safe somewhere else. Set them up in **Settings › Storage & copies**. How copies, your devices and a Keepfin Server work together: [Where your files live](files-and-sync.md).
 
 **Where to:** another folder, an SD card or USB drive, a cloud account (Google Drive, Dropbox or WebDAV) or another of your devices.
 

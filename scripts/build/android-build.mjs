@@ -7,6 +7,8 @@ import os from 'node:os'
 import path from 'node:path'
 const root = path.resolve('apps/android')
 const debug = process.argv.includes('--debug')
+// --test: "Keepfin Test" (app.keepfin.test), installed next to the real app, to releases/test/Keepfin-Test.apk
+const test = process.argv.includes('--test')
 const sdk =
   process.env.ANDROID_HOME ||
   process.env.ANDROID_SDK_ROOT ||
@@ -36,12 +38,12 @@ const gradle = path.join(root, process.platform === 'win32' ? 'gradlew.bat' : 'g
 // The debug key is created by the first debug build; a release-only build on a fresh machine needs one first.
 const keystore = path.join(os.homedir(), '.android', 'debug.keystore')
 const tasks = debug || fs.existsSync(keystore) ? [] : [':app:assembleDebug']
-run(gradle, [...tasks, debug ? ':app:assembleDebug' : ':app:assembleRelease', '--console=plain'], root)
+run(gradle, [...tasks, debug ? ':app:assembleDebug' : ':app:assembleRelease', ...(test ? ['-PkeepfinTest'] : []), '--console=plain'], root)
 
 const {version} = JSON.parse(fs.readFileSync('package.json', 'utf8'))
-const releaseDir = path.resolve('releases/android')
+const releaseDir = path.resolve(test ? 'releases/test' : 'releases/android')
 fs.mkdirSync(releaseDir, {recursive: true})
-const releaseApk = path.join(releaseDir, `Keepfin Android ${version}.apk`)
+const releaseApk = path.join(releaseDir, test ? 'Keepfin-Test.apk' : `Keepfin Android ${version}.apk`)
 if (debug) {
   fs.copyFileSync(path.join(root, 'app/build/outputs/apk/debug/app-debug.apk'), releaseApk)
 } else {
@@ -54,6 +56,6 @@ if (debug) {
   // The Android SDK's standard debug key; its well-known password is not a secret.
   run(tool('apksigner'), ['sign', '--v4-signing-enabled', 'false', '--ks', keystore, '--ks-pass', 'pass:android', '--ks-key-alias', 'androiddebugkey', '--key-pass', 'pass:android', '--out', releaseApk, aligned])
 }
-console.log(`Android APK (${debug ? 'debug' : 'optimized, debug-signed'}) built`)
+console.log(`Android APK (${debug ? 'debug' : 'optimized, debug-signed'}${test ? ', Keepfin Test' : ''}) built: ${releaseApk}`)
 // releases/<version>/Keepfin-Android-<version>.apk, next to the Windows builds of the same version.
-run(process.execPath, [path.resolve('scripts/release/organize-releases.mjs')], process.cwd())
+if (!test) run(process.execPath, [path.resolve('scripts/release/organize-releases.mjs')], process.cwd())

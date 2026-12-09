@@ -33,6 +33,7 @@
     "desktop": "npm run gui:build && electron .",
     "desktop:pack": "npm run gui:build && npm run tools:fetch && node scripts/build/stage-release-notes.mjs && electron-builder --config apps/desktop/electron-builder.yml --dir",
     "desktop:build": "npm run gui:build && npm run tools:fetch && node scripts/build/stage-release-notes.mjs && electron-builder --config apps/desktop/electron-builder.yml",
+    "desktop:test-build": "node scripts/build/desktop-test-build.mjs",
     "android:build": "npm run icons:build && npm run gallery:fetch && node scripts/build/android-build.mjs",
     "releases:organize": "node scripts/release/organize-releases.mjs",
     "engine:test": "npm run core:build && tsx scripts/test/smoke-engine.ts",
