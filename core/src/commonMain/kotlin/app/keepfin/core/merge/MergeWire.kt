@@ -42,7 +42,8 @@ object MergeWire {
     fun config(v: Jv): MergeConfig {
         val m = obj(v)
         return MergeConfig(str(m, "mergeId") ?: error("missing mergeId"), str(m, "actor") ?: error("missing actor"),
-            str(m, "replicaId") ?: error("missing replicaId"), num(m, "firstSpaceOrder") ?: 0)
+            str(m, "replicaId") ?: error("missing replicaId"), num(m, "firstSpaceOrder") ?: 0,
+            ((m["targetSpaces"] as? JArr)?.items ?: emptyList()).map { (it as JStr).value }.toSet(), (m["heldOnly"] as? JBool)?.value == true)
     }
 
     fun map(v: Jv): MapLine {

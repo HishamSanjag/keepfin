@@ -179,6 +179,7 @@ object Releases {
         val wanted = if (windows) arrayOf("windows", "desktop") else arrayOf("android", "phone")
         val other = if (windows) arrayOf("android", "phone") else arrayOf("windows", "desktop")
         var inSection: Boolean? = if (hasHeadings(notes)) null else true
+        var platformLevel = 0 // the level of the platform heading in force; deeper headings (### New, ### Fixed) stay inside it
         val own = ArrayList<String>()
         val shared = ArrayList<String>()
         for (raw in notes.split('\n')) {
@@ -186,7 +187,16 @@ object Releases {
             val headingAt = headingMarks(line, 0)
             val heading = if (headingAt >= 0) lineTail(line, headingAt) else null
             if (heading != null) {
-                inSection = if (mentions(heading, *wanted)) true else if (mentions(heading, *other)) false else null
+                var level = 0
+                while (level < line.length && line[level] == '#') level++
+                val platform: Boolean? = if (mentions(heading, *wanted)) true else if (mentions(heading, *other)) false else null
+                if (platform != null) {
+                    inSection = platform
+                    platformLevel = level
+                } else if (platformLevel == 0 || level <= platformLevel) {
+                    inSection = null
+                    platformLevel = 0
+                }
                 continue
             }
             var i = 0

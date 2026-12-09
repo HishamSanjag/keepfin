@@ -98,7 +98,8 @@ data class LibSpace(
     val rules: Jv? = null,
 )
 
-data class LibRoutes(val music: String, val other: String)
+/** Where downloads go by default; [video] and [photo] are null until named (the space of that kind, or other, is then used). */
+data class LibRoutes(val music: String, val other: String, val video: String? = null, val photo: String? = null)
 
 data class LibModel(
     val items: List<LibItem>,

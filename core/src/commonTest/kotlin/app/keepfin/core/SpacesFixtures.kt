@@ -7,6 +7,7 @@ import app.keepfin.core.json.JsonNumber
 import app.keepfin.core.json.JsonObject
 import app.keepfin.core.json.JsonString
 import app.keepfin.core.json.JsonValue
+import app.keepfin.core.library.LibRoutes
 import app.keepfin.core.spaces.CollectionWords
 import app.keepfin.core.spaces.Collections
 import app.keepfin.core.spaces.Follow
@@ -45,7 +46,7 @@ private fun JsonObject.strings(key: String): List<String> = list(key).mapNotNull
 
 private fun List<String>.toJson(): JsonValue = arr(map { jstr(it) })
 
-private fun spaceOf(raw: JsonObject) = Space(raw.string("id")!!, raw.string("type") ?: "folder", raw.bool("pinned"))
+private fun spaceOf(raw: JsonObject) = Space(raw.string("id")!!, raw.string("type") ?: "folder", raw.bool("pinned"), raw.string("kind"))
 
 private fun ruleSetOf(r: JsonObject) = RuleSet(
     matchAll = r.string("match") == "all",
@@ -152,7 +153,8 @@ internal fun spacesHandler(input: JsonObject): JsonValue {
         }
         "route" -> {
             val routes = input.obj("routes")!!
-            jstr(Spaces.defaultSpace(input.string("url")!!, routes.string("music")!!, routes.string("other")!!, input.list("spaces").map { spaceOf(it as JsonObject) }))
+            val named = LibRoutes(routes.string("music")!!, routes.string("other")!!, routes.string("video"), routes.string("photo"))
+            jstr(Spaces.defaultSpace(input.string("url")!!, input.string("kind"), named, input.list("spaces").map { spaceOf(it as JsonObject) }))
         }
         "ruleWords" -> jstr(RuleWords.describe(ruleSetOf(input.obj("rules")!!), namesOf(input)))
         "tagRules" -> {

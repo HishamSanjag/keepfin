@@ -168,7 +168,7 @@ class LibraryMappingTest {
             items = o.list("items")?.map { readItem(it as JsonObject) } ?: emptyList(),
             collections = o.list("collections")?.map { readCollection(it as JsonObject) } ?: emptyList(),
             spaces = o.list("spaces")?.map { readSpace(it as JsonObject) } ?: emptyList(),
-            routes = LibRoutes(routes.str("music")!!, routes.str("other")!!),
+            routes = LibRoutes(routes.str("music")!!, routes.str("other")!!, routes.str("video"), routes.str("photo")),
         )
     }
 
@@ -177,7 +177,10 @@ class LibraryMappingTest {
             "items" to JsonArray(m.items.map { writeItem(it) }),
             "collections" to JsonArray(m.collections.map { writeCollection(it) }),
             "spaces" to JsonArray(m.spaces.map { writeSpace(it) }),
-            "routes" to JsonObject(linkedMapOf("music" to JsonString(m.routes.music), "other" to JsonString(m.routes.other))),
+            "routes" to JsonObject(linkedMapOf("music" to JsonString(m.routes.music), "other" to JsonString(m.routes.other)).also { r ->
+                m.routes.video?.let { r["video"] = JsonString(it) }
+                m.routes.photo?.let { r["photo"] = JsonString(it) }
+            }),
         ),
     )
 

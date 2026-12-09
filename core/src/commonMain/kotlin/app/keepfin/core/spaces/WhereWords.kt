@@ -82,7 +82,29 @@ object WhereWords {
             }
         }
         "problem" -> copyProblemShort(status.count)
+        // a cloud copy whose sign-in ended (on both apps the same words)
+        "signIn" -> "sign in again"
         else -> "needs a decision"
+    }
+
+    /** The server's row among the places: its name, and what it holds. */
+    const val SERVER_NAME = "Your server"
+    const val SERVER_HOLDS = "Everything"
+
+    /** "up to date · 2 min ago", "off · last seen 5 min ago"; without a time "up to date" or "off". [at] is the last sync or the last time seen. */
+    fun serverState(reachable: Boolean, at: Long?, now: Long): String =
+        if (reachable) (if (at != null) "up to date · " + ago(at, now) else "up to date")
+        else (if (at != null) "off · last seen " + ago(at, now) else "off")
+
+    /** A backup the server makes of the library, in a folder on the server computer: "Backup on your server", "Mirror on your server". */
+    fun backupName(mirror: Boolean): String = if (mirror) "Mirror on your server" else "Backup on your server"
+
+    /** "backing up", "backed up 3 h ago", "not backed up yet", "last backup failed · 3 h ago". [lastRun] is when it last ran. */
+    fun backupState(lastRun: Long?, failed: Boolean, running: Boolean, now: Long): String = when {
+        running -> "backing up"
+        failed -> if (lastRun != null) "last backup failed · " + ago(lastRun, now) else "last backup failed"
+        lastRun != null -> "backed up " + ago(lastRun, now)
+        else -> "not backed up yet"
     }
 
     /** "12 videos are only on Desk PC", "1 song is only on this PC". [kind] is songs, videos or other; [place] is the name to show. */

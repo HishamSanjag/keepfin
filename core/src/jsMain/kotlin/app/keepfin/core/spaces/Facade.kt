@@ -2,6 +2,8 @@
 
 package app.keepfin.core.spaces
 
+import app.keepfin.core.library.LibRoutes
+
 // The JavaScript surface of the spaces core (see packages/shared/core/spaces.ts). Times arrive as numbers (milliseconds),
 // lists as arrays, and "no value" as null.
 
@@ -41,7 +43,7 @@ class JsCollectionSource(val url: String, val id: String?)
 class JsFollow(val mode: String, val intervalHours: Int, val wifiOnly: Boolean, val notify: Boolean, val confirmAbove: Int)
 
 @JsExport
-class JsSpace(val id: String, val type: String, val pinned: Boolean?)
+class JsSpace(val id: String, val type: String, val pinned: Boolean?, val kind: String?)
 
 @JsExport
 class JsOwnCollection(
@@ -64,7 +66,7 @@ private fun JsSmartItem.toCore() = LibraryItem(
     if (plays > 0) plays.toInt() else 0, addedAt.toLong(), sourceUrl, sourceId,
 )
 
-private fun JsSpace.toCore() = Space(id, type, pinned)
+private fun JsSpace.toCore() = Space(id, type, pinned, kind)
 
 // ---- smart rules and tags ----------------------------------------------------------------------------------------
 
@@ -173,8 +175,8 @@ fun spacesReorder(spaces: Array<JsSpace>, ids: Array<String>): Array<String>? =
 fun spacesIsMusicSource(url: String): Boolean = Spaces.isMusicSource(url)
 
 @JsExport
-fun spacesDefaultSpace(url: String, musicRoute: String, otherRoute: String, spaces: Array<JsSpace>): String =
-    Spaces.defaultSpace(url, musicRoute, otherRoute, spaces.map { it.toCore() })
+fun spacesDefaultSpace(url: String, kind: String?, musicRoute: String, otherRoute: String, videoRoute: String?, photoRoute: String?, spaces: Array<JsSpace>): String =
+    Spaces.defaultSpace(url, kind, LibRoutes(musicRoute, otherRoute, videoRoute, photoRoute), spaces.map { it.toCore() })
 
 @JsExport
 fun spacesIsPinned(id: String, pinned: Boolean?): Boolean = Spaces.isPinned(Space(id, "folder", pinned))
@@ -268,6 +270,21 @@ fun spacesWhereOnePlace(thisName: String): String = WhereWords.onePlace(thisName
 
 @JsExport
 fun spacesWhereItemLine(names: Array<String>, offline: Array<Boolean>): String = WhereWords.itemLine(names.toList(), offline.toList())
+
+@JsExport
+fun spacesServerName(): String = WhereWords.SERVER_NAME
+
+@JsExport
+fun spacesServerHolds(): String = WhereWords.SERVER_HOLDS
+
+@JsExport
+fun spacesServerState(reachable: Boolean, at: Double?, now: Double): String = WhereWords.serverState(reachable, at?.toLong(), now.toLong())
+
+@JsExport
+fun spacesBackupName(mirror: Boolean): String = WhereWords.backupName(mirror)
+
+@JsExport
+fun spacesBackupState(lastRun: Double?, failed: Boolean, running: Boolean, now: Double): String = WhereWords.backupState(lastRun?.toLong(), failed, running, now.toLong())
 
 // ---- music videos --------------------------------------------------------------------------------------------------
 

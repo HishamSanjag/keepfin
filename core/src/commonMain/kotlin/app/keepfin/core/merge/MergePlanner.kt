@@ -1,6 +1,7 @@
 package app.keepfin.core.merge
 
 import app.keepfin.core.library.*
+import app.keepfin.core.spaces.Spaces
 import app.keepfin.core.sync.*
 
 /**
@@ -21,14 +22,9 @@ class MergePlanner(
     private var finished = false
     private var spaceOrder = config.firstSpaceOrder
 
-    /** Names are domain-separated and length-delimited by canonical JSON, independent of paging. */
-    fun entityId(kind: String, source: String): String {
-        val hex = sha256Hex(encodeCanonical(JArr(listOf(JStr("keepfin-merge-v1"), JStr(config.mergeId), JStr(kind), JStr(source)))))
-        return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-5" + hex.substring(13, 16) +
-            "-8" + hex.substring(17, 20) + "-" + hex.substring(20, 32)
-    }
+    fun entityId(kind: String, source: String): String = mergeEntityId(config.mergeId, kind, source)
 
-    private fun spaceId(id: String) = entityId("space", LibraryMapping.spaceWireId(id))
+    private fun spaceId(id: String) = mergeSpaceId(config.mergeId, id)
 
     private fun context(entity: String): DiffContext {
         var entry = 0
@@ -80,7 +76,7 @@ class MergePlanner(
             }
         }
         if (needs.isNotEmpty()) return PageResult(needs)
-        for (item in page) describe(item, metadata(item.id))
+        for (item in page) if (!(config.heldOnly && missing(item))) describe(item, metadata(item.id))
         previous = prev
         return PageResult(emptyList())
     }
@@ -149,17 +145,20 @@ class MergePlanner(
     private fun itemId(id: String): String = ledger.mapped(id)?.t
         ?: error("metadata references an item not in the S map: " + id)
 
+    /** With heldOnly an item may have been left out on purpose: its references are dropped. */
+    private fun keptId(id: String): String? = if (config.heldOnly) ledger.mapped(id)?.t else itemId(id)
+
     /** Structured reference fields only; artist/tag/source strings which happen to equal ids are not rewritten. */
     fun remapRules(value: Jv): Jv = remap(value, null)
 
     private fun remap(value: Jv, domain: String?): Jv = when (value) {
         is JStr -> when (domain) {
-            "item" -> JStr(itemId(value.value))
+            "item" -> keptId(value.value)?.let { JStr(it) } ?: JNull
             "space" -> JStr(spaceId(value.value))
             "collection", "playlist" -> JStr(entityId("playlist", value.value))
             else -> value
         }
-        is JArr -> JArr(value.items.map { remap(it, domain) })
+        is JArr -> JArr(value.items.map { remap(it, domain) }.filter { domain != "item" || it != JNull })
         is JObj -> {
             val field = (value.members["field"] as? JStr)?.value
             JObj(value.members.mapValues { (key, v) ->
@@ -180,9 +179,12 @@ class MergePlanner(
         startMetadata()
         for (source in page) {
             val id = spaceId(source.id)
-            for (same in target.sameName("space", source.name))
+            val fixed = id in FIXED_SPACE_WIRE_IDS
+            // T's own Downloads, Music … stay as T has them: only a fixed space T lacks comes across
+            if (fixed && id in config.targetSpaces) continue
+            if (!fixed) for (same in target.sameName("space", source.name))
                 sink.review(ReviewEntry(ReviewKind.SameNameSpace, source.id, id, same))
-            val space = source.copy(id = id, rules = source.rules?.let { remapRules(it) })
+            val space = source.copy(id = if (fixed) source.id else id, rules = source.rules?.let { remapRules(it) })
             for (d in LibraryMapping.diff(null, model(spaces = listOf(space)), context(id))) {
                 if (d.kind != "space.add") continue
                 val fields = (d.body.getValue("fields") as JObj).members
@@ -202,9 +204,9 @@ class MergePlanner(
             val id = entityId("playlist", source.id)
             for (same in target.sameName("playlist", source.name))
                 sink.review(ReviewEntry(ReviewKind.SameNamePlaylist, source.id, id, same))
-            val c = source.copy(id = id, space = spaceId(source.space), itemIds = source.itemIds.map { itemId(it) },
-                coverItemId = source.coverItemId?.let { itemId(it) }, newItemIds = source.newItemIds.map { itemId(it) },
-                removedItemIds = source.removedItemIds.map { itemId(it) })
+            val c = source.copy(id = id, space = spaceId(source.space), itemIds = source.itemIds.mapNotNull { keptId(it) },
+                coverItemId = source.coverItemId?.let { keptId(it) }, newItemIds = source.newItemIds.mapNotNull { keptId(it) },
+                removedItemIds = source.removedItemIds.mapNotNull { keptId(it) })
             // Mapping filters references against known items. Minimal stubs provide that knowledge; their drafts are discarded.
             val known = (c.itemIds + listOfNotNull(c.coverItemId) + c.newItemIds + c.removedItemIds).distinct()
                 .map { LibItem(it, c.space, "other", "") }
@@ -227,7 +229,7 @@ class MergePlanner(
             require(file.name.isNotEmpty() && file.name != "." && file.name != ".." &&
                 !file.name.contains('/') && !file.name.contains('\\')) { "art name must be one path segment" }
             val id = when (file.ownerKind) {
-                "item" -> itemId(file.ownerId)
+                "item" -> keptId(file.ownerId) ?: continue
                 "space" -> spaceId(file.ownerId)
                 "playlist" -> entityId("playlist", file.ownerId)
                 else -> error("unknown artwork owner")
@@ -245,4 +247,20 @@ class MergePlanner(
     }
 
     fun finish() { check(!finished); writer.flush(); finished = true }
+}
+
+/** The id the planner gives an entity it creates in T: domain-separated and length-delimited by canonical JSON, independent of paging. */
+fun mergeEntityId(mergeId: String, kind: String, source: String): String {
+    val hex = sha256Hex(encodeCanonical(JArr(listOf(JStr("keepfin-merge-v1"), JStr(mergeId), JStr(kind), JStr(source)))))
+    return hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-5" + hex.substring(13, 16) +
+        "-8" + hex.substring(17, 20) + "-" + hex.substring(20, 32)
+}
+
+/** The wire ids of the fixed spaces (Downloads, Music, Videos, Favorites, Photos). */
+val FIXED_SPACE_WIRE_IDS: Set<String> = Spaces.FIXED_IDS.map { LibraryMapping.spaceWireId(it) }.toSet()
+
+/** The T id of S's space [id] (a model or wire id): a fixed space keeps its id, so both libraries' Music is one space; others get a new id. */
+fun mergeSpaceId(mergeId: String, id: String): String {
+    val wire = LibraryMapping.spaceWireId(id)
+    return if (wire in FIXED_SPACE_WIRE_IDS) wire else mergeEntityId(mergeId, "space", wire)
 }

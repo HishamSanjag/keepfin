@@ -242,7 +242,11 @@ object LibraryMapping {
         for (c in model.collections) if (isUuid(c.id)) collections[c.id] = collectionSnap(c, items)
         val spaces = LinkedHashMap<String, SpaceSnap>()
         model.spaces.forEachIndexed { order, space -> spaces[space.id] = spaceSnap(space, order) }
-        val routes = JObj(linkedMapOf("music" to JStr(spaceWireId(model.routes.music)), "other" to JStr(spaceWireId(model.routes.other))))
+        // video and photo are written only when named, so a library that never set them keeps the two-field value older devices write
+        val routeFields = linkedMapOf<String, Jv>("music" to JStr(spaceWireId(model.routes.music)), "other" to JStr(spaceWireId(model.routes.other)))
+        model.routes.video?.let { routeFields["video"] = JStr(spaceWireId(it)) }
+        model.routes.photo?.let { routeFields["photo"] = JStr(spaceWireId(it)) }
+        val routes = JObj(routeFields)
         return Snap(items, collections, spaces, routes)
     }
 
@@ -505,6 +509,8 @@ object LibraryMapping {
         val routes = LibRoutes(
             modelId(decStr(routesField?.get("music")) ?: BUILTIN_SPACE_IDS.getValue("music")),
             modelId(decStr(routesField?.get("other")) ?: BUILTIN_SPACE_IDS.getValue("downloads")),
+            decStr(routesField?.get("video"))?.let(modelId),
+            decStr(routesField?.get("photo"))?.let(modelId),
         )
         return Env(spaces, routes, modelId)
     }

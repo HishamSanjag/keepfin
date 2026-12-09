@@ -44,7 +44,8 @@ private fun invLine(line: String): InvLine {
 
 private fun desiredEntry(line: String): DesiredEntry {
     val m = obj(line, "desired")
-    return DesiredEntry(m.req("path", "desired"), m.req("itemId", "desired"), m.s("revisionOp"), m.req("contentId", "desired"), m.n("bytes"))
+    // mainHolds false: this device let the file go; absent means true (older callers)
+    return DesiredEntry(m.req("path", "desired"), m.req("itemId", "desired"), m.s("revisionOp"), m.req("contentId", "desired"), m.n("bytes"), mainHolds = (m["mainHolds"] as? JBool)?.value ?: true)
 }
 
 private fun baselineEntry(line: String): BaselineEntry {

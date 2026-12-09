@@ -17,7 +17,7 @@ data class Holds(
     val playlists: Set<String> = emptySet(),
     val favourites: Boolean = false,
     val smart: Set<String> = emptySet(),
-    /** Items the person marked "Always on this device". */
+    /** Items the person marked "Keep on this device". */
     val items: Set<String> = emptySet(),
     /** The automatic tier: what this device keeps on its own, up to a size. Null: none. */
     val auto: AutoKeep? = null,
@@ -87,6 +87,7 @@ data class DesiredEntry(
     val contentId: String,
     val bytes: Long,
     val tier: Tier = Tier.Always,
+    val mainHolds: Boolean = true,
 )
 
 /** A rename or move recorded by the library (`item.place`): the planner follows it instead of guessing. */

@@ -387,6 +387,8 @@ private class Run(private val input: PlannerInput, private val evidence: Evidenc
         val m = p.m
         val c = p.c
         val l = p.l
+        // A released placement is intentional; leave the copy and baseline alone.
+        if (m == null && !d.mainHolds && !input.library.isDeleted(d.itemId)) return NOTHING
         val twoWay = mode == CopyMode.TwoWay
         val ms = when {
             m == null -> St.ABSENT

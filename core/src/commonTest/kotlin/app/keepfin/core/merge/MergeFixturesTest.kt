@@ -104,6 +104,12 @@ class MergeFixturesTest {
             assertTrue(drafts.none { it.kind == "profile.set" || it.kind.endsWith(".delete") }, name)
             if ("reviewKinds" in expected) assertEquals(arr(expected, "reviewKinds").map { str(it) },
                 out.review.map { it.kind.wire }, name)
+            text(expected, "itemSpace")?.let { space ->
+                val fields = drafts.filter { it.kind == "item.add" }.map { obj(it.body.getValue("fields")) }
+                assertTrue(fields.isNotEmpty() && fields.all { it["space"] == JStr(space) }, name)
+            }
+            if ("spaceAdds" in expected) assertEquals(arr(expected, "spaceAdds").map { str(it) },
+                drafts.filter { it.kind == "space.add" }.map { str(it.body.getValue("space")) }, name)
             if ("alternatives" in expected) assertEquals(arr(expected, "alternatives").map { str(it) },
                 out.review.filter { it.kind == ReviewKind.ManyMatches }.map { it.related }, name)
             if (expected["noPlacements"] == JBool(true)) assertTrue(drafts.none { it.kind == "item.place" }, name)
@@ -219,6 +225,22 @@ class MergeFixturesTest {
         assertFailsWith<IllegalArgumentException> { p.items(listOf(s)) }
         p.finish()
         assertFailsWith<IllegalStateException> { p.items(emptyList()) }
+    }
+
+    @Test fun heldOnlyLeavesOutItemsWithoutAFileHereAndDropsTheirReferences() {
+        val c = fixture("planner").first { text(it, "name") == "empty T" }
+        val held = MergeWire.source(arr(c, "source").single())
+        val gone = held.copy(fields = held.fields.copy(id = "ffffffff-ffff-4fff-8fff-ffffffffffff"), pathOnB = null)
+        val out = CollectedMerge()
+        val p = MergePlanner(MergeWire.config(c.getValue("config")).copy(heldOnly = true), InMemoryTHashIndex(emptyList()), InMemoryMergeLedger(), out)
+        assertTrue(p.items(listOf(held, gone).sortedBy { it.id }).accepted)
+        val rules = p.remapRules(JObj(mapOf("itemIds" to JArr(listOf(JStr(held.id), JStr(gone.id))))))
+        p.artwork(listOf(ArtFile("item", gone.id, "art/gone.jpg", "cover.jpg")))
+        p.finish()
+        assertEquals(listOf(held.id), out.map.map { it.s })
+        assertEquals(JArr(listOf(JStr(out.map.single().t))), (rules as JObj).members["itemIds"])
+        assertTrue(out.art.isEmpty())
+        assertTrue(out.review.none { it.kind == ReviewKind.MissingFile })
     }
 
     @Test fun metadataUnionUsesTheSameMapping() {

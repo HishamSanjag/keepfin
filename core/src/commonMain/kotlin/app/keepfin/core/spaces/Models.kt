@@ -46,8 +46,8 @@ class LibraryCollection(
     val updatedAt: Long = 0,
 )
 
-/** A space as the hub sees it. [type]: folder or smart. [pinned] null means the default (built-ins are pinned). */
-class Space(val id: String, val type: String = "folder", val pinned: Boolean? = null)
+/** A space as the hub sees it. [type]: folder or smart. [pinned] null means the default (built-ins are pinned). [kind] is the space kind (music, video, ...) when known. */
+class Space(val id: String, val type: String = "folder", val pinned: Boolean? = null, val kind: String? = null)
 
 /** The canonical stored link of a collection source and the playlist, channel or album id it names. */
 class CollectionSource(val url: String, val id: String?)

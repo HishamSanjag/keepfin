@@ -123,6 +123,10 @@ class NetMergeSeparatePlanner(
     fun finish() = planner.finish()
 }
 
+/** The T id of S's space (fixed spaces keep theirs), for the outside data that follows a combine. */
+@JsExport
+fun netMergeSpaceId(mergeId: String, id: String): String = mergeSpaceId(mergeId, id)
+
 @JsExport
 fun netMergeRemainingDrafts(batchJson: String, m: Int): String =
     draftsJson(remainingDrafts(MergeWire.readBatch(MergeWire.parse(batchJson)), m))

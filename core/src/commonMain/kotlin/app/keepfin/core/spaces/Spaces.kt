@@ -1,5 +1,6 @@
 package app.keepfin.core.spaces
 
+import app.keepfin.core.library.LibRoutes
 import app.keepfin.core.providers.Providers
 
 /** The spaces hub: what shows on home, reordering and where a download goes by default. */
@@ -15,6 +16,11 @@ object Spaces {
      * a folder, a download target) apply to [BUILTIN_IDS], not to Favorites.
      */
     val KEPT_IDS = BUILTIN_IDS + FAVORITES_ID
+
+    const val PHOTOS_ID = "photos"
+
+    /** The spaces Keepfin makes by a fixed id, so the same space has the same id in every library (a combine joins them, never copies them). */
+    val FIXED_IDS = KEPT_IDS + PHOTOS_ID
 
     /** Favorites' name, color and icon when Keepfin makes it (both apps read these, so the space looks the same everywhere). */
     const val FAVORITES_NAME = "Favorites"
@@ -70,12 +76,19 @@ object Spaces {
         Providers.musicLink(url) != null || Providers.isShortMusicLink(url) || Providers.isYouTubeMusic(url)
 
     /**
-     * The space a download goes to when the user does not pick one: the music route for music sources (and for anything the caller
-     * already knows is [music]), else the other route. A smart space is never a target; a stale route falls back to the first folder space.
+     * The space a download goes to when the user does not pick one, by what it is: audio and music sources go to the music route,
+     * video to the video route (else the first video-kind folder space, else other), photos to the photo route (else other), anything
+     * else to other. A smart space is never a target; a stale route falls back to the first folder space.
      */
-    fun defaultSpace(url: String, musicRoute: String, otherRoute: String, spaces: List<Space>, music: Boolean = false): String {
-        val wanted = if (music || isMusicSource(url)) musicRoute else otherRoute
+    fun defaultSpace(url: String, kind: String?, routes: LibRoutes, spaces: List<Space>): String {
         val targets = spaces.filter { it.type != "smart" }
+        fun named(id: String?): String? = id?.takeIf { wanted -> targets.any { it.id == wanted } }
+        val wanted = when {
+            kind == "audio" || isMusicSource(url) -> routes.music
+            kind == "video" -> named(routes.video) ?: targets.firstOrNull { it.kind == "video" }?.id ?: routes.other
+            kind == "gallery" -> named(routes.photo) ?: routes.other
+            else -> routes.other
+        }
         return if (targets.any { it.id == wanted }) wanted else (targets.firstOrNull()?.id ?: "downloads")
     }
 }

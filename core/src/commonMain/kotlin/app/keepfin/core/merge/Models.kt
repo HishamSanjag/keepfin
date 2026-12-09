@@ -81,7 +81,16 @@ data class PageResult(val needsHash: List<NeedsHash>) {
 data class ArtFile(val ownerKind: String, val ownerId: String, val source: String, val name: String)
 data class ArtCopy(val ownerKind: String, val ownerId: String, val source: String, val target: String)
 
-data class MergeConfig(val mergeId: String, val actor: String, val replicaId: String, val firstSpaceOrder: Long = 0) {
+data class MergeConfig(
+    val mergeId: String,
+    val actor: String,
+    val replicaId: String,
+    val firstSpaceOrder: Long = 0,
+    /** The wire ids of T's spaces: a fixed space T already has stays T's own. */
+    val targetSpaces: Set<String> = emptySet(),
+    /** Leave the server: only items this device holds a file for come across; references to the others are dropped. */
+    val heldOnly: Boolean = false,
+) {
     init {
         require(mergeId.isNotEmpty() && isUuid(actor) && isUuid(replicaId))
         require(firstSpaceOrder in 0..MAX_SAFE_INTEGER)

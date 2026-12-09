@@ -158,6 +158,7 @@ fun desiredSetFrom(
     musicVideos: Boolean = holds.all,
     downloadedHere: Set<String> = emptySet(),
     nowMs: Long = 0L,
+    anyPlacement: Boolean = false,
 ): DesiredSet {
     val favouriteSet: Set<String> = state.setMembers("favourites").toSet()
     val favourites: Set<String> = if (holds.favourites) favouriteSet else emptySet()
@@ -171,13 +172,14 @@ fun desiredSetFrom(
     // what an item brings: its heads and its companion candidates
     class Built(val id: String, val media: List<DesiredEntry>, val extra: List<DesiredEntry>)
     fun build(id: String, item: app.keepfin.core.sync.ItemState, path: String): Built {
+        val mainHolds = state.placements[id]?.get(mainReplica)?.value is JStr
         val heads = headsOf(item)
         val media = heads.mapIndexed { index, head ->
             val e = item.revisions.getValue(head)
-            DesiredEntry(if (index == 0) path else Names.conflictPath(path, e.content), id, head.toString(), e.content, e.size)
+            DesiredEntry(if (index == 0) path else Names.conflictPath(path, e.content), id, head.toString(), e.content, e.size, mainHolds = mainHolds)
         }
         val extra = if ((companions || musicVideos) && item.fields.keys.any { it.startsWith(COMPANION_FIELD) })
-            companionCandidates(id, path, heads.size, item.fields.mapValues { it.value.value }, videos = musicVideos, others = companions)
+            companionCandidates(id, path, heads.size, item.fields.mapValues { it.value.value }, videos = musicVideos, others = companions).map { it.copy(mainHolds = mainHolds) }
         else emptyList()
         return Built(id, media, extra)
     }
@@ -196,7 +198,8 @@ fun desiredSetFrom(
             id in inPlaylists ||
             id in holds.items ||
             holds.smart.any { smart(it, id) }
-        val path = (state.placements[id]?.get(mainReplica)?.value as? JStr)?.value
+        val own = (state.placements[id]?.get(mainReplica)?.value as? JStr)?.value
+        val path = own ?: if (anyPlacement) state.placements[id]?.entries?.sortedBy { it.key }?.mapNotNull { (it.value.value as? JStr)?.value }?.firstOrNull() else null
         if (selected) {
             if (path == null) {
                 without.add(id)
