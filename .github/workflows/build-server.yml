@@ -38,7 +38,13 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Build the image
-        run: docker build -f apps/server/Dockerfile -t keepfin:test .
+        # The package servers sometimes answer "too many requests" for a moment.
+        run: |
+          for wait in 60 120 0; do
+            docker build -f apps/server/Dockerfile -t keepfin:test . && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Smoke test the container
         run: |
           docker run -d --name keepfin -e KEEPFIN_SETUP_CODE=smoke-setup-code -p 8420:8420 --read-only --tmpfs /tmp:exec keepfin:test
@@ -75,6 +81,10 @@ jobs:
             # Pre-releases do not move the latest tag.
             case "$VERSION" in *-*) ;; *) tags+=(-t "$image:latest") ;; esac
           done
-          docker buildx build --platform linux/amd64,linux/arm64 --push "${tags[@]}" \
-            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
-            --label "org.opencontainers.image.version=$VERSION" -f apps/server/Dockerfile .
+          for wait in 60 120 0; do
+            docker buildx build --platform linux/amd64,linux/arm64 --push "${tags[@]}" \
+              --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+              --label "org.opencontainers.image.version=$VERSION" -f apps/server/Dockerfile . && exit 0
+            sleep "$wait"
+          done
+          exit 1
