@@ -55,6 +55,8 @@ The same actions everywhere. When one cannot be used, it says why.
 - **Delete**: removes the item from your library on every device and your server. It waits in **Trash** for 30 days on each, so **Restore** brings it back.
 - **Where is it?**: every place that has the file.
 
+While a server is connected, **On this PC / On this phone** above a space's songs or files lists only what is here.
+
 **Free up space on this PC / phone** (Settings › Storage & copies) does Remove for every file another place is confirmed to have, except the ones you keep. It tells you first how much it frees.
 
 ## Downloads

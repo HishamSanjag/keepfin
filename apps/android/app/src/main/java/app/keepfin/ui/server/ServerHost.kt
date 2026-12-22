@@ -145,3 +145,10 @@ fun OnThisPhoneChip(selected: Boolean, onChange: (Boolean) -> Unit) {
         app.keepfin.ui.components.FilterPill("On this phone", selected, { onChange(!selected) }, Modifier.testTag(OnThisPhoneTags.CHIP))
     }
 }
+
+/** The filter is on and no file of the list is here. */
+@Composable
+fun NothingOnThisPhone(modifier: Modifier = Modifier) = app.keepfin.ui.components.EmptyState(
+    art = app.keepfin.ui.components.EmptyArt.SEARCH, title = "Nothing on this phone",
+    body = "These files are on your other places. Turn the filter off to see them.", modifier = modifier,
+)

@@ -41,6 +41,9 @@ const BAD = 'https://example.com/not-media'
 const VIMEO = 'https://vimeo.com/824512'
 
 const only = process.env.ONLY
+// SHARD=2/4 runs every fourth test from the second: every test has its own page, so the parts can run side by side
+const [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number)
+let counted = 0
 const srv = await startServer()
 const browser = await launch()
 let failed = 0
@@ -49,6 +52,7 @@ const results = []
 // Failed assertions and page errors never retry.
 async function test(name, fn, opts = {}) {
   if (only && !name.includes(only)) return
+  if (counted++ % shards !== shard - 1) return
   for (let attempt = 1; attempt <= 2; attempt++) {
     const page = await openApp(browser, srv.url, opts)
     try {

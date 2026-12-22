@@ -101,7 +101,9 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
     val kinds = remember(counts) { ContentFilter.entries.filter { it != ContentFilter.ALL && counts.of(it.kind()!!) > 0 } }
     val effectiveFilter = if (filter != ContentFilter.ALL && filter !in kinds) ContentFilter.ALL else filter
     val searching = query.isNotBlank()
-    var onPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    var chosenOnPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    // leaving the server hides the chip, so it must stop filtering too
+    val onPhone = chosenOnPhone && app.keepfin.ui.server.LocalServerMarks.current.connected
     val filteredBase = remember(base, effectiveFilter, tagFilter, onPhone) { base.withTags(tagFilter).copy(onThisPhone = onPhone).let { b -> effectiveFilter.kind()?.let { b.copy(kinds = setOf(it)) } ?: b } }
     // what is listed: with a search, every match in the page's scope; without one, the files directly in this folder
     val listed = remember(filteredBase, path, searching, query, sort) {
@@ -130,11 +132,12 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
         }
         if (kinds.size > 1 && !ui.selection.mode && tab == MusicTab.SONGS) KindChips(effectiveFilter, kinds) { filter = it }
         if (tab == MusicTab.SONGS && !ui.selection.mode && !searching) TagChipRow(known.tags, tagFilter, { tagList = it.tags; tagAll = it.all }) { tagSheet = true }
-        if (tab == MusicTab.SONGS && !ui.selection.mode && !searching) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { onPhone = it }
+        if (tab == MusicTab.SONGS && !ui.selection.mode && !searching) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { chosenOnPhone = it }
         val filteredEmpty = listedCount == 0 && folders.isEmpty() && continueItems.isEmpty()
         when {
             counts.total == 0 -> SpaceEmpty(ui, space, Modifier.weight(1f))
             tab == MusicTab.COLLECTIONS -> Box(Modifier.weight(1f).fillMaxWidth()) { CollectionsContent(ui, space, padding) }
+            onPhone && filteredEmpty && !searching -> app.keepfin.ui.server.NothingOnThisPhone(Modifier.weight(1f))
             tagFilter.active && filteredEmpty && !searching -> EmptyState(art = EmptyArt.SEARCH, title = "Nothing has these tags", body = "Change the tag filter to see more of ${space.name}.", modifier = Modifier.weight(1f))
             searching && listedCount == 0 -> EmptyState(art = EmptyArt.SEARCH, title = "Nothing matches", body = "No item in ${space.name} matches “${query.trim()}”.", modifier = Modifier.weight(1f))
             filteredEmpty -> EmptyState(art = EmptyArt.LIBRARY, title = "Nothing here", body = "This folder is empty.", modifier = Modifier.weight(1f))

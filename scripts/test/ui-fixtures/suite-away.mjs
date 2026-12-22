@@ -121,6 +121,34 @@ export async function registerAwaySuite({test}) {
     await page.getByRole('menuitem', {name: /^Keep on this PC/}).click()
     await page.waitForFunction(() => window.__calls.some((c) => c.op === 'serverAlwaysSet' && c.server.always.id === 'a-far' && c.server.always.on === true))
   }, {fake: {awayItem: true, awayServer: 'on', server: 'connected'}})
+  const hereChip = (page) => page.getByRole('group', {name: 'Filter by place'}).getByRole('button', {name: 'On this PC'})
+  await test('place: On this PC lists only the songs whose file is here, and turns off again', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    await hereChip(page).click()
+    assert.equal(await hereChip(page).getAttribute('aria-pressed'), 'true')
+    await page.getByRole('button', {name: /^Far Song/}).waitFor({state: 'detached'})
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().waitFor()
+    await hereChip(page).click()
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    // it belongs to the song list: the other tabs do not show it
+    await page.getByRole('tab', {name: /^Albums/}).click()
+    await hereChip(page).waitFor({state: 'detached'})
+  }, {fake: {awayItem: true, awayServer: 'on', server: 'connected'}})
+  await test('place: On this PC with nothing here says so, and Show everything brings the list back', async (page) => {
+    await openMusic(page)
+    await page.getByRole('searchbox', {name: /Filter Music/}).fill('Far Song')
+    await hereChip(page).click()
+    await page.getByText('Nothing on this PC', {exact: true}).waitFor()
+    await page.getByRole('button', {name: 'Show everything'}).click()
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+  }, {fake: {awayItem: true, awayServer: 'on', server: 'connected'}})
+  await test('place: without a server there is no On this PC filter', async (page) => {
+    await openMusic(page)
+    await page.getByRole('button', {name: /^Far Song/}).waitFor()
+    assert.equal(await hereChip(page).count(), 0)
+  }, {fake: {awayItem: true}})
+
   await test('place: a kept item offers Stop keeping on this PC', async (page) => {
     await openMusic(page)
     await page.getByRole('button', {name: /^Far Song/}).waitFor()

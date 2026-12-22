@@ -40,7 +40,7 @@ class RemoteItemsUiTest {
     @Before fun setUp() { StudioEngine.override = null }
     @After fun tearDown() { StudioEngine.override = null; PeerPlayback.forced = null }
 
-    private fun musicWithARemoteSong(choice: PlayChoice, dark: Boolean? = null): Harness {
+    private fun musicWithARemoteSong(choice: PlayChoice, dark: Boolean? = null, server: app.keepfin.server.ServerModeApi? = null): Harness {
         PeerPlayback.forced = choice
         val h = Harness("library")
         if (dark != null) h.prefs.chooseTheme(if (dark) ThemeMode.DARK else ThemeMode.LIGHT)
@@ -50,7 +50,9 @@ class RemoteItemsUiTest {
             collections = lib.library.value.collections, scannedAt = System.currentTimeMillis(),
         ))
         h.vm.navigate(Destination.LIBRARY)
-        h.show(rule)
+        if (server == null) h.show(rule) else rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(app.keepfin.ui.server.LocalServerApi provides server, app.keepfin.ui.components.LocalStudioImageLoader provides h.loader) { app.keepfin.ui.StudioApp(h.vm) }
+        }
         rule.onNodeWithTag(UiTags.spaceCard("music")).performClick()
         rule.waitForTag(UiTags.libItem(song))
         return h
@@ -86,6 +88,22 @@ class RemoteItemsUiTest {
         rule.onNodeWithTag(UiTags.libItem(song)).performClick()
         rule.waitUntil(5_000) { rule.hasText("no paired device is known to have it") }
         assertFalse(rule.exists(UiTags.MINI_PLAYER))
+    }
+
+    @Test fun onThisPhoneListsOnlyWhatIsHereAndStopsFilteringOnceTheServerIsLeft() {
+        val connected = app.keepfin.server.ServerModeState(
+            connection = app.keepfin.server.ServerConnectionInfo(listOf("http://192.168.1.20:8080"), "Sama", "lib"),
+            status = app.keepfin.server.ServerStatus(app.keepfin.server.ServerLinkState.Connected), canStream = true,
+        )
+        val server = app.keepfin.ui.server.FakeServerApi(connected)
+        musicWithARemoteSong(PlayChoice.None, server = server)
+        val chip = app.keepfin.ui.server.OnThisPhoneTags.CHIP
+        rule.waitForTag(chip)
+        rule.onNodeWithTag(chip).performClick()
+        rule.waitUntil(5_000) { !rule.exists(UiTags.libItem(song)) }
+        server.flow.value = app.keepfin.server.ServerModeState()
+        rule.waitUntil(5_000) { !rule.exists(chip) }
+        rule.waitForTag(UiTags.libItem(song))
     }
 
     private fun shot(dark: Boolean) {

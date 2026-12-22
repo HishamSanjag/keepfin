@@ -163,7 +163,9 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
     var tagAll by rememberSaveable(space.id) { mutableStateOf(false) }
     var tagSheet by rememberSaveable(space.id) { mutableStateOf(false) }
     val tagFilter = remember(tagList, tagAll) { TagFilter(tagList, tagAll) }
-    var onPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    var chosenOnPhone by rememberSaveable(space.id) { mutableStateOf(false) }
+    // leaving the server hides the chip, so it must stop filtering too
+    val onPhone = chosenOnPhone && app.keepfin.ui.server.LocalServerMarks.current.connected
     val songs = remember(base, tagFilter, query, sort, onPhone) { base.withTags(tagFilter).copy(text = query, order = sort.order(), onThisPhone = onPhone) }
     val visibleCount by rememberCount(ui.browse, songs)
     val subtitle = remember(songCount, snapshot.collections) { songCount?.let { spaceSubtitle(it, snapshot.collections.filter { c -> c.space == space.id }, "song") } }
@@ -186,12 +188,13 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
                 }
             }
             if (tab == MusicTab.SONGS) TagChipRow(known.tags, tagFilter, { tagList = it.tags; tagAll = it.all }) { tagSheet = true }
-            if (tab == MusicTab.SONGS) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { onPhone = it }
+            if (tab == MusicTab.SONGS) app.keepfin.ui.server.OnThisPhoneChip(onPhone) { chosenOnPhone = it }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 query.isNotBlank() && visibleCount == 0 -> EmptyState(art = EmptyArt.SEARCH, title = "Nothing matches", body = "No song in ${space.name} matches “${query.trim()}”.")
                 query.isNotBlank() -> PagedItemsColumn(ui, songs, padding)
+                tab == MusicTab.SONGS && visibleCount == 0 && onPhone -> app.keepfin.ui.server.NothingOnThisPhone()
                 tab == MusicTab.SONGS && visibleCount == 0 -> EmptyState(art = EmptyArt.SEARCH, title = "No song has these tags", body = "Change the tag filter to see more of ${space.name}.")
                 tab == MusicTab.SONGS -> if (grid) PagedCoverGrid(ui, songs, padding) { _ ->
                     item(span = { GridItemSpan(maxLineSpan) }, key = "play-buttons") { PlayButtons(ui, Songs.Rows(songs, visibleCount)) }

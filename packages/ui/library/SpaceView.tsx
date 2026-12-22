@@ -31,6 +31,7 @@ import {
   type Artist,
   type SortKey,
 } from './model'
+import {HereChip, NothingHere, useHereFilter} from './HereFilter'
 import {HeroTrail} from './Hero'
 import {useKeepEntry} from './keepMenu'
 import {AlbumDetail, AlbumsGrid, ArtistDetail, ArtistsGrid, PlaylistDetail, PlaylistTiles, type PlaylistTarget} from './MusicViews'
@@ -114,7 +115,8 @@ export function SpaceView({space}: {space: Space}) {
   const { filtered: searched, searching, lyricOnly } = useSpaceSearch(all, query, space.id)
   const filtered = useMemo(() => filterByTags(searched, tagState.tags, tagState.mode), [searched, tagState])
   const songs = useMemo(() => (music ? filtered.filter(isSong) : EMPTY), [music, filtered])
-  const sortedSongs = useMemo(() => sortItems(songs, songSorts.includes(sort) ? sort : 'title'), [songs, sort])
+  const here = useHereFilter(music ? songs : filtered, !space.deviceOnly)
+  const sortedSongs = useMemo(() => (music ? sortItems(here.shown, songSorts.includes(sort) ? sort : 'title') : EMPTY), [music, here.shown, sort])
   const groupedAlbums = useMemo(() => (music ? groupAlbums(songs) : []), [music, songs])
   const albumSort = albumSorts.includes(sort) ? sort : 'title'
   const albums = useMemo(() => {
@@ -273,6 +275,7 @@ export function SpaceView({space}: {space: Space}) {
       if (detail?.type === 'playlist')
         return <PlaylistDetail target={detail.target} songs={allSongs} playlists={lib.playlists} {...select} />
       if (query && !songs.length) return <NoMatches query={query} onClear={() => setQuery('')} />
+      if (tab === 'songs' && here.on && songs.length > 0 && !sortedSongs.length) return <NothingHere onClear={() => here.setOn(false)} />
       if (tab === 'songs')
         return (
           <SongList
@@ -301,7 +304,7 @@ export function SpaceView({space}: {space: Space}) {
                   value={tab}
                   onChange={setTab}
                   tabs={[
-                    {value: 'songs', label: 'Songs', count: songs.length},
+                    {value: 'songs', label: 'Songs', count: here.shown.length},
                     {value: 'albums', label: 'Albums', count: albums.length},
                     {value: 'artists', label: 'Artists', count: artists.length},
                     {value: 'collections', label: 'Collections', count: lib.downloaded.length + lib.playlists.length || undefined},
@@ -316,7 +319,8 @@ export function SpaceView({space}: {space: Space}) {
               addTo={space.deviceOnly ? undefined : space.id}
             />
           )}
-          {!inDetail && tab !== 'collections' && <TagFilter scope={all} state={tagState} onChange={setTagState} result={filtered} spaceId={space.id} />}
+          {!inDetail && tab !== 'collections' && <TagFilter scope={all} state={tagState} onChange={setTagState} result={tab === 'songs' ? here.shown : filtered} spaceId={space.id} />}
+          {!inDetail && tab === 'songs' && <HereChip filter={here} />}
           <div id="space-panel" role={inDetail ? undefined : 'tabpanel'} aria-labelledby={inDetail ? undefined : `space-tab-${tab}`} className="space-body">
             {body()}
           </div>
@@ -381,20 +385,25 @@ export function SpaceView({space}: {space: Space}) {
         selection={{selecting, setSelecting}}
         addTo={space.deviceOnly ? undefined : space.id}
       />
-      <TagFilter scope={all} state={tagState} onChange={setTagState} result={filtered} spaceId={space.id} />
+      <TagFilter scope={all} state={tagState} onChange={setTagState} result={here.shown} spaceId={space.id} />
+      <HereChip filter={here} />
       <div className="space-body">
-        <FilesView
-          space={space}
-          items={filtered}
-          path={path}
-          onPath={setPath}
-          view={view}
-          sort={fileSorts.includes(sort) ? sort : 'added'}
-          kind={kind}
-          query={query}
-          onClearQuery={() => setQuery('')}
-          {...select}
-        />
+        {here.on && filtered.length > 0 && !here.shown.length ? (
+          <NothingHere onClear={() => here.setOn(false)} />
+        ) : (
+          <FilesView
+            space={space}
+            items={here.shown}
+            path={path}
+            onPath={setPath}
+            view={view}
+            sort={fileSorts.includes(sort) ? sort : 'added'}
+            kind={kind}
+            query={query}
+            onClearQuery={() => setQuery('')}
+            {...select}
+          />
+        )}
       </div>
     </div>
   )
