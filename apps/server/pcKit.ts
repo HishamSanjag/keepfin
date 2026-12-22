@@ -96,6 +96,8 @@ async function bootPc(deviceDir: string, root: string, clock: {t: number}, relau
   })
   const service = new CombineService(engine)
   mode = new ServerMode({
+    // what a PC keeps by default depends on its free space, which differs on every test machine
+    freeBytes: async () => 500 * 1024 ** 3,
     deviceDir,
     box,
     deviceName: 'Bob PC',
