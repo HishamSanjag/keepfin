@@ -270,6 +270,7 @@ test('nothing of Music on this PC reaches the synced store', async () => {
   assert.ok(saves.length > 0, 'the store was saved')
   assert.ok(!seen.some((value) => value.startsWith('dm-') || value === DEVICE_SPACE_ID), 'no device song or space was handed to the store')
   assert.ok(!one.index.storeSpaces()?.spaces.some((space) => space.id === DEVICE_SPACE_ID))
+  await one.index.close() // the device's own file is written up to a second later, or now on close
   assert.ok(!(await fs.readFile(path.join(one.dir, 'data', 'device-music.json'), 'utf8').then((text) => text.length === 0)))
   await cleanup(one)
 })
