@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {startStack} from './stackKit.js'
 import {wav} from './librariesKit.js'
-import type {LibrarySnapshot} from '../../packages/shared/library.js'
+import type {LibraryDeleteResult, LibrarySnapshot} from '../../packages/shared/library.js'
 import type {Snapshot} from '../../packages/shared/contracts.js'
 
 const BASE = '/api/v1/server/backups'
@@ -54,7 +54,11 @@ test('a real server backs up a person, copies nothing on the second run, and kee
     const initialMirror = await runMirror()
     assert.equal(initialMirror.status, 200, await initialMirror.clone().text())
     const items = (await stack.host.handle({op: 'libraryState'}, caller) as LibrarySnapshot).items
-    await stack.host.handle({op: 'libraryDeleteFile', ids: [items[0].id]}, caller)
+    // just after a restart the server may still be reading the file, and Windows then refuses the delete
+    const remove = async () => ((await stack.host.handle({op: 'libraryDeleteFile', ids: [items[0].id]}, caller)) as LibraryDeleteResult).failed
+    let refused = await remove()
+    for (const end = Date.now() + 15000; refused.length && Date.now() < end; refused = await remove()) await delay(200)
+    assert.deepEqual(refused, [], 'the file is deleted before the mirror runs')
     const guarded = await runMirror()
     assert.equal(guarded.status, 400, 'the deletion guard holds a one-file mirror deletion')
     assert.ok(fs.existsSync(path.join(mirrorFolder, copied)))
