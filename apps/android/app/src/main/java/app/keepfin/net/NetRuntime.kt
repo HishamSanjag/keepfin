@@ -86,7 +86,7 @@ object NetRuntime {
         val jobPort = EngineJobPort(engine, metered = { probe.isMetered() }, free = { runCatching { app.filesDir.usableSpace }.getOrNull() })
         svc = NetService(
             NetServiceDeps(
-                deviceDir = deviceDir, identity = identity(app), libraries = { libraries() }, network = probe,
+                deviceDir = deviceDir, identity = identity(app), libraries = { libraries() }, network = probe, inUse = { foreground },
                 // the port comes in here: the service starts devices that were on from its constructor, before `svc` is assigned
                 discovery = { listening, changed, isPaired ->
                     val id = identity(app)

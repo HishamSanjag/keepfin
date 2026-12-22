@@ -1,8 +1,9 @@
 // One paired peer, kept in step (spec 4, 7): connect with the pinned key, say hello, listen to its change notices, and sync the
-// libraries both share. An unreachable peer is retried with exponential back-off (at most every 30 minutes, jittered); a change of
-// network, a change in our own library or a notice from the peer makes the next pass happen at once.
+// libraries both share. An away peer is retried with exponential back-off (jittered, at least every 30 seconds; one that
+// refuses, and the network scan, at most every 30 minutes); a change of network, a change in our own library or a notice from the peer makes the next pass happen at once.
 import type WebSocket from 'ws'
 import {PeerClient, PeerHttpError, PinMismatch} from './client.js'
+import {reconnectMaxWaitMs} from '../../shared/core/reconnect.js'
 import type {DeviceIdentity} from './identity.js'
 import type {Peer, PeerStore} from './peers.js'
 import {parseVector} from './segments.js'
@@ -91,6 +92,8 @@ export class PeerLink {
   private hello?: HelloAnswer
   private dirty = new Set<string>()
   private syncFailed = false
+  /** When the network may be scanned for this peer again (performance.now): scans keep the long back-off, only its known addresses are tried often. */
+  private scanAt = 0
   private firstPassDone!: () => void
   private readonly firstPass = new Promise<void>((resolve) => (this.firstPassDone = resolve))
 
@@ -123,6 +126,7 @@ export class PeerLink {
     if (this.online) void this.syncDirty()
     else {
       this.failures = 0
+      this.scanAt = 0
       clearTimeout(this.timer)
       this.wake?.()
     }
@@ -134,13 +138,16 @@ export class PeerLink {
 
   private async loop(): Promise<void> {
     while (!this.stopped && this.peer) {
+      let refused = false
       try {
         this.syncFailed = false
         await this.session()
         this.failures = this.syncFailed ? this.failures + 1 : 0
+        refused = this.syncFailed
       } catch (error) {
         if (error instanceof PinMismatch) this.deps.log?.('a device answered with a different key than the one paired')
         this.failures++
+        refused = error instanceof PinMismatch || error instanceof PeerHttpError
       }
       if (this.online) {
         this.online = false
@@ -150,7 +157,7 @@ export class PeerLink {
       this.firstPassDone() // nobody should wait on a link that cannot connect
       if (this.stopped) break
       const min = this.deps.backoffMinMs ?? 2000
-      const max = this.deps.backoffMaxMs ?? 30 * 60_000
+      const max = this.deps.backoffMaxMs ?? reconnectMaxWaitMs(refused)
       const delay = backoffDelay(this.failures, min, max)
       this.nextDelayMs = delay
       await new Promise<void>((resolve) => {
@@ -194,8 +201,9 @@ export class PeerLink {
         }
       }
       // nothing answered: look for the device on the network once, then try what that found
-      if (pass === 0 && this.deps.lookup) round = await this.deps.lookup().catch(() => [])
-      else break
+      if (pass > 0 || !this.deps.lookup || performance.now() < this.scanAt) break
+      this.scanAt = performance.now() + backoffDelay(this.failures, this.deps.backoffMinMs, this.deps.backoffMaxMs)
+      round = await this.deps.lookup().catch(() => [])
     }
     throw lastError ?? new Error('no address')
   }

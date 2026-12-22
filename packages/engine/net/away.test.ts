@@ -1,12 +1,13 @@
 // Away from home (spec 7, desktop side): a device added by address is remembered, an unreachable device is retried with exponential
-// back-off (never longer than 30 minutes) and at once on a network change, and the Devices page says when it was last seen and
+// back-off (at least every 30 seconds while it is only away) and at once on a network change, and the Devices page says when it was last seen and
 // since when it has been unreachable.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {NetService} from './service.js'
-import {backoffDelay} from './link.js'
+import {backoffDelay, PeerLink, type LinkDeps} from './link.js'
+import type {Peer} from './peers.js'
 import {World, plainBox, until} from './testkit.js'
 
 test('the back-off doubles from two seconds, is jittered by a quarter and never passes thirty minutes', () => {
@@ -23,6 +24,46 @@ test('the back-off doubles from two seconds, is jittered by a quarter and never 
   const schedule = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => backoffDelay(n, 2000, 30 * 60_000, none))
   for (let i = 1; i < schedule.length; i++) assert.ok(schedule[i] >= schedule[i - 1])
   assert.equal(schedule[schedule.length - 1], 30 * 60_000, 'it settles at thirty minutes')
+})
+
+test('a device that is only away is tried every half minute, the network is scanned less often, and one that refuses waits long', async () => {
+  const w = await World.create()
+  const links: PeerLink[] = []
+  try {
+    const host = await w.node('Host')
+    const guest = await w.node('Guest')
+    let scans = 0
+    const open = (port: number) => {
+      const peer = {deviceId: host.identity.deviceId, lastHost: '127.0.0.1', lastPort: port} as Peer
+      let tries = 0
+      const deps = {
+        identity: () => guest.identity, peerId: peer.deviceId, libraries: () => [], hints: () => [], now: Date.now, changed: () => undefined,
+        peers: {get: () => peer, touch: () => undefined, rememberAddresses: () => undefined, rememberName: () => undefined},
+        lookup: async () => (scans++, []), unreachable: () => void tries++, backoffMinMs: 60_000,
+      } as unknown as LinkDeps
+      const link = new PeerLink(deps)
+      links.push(link)
+      link.start()
+      return {link, tries: () => tries}
+    }
+    const away = open(1) // nothing listens there
+    await until(() => away.tries() === 1, 'the first try')
+    assert.equal(away.link.nextDelayMs, 30_000)
+    assert.equal(scans, 1)
+    ;(away.link as unknown as {wake: () => void}).wake() // the half minute passed
+    await until(() => away.tries() === 2, 'the second try')
+    assert.equal(scans, 1, 'the network is not scanned again yet')
+    away.link.kick() // the network changed
+    await until(() => away.tries() === 3, 'the third try')
+    assert.equal(scans, 2)
+
+    const refused = open(host.service.state().port!) // never paired: it answers, and says no
+    await until(() => refused.tries() === 1, 'the refusal')
+    assert.ok(refused.link.nextDelayMs > 30_000, `${refused.link.nextDelayMs}`)
+  } finally {
+    for (const link of links) link.stop()
+    await w.cleanup()
+  }
 })
 
 test('an unreachable device is shown as such, retried with growing waits, and found again when it is back', async () => {

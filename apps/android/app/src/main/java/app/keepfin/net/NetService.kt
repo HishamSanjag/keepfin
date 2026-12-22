@@ -69,7 +69,9 @@ class NetServiceDeps(
     /** The phone's interfaces (tests pass a fixed list): Tailscale is detected from them, and `hello` names their addresses. */
     val nics: () -> List<Nic> = { systemNics() },
     val backoffMinMs: Long = 2000,
-    val backoffMaxMs: Long = 30 * 60_000L,
+    val backoffMaxMs: Long? = null,
+    /** The app is on screen (see [LinkDeps.inUse]). */
+    val inUse: () -> Boolean = { true },
     val leaseMs: Long = PeerExecutorImpl.LEASE_MS,
     /** Downloads other devices ask for ("Download on..."): the queue behind it. Absent: this phone takes none. */
     val jobs: JobPort? = null,
@@ -320,7 +322,7 @@ class NetService(private val deps: NetServiceDeps) {
             startRuntime()
             refreshLibraryInfoAsync()
             changed()
-        }
+        } else kickAll() // kept reachable: whoever is away is tried now, not after the long background wait
     }
 
     @Synchronized private fun stopRuntime() {
@@ -368,7 +370,7 @@ class NetService(private val deps: NetServiceDeps) {
                 hints = { discovery?.list().orEmpty().filter { peer.deviceId.startsWith(it.hint) }.map { Address(it.host, it.port) } },
                 lookup = { lookupFor(peer) },
                 now = deps.now, log = deps.log, changed = { changed() }, synced = { refreshLibraryInfoAsync() },
-                backoffMinMs = deps.backoffMinMs, backoffMaxMs = deps.backoffMaxMs,
+                backoffMinMs = deps.backoffMinMs, backoffMaxMs = deps.backoffMaxMs, inUse = deps.inUse,
                 connected = { client, hello -> onConnected(peer.deviceId, client, hello) },
                 event = { message -> onPeerEvent(peer.deviceId, message) },
                 unreachable = { peers.setReachable(peer.deviceId, false, deps.now()) },

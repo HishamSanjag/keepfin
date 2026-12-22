@@ -1,5 +1,6 @@
 package app.keepfin.net
 
+import app.keepfin.core.net.Reconnect
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import okhttp3.WebSocket
@@ -81,7 +82,10 @@ class LinkDeps(
     val changed: () -> Unit,
     val synced: ((SyncReport) -> Unit)? = null,
     val backoffMinMs: Long = 2000,
-    val backoffMaxMs: Long = 30 * 60_000L,
+    /** Null: the core's rule ([Reconnect]). */
+    val backoffMaxMs: Long? = null,
+    /** Someone has the app open: an away device is tried often only then (battery). */
+    val inUse: () -> Boolean = { true },
     /** A connection is up and the peer said hello (jobs are delivered, offers are read). */
     val connected: ((PeerClient, HelloAnswer) -> Unit)? = null,
     /** A notice other than the library vectors arrived (the progress of a job). */
@@ -126,6 +130,8 @@ class PeerLink(private val deps: LinkDeps) {
     private val dirty = LinkedHashSet<String>()
     private var failures = 0
     private var syncFailed = false
+    /** When the network may be scanned for this peer again (nanoTime, null: now): scans keep the long back-off, only its known addresses are tried often. */
+    private var scanAt: Long? = null
     private var thread: Thread? = null
     private val firstPass = CountDownLatch(1)
 
@@ -156,7 +162,10 @@ class PeerLink(private val deps: LinkDeps) {
     fun kick() {
         synchronized(lock) {
             for (lib in deps.libraries()) dirty.add(lib.libraryId)
-            if (!online) failures = 0
+            if (!online) {
+                failures = 0
+                scanAt = null
+            }
             wake = true
             lock.notifyAll()
         }
@@ -191,15 +200,19 @@ class PeerLink(private val deps: LinkDeps) {
                 waitFor(60_000)
                 continue
             }
+            var refused = false
             try {
                 syncFailed = false
                 session()
                 failures = if (syncFailed) failures + 1 else 0
+                refused = syncFailed
             } catch (e: PinMismatch) {
                 deps.log?.log("a device answered with a different key than the one paired")
                 failures++
+                refused = true
             } catch (e: Exception) {
                 failures++
+                refused = e is PeerHttpError
             }
             if (online) {
                 online = false
@@ -208,7 +221,7 @@ class PeerLink(private val deps: LinkDeps) {
             if (!stopped && failures > 0) deps.unreachable?.invoke(failures)
             firstPass.countDown() // nobody should wait on a link that cannot connect
             if (stopped) break
-            val delay = backoffDelay(failures, deps.backoffMinMs, deps.backoffMaxMs)
+            val delay = backoffDelay(failures, deps.backoffMinMs, deps.backoffMaxMs ?: Reconnect.maxWaitMs(refused, deps.inUse()).toLong())
             nextDelayMs = delay
             waitFor(delay)
         }
@@ -249,7 +262,10 @@ class PeerLink(private val deps: LinkDeps) {
         }
         // nothing answered (the device may have a new address): look for it on the network once, then try what that found
         val lookup = deps.lookup
-        if (pass == 0 && lookup != null && !stopped) round = try { lookup() } catch (e: Exception) { emptyList() } else break
+        val due = scanAt.let { it == null || System.nanoTime() - it >= 0 }
+        if (pass > 0 || lookup == null || stopped || !due) break
+        scanAt = System.nanoTime() + backoffDelay(failures, deps.backoffMinMs, deps.backoffMaxMs ?: Reconnect.SLOW_MAX_MS.toLong()) * 1_000_000L
+        round = try { lookup() } catch (e: Exception) { emptyList() }
         }
         throw lastError ?: IllegalStateException("no address")
     }

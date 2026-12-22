@@ -26,6 +26,9 @@ fun netGenerateKey(): String {
 }
 
 @JsExport
+fun netReconnectMaxWaitMs(refused: Boolean, inUse: Boolean): Int = Reconnect.maxWaitMs(refused, inUse)
+
+@JsExport
 fun netDeviceId(spki: ByteArray): String = deviceIdOf(spki)
 
 @JsExport
