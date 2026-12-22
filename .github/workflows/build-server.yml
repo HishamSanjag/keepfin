@@ -1,7 +1,7 @@
 name: Build Keepfin Server
 
-# Builds the server container and runs the smoke test against it. Publishing to the GitHub container registry
-# happens only when the release workflow asks for it (publish: true), for 64-bit Intel/AMD and ARM.
+# Builds the server container on Intel/AMD and on ARM and runs the smoke test on both. Publishing to Docker Hub and the
+# GitHub container registry happens only when the release workflow asks for it (publish: true).
 on:
   workflow_dispatch:
   workflow_call:
@@ -12,22 +12,31 @@ on:
       version:
         type: string
         default: ''
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   server:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: read
-      packages: write # only used when publishing
+    name: server (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+          package-manager-cache: false
       - name: Build the image
         run: docker build -f apps/server/Dockerfile -t keepfin:test .
       - name: Smoke test the container
@@ -37,20 +46,35 @@ jobs:
       - name: Container log
         if: always()
         run: docker logs keepfin || true
+
+  publish:
+    if: inputs.publish
+    needs: server
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # to push to the GitHub container registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Publish for Intel/AMD and ARM
-        if: inputs.publish
         env:
           VERSION: ${{ inputs.version }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
+          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
           docker run --privileged --rm tonistiigi/binfmt --install arm64
           docker buildx create --use --name keepfin
-          tags="-t $image:$VERSION"
-          # Pre-releases do not move the latest tag.
-          case "$VERSION" in *-*) ;; *) tags="$tags -t $image:latest" ;; esac
-          docker buildx build --platform linux/amd64,linux/arm64 --push $tags \
+          tags=()
+          for image in "docker.io/$HUB_USER/keepfin" "ghcr.io/${GITHUB_REPOSITORY,,}"; do
+            tags+=(-t "$image:$VERSION")
+            # Pre-releases do not move the latest tag.
+            case "$VERSION" in *-*) ;; *) tags+=(-t "$image:latest") ;; esac
+          done
+          docker buildx build --platform linux/amd64,linux/arm64 --push "${tags[@]}" \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.version=$VERSION" -f apps/server/Dockerfile .

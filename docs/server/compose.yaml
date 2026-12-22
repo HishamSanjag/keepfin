@@ -2,7 +2,7 @@
 # Open http://<this machine>:8420 and create the owner account.
 services:
   keepfin:
-    image: ghcr.io/hishamsanjag/keepfin:latest
+    image: hishamsanjag/keepfin:latest
     container_name: keepfin
     environment:
       - TZ=Etc/UTC

@@ -21,7 +21,7 @@ Free and open source. No Keepfin account required.
 
 </div>
 
-[Download](#download) · [Supported sites](#supported-sites) · [Features](#features) · [User guide](#user-guide) · [For developers](#for-developers)
+[Download](#download) · [Keepfin Server](#keepfin-server) · [Supported sites](#supported-sites) · [Features](#features) · [User guide](#user-guide) · [For developers](#for-developers)
 
 ## Download
 
@@ -29,8 +29,9 @@ Free and open source. No Keepfin account required.
 | --- | --- | --- |
 | **Windows** | [Keepfin Setup](https://github.com/HishamSanjag/keepfin/releases/latest), with automatic app updates | Portable EXE to run without installing; MSI for managed installs |
 | **Android 8+** | [Keepfin APK](https://github.com/HishamSanjag/keepfin/releases/latest), with updates available inside the app | Allow APK installation when your phone asks |
+| **Home server, NAS or Raspberry Pi** (optional) | [Keepfin Server](docs/server.md), with Docker | Use it from any browser, and connect the Windows and Android apps to it |
 
-Both links open the latest release. Expand **Assets** to find the installer or APK for your device.
+The Windows and Android links open the latest release. Expand **Assets** to find the installer or APK for your device.
 
 ### Your first download
 
@@ -39,6 +40,21 @@ Both links open the latest release. Expand **Assets** to find the installer or A
 3. **Press Download.** Keep the file for offline use, play it in Keepfin, or open it in another app.
 
 Choose **Just downloads** during setup for a simple downloader, or **Keepfin Complete** for the library and players too. See the [getting started guide](docs/getting-started.md) for installation and setup.
+
+## Keepfin Server
+
+Optional: run Keepfin on a computer that is always on, and use it from any browser at home. Everyone gets their own library, and the Windows and Android apps can use it as the home of theirs. They keep working when it is off.
+
+With [Docker](https://docs.docker.com/get-started/get-docker/) installed:
+
+```sh
+mkdir keepfin && cd keepfin
+curl -fsSLO https://raw.githubusercontent.com/HishamSanjag/keepfin/main/docs/server/compose.yaml
+docker compose up -d
+docker compose logs
+```
+
+The log shows the address to open and your setup code. The **[Keepfin Server guide](docs/server.md)** covers the rest: people, sharing, connecting the apps, access away from home, backups and updating.
 
 ## Supported sites
 
@@ -55,13 +71,14 @@ Available media, quality and sign-in requirements depend on the site and the lin
 | **Save a video** | Choose the available quality, up to 4K or 8K, including HDR and 60 fps when the source offers them. Save as MP4, MKV or WebM. |
 | **Download only the audio** | Choose MP3, M4A, Opus, FLAC or WAV, with cover art, tags and lyrics when available. Converting to FLAC does not improve the source audio quality. |
 | **Download a playlist or channel** | Review items as they load, select what you want, download several at once, and optionally check for new items later. |
-| **Save photo posts on Windows** | Download images from supported posts on Instagram, Pinterest, Reddit and other sites. |
+| **Save photo posts** | Download images from supported posts on Instagram, Pinterest, Reddit and other sites. |
 | **Choose extras** | Save subtitles, keep chapters or download part of a video. |
 | **Access media that needs sign-in** | Use your own website sign-in for supported private, members-only or age-restricted content your account can access. |
 | **Organize and play your files** | Use the built-in library, playlists, search and players, including lyrics and background playback. Files also open in other apps. |
+| **Share one library at home** | Run your own [Keepfin Server](docs/server.md): everyone has their own library in the browser and shares the spaces they choose. |
 | **Back up or move between devices** | Make copies on another drive or a cloud account, and pair your phone and PC to play, copy or send downloads between them. |
 
-Downloads run on your device. There is no Keepfin server, account or tracking. Your media is saved as normal files in a folder you choose.
+Downloads run on your own devices, or on your own Keepfin Server if you set one up. We run no servers, and there is no account or tracking. Your media is saved as normal files in a folder you choose.
 
 ### Screenshots
 
@@ -91,12 +108,14 @@ Downloads run on your device. There is no Keepfin server, account or tracking. Y
 | [Downloading](docs/downloading.md)                               | Quality and formats, playlists, music links, private videos |
 | [Library and player](docs/library-and-player.md)                 | Spaces, collections, tags, favorites, the players           |
 | [Your folder, copies and devices](docs/folder-copies-devices.md) | The Keepfin folder, backups, cloud copies, pairing devices  |
+| [Keepfin Server](docs/server.md)                                 | Install it with Docker, people, sharing, connecting the apps |
+| [Where your files live](docs/files-and-sync.md)                  | This device, your server and your copies                    |
 | [Questions and answers](docs/faq.md)                             | Privacy, updates, and what to do when something goes wrong  |
 | [What's new](docs/release-notes/)                                | What changed in each version                                |
 
 ## How it works
 
-Keepfin has a Windows app and a native Android app that share one core. Downloads run on your own device.
+Keepfin has a Windows app and a native Android app that share one core. Downloads run on your own device. Keepfin Server is the Windows app's engine and screens in a container, used from a browser.
 
 ```mermaid
 flowchart TB
@@ -128,6 +147,7 @@ Decisions both apps must make the same way are written once in `core/`, and shar
 | ------------------- | --------------------------------------------------------------------------------------------- |
 | **Windows**         | Electron, React, TypeScript, Vite, electron-builder and electron-updater                      |
 | **Android**         | Kotlin, Jetpack Compose with Material 3, Media3, WorkManager, Coil                            |
+| **Server**          | Node.js, the same engine and React screens as Windows, Docker                                 |
 | **Shared core**     | Kotlin Multiplatform, compiled to JVM and JavaScript                                          |
 | **Tests and CI**    | Node's test runner, Playwright, JUnit, Compose UI tests, GitHub Actions                       |
 
@@ -196,7 +216,7 @@ npm run android:build -- --debug
 adb install -r releases/<version>/Keepfin-Android-<version>.apk
 ```
 
-The script finds the Android SDK through `ANDROID_HOME`, or its default place on Windows. You can also open the `android/` folder in Android Studio and press Run.
+The script finds the Android SDK through `ANDROID_HOME`, or its default place on Windows. You can also open the `apps/android/` folder in Android Studio and press Run.
 
 A debug build feels noticeably slower than the real app. To judge speed, leave out `-- --debug`: that gives the optimized APK.
 
@@ -229,7 +249,7 @@ A debug build feels noticeably slower than the real app. To judge speed, leave o
 | `npm run check`                              | Layer rules, links, file sizes, TypeScript, unit tests and builds                                |
 | `npm run gui:ui-test`                        | The Windows screens with a fake engine: flows, progress and layout                               |
 | `npm run engine:test`                        | The real engine on a generated local video (`-- --live` adds YouTube, YouTube Music and Spotify) |
-| `gradlew.bat :app:testDebugUnitTest`         | Android unit tests (run from `android/`)                                                         |
+| `gradlew.bat :app:testDebugUnitTest`         | Android unit tests (run from `apps/android/`)                                                         |
 | `gradlew.bat :app:connectedDebugAndroidTest` | Android engine and UI tests on an emulator or device                                             |
 
 ## Contributing

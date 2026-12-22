@@ -2,7 +2,8 @@
 # Build from the repository root: docker build -f apps/server/Dockerfile -t keepfin .   Run: see docs/server/compose.yaml
 
 # The shared core is Kotlin compiled to JavaScript, so the build stage needs a JDK beside Node.
-FROM node:24-bookworm AS build
+# Its output is plain JavaScript: it runs on the building machine's processor, whatever the image is for.
+FROM --platform=$BUILDPLATFORM node:24-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jdk-headless && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1

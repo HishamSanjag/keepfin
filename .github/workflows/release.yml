@@ -69,6 +69,21 @@ jobs:
             exit 1
           fi
           echo "Google Drive and Dropbox ids are set."
+      # The server image goes to Docker Hub after the release is public, so its sign-in is checked before anything is built.
+      # DOCKERHUB_USERNAME is a repository Variable, DOCKERHUB_TOKEN a Secret (a Docker Hub access token, Read & Write).
+      - name: Check the Docker Hub sign-in
+        env:
+          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$HUB_USER" ] && [ -n "$HUB_TOKEN" ]; then
+            echo "$HUB_TOKEN" | docker login -u "$HUB_USER" --password-stdin
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "::error::Set the Variable DOCKERHUB_USERNAME and the Secret DOCKERHUB_TOKEN (Settings > Secrets and variables > Actions)"
+            exit 1
+          else
+            echo "::warning::DOCKERHUB_USERNAME or DOCKERHUB_TOKEN is not set yet: a release tag would stop here."
+          fi
       # The PC signs in to Google through the loopback address, which Google allows only for a "Desktop app" client:
       # 1.0.1 shipped the Android client's id and every sign-in ended in "Error 400: invalid_request". Ask Google before
       # building: the sign-in page must open for this id, and the token endpoint must accept the id and secret as a
@@ -127,7 +142,7 @@ jobs:
     uses: ./.github/workflows/build-server.yml
     permissions:
       contents: read
-      packages: write
+      packages: write # the shared workflow's publish job asks for it; nothing is pushed from here
     with:
       publish: false
 
@@ -201,7 +216,7 @@ jobs:
           gh cache delete "keepfin-windows-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           gh cache delete "keepfin-android-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
 
-  # After the release is public, the same tagged source goes to ghcr.io/hishamsanjag/keepfin for both processor kinds.
+  # After the release is public, the same tagged source goes to Docker Hub and ghcr.io for both processor kinds.
   server-image:
     needs: [validate, publish]
     uses: ./.github/workflows/build-server.yml
@@ -211,3 +226,5 @@ jobs:
     with:
       publish: true
       version: ${{ needs.validate.outputs.version }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

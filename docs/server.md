@@ -15,6 +15,8 @@ Keepfin Server is Keepfin running on a computer that is always on: a home server
 
 ## Install
 
+The image is [`hishamsanjag/keepfin`](https://hub.docker.com/r/hishamsanjag/keepfin) on Docker Hub. The same image is on GitHub as `ghcr.io/hishamsanjag/keepfin`.
+
 1. Make a folder for Keepfin and get its [compose.yaml](server/compose.yaml):
 
    ```sh
@@ -72,7 +74,7 @@ Every page has its own address, like `/library` or `/settings/account`: the brow
 ```sh
 docker run -d --name keepfin -p 8420:8420 \
   -v ./config:/config -v ./media:/media \
-  --restart unless-stopped ghcr.io/hishamsanjag/keepfin:latest
+  --restart unless-stopped hishamsanjag/keepfin:latest
 ```
 
 ## Your existing music and videos
@@ -134,7 +136,6 @@ Keepfin Server is meant for your home network. To reach it from outside, use [Ta
 
 If you already run a reverse proxy with HTTPS, point it at port 8420 and set `KEEPFIN_TRUST_PROXY` to the proxy's address so Keepfin sees the real client addresses and marks its cookies secure.
 
-
 The **Paste** button reads your clipboard only when the page is opened on an `https` address or on the server itself (`http://localhost:8420`), and your browser asks you to allow it the first time. That is a browser rule for every website. On a plain `http://` address from another device, paste into the field instead: **Ctrl+V**, or press and hold the field on a phone. Tailscale's HTTPS, or a reverse proxy with HTTPS, makes the button work everywhere.
 
 ## Connect the Windows app
@@ -183,6 +184,7 @@ When another person shares a space with you, it shows under **Shared with you** 
 - **Keep on this PC** (on the space's page) copies its files to this PC, so they play without the server. Kept files count as **Keep on this PC** and are never part of your own library.
 - **Without the server**, the list stays and kept songs play. Songs that are not kept are dimmed and say they need the server, and favorites and playlist changes wait for the server.
 - **When an owner stops sharing** a space, it disappears from your sidebar and its kept files are removed from this PC the next time this PC reaches the server. Until then this PC cannot know, so a space can still show for a while after sharing ended.
+
 ## Connect the Android app
 
 1. On the phone, open **Settings › Server** and tap **Connect to a server**. A full screen opens and looks for servers on your Wi-Fi network by itself.
@@ -210,7 +212,9 @@ Backups run every 24 hours, and **Back up now** runs one at once. **Remove** sto
 docker compose pull && docker compose up -d
 ```
 
-Your accounts, settings and library stay in `/config` and `/media`.
+Your accounts, settings and library stay in `/config` and `/media`. Update the Windows and Android apps at about the same time.
+
+`latest` is the newest release. To stay on one version, put its number in `compose.yaml` instead, for example `hishamsanjag/keepfin:1.2.0`.
 
 ## Forgot the owner password
 
@@ -254,4 +258,4 @@ From a copy of this repository:
 docker build -f apps/server/Dockerfile -t keepfin .
 ```
 
-Then use `keepfin` in place of `ghcr.io/hishamsanjag/keepfin:latest`.
+Then use `keepfin` in place of `hishamsanjag/keepfin:latest`.

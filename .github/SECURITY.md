@@ -1,6 +1,6 @@
 # Security
 
-Keepfin runs entirely on your devices: there is no Keepfin server, account or analytics. Downloads, your library and paired devices stay on your network or in the folders and cloud accounts you choose.
+Keepfin runs entirely on your own devices, and on your own Keepfin Server if you set one up: we run no servers, and there is no account or analytics. Downloads, your library and paired devices stay on your network or in the folders and cloud accounts you choose.
 
 ## Reporting a vulnerability
 
