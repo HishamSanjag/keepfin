@@ -753,6 +753,7 @@
     // A YouTube Music song saved as a video into Music (dev-docs/plans/MUSIC-VIDEOS.md Part A): listed and played as a song.
     if (options.videoSong) libItems.push({id: 'v-song', space: 'music', path: `${FOLDERS.music}\\Singles\\Night Swim.mp4`, folder: '', kind: 'video', title: 'Night Swim', artist: 'Mira Halden', album: 'Low Tide Hours', track: 3, duration: 8, size: 40 * MB, modifiedAt: now - hour, addedAt: now - hour, hasArt: true, width: 1920, height: 1080})
     // A song of a shared library that was added on another device: no file on this PC (the engine lists it at a path that never exists).
+    if (options.noMissing) libItems.splice(0, libItems.length, ...libItems.filter((item) => item.id !== 'a-ghost'))
     if (options.awayItem) libItems.push({id: 'a-far', space: 'music', path: 'D:\\Keepfin\\.keepfin\\unplaced\\a-far', folder: '', kind: 'audio', title: 'Far Song', artist: 'Far Artist', duration: 200, size: 3 * MB, modifiedAt: 0, addedAt: now - day, hasArt: false, missing: true})
     if (options.goneFiles) {
       const moved = jobs.find((entry) => entry.title === 'Moved away clip')

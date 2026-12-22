@@ -92,6 +92,12 @@
   margin: 0;
   padding: 14px 0 12px;
 }
+.settings-rows > .server-facts {
+  padding-top: 14px;
+}
+.settings-rows > .server-actions {
+  padding-bottom: 14px;
+}
 .settings-rows > .server-form {
   padding: 12px 2px 16px;
 }

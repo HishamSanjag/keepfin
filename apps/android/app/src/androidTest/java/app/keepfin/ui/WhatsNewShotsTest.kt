@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.keepfin.ArtistRelease
@@ -29,9 +31,22 @@ import app.keepfin.FollowingState
 import app.keepfin.InspectResult
 import app.keepfin.JobStatus
 import app.keepfin.PhotoPosts
+import app.keepfin.allItems
 import app.keepfin.core.gallery.Gallery
 import app.keepfin.core.gallery.GalleryRead
+import app.keepfin.net.PeerPlayback
+import app.keepfin.net.PlayChoice
+import app.keepfin.server.ServerConnectionInfo
+import app.keepfin.server.ServerLinkState
+import app.keepfin.server.ServerModeApi
+import app.keepfin.server.ServerModeState
+import app.keepfin.server.ServerStatus
+import app.keepfin.ui.components.LocalStudioImageLoader
+import app.keepfin.ui.preview.FakeLibrary.FakeSnapshot
 import app.keepfin.ui.preview.Fixtures
+import app.keepfin.ui.server.FakeServerApi
+import app.keepfin.ui.server.LinkTags
+import app.keepfin.ui.server.LocalServerApi
 import app.keepfin.ui.settings.WhereFilesGroup
 import app.keepfin.where.PlaceKind
 import app.keepfin.where.WhereFilesUi
@@ -168,5 +183,67 @@ class WhatsNewShotsTest {
         )
         rule.setContent { KeepfinTheme(mode = ThemeMode.DARK) { Column(Modifier.background(androidx.compose.material3.MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState())) { WhereFilesGroup(ui, {}, {}) } } }
         shot("copies-full", rule.onNodeWithTag("where-files-group"))
+    }
+
+    // The pictures of 1.2.0.
+
+    private fun openVideo(h: Harness) {
+        h.prefs.chooseTheme(ThemeMode.DARK)
+        h.vm.navigate(Destination.LIBRARY)
+        h.show(rule)
+        rule.runOnIdle { h.vm.playVideo(h.engine.fakeLibrary.allItems().first { it.id.endsWith("/video/media/204") }, startOver = true) }
+        rule.waitForTag(UiTags.VIDEO_PLAYER)
+        rule.waitForTag(UiTags.VIDEO_MORE)
+    }
+
+    private fun connected() = FakeServerApi(ServerModeState(
+        connection = ServerConnectionInfo(listOf("http://192.168.1.20:8420"), "Sama", "lib"),
+        status = ServerStatus(ServerLinkState.Connected, lastSyncAt = System.currentTimeMillis()), canStream = true,
+    ))
+
+    private fun showWith(h: Harness, server: ServerModeApi) = rule.setContent {
+        CompositionLocalProvider(LocalServerApi provides server, LocalStudioImageLoader provides h.loader) { StudioApp(h.vm) }
+    }
+
+    @Test fun server() {
+        val h = Harness("library")
+        h.prefs.chooseTheme(ThemeMode.DARK)
+        h.vm.navigate(Destination.LIBRARY)
+        showWith(h, connected())
+        rule.waitForTag(LinkTags.BUTTON)
+        rule.onNodeWithTag(LinkTags.BUTTON).performClick()
+        shot("server-full", null)
+    }
+
+    @Test fun places() {
+        val song = "content://media/external/audio/media/102"
+        PeerPlayback.forced = PlayChoice.Peer("your server")
+        val h = Harness("library")
+        h.prefs.chooseTheme(ThemeMode.DARK)
+        val lib = h.engine.fakeLibrary
+        lib.setSnapshot(FakeSnapshot(
+            items = lib.items.map { if (it.id == song) it.copy(uri = "", remote = true, contentId = "sha256:" + "ab".repeat(32)) else it },
+            collections = lib.library.value.collections, scannedAt = System.currentTimeMillis(),
+        ))
+        h.vm.navigate(Destination.LIBRARY)
+        showWith(h, connected())
+        rule.onNodeWithTag(UiTags.spaceCard("music")).performClick()
+        rule.waitForTag(UiTags.libItem(song))
+        shot("places-full")
+        PeerPlayback.forced = null
+    }
+
+    @Test fun mini() {
+        openVideo(Harness("library"))
+        Espresso.pressBack()
+        rule.waitForTag("video-mini")
+        shot("mini-full", null)
+    }
+
+    @Test fun videos() {
+        openVideo(Harness("library"))
+        rule.onNodeWithTag("video-list-button").performClick()
+        rule.waitForTag("video-list-sheet")
+        shot("videos-full", null)
     }
 }

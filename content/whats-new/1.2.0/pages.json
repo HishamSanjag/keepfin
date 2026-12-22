@@ -1,0 +1,25 @@
+{
+  "version": "1.2.0",
+  "pages": [
+    {
+      "id": "server",
+      "windows": {"title": "Your own Keepfin Server", "text": "Run Keepfin on a computer that is always on, and connect in Settings › Server. This PC keeps working when the server is off."},
+      "android": {"title": "Your own Keepfin Server", "text": "Run Keepfin on a computer that is always on, and connect in Settings › Server. The phone keeps the files you choose and plays the rest."}
+    },
+    {
+      "id": "places",
+      "windows": {"title": "See where every file is", "text": "On this PC, or on your server. Right-click an item to keep it here, get it or remove it from this PC."},
+      "android": {"title": "See where every file is", "text": "On this phone, or on your server. Open an item's menu to keep it here, get it or remove it from this phone."}
+    },
+    {
+      "id": "mini",
+      "windows": {"title": "Keep watching while you browse", "text": "Go back and the video plays on in a small player. Drag it, resize it, or expand it again."},
+      "android": {"title": "Keep watching while you browse", "text": "Go back and the video plays on in a bar above the tabs. Tap it or drag it up to watch again."}
+    },
+    {
+      "id": "videos",
+      "windows": {"title": "Switch videos in the player", "text": "Open the list to see what is next, what you were watching and what is new. Advanced has frame by frame and repeat."},
+      "android": {"title": "Switch videos in the player", "text": "Open the list to see what is next, what you were watching and what is new. Advanced has frame by frame and repeat."}
+    }
+  ]
+}

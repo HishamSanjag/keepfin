@@ -20,8 +20,8 @@ android {
         manifestPlaceholders["appLabel"] = if (testEdition) "Keepfin Test" else "Keepfin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 31
-        versionName = "1.1.1"
+        versionCode = 32
+        versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         // Cloud accounts: the public client ids of this build (build variables, never secrets; empty means the provider shows "Not available in this build").

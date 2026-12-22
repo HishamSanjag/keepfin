@@ -1,5 +1,5 @@
 // What's new as pages after an update: one picture and paragraph per top change, then the full notes. Registered by smoke-ui-flows.mjs.
-// The page texts come from content/whats-new/<version>/pages.json. WHATS_NEW_SHOTS=<folder> also saves the five pictures of 1.1.0
+// The page texts come from content/whats-new/<version>/pages.json. WHATS_NEW_SHOTS=<folder> also saves the pictures of 1.1.0 and 1.2.0
 // (the fake bridge supplies the data and the photos are generated, so they show the screens, not real provider results).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -207,4 +207,53 @@ export async function registerWhatsNewSuite({test}) {
     const [top, notice] = [await page.getByRole('heading', {name: 'Your library'}).boundingBox(), await page.getByText('Copy synced').first().boundingBox()]
     await shoot(page, 'copies', {x: top.x, y: top.y, width: (await list.boundingBox()).width, height: notice.y + notice.height + 30 - top.y}, {top: true})
   }, {...opts, width: 1000, height: 1300, fake: {...SEEN, copies: 'cloud-ok'}})
+
+  // The pictures of 1.2.0.
+  const wide = {...opts, width: 1100, height: 825}
+  const openVideo = async (page) => {
+    await page.evaluate(() => localStorage.setItem('keepfin-video-autoplay', 'false'))
+    await nav(page, 'Library').click()
+    await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Videos/}).click()
+    await page.getByRole('button', {name: /^Folder Northbound Films/}).click()
+    await page.getByRole('button', {name: /^Salt Flats/}).click()
+    await page.getByRole('dialog', {name: /Playing Salt Flats/}).waitFor()
+    await page.waitForFunction(() => document.querySelector('video.video-el').currentTime > 0.2)
+  }
+  const whole = {x: 0, y: 0, width: 1100, height: 825}
+
+  await test('whats new shot: server', async (page) => {
+    await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+    await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Server'}).click()
+    await page.getByText('Signed in as').waitFor()
+    await settle(page)
+    await shoot(page, 'server', {x: 500, y: 250, width: 585, height: 430}, {margin: 0})
+  }, {...wide, fake: {...SEEN, server: 'connected'}})
+
+  await test('whats new shot: places', async (page) => {
+    await nav(page, 'Library').click()
+    await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
+    const song = page.getByRole('button', {name: /^Far Song/})
+    await song.waitFor()
+    await page.getByText('On your server', {exact: true}).first().waitFor()
+    await song.click({button: 'right'})
+    await page.getByRole('menuitem', {name: /^Keep on this PC/}).waitFor()
+    await settle(page)
+    await shoot(page, 'places', {x: 236, y: 225, width: 620, height: 450}, {margin: 0})
+  }, {...wide, fake: {...SEEN, awayItem: true, noMissing: true, awayServer: 'on', server: 'connected'}})
+
+  await test('whats new shot: mini', async (page) => {
+    await openVideo(page)
+    await page.keyboard.press('Alt+ArrowLeft')
+    await page.getByRole('region', {name: /^Mini player: Salt Flats/}).waitFor()
+    await settle(page)
+    await shoot(page, 'mini', {x: 236, y: 185, width: 852, height: 639}, {margin: 0})
+  }, wide)
+
+  await test('whats new shot: videos', async (page) => {
+    await openVideo(page)
+    await page.keyboard.press('v')
+    await page.getByRole('complementary', {name: 'Video list'}).waitFor()
+    await settle(page)
+    await shoot(page, 'videos', whole, {margin: 0})
+  }, wide)
 }
