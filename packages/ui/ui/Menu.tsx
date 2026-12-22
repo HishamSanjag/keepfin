@@ -31,10 +31,24 @@ export type MenuChoice = {
 
 type Anchor = {x: number; y: number} | {rect: DOMRect; align?: 'start' | 'end'}
 
+type ScrollSpot = {box: Element; top: number; left: number}
+/** Everything around the pointer that can scroll, with where it stands now. */
+function scrollSpots(x: number, y: number, menu: Element | null): ScrollSpot[] {
+  const spots: ScrollSpot[] = []
+  let box = document.elementsFromPoint(x, y).find((entry) => !menu?.contains(entry)) ?? null
+  for (; box; box = box.parentElement) spots.push({box, top: box.scrollTop, left: box.scrollLeft})
+  return spots
+}
+
 /** The floating panel. Positioned in fixed coordinates so scrolling lists never clip it. */
 function MenuPanel({label, items, anchor, onClose, width = 232, ignore}: {label: string; items: MenuItem[]; anchor: Anchor; onClose: (refocus: boolean) => void; width?: number; ignore?: HTMLElement | null}) {
   const menu = useRef<HTMLDivElement>(null)
   const [position, setPosition] = useState<{top: number; left: number; up: boolean; maxHeight: number}>()
+
+  const spots = useRef<ScrollSpot[]>([])
+  useLayoutEffect(() => {
+    if (!('rect' in anchor)) spots.current = scrollSpots(anchor.x, anchor.y, menu.current)
+  }, [anchor])
 
   useLayoutEffect(() => {
     const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1
@@ -68,10 +82,12 @@ function MenuPanel({label, items, anchor, onClose, width = 232, ignore}: {label:
       if (!menu.current?.contains(event.target as Node) && !ignore?.contains(event.target as Node)) onClose(false)
     }
     const dismiss = () => onClose(false)
-    // A scroll closes the menu only when it moved the button the menu hangs from. The scroll that brings a clicked
-    // button into view can arrive just after the menu opened, and must not close it.
+    // A scroll closes the menu only when it moved what the menu hangs from (its button, or the place right-clicked). The scroll
+    // that brought it into view can arrive just after the menu opened, and must not close it.
     const scrolled = () => {
-      if (ignore && 'rect' in anchor) {
+      if (!('rect' in anchor)) {
+        if (spots.current.every(({box, top, left}) => Math.abs(box.scrollTop - top) < 1 && Math.abs(box.scrollLeft - left) < 1)) return
+      } else if (ignore) {
         const now = ignore.getBoundingClientRect()
         if (Math.abs(now.top - anchor.rect.top) < 1 && Math.abs(now.left - anchor.rect.left) < 1) return
       }

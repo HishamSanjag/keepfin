@@ -696,6 +696,25 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(await rows.count(), before)
   })
 
+  await test('menu: a right-click menu survives a scroll event that moved nothing, and closes when its list scrolls', async (page) => {
+    await openSpace(page, 'Music')
+    await song(page, 'Café Océan').click({button: 'right'})
+    const menu = page.getByRole('menu', {name: 'Item actions'})
+    await menu.waitFor()
+    const scroll = (by) => song(page, 'Café Océan').evaluate((row, by) => {
+      let box = row.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box) throw new Error('the list does not scroll')
+      if (by) box.scrollTop += box.scrollTop ? -by : by
+      else box.dispatchEvent(new Event('scroll'))
+    }, by)
+    await scroll(0)
+    await page.waitForTimeout(150)
+    assert.equal(await menu.count(), 1, 'a late scroll event must not close the menu')
+    await scroll(40)
+    await menu.waitFor({state: 'detached'})
+  }, {height: 420})
+
   await test('undo: Add to a collection, Make the collection, Rename and Edit info each have an Undo', async (page) => {
     await openSpace(page, 'Music')
     const names = () => page.evaluate(() => window.__fake.library.playlists().map((entry) => entry.name))
