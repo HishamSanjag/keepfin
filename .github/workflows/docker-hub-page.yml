@@ -1,0 +1,37 @@
+name: Docker Hub page
+
+# The page people see at hub.docker.com/r/hishamsanjag/keepfin. Pushing an image does not fill it in: its text lives in
+# apps/server/DOCKERHUB.md and is sent whenever that file changes on main.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [apps/server/DOCKERHUB.md, .github/workflows/docker-hub-page.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Send the text to Docker Hub
+        env:
+          HUB_USER: ${{ vars.DOCKERHUB_USERNAME }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          SUMMARY: Download video and music into your own library, and use it from any browser at home.
+        run: |
+          session=$(jq -n '{identifier: env.HUB_USER, secret: env.HUB_TOKEN}' \
+            | curl -sS --fail-with-body -H 'Content-Type: application/json' -d @- https://hub.docker.com/v2/auth/token | jq -r .access_token)
+          echo "::add-mask::$session"
+          status=$(jq -n --rawfile text apps/server/DOCKERHUB.md '{description: env.SUMMARY, full_description: $text}' \
+            | curl -sS -o answer.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $session" -H 'Content-Type: application/json' \
+              -d @- "https://hub.docker.com/v2/repositories/$HUB_USER/keepfin/")
+          if [ "$status" = 403 ]; then
+            echo "::error::Docker Hub refused: DOCKERHUB_TOKEN may push images but not edit the page. It needs Read, Write & Delete access."
+            exit 1
+          fi
+          if [ "$status" != 200 ]; then echo "::error::Docker Hub answered $status"; jq -r '.message // .detail // empty' answer.json; exit 1; fi
+          echo "The Docker Hub page is up to date."
