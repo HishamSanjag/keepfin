@@ -45,16 +45,61 @@ Choose **Just downloads** during setup for a simple downloader, or **Keepfin Com
 
 Optional: run Keepfin on a computer that is always on, and use it from any browser at home. Everyone gets their own library, and the Windows and Android apps can use it as the home of theirs. They keep working when it is off.
 
-With [Docker](https://docs.docker.com/get-started/get-docker/) installed:
+All you need is [Docker](https://docs.docker.com/get-started/get-docker/). The image is on [Docker Hub](https://hub.docker.com/r/hishamsanjag/keepfin), for Intel/AMD and ARM computers, including the Raspberry Pi.
 
-```sh
-mkdir keepfin && cd keepfin
-curl -fsSLO https://raw.githubusercontent.com/HishamSanjag/keepfin/main/docs/server/compose.yaml
-docker compose up -d
-docker compose logs
+**1.** Make a folder with a file named `compose.yaml` in it:
+
+```yaml
+services:
+  keepfin:
+    image: hishamsanjag/keepfin:latest
+    container_name: keepfin
+    environment:
+      - TZ=Etc/UTC        # your time zone, for example Europe/Paris
+      - PUID=1000         # the user that owns your files: run "id -u"
+      - PGID=1000         # and its group: run "id -g"
+    volumes:
+      - ./config:/config  # accounts, settings and history
+      - ./media:/media    # your library: music, videos and photos
+    ports:
+      - "8420:8420"       # the left number is the one you open in the browser
+    restart: unless-stopped
 ```
 
-The log shows the address to open and your setup code. The **[Keepfin Server guide](docs/server.md)** covers the rest: people, sharing, connecting the apps, access away from home, backups and updating.
+**2.** Start it, and read your setup code:
+
+```sh
+docker compose up -d
+docker logs keepfin
+```
+
+**3.** Open `http://localhost:8420`, or the server's address from another device, and create the owner account.
+
+<details>
+<summary>Or with one <code>docker run</code> command</summary>
+
+```sh
+docker run -d \
+  --name keepfin \
+  -e TZ=Etc/UTC \
+  -e PUID=1000 \
+  -e PGID=1000 \
+  -p 8420:8420 \
+  -v ./config:/config \
+  -v ./media:/media \
+  --restart unless-stopped \
+  hishamsanjag/keepfin:latest
+```
+
+</details>
+
+| Guide | |
+| --- | --- |
+| **[Keepfin Server guide](docs/server.md)** | Install, first start and the settings to look at first |
+| [Your kind of computer](docs/server/install.md) | Raspberry Pi, Synology, Unraid, Portainer, Windows and Mac |
+| [Settings](docs/server/settings.md) | Every setting, and what it does |
+| [People and sharing](docs/server/people.md) · [Connect the apps](docs/server/apps.md) | For everyone at home |
+| [Away from home](docs/server/remote-access.md) · [Updates and backups](docs/server/maintenance.md) · [Fixes](docs/server/troubleshooting.md) | Looking after it |
 
 ## Supported sites
 

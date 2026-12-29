@@ -1,22 +1,16 @@
-# Keepfin Server with Docker Compose. Put this file in a folder and run: docker compose up -d
-# Open http://<this machine>:8420 and create the owner account.
+# Keepfin Server. Save this file as compose.yaml in a folder of its own, then run: docker compose up -d
+# Every setting is explained in https://github.com/HishamSanjag/keepfin/blob/main/docs/server/settings.md
 services:
   keepfin:
     image: hishamsanjag/keepfin:latest
     container_name: keepfin
     environment:
-      - TZ=Etc/UTC
-      # The user and group that own Keepfin's files (run `id` on the server; 1000 is the usual first user).
-      - PUID=1000
-      - PGID=1000
+      - TZ=Etc/UTC        # your time zone, for example Europe/Paris
+      - PUID=1000         # the user that owns your files: run "id -u"
+      - PGID=1000         # and its group: run "id -g"
     volumes:
-      # Keepfin makes these folders next to this file. To use your existing collection, put its path before :/media.
-      - ./config:/config
-      - ./media:/media
+      - ./config:/config  # accounts, settings and history
+      - ./media:/media    # your library: music, videos and photos
     ports:
-      - "8420:8420"
-    read_only: true
-    # The download engine unpacks itself into /tmp and runs from there, so /tmp must allow programs.
-    tmpfs:
-      - /tmp:exec
+      - "8420:8420"       # the left number is the one you open in the browser
     restart: unless-stopped
