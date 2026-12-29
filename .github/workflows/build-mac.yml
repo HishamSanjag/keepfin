@@ -15,16 +15,13 @@ on:
         # true when the Checks workflow already passed on this exact commit: its Mac tests are not run again here
         type: boolean
         default: false
-  push:
-    branches: [mac-build]
 
 permissions:
   contents: read
 
 jobs:
   tests:
-    # Checks runs these on every push
-    if: ${{ !inputs.tested && (github.event_name != 'push' || github.ref_type == 'tag') }}
+    if: ${{ !inputs.tested }}
     runs-on: macos-15
     timeout-minutes: 30
     steps:

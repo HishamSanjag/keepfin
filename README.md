@@ -4,7 +4,7 @@
 
 # Keepfin
 
-**Video and music downloader for Windows, Mac and Android.**
+**Video and music downloader for Windows and Android, with a Mac version in beta.**
 
 Save videos, songs and playlists from YouTube, YouTube Music, Facebook, Instagram, TikTok and more. Paste a link, choose video or audio, and download it to your device for offline use.
 
@@ -28,11 +28,11 @@ Free and open source. No Keepfin account required.
 | Your device | What to download | Other options |
 | --- | --- | --- |
 | **Windows** | [Keepfin Setup](https://github.com/HishamSanjag/keepfin/releases/latest), with automatic app updates | Portable EXE to run without installing; MSI for managed installs |
-| **Mac** | [Keepfin Mac arm64](https://github.com/HishamSanjag/keepfin/releases/latest) for an Apple chip | **x64** for an Intel Mac. macOS asks once before the first start: [how to open it](docs/getting-started.md#on-a-mac) |
+| **Mac** (beta) | [Keepfin Mac arm64](https://github.com/HishamSanjag/keepfin/releases/tag/v1.3.0-beta.1) for an Apple chip | **x64** for an Intel Mac. macOS asks once before the first start: [how to open it](docs/getting-started.md#on-a-mac) |
 | **Android 8+** | [Keepfin APK](https://github.com/HishamSanjag/keepfin/releases/latest), with updates available inside the app | Allow APK installation when your phone asks |
 | **Home server, NAS or Raspberry Pi** (optional) | [Keepfin Server](docs/server.md), with Docker | Use it from any browser, and connect the apps to it |
 
-These links open the latest release. Expand **Assets** to find the file for your device.
+The links open the release page. Expand **Assets** to find the file for your device.
 
 ### Your first download
 

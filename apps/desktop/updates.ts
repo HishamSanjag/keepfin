@@ -1,6 +1,6 @@
 import type {AppUpdater} from 'electron-updater'
 import {CancellationToken} from 'builder-util-runtime'
-import {canCheck, compareReleases, pickRelease, releasePage, type UpdateChannel, type UpdateState} from '../../packages/shared/updates.js'
+import {canCheck, compareReleases, pageToOpen, pickRelease, type UpdateChannel, type UpdateState} from '../../packages/shared/updates.js'
 
 export function updateErrorMessage(error: unknown): string {
   const detail = String(error)
@@ -185,7 +185,7 @@ export class DesktopUpdates {
       return this.snapshot()
     }
     if (action === 'updateReleases') {
-      await this.options.openReleases(releasePage)
+      await this.options.openReleases(pageToOpen(this.state))
       return this.snapshot()
     }
     if (action === 'updateCancel') {

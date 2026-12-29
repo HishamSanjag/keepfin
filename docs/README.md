@@ -1,6 +1,6 @@
 # Keepfin docs
 
-Keepfin downloads video and music from the web and keeps them in one library you own, on Windows, Mac and Android. It's free, open source, and needs no account.
+Keepfin downloads video and music from the web and keeps them in one library you own, on Windows and Android, with a Mac version in beta. It's free, open source, and needs no account.
 
 **New here?** Start with [Getting started](getting-started.md).
 

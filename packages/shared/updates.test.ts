@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {betaStableNote, compareReleases, isPrerelease, pickRelease, releaseHighlights} from './updates.js'
+import {betaStableNote, compareReleases, isPrerelease, pageToOpen, pickRelease, releaseHighlights} from './updates.js'
 
 const threeNotes = ['## Windows', '- For Windows.', '', '## Mac', '### New', '- For the Mac.', '', '## Android', '- For the phone.', '', '## Keepfin Server', '- For the server.'].join('\n')
 test('release highlights: each app gets its own section, a Mac too', () => {
@@ -44,8 +44,18 @@ test('Stable offers only stable releases, Beta the newest of both, and neither d
   assert.equal(pickRelease([...tags, 'v0.5.0'], 'stable', '0.5.0-beta.1'), 'v0.5.0')
 })
 
+test('the download page is the offered version’s own, and never the stable one for a beta', () => {
+  const base = 'https://github.com/HishamSanjag/keepfin/releases'
+  assert.equal(pageToOpen({current: '1.3.0-beta.1', version: '1.3.0-beta.2'}), `${base}/tag/v1.3.0-beta.2`)
+  assert.equal(pageToOpen({current: '1.2.0', version: '1.3.0'}), `${base}/tag/v1.3.0`)
+  assert.equal(pageToOpen({current: '1.3.0-beta.1'}), base)
+  assert.equal(pageToOpen({current: '1.2.0'}), `${base}/latest`)
+  assert.equal(pageToOpen({current: '1.2.0', version: '../../evil'}), `${base}/latest`)
+})
+
 test('beta build on Stable explains itself only when it is current', () => {
-  const state = {current: '0.5.0-beta.1', channel: 'stable' as const, phase: 'current' as const}
+  const state = {current: '0.5.0-beta.1', channel: 'stable' as const, phase: 'current' as const, mode: 'installed' as const}
+  assert.match(betaStableNote({...state, mode: 'unsupported'})!, /beta 0\.5\.0-beta\.1\. Keepfin tells you when the next stable version is out\. Your library/)
   assert.match(betaStableNote(state)!, /You.re on beta 0\.5\.0-beta\.1\. You.ll move to the next stable version automatically when it.s released\. Your library and settings stay\./)
   assert.equal(betaStableNote({...state, channel: 'beta'}), undefined)
   assert.equal(betaStableNote({...state, phase: 'available'}), undefined)
