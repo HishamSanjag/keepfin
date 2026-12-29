@@ -309,6 +309,12 @@
           "notes": {"desktop": "A library that belongs to one person on the server is never combined into another person's. A file leaves this PC only when it is in the automatic part, or you choose Remove from this PC or Free up space on this PC, and the server is confirmed to hold it right then; a file only this PC has is never removed. To stop for a while, use Pause using the server in Settings › Server or the menu under your picture; Leave the server forgets the sign-in and gives this PC a library of its own with the items it holds a file for. Either way every file stays on this PC."}
         },
         {
+          "id": "server-places",
+          "title": "See where a file is, and free up space",
+          "summary": "With a server, an item says On your server when its file is not on this device; it plays from there. You choose what stays here. A file leaves only after Keepfin has read it here and on the other place and found both right.",
+          "steps": ["Open an item's menu: Keep (it always stays here), Get it (copy it here now), Remove (free the space; it stays in your library) or Where is it?", "To see only what is here, tap On this PC (on the phone, On this phone) above the songs or files of a space.", "Settings › Storage & copies › Free up space removes every file another place holds, except the ones you keep. It says first how much it frees."]
+        },
+        {
           "id": "server-shared",
           "title": "Spaces shared with you",
           "summary": "When someone on your Keepfin Server shares a space with you, it appears under Shared with you in the sidebar, with the owner's name. You can play it, add its songs to your own playlists and mark favorites; nobody's files change.",

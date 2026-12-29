@@ -1,6 +1,6 @@
 // Layout and accessibility checks for every screen: no horizontal overflow at 420/1280 px and
 // 80/140% scale in both themes, every control has an accessible name, no clipped dialogs.
-// With SHOTS=<dir> it also writes screenshots (used for docs/screenshots/desktop-*.png).
+// With SHOTS=<dir> it also writes screenshots (for reviewing the screens).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {startServer, launch, openApp, noHorizontalOverflow} from './ui-fixtures/harness.mjs'

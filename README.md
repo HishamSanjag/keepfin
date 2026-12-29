@@ -75,7 +75,10 @@ Available media, quality and sign-in requirements depend on the site and the lin
 | **Choose extras** | Save subtitles, keep chapters or download part of a video. |
 | **Access media that needs sign-in** | Use your own website sign-in for supported private, members-only or age-restricted content your account can access. |
 | **Organize and play your files** | Use the built-in library, playlists, search and players, including lyrics and background playback. Files also open in other apps. |
+| **Watch without losing your place** | Switch videos from a list inside the player, step frame by frame, repeat a part, and keep a video playing in a mini player while you browse. |
+| **Find something to play** | Home makes mixes from what you play, and tells you when an artist you follow releases something. |
 | **Share one library at home** | Run your own [Keepfin Server](docs/server.md): everyone has their own library in the browser and shares the spaces they choose. |
+| **Know where every file is** | Each item says if it is on this device or on your server. Keep it here, get it, or [free up space](docs/files-and-sync.md): a file leaves only after Keepfin has checked that another place holds a good copy. |
 | **Back up or move between devices** | Make copies on another drive or a cloud account, and pair your phone and PC to play, copy or send downloads between them. |
 
 Downloads run on your own devices, or on your own Keepfin Server if you set one up. We run no servers, and there is no account or tracking. Your media is saved as normal files in a folder you choose.
@@ -84,12 +87,20 @@ Downloads run on your own devices, or on your own Keepfin Server if you set one 
 
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/formats-light.png"><img src="docs/readme/formats-dark.png" alt="Quality list with sizes"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/collections-light.png"><img src="docs/readme/collections-dark.png" alt="Playlist review"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/formats-light.png"><img src="docs/readme/formats-dark.png" alt="Choosing a video quality, with sizes"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/audio-light.png"><img src="docs/readme/audio-dark.png" alt="Choosing an audio format"></picture></td>
 </tr>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/audio-light.png"><img src="docs/readme/audio-dark.png" alt="Audio formats"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.png"><img src="docs/readme/library-dark.png" alt="Library"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/collections-light.png"><img src="docs/readme/collections-dark.png" alt="Downloads, with a playlist kept together"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.png"><img src="docs/readme/library-dark.png" alt="The music library with a song playing"></picture></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/player-light.png"><img src="docs/readme/player-dark.png" alt="The video player with its list open"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/mini-player-light.png"><img src="docs/readme/mini-player-dark.png" alt="A video playing on in the mini player"></picture></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/places-light.png"><img src="docs/readme/places-dark.png" alt="A song that is on the server, and what can be done with it"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/server-light.png"><img src="docs/readme/server-dark.png" alt="The people on a Keepfin Server"></picture></td>
 </tr>
 </table>
 

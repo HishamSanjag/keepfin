@@ -66,6 +66,8 @@ Your sign-in is used only for downloads and never leaves your device. A [Keepfin
 - **Choose where one download goes:** tap **Save to** next to Download.
 - **Change the defaults:** Settings › Library & playback › Where downloads go. Songs go to Music, videos to Videos, photos to Photos and everything else to Downloads, unless you choose another space.
 - **Download on another device:** choose **Download on…** and pick a connected device.
+- **With a [Keepfin Server](server.md) connected:** your server downloads and the file then comes to your device. The row says "on your server", then **Coming to this PC** (or phone). If the server goes away, choose **Download on this PC instead** (on the phone, **Download on this phone instead**).
+- **History from all your devices:** with a server, **Finished** and **Failed** list what ran anywhere. **This PC** (on the phone, **This phone**) shows only what ran there.
 - **Failed items:** open the playlist group and use **Retry failed** or **Remove failed**, or the menu on one item.
 - **Run more or fewer at once:** Settings › Downloads › Parallel downloads.
 

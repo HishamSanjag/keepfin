@@ -2,7 +2,7 @@
 
 What Keepfin is built with, what each piece does here, and where it lives. Versions are the ones in `package.json`, `apps/android/app/build.gradle.kts` and `core/build.gradle.kts`; those files are the source of truth when this page falls behind.
 
-Keepfin is two native apps that share one decision core:
+Keepfin is two native apps that share one decision core, and an optional [server](#keepfin-server-appsserver) that runs the Windows app's engine and screens in a container:
 
 ```
                  ┌──────────────────────────── core/ (Kotlin Multiplatform) ────────────────────────────┐
@@ -24,7 +24,7 @@ Keepfin is two native apps that share one decision core:
 | [React](https://react.dev/) | 19 | The window (`packages/ui/`). An external store (`packages/ui/store.ts`) with per-job subscriptions keeps progress updates from re-rendering the whole list. | [react.dev/learn](https://react.dev/learn) |
 | [TypeScript](https://www.typescriptlang.org/docs/) | 7 | Everything on Windows, including the contract between window and main process (`packages/shared/contracts.ts`). | |
 | [Vite](https://vite.dev/guide/) | 8 | Builds the window and serves the browser preview (`npm run dev`). Config: `packages/ui/vite.config.ts`. | |
-| [tsup](https://tsup.egoist.dev/) | 8 | Bundles the Electron main process and preload. Config: `apps/desktop/tsup.config.ts`. | |
+| [tsup](https://tsup.egoist.dev/) | 9 | Bundles the Electron main process, the preload and the server. Config: `apps/desktop/tsup.config.ts`, `apps/server/tsup.config.ts`. | |
 | [electron-builder](https://www.electron.build/) | 26 | Packages the NSIS installer, the portable EXE and the MSI. Config: `apps/desktop/electron-builder.yml`. | [Windows targets](https://www.electron.build/win) |
 | [electron-updater](https://www.electron.build/auto-update) | 6 | Silent in-place updates from the public releases feed. | |
 | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | updated daily | The download engine. Kept in `<userData>/tools`, SHA-256 verified, run with Electron-as-Node for YouTube's JavaScript challenges. | |
@@ -36,7 +36,18 @@ Keepfin is two native apps that share one decision core:
 | [bonjour-service](https://github.com/onlxltd/bonjour-service) and [ws](https://github.com/websockets/ws) | | Finding paired devices on the network and talking to them. | |
 | [react-markdown](https://github.com/remarkjs/react-markdown) | | Release notes and the guide inside the app. | |
 
-## Android app (`android/`)
+## Keepfin Server (`apps/server`)
+
+The same engine and screens as the Windows app, without Electron: a web server in front of `packages/engine/`, and `packages/ui/` in the browser.
+
+| Technology | Version | What it does in Keepfin | Docs |
+|---|---|---|---|
+| [Node.js](https://nodejs.org/docs/latest/api/) | 24 | The web server (`apps/server/http.ts`): sign-in, people, uploads, device sync, and video turned into a form every browser plays. | |
+| [Docker](https://docs.docker.com/compose/) | | One image for Intel/AMD and ARM, built from `apps/server/Dockerfile`, tested on both and published to Docker Hub and GitHub. | [Server guide](server.md) |
+| [hls.js](https://github.com/video-dev/hls.js) | 1.7 | Plays converted videos in browsers that need help with it. | |
+| [ws](https://github.com/websockets/ws) | 8 | Live updates to the page and the connected apps. | |
+
+## Android app (`apps/android/`)
 
 | Technology | Version | What it does in Keepfin | Docs |
 |---|---|---|---|

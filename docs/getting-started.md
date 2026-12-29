@@ -31,7 +31,13 @@ On Android you can also tap **Share** in another app and choose Keepfin.
 
 Your file appears under **Saved** on Downloads, and in your Library.
 
+## More ways to use it
+
+- **Your phone and PC together.** Connect them once and they share one library: [Your devices](folder-copies-devices.md#your-devices).
+- **One library for everyone at home.** On a computer that is always on, a [Keepfin Server](server.md) keeps the files and runs the downloads. Use it from any browser, or connect the apps in **Settings › Server**.
+
 ## Next
 
 - [Downloading](downloading.md): playlists, music links and private videos
 - [Library and player](library-and-player.md): organize and play what you saved
+- [Where your files live](files-and-sync.md): this device, your server and your copies

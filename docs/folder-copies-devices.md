@@ -20,11 +20,11 @@ A **copy** keeps your folder safe somewhere else. Set them up in **Settings › 
 | **Mirror** | An exact copy; files removed from it wait 30 days in its trash | A plain copy of your folder |
 | **Two-way** | Changes on either side reach the other | Two places you use equally |
 
-Cloud accounts connect directly to your own account. There's no Keepfin server in between.
+Cloud accounts connect directly to your own account. Nothing of ours sits in between.
 
 ## Your devices
 
-Connect your phone and PC once, and they can work together.
+Connect your phone and PC once, and they can work together. For one library that several people use, or a computer that is always on, there is also [Keepfin Server](server.md).
 
 **Connect them:**
 
