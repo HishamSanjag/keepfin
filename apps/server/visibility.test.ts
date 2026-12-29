@@ -19,7 +19,8 @@ import {Sessions} from './sessions.js'
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kf-vis-'))
 const config = path.join(root, 'config')
-const media = path.join(root, 'media')
+// the real path: a Mac's temporary folder is a link
+const media = path.join(fs.realpathSync(root), 'media')
 const dataDir = path.join(config, 'server')
 const pushed: {event: PushEvent; to?: string}[] = []
 const audit: string[] = []

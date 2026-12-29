@@ -21,7 +21,8 @@ export class Relinker {
       if (value && !stems.includes(value)) stems.push(value)
     }
     if (!unplaced) addStem(stemOf(entry.path))
-    if (template) addStem(path.basename(template).replace(/\.%\(ext\)s$/, ''))
+    // a library that came from Windows keeps Windows paths; this reads both kinds
+    if (template) addStem(path.win32.basename(template).replace(/\.%\(ext\)s$/, ''))
     if (job?.file) addStem(stemOf(job.file))
     addStem(entry.title)
     const folders: string[] = []

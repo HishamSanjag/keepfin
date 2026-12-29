@@ -129,7 +129,8 @@ try {
     // First start through the real screens (the bridge alone once hid a bug in how the screens send the folder):
     // the system folder picker is replaced in the main process by one that returns the test folder.
     await fs.mkdir(folder, {recursive: true})
-    await flagApp.evaluate(({dialog}, picked) => {
+    await flagApp.evaluate(({app, dialog}, picked) => {
+      app.relaunch = () => {} // the app starts itself again after setup; here the test does, so the two never compete
       dialog.showOpenDialog = async () => ({canceled: false, filePaths: [picked]})
       dialog.showOpenDialogSync = () => [picked]
     }, folder)

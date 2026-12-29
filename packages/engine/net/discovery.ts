@@ -87,7 +87,9 @@ export class Discovery {
     this.signature = eligible.map((i) => i.address).join(',')
     if (!eligible.length) return // nothing to advertise on; by-address still works
     try {
-      this.bonjour = new Bonjour({interface: eligible[0].address} as never, (error: unknown) => this.options.log?.(`discovery error ${error instanceof Error ? error.message : String(error)}`))
+      // macOS and Linux run their own service on this port: it is shared by listening on every address, and only there do announcements arrive
+      const bind = process.platform === 'win32' ? undefined : '0.0.0.0'
+      this.bonjour = new Bonjour({interface: eligible[0].address, bind} as never, (error: unknown) => this.options.log?.(`discovery error ${error instanceof Error ? error.message : String(error)}`))
       this.published = this.bonjour.publish({
         name: `Keepfin-${this.options.deviceId.slice(0, 8)}`,
         type: SERVICE,
