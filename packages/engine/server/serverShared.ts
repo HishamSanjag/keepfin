@@ -8,6 +8,9 @@ import {hexOf, SharedStore, type WireItem, type WireSpace} from './sharedStore.j
 
 const PAGE = 2000
 const NEEDS_SERVER = 'Needs the server'
+/** After a pass that left something out: asked again after 2 s, 4 s … 32 s, then only by the ordinary passes. */
+const RETRY_MS = 2000
+const RETRIES = 5
 
 export interface ServerSharedDeps {
   /** `<userData>/server-shared`. */
@@ -21,6 +24,8 @@ export interface ServerSharedDeps {
   log?(level: 'info' | 'warn', line: string): void
   /** Files moved at once (tests: 1). */
   concurrency?: number
+  /** Tests make the first retry quick. */
+  retryMs?: number
 }
 
 export class ServerShared {
@@ -31,6 +36,8 @@ export class ServerShared {
   private byId: Map<string, {item: WireItem; space: string}> | undefined
   private bytesOnDisk = 0
   private last: SharedState | undefined
+  private retry: NodeJS.Timeout | undefined
+  private retried = 0
 
   constructor(private readonly deps: ServerSharedDeps) {
     this.store = new SharedStore(deps.dir, deps.libraryId)
@@ -169,14 +176,25 @@ export class ServerShared {
     return this.serial(async () => {
       await this.ready()
       if (!this.deps.reachable()) return
+      let complete = false
       try {
         await this.pull(signal)
-        await this.fill(signal)
+        complete = await this.fill(signal)
       } catch (error) {
         if (signal.aborted) return
         this.deps.log?.('warn', `shared spaces could not be refreshed: ${error instanceof Error ? error.message : String(error)}`)
       }
+      this.again(complete)
     })
+  }
+
+  /** The server may not have a new file ready yet, and its notice comes only once: what was left out is asked for again soon. */
+  private again(complete: boolean): void {
+    clearTimeout(this.retry)
+    if (complete) this.retried = 0
+    if (complete || this.retried >= RETRIES) return
+    this.retry = setTimeout(() => void this.refresh(new AbortController().signal), (this.deps.retryMs ?? RETRY_MS) * 2 ** this.retried++)
+    this.retry.unref?.()
   }
 
   private async pull(signal: AbortSignal): Promise<void> {
@@ -201,6 +219,7 @@ export class ServerShared {
     }
     record.spaces = body.spaces.filter((space) => now.has(space.id))
     record.kept = record.kept.filter((id) => now.has(id))
+    if (record.version !== body.version) this.retried = 0
     record.version = body.version
     record.updatedAt = Date.now()
     this.byId = undefined
@@ -227,13 +246,14 @@ export class ServerShared {
     }
   }
 
-  /** The files and covers of the kept spaces that are not here yet. */
-  private async fill(signal: AbortSignal): Promise<void> {
+  /** The files and covers of the kept spaces that are not here yet; true when every file came. */
+  private async fill(signal: AbortSignal): Promise<boolean> {
     const jobs: (() => Promise<unknown>)[] = []
+    let complete = true
     for (const spaceId of this.store.record.kept) {
       for (const item of await this.store.items(spaceId)) {
         const hex = hexOf(item.content)
-        if (hex && !this.store.hasFile(hex)) jobs.push(() => this.download(item, hex, signal))
+        if (hex && !this.store.hasFile(hex)) jobs.push(async () => void ((await this.download(item, hex, signal)) || (complete = false)))
         if (item.hasArt && !this.store.hasArt(item.id)) jobs.push(() => this.cover(item.id, signal))
       }
     }
@@ -246,13 +266,14 @@ export class ServerShared {
     }
     await Promise.all(Array.from({length: Math.min(this.deps.concurrency ?? 2, jobs.length)}, worker))
     if (jobs.length) this.deps.changed()
+    return complete
   }
 
-  private async download(item: WireItem, hex: string, signal: AbortSignal): Promise<void> {
-    if (await fetchSharedFile(this.deps.client, hex, item.id, this.store.partOf(hex), this.store.fileOf(hex), signal)) {
-      this.store.noteFile(hex)
-      this.bytesOnDisk += item.size
-    }
+  private async download(item: WireItem, hex: string, signal: AbortSignal): Promise<boolean> {
+    if (!(await fetchSharedFile(this.deps.client, hex, item.id, this.store.partOf(hex), this.store.fileOf(hex), signal))) return false
+    this.store.noteFile(hex)
+    this.bytesOnDisk += item.size
+    return true
   }
 
   private async cover(itemId: string, signal: AbortSignal): Promise<void> {
@@ -281,7 +302,7 @@ export class ServerShared {
 
   /** Everything copied from the server's shared spaces goes; with rememberKept (Pause) the spaces chosen to be kept come back with the next pass. */
   async clear({rememberKept = false} = {}): Promise<void> {
-    await this.serial(async () => (await this.ready(), this.store.clear(rememberKept)))
+    await this.serial(async () => (clearTimeout(this.retry), await this.ready(), this.store.clear(rememberKept)))
     this.loaded = undefined
     this.byId = undefined
     this.bytesOnDisk = 0
