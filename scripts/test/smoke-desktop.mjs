@@ -112,6 +112,14 @@ try {
     const ytdlp = engine.tools.find((tool) => tool.name === 'yt-dlp')
     assert.equal(ytdlp?.state, 'ready', `yt-dlp not ready: ${JSON.stringify(ytdlp)}`)
   }
+  if (process.platform === 'darwin') {
+    // closing a Mac window hides it (music plays on, the Dock shows progress); the Dock brings the same page back
+    const visible = () => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))
+    await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].close())
+    assert.deepEqual(await visible(), [false])
+    await app.evaluate(({app}) => app.emit('activate'))
+    assert.deepEqual(await visible(), [true])
+  }
   assert.deepEqual(errors, [])
   console.log(
     'PASS: sandboxed v2 bridge, IPC validation, settings push, navigation and updater mode' +

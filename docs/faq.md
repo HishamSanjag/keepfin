@@ -8,8 +8,8 @@ Yes. Keepfin is free and open source under the [MIT License](../LICENSE). If it'
 **Do I need an account?**
 No. Keepfin works without any account. If you run your own [Keepfin Server](server.md), you sign in to it with the name and password made on that server; nobody else runs it.
 
-**Is there an iPhone or Mac version?**
-There is no Mac or iPhone app yet; a Mac version is being worked on. With your own [Keepfin Server](server.md) you can use Keepfin in the browser of any computer or phone.
+**Is there an iPhone version?**
+There is no iPhone app. With your own [Keepfin Server](server.md) you can use Keepfin in the browser of any computer or phone.
 
 **Are the two apps the same?**
 Almost. A few things exist on one app only: crossfade is on Windows, and sharing a link straight to Keepfin is on Android.

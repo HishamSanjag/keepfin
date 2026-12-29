@@ -6,6 +6,7 @@ import net from 'node:net'
 import type {DiscoveredDevice} from '../../shared/devices.js'
 import {hostsToScan, mergeNearby, NearbyScanner, parseAnnouncement, pool, realScanLayer, scanNetworks, type ScanLayer} from './scan.js'
 import {until, World} from './testkit.js'
+import {wirePlatform} from '../words.js'
 
 const iface = (address: string, netmask = '255.255.255.0') => ({name: 'Ethernet', address, netmask})
 const SELF = 'aaaaaaaaaaaaaaaa'
@@ -201,7 +202,7 @@ test('loopback: one real Keepfin server finds another through GET /v1/announce, 
     const b = await w.node('B', {bind: '127.0.0.7'})
     const a = await w.node('A')
     const found = await scanNetworks({interfaces: [iface('127.0.0.1')], selfHint: a.identity.deviceId.slice(0, 16), port: b.port, layer: realScanLayer(() => a.identity)})
-    assert.deepEqual(found, [{hint: b.identity.deviceId.slice(0, 16), name: b.identity.name, host: '127.0.0.7', port: b.port, platform: 'windows', route: 'lan'}])
+    assert.deepEqual(found, [{hint: b.identity.deviceId.slice(0, 16), name: b.identity.name, host: '127.0.0.7', port: b.port, platform: wirePlatform(), route: 'lan'}])
     // a device that finds its own announcement through another address ignores it
     const self = await scanNetworks({interfaces: [iface('127.0.0.1')], selfHint: b.identity.deviceId.slice(0, 16), port: b.port, layer: realScanLayer(() => a.identity)})
     assert.deepEqual(self, [])

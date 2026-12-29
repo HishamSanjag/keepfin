@@ -21,7 +21,7 @@ type Feature = {
 type Section = {id: string; title: string; features: Feature[]}
 
 /** The shared text is written for touch and Windows; here "tap" reads as "click", and a Mac gets its own words and keys. */
-const forDesktop = (text: string) => guideText(text.replace(/Tap/g, 'Click').replace(/tap/g, 'click'))
+const forDesktop = (text: string) => guideText(text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click'))
 
 const sections: Section[] = (guide.sections as Section[])
   .map((section) => ({
