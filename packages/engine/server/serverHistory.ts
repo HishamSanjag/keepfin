@@ -5,6 +5,7 @@ import path from 'node:path'
 import type {DownloadRecord, HistoryRow} from '../../shared/devices.js'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import type {ServerClient} from './serverClient.js'
+import {wirePlatform} from '../words.js'
 
 const MAX_RECORDS = 5000
 /** The most records one POST may carry (the server's limit). */
@@ -35,7 +36,7 @@ export function cleanRecord(raw: unknown): DownloadRecord | undefined {
   if (size !== undefined) record.size = size
   const error = text(r.error, 1000)
   if (error) record.error = error
-  if (r.platform === 'windows' || r.platform === 'android') record.platform = r.platform
+  if (r.platform === 'windows' || r.platform === 'macos' || r.platform === 'android') record.platform = r.platform
   const startedAt = count(r.startedAt)
   if (startedAt !== undefined) record.startedAt = startedAt
   const itemId = text(r.itemId, 100)
@@ -223,7 +224,7 @@ export class HistoryClient {
       if (waiting && waiting.state === job.status && (!!waiting.itemId || !job.itemId)) continue
       const size = job.fileSize ?? job.totalBytes ?? job.expectedSize
       const item = job.status === 'completed' && job.itemId ? {itemId: job.itemId, picture: `item:${job.itemId}`} : {}
-      this.pending.set(job.id, {id: job.id, url: job.url, title: job.title && job.title !== job.url ? job.title : undefined, label: job.label, ...(job.kind ? {kind: job.kind} : {}), ...item, size, state: job.status as DownloadRecord['state'], error: job.error, where: 'device', ranOn: this.deps.deviceName, platform: 'windows', startedAt: job.startedAt ?? job.createdAt, finishedAt: job.completedAt ?? (this.deps.now ?? Date.now)()})
+      this.pending.set(job.id, {id: job.id, url: job.url, title: job.title && job.title !== job.url ? job.title : undefined, label: job.label, ...(job.kind ? {kind: job.kind} : {}), ...item, size, state: job.status as DownloadRecord['state'], error: job.error, where: 'device', ranOn: this.deps.deviceName, platform: wirePlatform(), startedAt: job.startedAt ?? job.createdAt, finishedAt: job.completedAt ?? (this.deps.now ?? Date.now)()})
       fresh = true
     }
     if (fresh) await this.sync()

@@ -1,3 +1,4 @@
+import {filesPlace, words} from '../platformWords'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
 import {formatBytes} from '../../shared/contracts'
 import type {CloudApp, FolderChoice} from '../../shared/storage'
@@ -52,7 +53,7 @@ export function StepHeading({children, hint}: {children: ReactNode; hint?: React
 export function CloudTip({app}: {app: CloudApp}) {
   return (
     <InlineAlert tone="warning" title={`This folder is inside ${cloudNames[app]}`}>
-      Keepfin works there, but a cloud app can lock or re-upload files while Keepfin is using them. Keeping the folder on this PC and adding a cloud
+      Keepfin works there, but a cloud app can lock or re-upload files while Keepfin is using them. Keeping the folder on {filesPlace} and adding a cloud
       copy later in Settings → Storage & copies is safer.
     </InlineAlert>
   )
@@ -222,7 +223,7 @@ export function FolderStep({
         {problem && <InlineAlert tone="error">{problem}</InlineAlert>}
         {error && <InlineAlert tone="error">{error}</InlineAlert>}
       </div>
-      {onMusicShortcut && (
+      {onMusicShortcut && !words.mac && (
         <SettingCard
           icon="music"
           title="Show my music in Windows Music"

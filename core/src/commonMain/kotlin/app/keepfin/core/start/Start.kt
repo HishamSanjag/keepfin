@@ -79,8 +79,9 @@ object Start {
     fun permissions(complete: Boolean): List<StartPermission> =
         if (complete) listOf(StartPermission.MEDIA, StartPermission.NOTIFICATIONS) else listOf(StartPermission.NOTIFICATIONS)
 
-    fun words(phone: Boolean): StartWords {
+    fun words(phone: Boolean, mac: Boolean = false): StartWords {
         val device = if (phone) "phone" else "computer"
+        val pc = if (mac) "Mac" else "PC"
         return StartWords(
             welcomeEyebrow = "Welcome to Keepfin",
             welcomeTitle = "Keep the videos and music you love",
@@ -89,7 +90,7 @@ object Start {
                 StartLine("Download", "videos, songs, photo posts and whole playlists"),
                 StartLine("Play", if (phone) "with lyrics, in the background too" else "here, with synced lyrics, a queue and resume"),
                 StartLine("Follow", "playlists and channels: new ones arrive by themselves"),
-                StartLine("One library", if (phone) "on your phone and PC" else "on your PC and phone, with a copy on another drive"),
+                StartLine("One library", if (phone) "on your phone and PC" else "on your $pc and phone, with a copy on another drive"),
             ),
             // sites the providers list knows by name (core providers); the music services are matched, never downloaded from
             sitesTitle = "Works with",

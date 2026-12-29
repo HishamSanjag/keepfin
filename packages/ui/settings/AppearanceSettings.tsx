@@ -1,3 +1,4 @@
+import {commandCap, words} from '../platformWords'
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {setScale, setTheme, useAppearance} from '../appearance'
 import {serverMode} from '../bridge'
@@ -146,7 +147,7 @@ export function AppearanceSettings() {
           anchor="theme"
           icon="sun"
           title="Theme"
-          description={`Dark suits long sessions; light matches bright rooms. System follows ${serverMode ? 'this device' : 'Windows'}.`}
+          description={`Dark suits long sessions; light matches bright rooms. System follows ${serverMode ? 'this device' : words.system}.`}
           control={
             <Segmented
               label="Theme"
@@ -180,7 +181,7 @@ export function AppearanceSettings() {
         {mode === 'full' && <PlayerStyleSetting />}
         <SettingCard anchor="size" icon="zoomIn" title="Interface size" description="Scales text and controls from 80% to 140%." control={<ScaleControl scale={appearance.scale} />} />
         {mode === 'full' && (
-          <SettingCard anchor="cards" icon="grid" title="Cards" description="How big the covers and thumbnails are, from 80% to 125%, and the words under them. Ctrl + and Ctrl − change the size anywhere.">
+          <SettingCard anchor="cards" icon="grid" title="Cards" description={`How big the covers and thumbnails are, from 80% to 125%, and the words under them. ${commandCap()} + and ${commandCap()} − change the size anywhere.`}>
             <div className="card-settings">
               <CardSizeSlider />
               <CardTextChoice />

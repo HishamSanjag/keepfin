@@ -11,6 +11,14 @@ import path from 'node:path'
 
 const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-desktop-smoke-'))
 const executable = process.argv[2]
+// KEEPFIN_SHOTS=<folder> keeps a picture of the main screens, to look at a system nobody here has.
+const shots = process.env.KEEPFIN_SHOTS
+const shoot = async (page, name) => {
+  if (!shots) return
+  await fs.mkdir(shots, {recursive: true})
+  await page.waitForTimeout(700)
+  await page.screenshot({path: path.join(shots, `${name}.png`)})
+}
 const {version} = JSON.parse(
   await fs.readFile(new URL('../../package.json', import.meta.url), 'utf8'),
 )
@@ -36,8 +44,13 @@ try {
   assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
   assert.deepEqual(
     await page.evaluate(() => Object.keys(window.keepfin).sort()),
-    ['onPush', 'pathForFile', 'request'],
+    ['onPush', 'pathForFile', 'platform', 'request'],
   )
+  assert.equal(await page.evaluate(() => window.keepfin.platform), process.platform)
+  if (process.platform === 'darwin') {
+    const menus = await app.evaluate(({Menu}) => Menu.getApplicationMenu()?.items.map((item) => item.label))
+    assert.deepEqual(menus, ['Keepfin', 'Edit', 'View', 'Window', 'Help'])
+  }
 
   const state = await page.evaluate(() => window.keepfin.request({op: 'state'}))
   assert.equal(state.platform, 'desktop')
@@ -134,12 +147,14 @@ try {
       dialog.showOpenDialog = async () => ({canceled: false, filePaths: [picked]})
       dialog.showOpenDialogSync = () => [picked]
     }, folder)
+    await shoot(page, '1-welcome')
     await page.getByRole('button', {name: 'Skip intro'}).click()
     await page.getByRole('button', {name: 'Next', exact: true}).click()
     await page.getByRole('button', {name: 'Change…'}).click()
     // never write a shortcut into the real Music folder
     const shortcut = page.locator('.setup-host input[type="checkbox"]')
     if (await shortcut.count()) await shortcut.first().uncheck()
+    await shoot(page, '2-folder')
     await page.getByRole('button', {name: 'Start using Keepfin'}).click()
     const findFolderJson = async (dir, depth = 0) => {
       for (const entry of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
@@ -203,6 +218,14 @@ try {
       else await new Promise((r) => setTimeout(r, 300))
     }
     assert.ok(settled, 'the first sync of the new copy finishes in the built app')
+    if (shots) {
+      await shoot(page, '3-home')
+      await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+      for (const group of ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Server', 'Appearance', 'Notifications', 'Help', 'About Keepfin']) {
+        await page.getByRole('navigation', {name: /settings/i}).getByRole('button', {name: group}).first().click()
+        await shoot(page, `4-settings-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`)
+      }
+    }
     assert.equal(JSON.parse(await fs.readFile(path.join(target, '.keepfin', 'folder.json'), 'utf8')).generation >= 0, true)
     await flagApp.close()
     console.log('PASS: flag on: first start, folder created, reopened ready, library change kept after restart, a backup copy added and synced')

@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useState} from 'react'
 import type {AlwaysKind, KeptName, ServerKeepState} from '../../../shared/serverMode'
 import {messageOf} from '../../bridge'
@@ -41,11 +42,11 @@ export function ServerKeep({keep}: {keep: ServerKeepState | undefined}) {
   const rows = always.flatMap(([kind, label, list]) => list.map((entry) => ({kind, label, ...entry})))
 
   return (
-    <Group id="server-keep" title="On this PC" description="Choose how much of your library's files this PC keeps. The list always comes down in full.">
+    <Group id="server-keep" title={`On ${words.thisPc}`} description={`Choose how much of your library's files ${words.thisPc} keeps. The list always comes down in full.`}>
       {error && <InlineAlert>{error}</InlineAlert>}
       {keep && (
         <>
-          <div className="server-keep-modes" role="radiogroup" aria-label="Files kept on this PC">
+          <div className="server-keep-modes" role="radiogroup" aria-label={`Files kept on ${words.thisPc}`}>
             <label>
               <input type="radio" name="server-keep" checked={keep.mode === 'everything'} onChange={() => void run(() => setServerKeep({mode: 'everything'}))} /> Keep everything
             </label>
@@ -61,7 +62,7 @@ export function ServerKeep({keep}: {keep: ServerKeepState | undefined}) {
                 <input id="srv-keep-gb" className="input" type="number" min={1} step={1} inputMode="numeric" value={gb} onChange={(event) => setGb(event.target.value)} onBlur={commitSize} onKeyDown={(event) => event.key === 'Enter' && commitSize()} />
                 <span>GB</span>
               </div>
-              <div className="server-keep-bar" role="progressbar" aria-label="Space used on this PC" aria-valuemin={0} aria-valuemax={keep.capBytes} aria-valuenow={Math.min(keep.usedBytes, keep.capBytes)}>
+              <div className="server-keep-bar" role="progressbar" aria-label={`Space used on ${words.thisPc}`} aria-valuemin={0} aria-valuemax={keep.capBytes} aria-valuenow={Math.min(keep.usedBytes, keep.capBytes)}>
                 <span style={{width: `${keep.capBytes ? Math.min(100, (keep.usedBytes / keep.capBytes) * 100) : 0}%`}} />
               </div>
               <p className="small">
@@ -69,29 +70,29 @@ export function ServerKeep({keep}: {keep: ServerKeepState | undefined}) {
               </p>
             </>
           )}
-          <h4 className="server-keep-head">Keep on this PC</h4>
+          <h4 className="server-keep-head">Keep on {words.thisPc}</h4>
           {rows.length === 0 ? (
             <p className="muted small">Nothing yet. Mark a space or a playlist to keep it here whatever the size.</p>
           ) : (
-            <ul className="server-addresses" aria-label="Keep on this PC">
+            <ul className="server-addresses" aria-label={`Keep on ${words.thisPc}`}>
               {rows.map((row) => (
                 <li key={`${row.kind}:${row.id}`}>
                   <span>
                     <strong>{row.name || row.label}</strong> <span className="muted small">{row.label}</span>
                   </span>
-                  <Button variant="ghost" aria-label={`Remove ${row.name || row.label} from Keep on this PC`} onClick={() => void run(() => setAlwaysOnThisPc(row.kind, row.id, false))}>
+                  <Button variant="ghost" aria-label={`Remove ${row.name || row.label} from Keep on ${words.thisPc}`} onClick={() => void run(() => setAlwaysOnThisPc(row.kind, row.id, false))}>
                     Remove
                   </Button>
                 </li>
               ))}
             </ul>
           )}
-          {keep.alwaysBytes > 0 && <p className="muted small">Kept on this PC: {size(keep.alwaysBytes)}. These never make room.</p>}
+          {keep.alwaysBytes > 0 && <p className="muted small">Kept on {words.thisPc}: {size(keep.alwaysBytes)}. These never make room.</p>}
         </>
       )}
       <SwitchRow
-        title="Download on this PC even when the server is reachable"
-        description="Off: downloads run on the server and come here. On: this PC downloads itself."
+        title={`Download on ${words.thisPc} even when the server is reachable`}
+        description={`Off: downloads run on the server and come here. On: ${words.thisPc} downloads itself.`}
         checked={settings.downloadHereWithServer === true}
         onChange={(downloadHereWithServer) => void updateSettings({downloadHereWithServer})}
       />

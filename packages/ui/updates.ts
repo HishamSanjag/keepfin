@@ -1,7 +1,7 @@
 // Shared app-update state for the header indicator and the post-update "What's new" dialog.
 import {useSyncExternalStore} from 'react'
 import type {Operation} from '../shared/contracts'
-import {compareReleases, type UpdateChannel, type UpdateState} from '../shared/updates'
+import {canCheck, compareReleases, type UpdateChannel, type UpdateState} from '../shared/updates'
 import {messageOf, native, request, serverMode} from './bridge'
 import {readPreference, savePreference} from './prefs'
 import {whatsNewToShow} from './whatsNew'
@@ -144,8 +144,7 @@ export function startUpdates() {
     try {
       const first = await request<UpdateState>({op: 'updateState'})
       set({state: first})
-      const checkable = first.mode === 'installed' || first.mode === 'portable' || first.mode === 'msi'
-      if (checkable && first.phase !== 'checking' && (!first.checkedAt || Date.now() - first.checkedAt > sixHours))
+      if (canCheck(first.mode) && first.phase !== 'checking' && (!first.checkedAt || Date.now() - first.checkedAt > sixHours))
         void request({op: 'updateCheck'}).catch(() => {})
       await checkWhatsNew(first)
     } catch (error) {

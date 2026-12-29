@@ -1,3 +1,4 @@
+import {filesPlace} from '../../platformWords'
 import '../../styles/where.css'
 import type {WhereKind, WhereState} from '../../../shared/where'
 import {navigate} from '../../nav'
@@ -26,7 +27,7 @@ export function WhereFiles() {
 
 export function WhereView({state, now}: {state: WhereState; now: number}) {
   const only = state.places.length === 1 ? state.places[0] : undefined
-  const thisName = 'this PC'
+  const thisName = filesPlace
   return (
     <Group id="where" title="Where your files are" description="Every place that keeps part of your library, and what it keeps.">
       <ul className="where-list" aria-label="Places that hold your files">

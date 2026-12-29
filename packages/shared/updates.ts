@@ -9,7 +9,7 @@ export type UpdateState = {
   current: string
   /** Which releases are offered: stable only, or the newest of stable and beta. */
   channel: UpdateChannel
-  /** installed = the Setup edition, the only one that updates itself; portable and msi are updated from Releases. */
+  /** installed = the Setup edition, the only one that updates itself; the others (unsupported: a Mac) are told and updated by hand. */
   mode: 'installed' | 'portable' | 'msi' | 'development' | 'unsupported'
   phase:
     | 'idle'
@@ -26,6 +26,8 @@ export type UpdateState = {
   checkedAt?: number
   message?: string
 }
+/** A copy run from the source has no releases to compare with. */
+export const canCheck = (mode: UpdateState['mode'] | undefined) => !!mode && mode !== 'development'
 export const releasePage =
   'https://github.com/HishamSanjag/keepfin/releases/latest'
 

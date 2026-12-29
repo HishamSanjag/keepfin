@@ -15,6 +15,7 @@ import {
   type Settings,
   type Snapshot,
 } from '../shared/contracts'
+import {deliver} from './asked'
 import {messageOf, native, onPush, request, serverMode} from './bridge'
 import {actOnServerJob, isServerJob, loadServerJobs, serverJobsOf} from './serverJobs'
 import {toast} from './toasts'
@@ -79,7 +80,6 @@ const jobListeners = new Map<string, Set<() => void>>()
 const discoveryListeners = new Set<(discovery: PlaylistDiscovery) => void>()
 type FollowFound = Extract<PushEvent, {type: 'follow'}>['found']
 const followListeners = new Set<(found: FollowFound) => void>()
-const revealListeners = new Set<(tab: 'Downloads' | 'Library', group?: string) => void>()
 
 const emit = (set: Set<() => void>) => set.forEach((listener) => listener())
 
@@ -453,7 +453,7 @@ export function startStore() {
     else if (event.type === 'libraryBatch') applyLibraryBatch(event)
     else if (event.type === 'following') setFollowing(event.state)
     else if (event.type === 'follow') followListeners.forEach((listener) => listener(event.found))
-    else if (event.type === 'reveal') revealListeners.forEach((listener) => listener(event.tab, event.group))
+    else if (event.type === 'reveal' || event.type === 'menu') deliver(event)
   })
   showStartOverOutcome()
   if (!serverMode) void loadServerJobs()
@@ -516,12 +516,6 @@ export function onFollowFound(listener: (found: FollowFound) => void) {
   followListeners.add(listener)
   return () => {
     followListeners.delete(listener)
-  }
-}
-export function onReveal(listener: (tab: 'Downloads' | 'Library', group?: string) => void) {
-  revealListeners.add(listener)
-  return () => {
-    revealListeners.delete(listener)
   }
 }
 

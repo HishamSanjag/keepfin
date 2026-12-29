@@ -30,6 +30,7 @@ import type {Job} from '../../shared/contracts.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
 import {LOCAL_DEVICE_ID} from '../merge/localNet.js'
 import {SERVER_DEVICE_ID, serverMergeNet} from './serverMergeNet.js'
+import {words} from '../words.js'
 
 export type ServerStore = StoreLike & ServerFilesDeps['store'] & {apply(drafts: readonly OpDraft[], options?: {external?: boolean}): Promise<void>}
 
@@ -127,7 +128,7 @@ export class ServerMode {
     return {
       connection: {url: this.client?.url ?? conn.url, personName: conn.personName, libraryId: conn.libraryId, addresses: conn.addresses, ...(this.photo ? {photo: this.photo.url} : {}), ...(this.backups?.length ? {backups: this.backups} : {})},
       keep: this.keepState(),
-      status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined, ...(this.fetching ? {state: 'syncing' as const, pending: this.fetching.total - this.fetching.done, note: `Getting your files on this PC: ${this.fetching.done} of ${this.fetching.total}`} : {})},
+      status: {state: status.state, lastSyncAt: 'lastSyncAt' in status ? status.lastSyncAt : undefined, pending: 'pending' in status ? status.pending : undefined, note: 'note' in status ? status.note : undefined, ...(this.fetching ? {state: 'syncing' as const, pending: this.fetching.total - this.fetching.done, note: `Getting your files on ${words.thisPc}: ${this.fetching.done} of ${this.fetching.total}`} : {})},
       notOnServer: (this.files?.notOnServer() ?? []).map(({item, message}) => ({item, message})),
       ...(this.shared?.current() ? {shared: this.shared.current()} : {}),
       ...(this.link || this.paused ? {} : {needsCombine: true}),
@@ -658,7 +659,7 @@ export class ServerMode {
 
   private async jobsUp(): Promise<void> {
     if (this.jobs || !this.conn || !this.client || this.paused) return
-    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', deviceName: this.deps.deviceName, placement: (id) => this.files?.placement(id), downloadHere: (d) => (this.localQueue ? this.localQueue(d).then(() => undefined) : Promise.reject(new Error('This PC cannot download right now.'))), noteItem: (id) => this.keep?.noteDownloadedHere([id]) ?? Promise.resolve(), changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs, removedElsewhere: (ids) => this.historyGone?.(ids)})
+    this.jobs = await ServerJobs.open({file: this.jobsFile(), client: this.client, reachable: () => this.reachable, serverName: 'Your Keepfin Server', deviceName: this.deps.deviceName, placement: (id) => this.files?.placement(id), downloadHere: (d) => (this.localQueue ? this.localQueue(d).then(() => undefined) : Promise.reject(new Error(`${words.ThisPc} cannot download right now.`))), noteItem: (id) => this.keep?.noteDownloadedHere([id]) ?? Promise.resolve(), changed: () => this.deps.jobsChanged?.(), log: this.deps.log, pollMs: this.deps.jobsPollMs, removedElsewhere: (ids) => this.historyGone?.(ids)})
   }
 
   private emit(): ServerModeState {

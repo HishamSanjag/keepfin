@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {memo, useMemo, useState} from 'react'
 import type {Job, JobStatus} from '../../shared/contracts'
 import {focusCapture} from '../capture/useCapture'
@@ -400,7 +401,7 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
             onChange={devices.onChange}
             options={[
               {value: 'all', label: 'All devices'},
-              {value: 'here', label: 'This PC'},
+              {value: 'here', label: words.ThisPc},
             ]}
           />
         )}
@@ -475,7 +476,7 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
               ) : entry.row!.group ? (
                 <GroupRow key={entry.key} id={entry.row!.group} mode="library" ids={entry.row!.ids} renderChild={renderLibraryRow} />
               ) : (
-                <LibraryRow key={entry.key} id={entry.row!.job.id} where={mixing ? 'on this PC' : undefined} />
+                <LibraryRow key={entry.key} id={entry.row!.job.id} where={mixing ? `on ${words.thisPc}` : undefined} />
               ),
             )}
           </ul>

@@ -8,6 +8,7 @@ import type {RemoteJobView} from '../manager.js'
 import {HistoryClient, type LocalDownload} from './serverHistory.js'
 import type {HistoryRow} from '../../shared/devices.js'
 import type {ServerClient} from './serverClient.js'
+import {words} from '../words.js'
 
 export const SERVER_JOBS_DEVICE = 'server'
 
@@ -66,7 +67,7 @@ export class ServerJobs {
       file: historyFileOf(deps.file),
       client: deps.client,
       reachable: deps.reachable,
-      deviceName: deps.deviceName ?? 'This PC',
+      deviceName: deps.deviceName ?? words.ThisPc,
       changed: deps.changed,
       log: deps.log,
       owns: (id) => !!out.get(id),
@@ -113,7 +114,7 @@ export class ServerJobs {
     const job = this.out.get(requestId)
     if (!job) throw new Error('That download is not in the list any more.')
     if (action === 'here') {
-      if (isTerminalJob(job.state) || !this.deps.downloadHere) throw new Error('This download cannot be moved to this PC.')
+      if (isTerminalJob(job.state) || !this.deps.downloadHere) throw new Error(`This download cannot be moved to ${words.thisPc}.`)
       await this.deps.downloadHere({url: job.url, format: job.format, options: job.options, space: job.space, musicVideo: job.musicVideo, joinPlaylist: job.joinPlaylist})
       await this.out.update(requestId, {state: 'cancelled', movedHere: true, cancelPending: true})
       this.deps.log?.('info', 'a download that waited for the server now runs on this PC')

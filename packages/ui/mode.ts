@@ -1,10 +1,13 @@
 // "Keepfin mode": Keepfin Complete (library and player) or Just downloads. It is the existing library on/off setting
 // under a clearer name, so nothing new is stored in the settings file. The names come from the shared core.
 import {useEffect} from 'react'
-import {words} from '../shared/core/start'
+import {startWords} from '../shared/core/start'
 import {readPreference, savePreference} from './prefs'
 import {getMeta, updateSettings, useMeta} from './store'
 import {useLibraryEnabled} from './library/libStore'
+import {words as machine} from './platformWords'
+
+const words = startWords(machine.mac)
 
 export type KeepfinMode = 'downloader' | 'full'
 

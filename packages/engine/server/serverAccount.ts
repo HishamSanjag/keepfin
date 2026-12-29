@@ -5,6 +5,7 @@ import path from 'node:path'
 import type {SecretBox} from '../cloud/accounts.js'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import {ServerClient, enrollDevice, normalizeServerUrl, transportProblem} from './serverClient.js'
+import {wirePlatform} from '../words.js'
 
 export type ServerConnection = {url: string; serverId: string; personId: string; libraryId: string; deviceId: string; /** What the person typed to sign in (shown as who is connected). */ personName?: string; /** Every address of the server this computer knows (home, Tailscale, a name); `url` is the one that answered last. */ addresses: string[]; /** Paused: the sign-in and the library binding are kept, the link is off. */ paused?: boolean}
 type Stored = ServerConnection & {v: 1; token: string}
@@ -51,7 +52,7 @@ export class ServerAccount {
     const refused = transportProblem(base)
     if (refused) throw new ServerAccountError(refused)
     if (!this.options.box.available()) throw new ServerAccountError('This computer cannot keep the sign-in safe, so the server was not connected.')
-    const enrolled = await enrollDevice(base, {name: deviceName, platform: this.options.platform ?? 'windows', person, password})
+    const enrolled = await enrollDevice(base, {name: deviceName, platform: this.options.platform ?? wirePlatform(), person, password})
     return {base, enrolled}
   }
 

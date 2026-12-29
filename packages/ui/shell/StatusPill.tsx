@@ -1,5 +1,6 @@
 // The status pill in the middle of the top bar (Windows app): shown only while something is not normal (server off, syncing, paused,
 // sign in again, removed); it opens the same menu as the picture. The words and when it shows come from the shared core.
+import {words as machine} from '../platformWords'
 import {useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {linkPill, PILL_SYNC_DELAY_MS} from '../../shared/core/places'
 import {Menu} from '../ui/Menu'
@@ -21,8 +22,8 @@ export function StatusPill({menu}: {menu: ReturnType<typeof useLinkMenu>}) {
   const slowSync = useSlowSync(view.kind === 'syncing')
   const quiet = view.kind === 'syncing' && !slowSync
   // a narrow bar shows the first words, the narrowest only the dot (the CSS picks by the bar's width)
-  const now = quiet ? null : linkPill(view.kind, 'this PC', true)
-  const nowShort = quiet ? null : linkPill(view.kind, 'this PC', false)
+  const now = quiet ? null : linkPill(view.kind, machine.thisPc, true)
+  const nowShort = quiet ? null : linkPill(view.kind, machine.thisPc, false)
   // an open menu keeps its pill until it closes, so a reconnect never pulls the menu away from under the keyboard
   const [open, setOpen] = useState(false)
   const last = useRef({long: now, short: nowShort})

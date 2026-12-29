@@ -2,10 +2,11 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import type {FolderChoice, SetupInventory, SetupPlan, SetupReport, StorageArgs, StorageOverview, StorageState} from '../../shared/storage.js'
 import {readJson, writeJsonAtomic} from './atomic.js'
-import {createKeepfinFolder, defaultFolderPath, inspectFolderChoice, openKeepfinFolder, type ChoiceEnv, type KeepfinFolder} from './keepfinFolder.js'
+import {createKeepfinFolder, defaultFolderPath, inspectFolderChoice, noAccessMessage, openKeepfinFolder, type ChoiceEnv, type KeepfinFolder} from './keepfinFolder.js'
 import {readMove} from './folderMove.js'
 import {syncMusicShortcut, type ShortcutShell} from './musicShortcut.js'
 import {createFirstProfile, defaultProfileName, ensureProfileDir, loadProfiles, pickColor, profileDir, type Profile} from './profiles.js'
+import {volumeRoot} from '../fsutil.js'
 
 /** The library on top of the sync core (store.ts / writer.ts). Injected so this service stays testable. */
 export interface LibraryPort {
@@ -128,8 +129,9 @@ export class StorageService {
       freeBytes: found.freeBytes ?? undefined,
       insideCloudApp: found.insideCloudApp,
     }
-    if (found.isKeepfinFolder) {
+    if (found.isKeepfinFolder || !found.writable) {
       const opened = await openKeepfinFolder(target)
+      if (!opened.ok && opened.reason === 'no-access') choice.problem = noAccessMessage()
       if (!opened.ok && opened.reason === 'newer-format') choice.newerFormat = true
       if (!opened.ok && opened.reason === 'corrupt') choice.problem = 'This Keepfin folder is damaged: its library details could not be read.'
     }
@@ -152,6 +154,7 @@ export class StorageService {
     if (!opened.ok) {
       if (opened.reason === 'newer-format') throw new Error('This Keepfin folder was made by a newer version of Keepfin. Update Keepfin to open it.')
       if (opened.reason === 'corrupt') throw new Error('This Keepfin folder is damaged: its library details could not be read.')
+      if (opened.reason === 'no-access') throw new Error(noAccessMessage())
       throw new Error('There is no Keepfin folder here.')
     }
     return this.adopt(opened.folder, true, (actorId) => this.deps.library.open(opened.folder, actorId))
@@ -216,7 +219,8 @@ export class StorageService {
     const space = await fs.statfs(folder).catch(() => undefined)
     return {
       path: folder,
-      drive: path.parse(folder).root,
+      // a Mac names a disk by its folder under /Volumes; the system disk has no name to show
+      drive: process.platform === 'darwin' ? path.basename(volumeRoot(folder)) : path.parse(folder).root,
       freeBytes: space ? Number(space.bavail) * Number(space.bsize) : undefined,
       totalBytes: space ? Number(space.blocks) * Number(space.bsize) : undefined,
       bytes: library.bytes,

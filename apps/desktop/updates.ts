@@ -1,6 +1,6 @@
 import type {AppUpdater} from 'electron-updater'
 import {CancellationToken} from 'builder-util-runtime'
-import {compareReleases, releasePage, type UpdateChannel, type UpdateState} from '../../packages/shared/updates.js'
+import {canCheck, compareReleases, pickRelease, releasePage, type UpdateChannel, type UpdateState} from '../../packages/shared/updates.js'
 
 export function updateErrorMessage(error: unknown): string {
   const detail = String(error)
@@ -24,6 +24,15 @@ export function updateMode(copy: {packaged: boolean; platform: string; portableF
   return copy.setupUninstaller() ? 'installed' : 'msi'
 }
 
+/** The file of a release that updates this kind of copy by hand; a release without it is not offered. */
+export function handFile(mode: UpdateState['mode'], platform: string, arch: string): RegExp {
+  if (mode === 'portable') return /^Keepfin-Portable-.*\.exe$/
+  if (mode === 'msi') return /^Keepfin-.*\.msi$/
+  return platform === 'darwin' ? new RegExp(`^Keepfin-Mac-${arch}-.*\\.dmg$`) : /\.AppImage$/
+}
+
+type Release = {tag_name?: unknown; draft?: unknown; body?: unknown; assets?: {name?: unknown}[]}
+
 /** Main-process owner: renderer can request actions, never supply a feed or executable. */
 export class DesktopUpdates {
   private readonly updater: AppUpdater
@@ -42,6 +51,8 @@ export class DesktopUpdates {
       fetch?: typeof fetch
       /** The release notes packaged with this version (docs/release-notes/<version>.md), when the copy has them. */
       bundledNotes?: () => string | undefined
+      /** For a copy that is updated by hand: the file its release must have. */
+      file?: RegExp
       /** An update finished downloading and waits for a restart. */
       onReady?: (version: string) => void
     },
@@ -110,7 +121,7 @@ export class DesktopUpdates {
       message: undefined,
       checkedAt: undefined,
     }
-    if (this.state.mode !== 'installed') return
+    if (!canCheck(this.state.mode)) return
     if (this.running) this.recheck = true
     else await this.action('updateCheck')
   }
@@ -125,6 +136,19 @@ export class DesktopUpdates {
       phase: 'error',
       message: updateErrorMessage(error),
     }
+  }
+  /** The check for a copy the updater cannot replace: is there a newer release with a file for it? */
+  private async checkReleases() {
+    const response = await (this.options.fetch || fetch)('https://api.github.com/repos/HishamSanjag/keepfin/releases?per_page=10', {
+      headers: {Accept: 'application/vnd.github+json'},
+      signal: AbortSignal.timeout(15000),
+    })
+    if (!response.ok) throw new Error(`Releases answered ${response.status}`)
+    const usable = ((await response.json()) as Release[]).filter((r) => !r.draft && typeof r.tag_name === 'string' && r.assets?.some((a) => typeof a.name === 'string' && this.options.file?.test(a.name)))
+    const versionOf = (r: Release) => String(r.tag_name).replace(/^v/, '')
+    const version = pickRelease(usable.map(versionOf), this.state.channel, this.state.current)
+    const body = usable.find((r) => versionOf(r) === version)?.body
+    this.state = version ? {...this.state, phase: 'available', version, notes: typeof body === 'string' ? body.slice(0, 20000) : undefined, notesVersion: version} : {...this.state, phase: 'current'}
   }
   async action(action: string): Promise<UpdateState> {
     if (action === 'updateState') return this.snapshot()
@@ -168,10 +192,8 @@ export class DesktopUpdates {
       this.token?.cancel()
       return this.snapshot()
     }
-    if (this.state.mode !== 'installed')
-      throw new Error(
-        'In-app installation requires the Windows Setup edition. Open Releases for portable or other builds.',
-      )
+    if (this.state.mode !== 'installed' && (action !== 'updateCheck' || !canCheck(this.state.mode)))
+      throw new Error('This copy does not update itself. Get the new version from the download page.')
     if (action === 'updateInstall') {
       if (this.state.phase !== 'ready' || this.running)
         throw new Error('Download the update first.')
@@ -209,7 +231,8 @@ export class DesktopUpdates {
           message: undefined,
           checkedAt: Date.now(),
         }
-        await this.updater.checkForUpdates()
+        if (this.state.mode === 'installed') await this.updater.checkForUpdates()
+        else await this.checkReleases()
       } else if (action === 'updateDownload') {
         if (
           !['available', 'error'].includes(this.state.phase) ||

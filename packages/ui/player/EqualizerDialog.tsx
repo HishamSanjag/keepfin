@@ -1,4 +1,5 @@
 // The equalizer and bass boost (Speed, sleep timer and output › Equalizer…), as on the phone.
+import {words} from '../platformWords'
 import {Button, Switch} from '../ui/controls'
 import {Dialog} from '../ui/Dialog'
 import {BAND_DB, bands, choosePreset, presets, resetEqualizer, setBand, setBassBoost, setEqualizerOn, useEqualizer} from './equalizer'
@@ -28,7 +29,7 @@ export function EqualizerDialog({onClose}: {onClose: () => void}) {
       <div className="eq-row eq-head">
         <span>
           <strong>Equalizer</strong>
-          <span className="muted small">Shapes the sound of everything the player plays on this PC</span>
+          <span className="muted small">Shapes the sound of everything the player plays on {words.thisPc}</span>
         </span>
         <Switch label="Equalizer" checked={eq.enabled} onChange={setEqualizerOn} />
       </div>

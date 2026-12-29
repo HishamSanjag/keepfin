@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useId, useState} from 'react'
 import {messageOf, native, request} from '../bridge'
 import {Button, InlineAlert} from '../ui/controls'
@@ -10,7 +11,7 @@ const copy = {
   reset: {
     title: 'Reset Keepfin',
     summary:
-      'Reset Keepfin erases what this PC keeps: settings, download history, paired devices and copies. Your Keepfin folder stays, so your files and library come back when you open it again.',
+      `Reset Keepfin erases what ${words.thisPc} keeps: settings, download history, paired devices and copies. Your Keepfin folder stays, so your files and library come back when you open it again.`,
     confirm: 'Reset Keepfin',
     deleteFolder: false,
   },

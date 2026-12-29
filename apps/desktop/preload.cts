@@ -1,5 +1,6 @@
 import {contextBridge, ipcRenderer, webUtils} from 'electron'
 contextBridge.exposeInMainWorld('keepfin', {
+  platform: process.platform,
   request: (request: unknown) => ipcRenderer.invoke('keepfin:request', request),
   onPush: (callback: (event: unknown) => void) => {
     if (typeof callback !== 'function')

@@ -12,9 +12,9 @@ export function folderName(path: string): string {
   return trimmed.split(/[\\/]/).pop() ?? ''
 }
 
-/** A drive or volume root: C:\, F:, \\server\share, or /. */
+/** A drive or volume root: C:\, F:, \\server\share, /, or a Mac disk under /Volumes. */
 export function isDriveRoot(path: string): boolean {
-  if (/^[A-Za-z]:[\\/]*$/.test(path) || /^\/+$/.test(path)) return true
+  if (/^[A-Za-z]:[\\/]*$/.test(path) || /^\/+$/.test(path) || /^\/Volumes\/[^/]+\/?$/.test(path)) return true
   return /^\\\\[^\\]+\\[^\\]+\\?$/.test(path)
 }
 

@@ -44,10 +44,11 @@ kotlin {
 // Use the Node.js on PATH instead of downloading one.
 rootProject.extensions.configure<NodeJsEnvSpec> { download.set(false) }
 
-// Test-runner tooling (security alerts): the overrides lift transitive copies of serialize-javascript and minimatch
+// Test-runner tooling (security alerts): the overrides lift the copies other tools bring in
 rootProject.extensions.configure<NpmExtension> {
     override("serialize-javascript", "^7.1.3")
-    override("minimatch", "^11.0.1")
+    override("minimatch", "^11.0.8")
+    override("cross-spawn", "^7.1.1")
 }
 
 tasks.withType<Test>().configureEach {

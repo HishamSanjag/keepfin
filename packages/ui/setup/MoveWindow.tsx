@@ -1,6 +1,7 @@
 // Storage › Change location (dev-docs/plans/KEEPFIN-FOLDER-MOVE.md): the setup window's look and steps for moving the Keepfin folder.
 // Where and Review run in the open app; Start saves the move and Keepfin restarts into this window, which moves the folder while
 // the library is closed, then opens Keepfin from the new place.
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import {formatBytes} from '../../shared/contracts'
 import type {MoveCheck, MoveProgress, StorageState} from '../../shared/storage'
@@ -98,7 +99,7 @@ export function MoveFolderDialog({current, onClose}: {current: string; onClose: 
                     ? 'Copied to the new place and every file checked. The old place stays as a backup copy.'
                     : check.sameDrive
                       ? 'Same drive: the folder is renamed in a moment, nothing is copied.'
-                      : 'Copied to the new place and every file checked, then the old folder goes to the Recycle Bin.'}
+                      : `Copied to the new place and every file checked, then the old folder goes to the ${words.bin}.`}
                 </span>
               </div>
               <div className="move-plan-row">
@@ -110,7 +111,7 @@ export function MoveFolderDialog({current, onClose}: {current: string; onClose: 
             <SettingCard
               icon="copy"
               title="Keep the old place as a backup copy"
-              description="Instead of the Recycle Bin, the old folder becomes a Backup in Storage › Copies and stays up to date. Its library records are removed, so it never opens as a second library."
+              description={`Instead of the ${words.bin}, the old folder becomes a Backup in Storage › Copies and stays up to date. Its library records are removed, so it never opens as a second library.`}
               control={<Switch label="Keep the old place as a backup copy" checked={keepOld} disabled={busy} onChange={setKeepOld} />}
             />
             <p className="setup-prose">Keepfin closes your library, moves the folder, then restarts from the new place. Downloads and playback wait until it is done.</p>

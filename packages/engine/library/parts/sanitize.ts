@@ -13,9 +13,15 @@ import {
 } from '../../../shared/library.js'
 import {providerName} from '../../../shared/providers.js'
 import type {LibraryEntry} from '../index.js'
+import {foldCase} from '../../fsutil.js'
 
-export const keyOf = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
-export const itemIdFor = (file: string) => createHash('sha1').update(keyOf(file)).digest('hex').slice(0, 20)
+export const keyOf = (file: string) => foldCase(path.normalize(file))
+// ids are stored: only Windows lower-cases them, as it always has
+export const itemIdFor = (file: string) =>
+  createHash('sha1')
+    .update(process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+    .digest('hex')
+    .slice(0, 20)
 
 export function isInside(folder: string, file: string): boolean {
   const relative = path.relative(folder, file)

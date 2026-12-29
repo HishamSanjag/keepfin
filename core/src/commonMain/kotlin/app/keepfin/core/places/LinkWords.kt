@@ -47,16 +47,17 @@ object LinkWords {
         return out
     }
 
-    private fun connected(route: String): Pair<String, String> = when (route) {
+    private fun connected(route: String, here: String): Pair<String, String> = when (route) {
         "tailscale" -> "Home server · Tailscale" to "Connected through Tailscale"
         "home" -> "Home server" to "Connected through your home network"
-        "pc" -> "Home server · this PC" to "Connected to the server on this PC"
+        "pc" -> "Home server · $here" to "Connected to the server on $here"
         else -> "Home server" to "Connected to the server"
     }
 
     /** [state] none (no server) reads as the device itself. The tone is success, busy, warning, danger or muted. */
     fun view(state: String, route: String, device: String): LinkView = when (state) {
-        "connected" -> connected(route).let { LinkView(state, it.first, it.second, "success") }
+        // the server on this computer: a Mac says so, the others keep the words they had
+        "connected" -> connected(route, if (device == "this Mac") device else "this PC").let { LinkView(state, it.first, it.second, "success") }
         "syncing" -> LinkView(state, "Syncing…", "Syncing…", "busy")
         "offline" -> LinkView(state, "Server off · working on $device", "Server off · $device keeps working and catches up later", "warning")
         "signedOut" -> LinkView(state, "Sign in again", "The server signed $device out. Sign in again to carry on.", "warning")

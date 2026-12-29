@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useEffect, useRef, useState} from 'react'
 import {downloadPresets, type CookieBrowser, type DownloadOptions, type DownloadPreset, type FilenameStyle} from '../../shared/contracts'
 import {native, serverMode} from '../bridge'
@@ -192,9 +193,10 @@ function WebsiteSignIn() {
         )}
       </Group>
       {chromium && (
-        <InlineAlert tone="warning" title="Chromium browsers can block this on Windows">
-          Chrome, Edge, Brave and similar browsers lock and encrypt their cookie database while running. If downloads still ask for sign-in, close the browser first, use
-          Firefox, or import a cookies.txt file instead.
+        <InlineAlert tone="warning" title={words.mac ? 'macOS may ask before a browser’s sign-ins are read' : 'Chromium browsers can block this on Windows'}>
+          {words.mac
+            ? 'Chrome, Edge, Brave and similar browsers encrypt their cookie database, so macOS may ask for your password. If downloads still ask for sign-in, use Firefox or import a cookies.txt file instead.'
+            : 'Chrome, Edge, Brave and similar browsers lock and encrypt their cookie database while running. If downloads still ask for sign-in, close the browser first, use Firefox, or import a cookies.txt file instead.'}
         </InlineAlert>
       )}
     </>

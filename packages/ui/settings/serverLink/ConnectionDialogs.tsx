@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useState} from 'react'
 import type {ServerPauseInfo} from '../../../shared/serverMode'
 import {leaveDialog, pauseDialog, removedDialog, type DialogWords} from '../../../shared/core/places'
@@ -7,7 +8,7 @@ import {leaveServer, pauseInfo, pauseServer} from '../../serverLink'
 import {Button, InlineAlert, Spinner} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 
-const DEVICE = 'this PC'
+const DEVICE = words.thisPc
 
 /** One question with the words the shared core decided; `run` does the chosen thing and the dialog closes when it is done. */
 function Question({title, labelledBy, words, danger, onClose, actions}: {title: string; labelledBy: string; words: DialogWords | undefined; danger?: boolean; onClose: () => void; actions: {label: string; primary?: boolean; run: () => Promise<unknown>}[]}) {

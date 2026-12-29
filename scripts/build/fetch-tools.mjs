@@ -76,6 +76,7 @@ const sources = {
   'gallery-dl': async () => {
     // the Mac builds are published on GitHub, with a digest per file
     if (mac) {
+      if (process.arch !== 'arm64') return undefined // there is no build for Intel Macs
       const release = await get('https://api.github.com/repos/gdl-org/builds/releases/latest', 'json')
       const asset = release.assets?.find((a) => a.name === 'gallery-dl_macos')
       return {file: 'gallery-dl', version: release.tag_name, url: asset?.browser_download_url, sha256: asset?.digest?.match(/^sha256:([a-f0-9]{64})$/)?.[1]}
@@ -108,6 +109,10 @@ for (const [name, resolve] of Object.entries(sources)) {
   const target = (file) => path.join(out, file)
   try {
     const source = await resolve()
+    if (!source) {
+      console.log(`${name}: no build for this computer`)
+      continue
+    }
     if (!source.sha256)
       throw new Error(`no checksum published for ${source.file}`)
     const cached = manifest[name]

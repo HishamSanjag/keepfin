@@ -1,3 +1,4 @@
+import {shortcut} from '../platformWords'
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {
   validateUrl,
@@ -188,8 +189,8 @@ export function useCapture() {
   }
   /** A browser lets a page read the clipboard only on a secure address, and only when the person allows it. */
   function clipboardHelp() {
-    if (!serverMode) return 'Clipboard access is unavailable. Press Ctrl+V in the field instead.'
-    const how = window.matchMedia?.('(pointer: coarse)').matches ? 'press and hold the field and choose Paste' : 'press Ctrl+V in the field'
+    if (!serverMode) return `Clipboard access is unavailable. Press ${shortcut('V')} in the field instead.`
+    const how = window.matchMedia?.('(pointer: coarse)').matches ? 'press and hold the field and choose Paste' : `press ${shortcut('V')} in the field`
     return window.isSecureContext
       ? `Your browser did not let this page read the clipboard. Allow it when asked, or ${how}.`
       : `Your browser only lets a page read the clipboard on an https address. Until then, ${how}.`

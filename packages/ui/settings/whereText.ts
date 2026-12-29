@@ -1,5 +1,6 @@
 // The words of "Where your files are" (dev-docs/plans/WHERE-FILES.md): what a place holds, its state, the warnings about files only one place
 // holds, the sentence for a library that is in one place only, and the per-file line. Pure: the screens and the tests share them.
+import {words} from '../platformWords'
 import {formatBytes} from '../../shared/contracts'
 import {backupPlaceState, serverPlaceState, whereAgo, whereHolds, whereItemLine, whereOnePlace, whereSingle, whereState} from '../../shared/core/spaces'
 import type {WhereHolds, WhereItemPlace, WhereKind, WherePlace, WhereSingles, WhereStatus} from '../../shared/where'
@@ -68,5 +69,5 @@ export const canKeepCopy = (single: WhereSingles) => single.placeId === 'this'
 export const onePlaceWords = whereOnePlace
 
 /** The per-file line: "On: this PC, Pixel 9, Google Drive", "Only on this PC", a place that is away marked "(offline)". */
-export const itemWords = (places: readonly WhereItemPlace[], thisName = 'this PC'): string =>
+export const itemWords = (places: readonly WhereItemPlace[], thisName = words.thisPc): string =>
   whereItemLine(places.map((place) => ({name: place.thisDevice ? thisName : place.name, offline: place.offline})))

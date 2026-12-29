@@ -1,6 +1,7 @@
+import {words} from '../platformWords'
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import type {Operation} from '../../shared/contracts'
-import {betaStableNote, isPrerelease, releasePage, type UpdateChannel, type UpdateState} from '../../shared/updates'
+import {betaStableNote, canCheck, isPrerelease, releasePage, type UpdateChannel, type UpdateState} from '../../shared/updates'
 import {messageOf, native, request} from '../bridge'
 import {updateSettings, useMeta} from '../store'
 import {Badge, Button, InlineAlert, OptionRow, ProgressBar, Segmented} from '../ui/controls'
@@ -23,7 +24,7 @@ const editions: Record<UpdateState['mode'], string> = {
   portable: 'Windows Portable',
   msi: 'Windows MSI',
   development: 'Development build',
-  unsupported: 'Desktop',
+  unsupported: words.mac ? 'Mac' : 'Desktop',
 }
 
 export function About() {
@@ -110,7 +111,11 @@ export function About() {
               ? 'Portable edition: download the new Portable EXE from Releases, close this copy and replace the old EXE. Your profile stays in place.'
               : state?.mode === 'msi'
                 ? 'MSI edition: install the new MSI from Releases over this one. Your settings, history and files stay in place.'
-                : 'In-app installation is available in the Windows Setup edition.'}
+                : words.mac && state?.mode === 'unsupported'
+                  ? 'Keepfin tells you when there is a new version. Get it from the download page and drag it onto Applications, in place of this one.'
+                  : words.mac
+                    ? 'This copy does not update itself.'
+                    : 'In-app installation is available in the Windows Setup edition.'}
         </p>
         {betaNote && <p className="muted small" role="status">{betaNote}</p>}
         {(error || state?.message) && <InlineAlert>{error || state?.message}</InlineAlert>}
@@ -132,7 +137,7 @@ export function About() {
           }
         />
         <div className="button-row" id="setting-whats-new">
-          {installed && phase !== 'ready' && (
+          {canCheck(state?.mode) && phase !== 'ready' && (
             <Button variant="primary" icon="refresh" loading={phase === 'checking'} disabled={working} onClick={() => void run('updateCheck')}>
               Check for updates
             </Button>
@@ -155,7 +160,7 @@ export function About() {
           )}
           {native ? (
             <Button variant="ghost" icon="external" onClick={() => void run('updateReleases')}>
-              All releases
+              {words.mac ? 'Open the download page' : 'All releases'}
             </Button>
           ) : (
             <a className="btn btn-ghost btn-md" href={releasePage} target="_blank" rel="noreferrer">

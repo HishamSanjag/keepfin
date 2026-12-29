@@ -10,6 +10,7 @@ import {isContent} from '../copies/removeChecked.js'
 import {resolvePlacement} from '../store/device.js'
 import type {ServerFiles, PlaceChange} from './serverFiles.js'
 import type {KeepStore} from './serverKeep.js'
+import {words} from '../words.js'
 
 type Views = Pick<SyncViews, 'items' | 'placements' | 'spaces' | 'playlists' | 'sets'>
 const CONTENT = /^sha256:([0-9a-f]{64})$/
@@ -73,7 +74,7 @@ export class PlaceOps {
   /** Is another place confirmed to hold this file now? Returns the reason it is not when it is not. With [read] both files are read, as before a removal. */
   private async confirmed(held: Held, signal: AbortSignal, read: boolean): Promise<string | undefined> {
     const {files} = this.deps
-    if (read && !(await isContent(held.file, `sha256:${held.hex}`, signal))) return 'This file was changed on this PC, so it stays.'
+    if (read && !(await isContent(held.file, `sha256:${held.hex}`, signal))) return `This file was changed on ${words.thisPc}, so it stays.`
     if (files && this.deps.reachable() && (await files.confirmHeld(held.hex, signal, read).catch(() => false))) return undefined
     if (await this.deps.copyHolds?.(`sha256:${held.hex}`)) return undefined
     return files && !this.deps.reachable() ? 'Your server cannot be reached, so Keepfin cannot be sure it holds this file.' : 'This is the only copy. It stays until another place holds it.'
@@ -127,7 +128,7 @@ export class PlaceOps {
     for (const held of candidates) {
       signal.throwIfAborted()
       if (kept.has(held.id)) {
-        if (named) result.refused.push({item: held.id, reason: 'Stop keeping it on this PC first.'})
+        if (named) result.refused.push({item: held.id, reason: `Stop keeping it on ${words.thisPc} first.`})
         continue
       }
       const why = await this.confirmed(held, signal, !preview)

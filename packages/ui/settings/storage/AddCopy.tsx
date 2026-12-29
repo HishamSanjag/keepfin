@@ -1,3 +1,4 @@
+import {filesPlace, words} from '../../platformWords'
 import {useEffect, useRef, useState} from 'react'
 import {formatBytes} from '../../../shared/contracts'
 import type {CloudAccountView, CopiesState, CopyDraft, CopyFolderCheck, CopyHolds, CopyMode, CopyPreview} from '../../../shared/copies'
@@ -19,10 +20,10 @@ const FIRST_SYNC = 3
 
 /** How each cloud app keeps a folder on this PC, in its own words. */
 const keepOffline: Record<string, string> = {
-  'google-drive': 'In File Explorer, right-click the folder › Offline access › Available offline.',
-  onedrive: 'In File Explorer, right-click the folder › Always keep on this device.',
-  dropbox: 'In File Explorer, right-click the folder › Make available offline.',
-  icloud: 'In File Explorer, right-click the folder › Always keep on this device.',
+  'google-drive': `In ${words.fileManager}, right-click the folder › Offline access › Available offline.`,
+  onedrive: `In ${words.fileManager}, right-click the folder › Always keep on this device.`,
+  dropbox: `In ${words.fileManager}, right-click the folder › Make available offline.`,
+  icloud: `In ${words.fileManager}, right-click the folder › ${words.mac ? 'Keep Downloaded' : 'Always keep on this device'}.`,
 }
 
 /**
@@ -295,7 +296,7 @@ export function AddCopy({state, initialPath, initialSpaces, reason, onClose, onA
               )}
               {check.insideCloudApp && (
                 <InlineAlert tone="warning" title={`This folder is inside ${cloudNames[check.insideCloudApp as keyof typeof cloudNames] ?? check.insideCloudApp}`}>
-                  A copy here is fine, and the cloud app uploads it for you. Keepfin only needs the files kept on this PC, not
+                  A copy here is fine, and the cloud app uploads it for you. Keepfin only needs the files kept on {filesPlace}, not
                   online-only, so it can check them. {keepOffline[check.insideCloudApp] ?? 'Set the folder to stay available offline in the cloud app.'}
                 </InlineAlert>
               )}

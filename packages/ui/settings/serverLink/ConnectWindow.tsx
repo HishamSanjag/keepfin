@@ -1,5 +1,6 @@
 // Connecting this PC to a Keepfin Server: one window over the app, in the look of the start pages. Choose the server (found by
 // itself, or typed), sign in to it, then decide what happens to this PC's library. Opened from Settings › Server.
+import {words} from '../../platformWords'
 import {useEffect, useRef, useState, useSyncExternalStore, type FormEvent} from 'react'
 import '../../styles/setup.css'
 import '../../styles/server.css'
@@ -77,15 +78,15 @@ function ConnectFlow({start}: {start: Start}) {
           {view === 'joining' && (
             <section className="setup-step">
               <p className="start-eyebrow">Connected</p>
-              <StepHeading hint="This PC takes your library from the server, then Keepfin starts again with it.">Bringing your library from the server…</StepHeading>
+              <StepHeading hint={`${words.ThisPc} takes your library from the server, then Keepfin starts again with it.`}>Bringing your library from the server…</StepHeading>
               <Spinner />
             </section>
           )}
           {view === 'combine' && (
             <section className="setup-step">
               <p className="start-eyebrow">Step 3 of 3</p>
-              <StepHeading hint="This PC and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.">
-                Combine this PC’s library with the server’s
+              <StepHeading hint={`${words.ThisPc} and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.`}>
+                Combine {words.thisPc}’s library with the server’s
               </StepHeading>
               <CombineWithServer />
             </section>
@@ -102,7 +103,7 @@ function LinkArt({server, linked}: {server?: string; linked: boolean}) {
     <div className="link-art" aria-hidden="true">
       <span className="link-node">
         <Icon name="computer" size={22} />
-        This PC
+        {words.ThisPc}
       </span>
       <span className={`link-wire${linked ? ' is-linked' : ''}`} />
       <span className="link-node is-server">
@@ -152,7 +153,7 @@ function PickServer({onPick}: {onPick(url: string): void}) {
   return (
     <section className="setup-step">
       <p className="start-eyebrow">Step 1 of 3</p>
-      <StepHeading hint="Use it as the main home of your library. This PC keeps a full copy and keeps working when the server is off.">Connect to your Keepfin Server</StepHeading>
+      <StepHeading hint={`Use it as the main home of your library. ${words.ThisPc} keeps a full copy and keeps working when the server is off.`}>Connect to your Keepfin Server</StepHeading>
       <p className="muted small" role="status">
         {looking ? (
           <>
@@ -226,7 +227,7 @@ function ServerLine({server}: {server: FoundServer}) {
 function SignIn({url, person = '', again = false, onBack}: {url: string; person?: string; again?: boolean; onBack?: () => void}) {
   const [name, setName] = useState(person)
   const [password, setPassword] = useState('')
-  const [device, setDevice] = useState('Windows PC')
+  const [device, setDevice] = useState(words.mac ? 'Mac' : 'Windows PC')
   const [renaming, setRenaming] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -243,7 +244,7 @@ function SignIn({url, person = '', again = false, onBack}: {url: string; person?
     setBusy(true)
     setError('')
     try {
-      const result = await connectToServer({url, person: name.trim(), password, deviceName: device.trim() || 'Windows PC'})
+      const result = await connectToServer({url, person: name.trim(), password, deviceName: device.trim() || (words.mac ? 'Mac' : 'Windows PC')})
       // joining and combining go on in this window; otherwise this PC is connected
       if (!result.joining && !result.needsCombine) closeConnect()
     } catch (caught) {
@@ -267,7 +268,7 @@ function SignIn({url, person = '', again = false, onBack}: {url: string; person?
         </span>
         <strong>{hostOf(url)}</strong>
       </span>
-      <StepHeading hint={again ? 'The server signed this PC out. Sign in again to keep your library in step.' : 'With your name and password on this server.'}>{again ? 'Sign in again' : 'Sign in'}</StepHeading>
+      <StepHeading hint={again ? `The server signed ${words.thisPc} out. Sign in again to keep your library in step.` : 'With your name and password on this server.'}>{again ? 'Sign in again' : 'Sign in'}</StepHeading>
       <form className="server-form" onSubmit={(event) => void submit(event)} aria-label="Sign in to the server">
         <Field label="Your name" htmlFor="connect-person">
           <input id="connect-person" className="input" type="text" autoComplete="username" value={name} onChange={(event) => setName(event.target.value)} />
@@ -276,12 +277,12 @@ function SignIn({url, person = '', again = false, onBack}: {url: string; person?
           <input id="connect-password" className="input" type="password" autoComplete="current-password" autoFocus={!!person} value={password} onChange={(event) => setPassword(event.target.value)} />
         </Field>
         {renaming ? (
-          <Field label="This PC’s name" htmlFor="connect-device" help="How this PC is listed on the server.">
+          <Field label={`${words.ThisPc}’s name`} htmlFor="connect-device" help={`How ${words.thisPc} is listed on the server.`}>
             <input id="connect-device" className="input" type="text" autoFocus value={device} onChange={(event) => setDevice(event.target.value)} />
           </Field>
         ) : (
           <p className="muted small">
-            This PC shows on the server as <strong>{device}</strong> ·{' '}
+            {words.ThisPc} shows on the server as <strong>{device}</strong> ·{' '}
             <button type="button" className="connect-link" onClick={() => setRenaming(true)}>
               Change
             </button>

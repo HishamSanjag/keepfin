@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {foldCase} from '../../fsutil.js'
 
 /** On Windows, paths of 260 characters or more need the \\?\ prefix. */
 export function toLongPath(file: string, platform: string = process.platform): string {
@@ -97,4 +98,4 @@ export async function sameVolume(source: string, destination: string): Promise<b
 export const toSlash = (value: string) => value.split(path.sep).join('/')
 export const fromSlash = (value: string) => value.split('/').join(path.sep)
 
-export const pathKey = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+export const pathKey = (file: string) => foldCase(path.normalize(file))

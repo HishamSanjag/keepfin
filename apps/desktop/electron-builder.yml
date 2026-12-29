@@ -76,10 +76,14 @@ msi:
   runAfterFinish: true
 mac:
   target: dmg
+  icon: assets/icons/icon-mac.png
   category: public.app-category.music
   # until there is an Apple developer account: signed for this Mac only, so macOS asks before the first start
   identity: '-'
   hardenedRuntime: false
+  # signing would change the engines, and the app installs only the exact files it knows; they carry a signature of their own
+  signIgnore:
+    - /Contents/Resources/tools/
   extendInfo:
     NSLocalNetworkUsageDescription: Keepfin finds your other devices and your Keepfin Server on your home network.
 dmg:

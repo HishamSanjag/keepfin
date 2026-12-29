@@ -11,6 +11,7 @@ import {
   notificationPreferences,
   type NotificationState,
 } from '../shared/notifications.js'
+import {words} from './words.js'
 
 export type NotificationPayload = {
   id: string
@@ -209,7 +210,7 @@ export class DesktopNotifications {
     this.deliver({
       id: 'keepfin-notification-test',
       title: 'Keepfin',
-      body: 'Notifications are connected. Windows notification settings and Do not disturb can silence alerts.',
+      body: `Notifications are connected. ${words.mac ? 'Mac' : 'Windows'} notification settings and Do not disturb can silence alerts.`,
       silent: !this.state.preferences.sound,
     })
     return this.snapshot()

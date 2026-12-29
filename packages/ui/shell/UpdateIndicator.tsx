@@ -1,5 +1,6 @@
+import {words} from '../platformWords'
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
-import {releasePage} from '../../shared/updates'
+import {canCheck, releasePage} from '../../shared/updates'
 import {native} from '../bridge'
 import {covered, dismissWhatsNew, hidePill, loadNotes, openWhatsNew, runUpdate, useUpdates} from '../updates'
 import {Button, InlineAlert, ProgressBar} from '../ui/controls'
@@ -48,7 +49,7 @@ export function UpdateIndicator() {
   }, [open, flagged])
 
   const installed = state?.mode === 'installed'
-  const checkable = installed || state?.mode === 'portable' || state?.mode === 'msi'
+  const checkable = canCheck(state?.mode)
   const working = pending || phase === 'checking' || phase === 'downloading'
 
   return (
@@ -164,7 +165,7 @@ export function UpdateIndicator() {
                 )}
                 {flagged && !installed && (
                   <Button variant="primary" icon="external" onClick={() => void runUpdate('updateReleases')}>
-                    View releases
+                    {words.mac ? 'Open the download page' : 'View releases'}
                   </Button>
                 )}
                 {!flagged && checkable && (

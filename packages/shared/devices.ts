@@ -117,7 +117,7 @@ export interface DownloadRecord {
   /** 'server': it ran on the server. 'device': it ran on the device named [ranOn]. */
   where: 'server' | 'device'
   ranOn: string
-  platform?: 'windows' | 'android'
+  platform?: 'windows' | 'macos' | 'android'
   startedAt?: number
   finishedAt: number
   itemId?: string
@@ -182,7 +182,7 @@ export interface DevicesState {
   available: boolean
   /** Why not (plain words). */
   unavailable?: string
-  thisDevice?: {name: string; fingerprint: string; platform: 'windows'}
+  thisDevice?: {name: string; fingerprint: string; platform: 'windows' | 'macos'}
   /** Devices are switched on: the server listens and this device can be found. */
   enabled: boolean
   /** The port the server listens on (47215), or why it could not (another program has it). */

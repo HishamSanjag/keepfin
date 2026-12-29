@@ -1,4 +1,5 @@
 // "Needs your attention": one line per real problem, from state the app already has. Nothing is invented: with nothing wrong the list is empty.
+import {words} from '../platformWords'
 import type {CopiesState} from '../../shared/copies'
 import type {DevicesState} from '../../shared/devices'
 import type {StorageOverview} from '../../shared/storage'
@@ -22,14 +23,14 @@ export function deriveAttention({devices, overview, copies, update}: AttentionIn
   if (devices?.available && devices.enabled && devices.firewall?.blocked) {
     items.push({
       id: 'firewall',
-      text: 'Your other devices cannot reach this PC: Windows Firewall is blocking Keepfin.',
+      text: `Your other devices cannot reach ${words.thisPc}: Windows Firewall is blocking Keepfin.`,
       category: 'devices',
       anchor: 'status',
       fix: 'Fix',
     })
   }
   if (devices?.available && devices.enabled && devices.pairing?.role === 'answering' && devices.pairing.stage === 'comparing') {
-    items.push({id: 'pairing', text: `${devices.pairing.peerName} wants to pair with this PC.`, category: 'devices', anchor: 'add', fix: 'Review'})
+    items.push({id: 'pairing', text: `${devices.pairing.peerName} wants to pair with ${words.thisPc}.`, category: 'devices', anchor: 'add', fix: 'Review'})
   }
   if (overview && overview.health.missing > 0 && !overview.health.checking) {
     items.push({

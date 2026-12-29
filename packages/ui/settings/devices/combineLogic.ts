@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import type {CombinePreview, CombineReviewLine, CombineState} from '../../../shared/combine'
 import {plural} from '../../format'
 
@@ -15,8 +16,8 @@ export function defaultKeep(preview: PreviewSizes | undefined): 'mine' | 'theirs
 
 /** "Galaxy S24 has 1,326 items. This PC has 210 items. Combine them into one library that both keep up to date?" */
 export function combineQuestion(preview: PreviewSizes, name: string): string {
-  const mine = `This PC has ${plural(preview.items, 'item')}.`
-  const theirs = preview.otherItems !== undefined ? `${name} has ${plural(preview.otherItems, 'item')}.` : `${name} and this PC each have their own library.`
+  const mine = `${words.ThisPc} has ${plural(preview.items, 'item')}.`
+  const theirs = preview.otherItems !== undefined ? `${name} has ${plural(preview.otherItems, 'item')}.` : `${name} and ${words.thisPc} each have their own library.`
   return `${theirs} ${mine} Combine them into one library that both keep up to date?`
 }
 
@@ -29,7 +30,7 @@ export function reviewFacts(preview: CombinePreview, name: string): string[] {
   if (preview.linked > 0) lines.push(`${are(preview.linked, 'item', `already in ${name}’s library`)} (same file): counted once`)
   if (preview.keptDuplicates > 0) lines.push(`${plural(preview.keptDuplicates, 'item')} ${preview.keptDuplicates === 1 ? 'is' : 'are'} the same file twice here: both are kept`)
   if (preview.differing > 0) lines.push(`${plural(preview.differing, 'item')} ${preview.differing === 1 ? 'has' : 'have'} a different title or detail: ${name}’s stays`)
-  if (preview.missingFiles > 0) lines.push(`${plural(preview.missingFiles, 'file')} could not be found on this PC: ${preview.missingFiles === 1 ? 'it comes' : 'they come'} along without a file`)
+  if (preview.missingFiles > 0) lines.push(`${plural(preview.missingFiles, 'file')} could not be found on ${words.thisPc}: ${preview.missingFiles === 1 ? 'it comes' : 'they come'} along without a file`)
   if (preview.playlists > 0) lines.push(`${plural(preview.playlists, 'playlist')} come${preview.playlists === 1 ? 's' : ''} along`)
   if (preview.spaces > 0) lines.push(`${plural(preview.spaces, 'space')} come${preview.spaces === 1 ? 's' : ''} along`)
   lines.push('Favourites and play counts come along')
@@ -74,11 +75,11 @@ export function reviewEntry(line: CombineReviewLine, name: string): string {
     case 'manyMatches':
       return `${s} matches several items in ${name}’s library. It is counted once, with the oldest.`
     case 'duplicateInS':
-      return `${s} is the same file twice on this PC. Both are kept.`
+      return `${s} is the same file twice on ${words.thisPc}. Both are kept.`
     case 'differingField':
       return `${s}: the ${line.field ?? 'detail'} is different. ${name}’s stays.`
     case 'missingFile':
-      return `${s} could not be found on this PC. It comes along without a file.`
+      return `${s} could not be found on ${words.thisPc}. It comes along without a file.`
     case 'sameNamePlaylist':
       return line.title ? `A playlist called ${s} is on both. Both are kept.` : 'A playlist with the same name is on both. Both are kept.'
     case 'sameNameSpace':
@@ -136,7 +137,7 @@ export function combineLine(state: CombineState): string {
 export const canSeparate = (state: CombineState | undefined) => !!state && state.phase === 'done' && !!state.combined?.canSeparate && Date.parse(state.combined.until) > Date.now()
 
 /** The Separate dialog's sentences, from the preview of what goes back. */
-export function separateFacts(state: CombineState, thisPc = 'this PC') {
+export function separateFacts(state: CombineState, thisPc = words.thisPc) {
   const sep = state.separate
   if (!sep) return null
   const name = sep.deviceName || state.deviceName || 'The other device'

@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {linkRoute, linkWordsView} from '../../shared/core/places'
 import type {ServerModeState} from '../../shared/serverMode'
 
@@ -31,7 +32,7 @@ export type LinkView = {kind: LinkKind; short: string; long: string; tone: Tone;
 export function linkView(state: ServerModeState | undefined): LinkView {
   const kind = kindOf(state)
   const route = state?.connection ? routeOf(state.connection.url) : 'web'
-  const view = linkWordsView(kind, route, 'this PC')
+  const view = linkWordsView(kind, route, words.thisPc)
   return {kind, short: view.label, long: view.detail, tone: view.tone, pause: view.pause, leave: view.leave, forget: view.forget}
 }
 

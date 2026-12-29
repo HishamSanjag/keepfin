@@ -1,3 +1,4 @@
+import {filesPlace} from '../../platformWords'
 import {useCallback, useEffect, useState} from 'react'
 import {freeUpButton, freeUpConfirm, freeUpDone, freeUpNothing} from '../../../shared/core/places'
 import type {FreeUpResult} from '../../../shared/serverMode'
@@ -7,7 +8,7 @@ import {Button, InlineAlert} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {SettingCard} from '../../ui/SettingCard'
 
-const DEVICE = 'this PC'
+const DEVICE = filesPlace
 
 /** Free up space on this PC: shows first how much it frees (files another place is confirmed to hold, minus the ones you keep), then removes them after a confirm. */
 export function FreeUpCard() {

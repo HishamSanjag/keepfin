@@ -1,3 +1,4 @@
+import {shortcut} from '../platformWords'
 import {memo, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react'
 import {focusCapture} from '../capture/useCapture'
 import {speedLabel} from '../format'
@@ -442,7 +443,7 @@ export const Sidebar = memo(function Sidebar() {
           className={`rail-brand${collapsed ? ' is-expander' : ''}`}
           aria-label={collapsed ? 'Expand sidebar' : full ? 'Keepfin, go to Home' : 'Keepfin, add a link'}
           aria-expanded={collapsed ? false : undefined}
-          title={collapsed ? 'Expand sidebar (Ctrl+B)' : undefined}
+          title={collapsed ? `Expand sidebar (${shortcut('B')})` : undefined}
           onClick={() => {
             if (collapsed) {
               toggleRail()
@@ -469,7 +470,7 @@ export const Sidebar = memo(function Sidebar() {
             className="icon-btn icon-btn-md rail-toggle"
             aria-label={mode === 'drawer' ? 'Close sidebar' : 'Collapse sidebar'}
             aria-expanded={true}
-            title={`${mode === 'drawer' ? 'Close' : 'Collapse'} sidebar (Ctrl+B)`}
+            title={`${mode === 'drawer' ? 'Close' : 'Collapse'} sidebar (${shortcut('B')})`}
             onClick={toggleRail}
           >
             <Icon name="sidebar" size={18} />

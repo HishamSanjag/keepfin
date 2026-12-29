@@ -65,10 +65,10 @@ export function SharedSpacePage({id}: {id: string}) {
   return (
     <div className="space-view shared-space">
       {header}
-      <div className="shared-keep" role="group" aria-label="Keep on this PC">
-        <Switch checked={space.kept} label="Keep on this PC" onChange={(on) => void setSharedKept(space.id, on)} />
+      <div className="shared-keep" role="group" aria-label={`Keep on ${words.thisPc}`}>
+        <Switch checked={space.kept} label={`Keep on ${words.thisPc}`} onChange={(on) => void setSharedKept(space.id, on)} />
         <span className="muted small">
-          {space.kept ? `${formatBytes(space.keptBytes)} of ${formatBytes(space.bytes)} on this PC${space.offlineReady ? ' · plays without the server' : online ? ' · copying…' : ' · waiting for the server'}` : `Copies its files here so they play without the server · ${formatBytes(space.bytes)}`}
+          {space.kept ? `${formatBytes(space.keptBytes)} of ${formatBytes(space.bytes)} on ${words.thisPc}${space.offlineReady ? ' · plays without the server' : online ? ' · copying…' : ' · waiting for the server'}` : `Copies its files here so they play without the server · ${formatBytes(space.bytes)}`}
         </span>
       </div>
       {!online && <p className="shared-note muted small" role="status">Shared spaces need the server; kept ones play offline.</p>}
@@ -86,3 +86,4 @@ export function SharedSpacePage({id}: {id: string}) {
     </div>
   )
 }
+import {words} from '../platformWords'

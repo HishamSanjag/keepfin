@@ -2,7 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import type {AppUpdater} from 'electron-updater'
-import {DesktopUpdates, updateMode} from './updates.js'
+import {DesktopUpdates, handFile, updateMode} from './updates.js'
+import type {UpdateState} from '../../packages/shared/updates.js'
 
 function fixture(mode: 'installed' | 'portable' | 'development' = 'installed') {
   const events = new EventEmitter()
@@ -80,10 +81,46 @@ test('installer launch failure leaves the update controls retryable', async () =
 test('portable and development builds cannot invoke the installer', async () => {
   for (const mode of ['portable', 'development'] as const) {
     const f = fixture(mode)
-    await assert.rejects(f.controller.action('updateCheck'), /Setup edition/)
-    await assert.rejects(f.controller.action('updateInstall'), /Setup edition/)
+    await assert.rejects(f.controller.action('updateDownload'), /does not update itself/)
+    await assert.rejects(f.controller.action('updateInstall'), /does not update itself/)
     assert.equal(f.stats().installs, 0)
   }
+  await assert.rejects(fixture('development').controller.action('updateCheck'), /does not update itself/)
+})
+
+const release = (version: string, files: string[], more = {}) => ({tag_name: `v${version}`, body: `Notes of ${version}`, assets: files.map((name) => ({name})), ...more})
+function byHand(mode: UpdateState['mode'], releases: unknown, {platform = 'win32', arch = 'x64', status = 200, channel = 'stable' as const as 'stable' | 'beta'} = {}) {
+  let updaterChecks = 0
+  const updater = Object.assign(new EventEmitter(), {checkForUpdates: async () => void updaterChecks++}) as unknown as AppUpdater
+  const fetcher = (async () => new Response(JSON.stringify(releases), {status})) as typeof fetch
+  const owner = new DesktopUpdates({updater, mode, channel, current: '1.2.0', hasDownloads: () => false, openReleases: async () => {}, fetch: fetcher, file: handFile(mode, platform, arch)})
+  return {owner, updaterChecks: () => updaterChecks}
+}
+
+test('a copy that is updated by hand is told about a newer release that has a file for it', async () => {
+  const releases = [
+    release('1.4.0', ['Keepfin-Setup-1.4.0.exe'], {draft: true}),
+    release('1.3.0', ['Keepfin-Setup-1.3.0.exe', 'Keepfin-Portable-1.3.0.exe', 'Keepfin-1.3.0.msi', 'Keepfin-Mac-arm64-1.3.0.dmg']),
+    release('1.2.0', ['Keepfin-Mac-x64-1.2.0.dmg']),
+  ]
+  for (const [mode, platform, arch] of [['portable', 'win32', 'x64'], ['msi', 'win32', 'x64'], ['unsupported', 'darwin', 'arm64']] as const) {
+    const {owner, updaterChecks} = byHand(mode, releases, {platform, arch})
+    const state = await owner.action('updateCheck')
+    assert.deepEqual([state.phase, state.version, state.notes], ['available', '1.3.0', 'Notes of 1.3.0'], mode)
+    assert.ok(state.checkedAt)
+    assert.equal(updaterChecks(), 0)
+  }
+  // that release has nothing for an Intel Mac, so it is not offered there
+  assert.equal((await byHand('unsupported', releases, {platform: 'darwin', arch: 'x64'}).owner.action('updateCheck')).phase, 'current')
+})
+
+test('a check by hand follows the channel and shows a failure', async () => {
+  const beta = [release('1.3.0-beta.1', ['Keepfin-Portable-1.3.0-beta.1.exe'], {prerelease: true})]
+  assert.equal((await byHand('portable', beta).owner.action('updateCheck')).phase, 'current')
+  assert.equal((await byHand('portable', beta, {channel: 'beta'}).owner.action('updateCheck')).version, '1.3.0-beta.1')
+  const limited = await byHand('portable', [], {status: 403}).owner.action('updateCheck')
+  assert.equal(limited.phase, 'error')
+  assert.match(limited.message ?? '', /limited update checks/)
 })
 test('overlapping checks are serialized, cancellation remains retryable, and feed errors are visible', async () => {
   const f = fixture()

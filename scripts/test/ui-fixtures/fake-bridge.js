@@ -3146,11 +3146,13 @@
     next: ['## Windows', '- Adds **Spotify playlist** matching and per-track tags.', '- Fixes resuming paused downloads after a restart.', '- Updated the download engine to the latest release.', '', '## Android', '- Share-sheet capture is faster.'].join(String.fromCharCode(10)),
   }
   const updateScenario = options.update || 'current'
+  // a Mac copy cannot update itself yet
+  const onMac = options.platform === 'darwin'
   let update = {
     // options.appVersion: the version screenshots show; tests keep 0.4.0, with 0.4.1 as the next one.
     current: options.appVersion || (updateScenario === 'beta' ? '0.5.0-beta.1' : '0.4.0'),
     channel: 'stable',
-    mode: updateScenario === 'portable' ? 'portable' : 'installed',
+    mode: onMac ? 'unsupported' : updateScenario === 'portable' ? 'portable' : 'installed',
     phase: 'current',
     checkedAt: Date.now() - (updateScenario === 'stale' ? 9 : 1) * hour,
   }
@@ -3164,6 +3166,8 @@
   }
 
   window.keepfin = {
+    // options.platform: 'darwin' opens the fixtures as a Mac; unset is the Windows desktop
+    platform: options.platform,
     request: async (req) => {
       fake.calls.push(clone(req))
       return clone(await handle(req))

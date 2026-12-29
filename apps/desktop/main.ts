@@ -8,6 +8,7 @@ import {
   shell,
   Notification,
   nativeImage,
+  Menu,
   safeStorage,
   screen,
 } from 'electron'
@@ -18,7 +19,8 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import electronUpdater from 'electron-updater'
 import {windowsMetered} from '../../packages/engine/remoteJobs.js'
-import {DesktopUpdates, updateMode} from './updates.js'
+import {DesktopUpdates, handFile, updateMode} from './updates.js'
+import {macMenu} from './macMenu.js'
 import {boundedThumbnail} from '../../packages/engine/thumbnail-image.js'
 import {audioExtensions, imageExtensions, MEDIA_SCHEME, videoExtensions} from '../../packages/shared/library.js'
 import {safeStorageBox} from '../../packages/engine/cloud/accounts.js'
@@ -77,15 +79,38 @@ const push = (event: PushEvent) => {
   if (window && !window.isDestroyed() && !window.webContents.isDestroyed()) window.webContents.send('keepfin:push', event)
 }
 
+function showWindow() {
+  if (!window || window.isDestroyed()) return
+  window.show()
+  window.focus()
+}
+/** Shows the window and tells it something. */
+function reveal(event: PushEvent) {
+  showWindow()
+  push(event)
+}
+// A Mac app keeps running when its window is closed, so the window is only hidden there: music plays on and the Dock shows progress.
+let quitting = false
+function hideOnClose(target: BrowserWindow) {
+  target.on('close', (event) => {
+    if (quitting) return
+    event.preventDefault()
+    if (!target.isFullScreen()) return target.hide()
+    // hiding a full-screen window leaves a black screen behind
+    target.once('leave-full-screen', () => target.hide())
+    target.setFullScreen(false)
+  })
+  // the setup screen can refuse to close while it works: Keepfin then goes on, and closing hides again
+  target.webContents.on('will-prevent-unload', () => {
+    quitting = false
+  })
+}
+
 /** Everything the host takes from Electron. */
 function electronPlatform(): Platform {
   const userData = app.getPath('userData')
   const delivered = new Set<Notification>()
   const icon = path.join(here, '../web/icon.png')
-  const showWindow = () => {
-    window?.show()
-    window?.focus()
-  }
   // Windows app icon (Settings -> Appearance): the saved variant on the window and Keepfin's own shortcuts.
   // Windows keeps the old icon in taskbar pins and Start, so choosing an icon is not offered there any more.
   const applyIcon = (changed: boolean) => {
@@ -157,7 +182,7 @@ function electronPlatform(): Platform {
       encrypt: (text) => safeStorage.encryptString(text),
       decrypt: (data) => safeStorage.decryptString(data),
     },
-    signInWindow: (store) => signInWindows({BrowserWindow, session, parent: () => window}, store),
+    signInWindow: (store) => signInWindows({BrowserWindow, session, parent: () => (window?.isDestroyed() ? undefined : window)}, store),
     pickFolder: async (defaultPath) => {
       const result = await dialog.showOpenDialog(window, {defaultPath, properties: ['openDirectory', 'createDirectory']})
       return result.canceled ? undefined : result.filePaths[0]
@@ -223,8 +248,7 @@ function electronPlatform(): Platform {
           fail('The operating system could not display this alert. Check system notification settings and Do not disturb.')
         })
         alert.on('click', () => {
-          showWindow()
-          push({
+          reveal({
             type: 'reveal',
             tab: payload.tab ?? (payload.job?.status === 'completed' ? 'Library' : 'Downloads'),
             group: payload.group?.id,
@@ -250,23 +274,24 @@ function electronPlatform(): Platform {
       alert.on('close', () => delivered.delete(alert))
       alert.on('failed', () => delivered.delete(alert))
       alert.on('click', () => {
-        showWindow()
-        if (kind === 'collections') push({type: 'reveal', tab: 'Library'})
+        if (kind === 'collections') reveal({type: 'reveal', tab: 'Library'})
+        else showWindow()
       })
       alert.show()
     },
     focused: () => !!window && !window.isDestroyed() && window.isFocused() && !window.isMinimized(),
-    updates: ({channel, hasDownloads, onReady}) =>
-      new DesktopUpdates({
+    updates: ({channel, hasDownloads, onReady}) => {
+      const mode = updateMode({
+        packaged: app.isPackaged && !testEdition,
+        platform: process.platform,
+        portableFile: process.env.PORTABLE_EXECUTABLE_FILE,
+        setupUninstaller: () => existsSync(path.join(path.dirname(app.getPath('exe')), 'Uninstall Keepfin.exe')),
+      })
+      return new DesktopUpdates({
         updater: electronUpdater.autoUpdater,
         current: app.getVersion(),
         channel,
-        mode: updateMode({
-          packaged: app.isPackaged && !testEdition,
-          platform: process.platform,
-          portableFile: process.env.PORTABLE_EXECUTABLE_FILE,
-          setupUninstaller: () => existsSync(path.join(path.dirname(app.getPath('exe')), 'Uninstall Keepfin.exe')),
-        }),
+        mode,
         hasDownloads,
         openReleases: (url) => shell.openExternal(url),
         bundledNotes: () => {
@@ -281,7 +306,9 @@ function electronPlatform(): Platform {
           }
         },
         onReady,
-      }),
+        file: handFile(mode, process.platform, process.arch),
+      })
+    },
     firewall: windowsFirewall(),
     metered: () => windowsMetered(),
     relaunch: () => {
@@ -301,10 +328,7 @@ function electronPlatform(): Platform {
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => {
-    window?.show()
-    window?.focus()
-  })
+  app.on('second-instance', showWindow)
   app
     .whenReady()
     .then(async () => {
@@ -320,33 +344,30 @@ else {
           throw new Error('Untrusted caller.')
         return started.handle(request, LOCAL)
       })
-      const createWindow = () => {
-        window = new BrowserWindow({
-          width: 1240,
-          height: 860,
-          // The renderer reports its UI scale at start (windowScale), which adjusts the minimum width.
-          minWidth: MIN_LAYOUT_WIDTH,
-          minHeight: MIN_WINDOW_HEIGHT,
-          backgroundColor: '#10151e',
-          title: 'Keepfin',
-          icon: path.join(here, '../web/icon.png'),
-          autoHideMenuBar: true,
-          webPreferences: {
-            preload: path.join(here, 'preload.cjs'),
-            contextIsolation: true,
-            nodeIntegration: false,
-            sandbox: true,
-          },
-        })
-        window.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
-        window.webContents.on('will-navigate', (e) => e.preventDefault())
-        void window.loadFile(path.join(here, '../web/index.html'))
-      }
-      createWindow()
-      started.start()
-      app.on('activate', () => {
-        if (!BrowserWindow.getAllWindows().length) createWindow()
+      window = new BrowserWindow({
+        width: 1240,
+        height: 860,
+        // The renderer reports its UI scale at start (windowScale), which adjusts the minimum width.
+        minWidth: MIN_LAYOUT_WIDTH,
+        minHeight: MIN_WINDOW_HEIGHT,
+        backgroundColor: '#10151e',
+        title: 'Keepfin',
+        icon: path.join(here, '../web/icon.png'),
+        autoHideMenuBar: true,
+        webPreferences: {
+          preload: path.join(here, 'preload.cjs'),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
       })
+      window.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
+      window.webContents.on('will-navigate', (e) => e.preventDefault())
+      if (process.platform === 'darwin') hideOnClose(window)
+      void window.loadFile(path.join(here, '../web/index.html'))
+      started.start()
+      if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate(macMenu((command) => reveal({type: 'menu', command}))))
+      app.on('activate', showWindow)
     })
     .catch((error) => {
       dialog.showErrorBox('Keepfin could not start', String(error))
@@ -355,12 +376,19 @@ else {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
-  let exiting = false
-  app.on('before-quit', (event) => {
-    // after Change location the downloads and the index are already closed; the rest still flushes
-    if (exiting || !host) return
+  app.on('before-quit', () => {
+    quitting = true
+  })
+  // Once every window agreed to close: the downloads and the library are saved first, however often quitting is asked for.
+  let closing: Promise<void> | undefined
+  let closed = false
+  app.on('will-quit', (event) => {
+    if (closed || !host) return
     event.preventDefault()
-    exiting = true
-    void host.close().finally(() => app.quit())
+    // after Change location the downloads and the index are already closed; the rest still flushes
+    closing ??= Promise.resolve(host.close()).then(() => {}, () => {}).then(() => {
+      closed = true
+      app.quit()
+    })
   })
 }

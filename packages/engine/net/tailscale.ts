@@ -76,19 +76,24 @@ export function parseTailscaleStatus(text: string): TailscaleStatus | undefined 
   }
 }
 
-/** Where the Tailscale program lives on Windows. */
-export function tailscaleProgram(env: NodeJS.ProcessEnv = process.env): string {
+/** Where the Tailscale program lives: on a Mac inside its app, or where Homebrew puts it. */
+export function tailscaleProgram(env: NodeJS.ProcessEnv = process.env, platform = 'win32', exists: (file: string) => boolean = fs.existsSync): string {
+  if (platform === 'darwin') {
+    const places = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/opt/homebrew/bin/tailscale', '/usr/local/bin/tailscale']
+    return places.find(exists) ?? places[0]!
+  }
   return path.win32.join(env.ProgramFiles || 'C:\\Program Files', 'Tailscale', 'tailscale.exe')
 }
 
 /** Runs `tailscale status --json` (no shell, a timeout), or undefined when the program is missing or fails. */
 export type StatusReader = () => Promise<TailscaleStatus | undefined>
 
-export function windowsStatusReader(options: {program?: string; platform?: string; exists?: (file: string) => boolean; timeoutMs?: number} = {}): StatusReader {
+export function tailscaleStatusReader(options: {program?: string; platform?: string; exists?: (file: string) => boolean; timeoutMs?: number} = {}): StatusReader {
   return () =>
     new Promise((resolve) => {
-      if ((options.platform ?? process.platform) !== 'win32') return resolve(undefined)
-      const program = options.program ?? tailscaleProgram()
+      const platform = options.platform ?? process.platform
+      if (platform !== 'win32' && platform !== 'darwin') return resolve(undefined)
+      const program = options.program ?? tailscaleProgram(process.env, platform, options.exists)
       if (!(options.exists ?? fs.existsSync)(program)) return resolve(undefined)
       try {
         const child = execFile(program, ['status', '--json'], {timeout: options.timeoutMs ?? 4000, windowsHide: true, maxBuffer: 4 * 1024 * 1024}, (error, stdout) => {

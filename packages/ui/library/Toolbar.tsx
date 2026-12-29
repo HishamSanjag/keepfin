@@ -1,3 +1,4 @@
+import {shortcut} from '../platformWords'
 import {useState, type ReactNode} from 'react'
 import {plural} from '../format'
 import {PageToolbar} from '../shell/PageToolbar'
@@ -231,7 +232,7 @@ export function SelectionBar({selection, total, onRemoveFromPlaylist, tiles}: {s
           ? 'Choose items to act on them'
           : `${count.toLocaleString()} selected${tiles && ids.length !== count ? ` · ${plural(ids.length, 'item')}` : ''}`}
       </span>
-      <Button size="sm" variant="secondary" className="select-all-btn" disabled={units === 0} title={all ? 'Select none' : `Select all ${plural(units, noun)} (Ctrl+A)`} onClick={toggleAll}>
+      <Button size="sm" variant="secondary" className="select-all-btn" disabled={units === 0} title={all ? 'Select none' : `Select all ${plural(units, noun)} (${shortcut('A')})`} onClick={toggleAll}>
         {all ? 'Select none' : 'Select all'}
       </Button>
       <span className="selection-actions">

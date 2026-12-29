@@ -31,21 +31,24 @@ export type BrowserDeps = {
 }
 
 const win = path.win32
+/** A Mac's folders are POSIX ones; everything else keeps Windows' rules. */
+const paths = (folder: string) => (folder.startsWith('/') ? path.posix : win)
 
-/** Chromium-family browsers and where each keeps its `Local State` file (relative to %LOCALAPPDATA%, or %APPDATA% for Opera). */
-const lockedBrowsers: {id: string; root: 'local' | 'roaming'; state: string}[] = [
-  {id: 'chrome', root: 'local', state: 'Google\\Chrome\\User Data\\Local State'},
-  {id: 'edge', root: 'local', state: 'Microsoft\\Edge\\User Data\\Local State'},
-  {id: 'brave', root: 'local', state: 'BraveSoftware\\Brave-Browser\\User Data\\Local State'},
-  {id: 'opera', root: 'roaming', state: 'Opera Software\\Opera Stable\\Local State'},
-  {id: 'vivaldi', root: 'local', state: 'Vivaldi\\User Data\\Local State'},
-  {id: 'chromium', root: 'local', state: 'Chromium\\User Data\\Local State'},
+/** Chromium-family browsers and where each keeps its `Local State` file (relative to %LOCALAPPDATA%, or %APPDATA% for Opera). On a Mac all sit under Application Support. */
+const lockedBrowsers: {id: string; root: 'local' | 'roaming'; state: string; mac: string}[] = [
+  {id: 'chrome', root: 'local', state: 'Google\\Chrome\\User Data\\Local State', mac: 'Google/Chrome/Local State'},
+  {id: 'edge', root: 'local', state: 'Microsoft\\Edge\\User Data\\Local State', mac: 'Microsoft Edge/Local State'},
+  {id: 'brave', root: 'local', state: 'BraveSoftware\\Brave-Browser\\User Data\\Local State', mac: 'BraveSoftware/Brave-Browser/Local State'},
+  {id: 'opera', root: 'roaming', state: 'Opera Software\\Opera Stable\\Local State', mac: 'com.operasoftware.Opera/Local State'},
+  {id: 'vivaldi', root: 'local', state: 'Vivaldi\\User Data\\Local State', mac: 'Vivaldi/Local State'},
+  {id: 'chromium', root: 'local', state: 'Chromium\\User Data\\Local State', mac: 'Chromium/Local State'},
 ]
 
-export function defaultDeps(): BrowserDeps {
+export function defaultDeps(platform: NodeJS.Platform = process.platform, home = os.homedir()): BrowserDeps {
+  const support = platform === 'darwin' ? path.posix.join(home, 'Library', 'Application Support') : undefined
   return {
-    appData: process.env.APPDATA ?? win.join(os.homedir(), 'AppData', 'Roaming'),
-    localAppData: process.env.LOCALAPPDATA ?? win.join(os.homedir(), 'AppData', 'Local'),
+    appData: support ?? process.env.APPDATA ?? win.join(home, 'AppData', 'Roaming'),
+    localAppData: support ?? process.env.LOCALAPPDATA ?? win.join(home, 'AppData', 'Local'),
     tempDir: os.tmpdir(),
     nowSeconds: () => Math.floor(Date.now() / 1000),
     fs: {
@@ -100,19 +103,22 @@ export function parseProfilesIni(text: string, root: string): {path: string; nam
       else if (key === 'Name') current.name = value
     }
   }
-  const resolve = (p: IniProfile) => (p.relative ? win.join(root, p.path.replace(/\//g, '\\')) : win.normalize(p.path))
+  const disk = paths(root)
+  // join turns the file's `/` into this system's separator
+  const resolve = (p: IniProfile) => (p.relative ? disk.join(root, p.path) : disk.normalize(p.path))
   const all = profiles.filter((p) => p.path).map((p) => ({path: resolve(p), name: p.name}))
-  const preferred = installDefaults.map((d) => win.join(root, d.replace(/\//g, '\\')).toLowerCase())
+  const preferred = installDefaults.map((d) => disk.join(root, d).toLowerCase())
   const key = (p: {path: string}) => preferred.indexOf(p.path.toLowerCase())
   const first = all.filter((p) => key(p) >= 0).sort((a, b) => key(a) - key(b))
   return [...first, ...all.filter((p) => key(p) < 0)].filter((p, i, list) => list.findIndex((q) => q.path.toLowerCase() === p.path.toLowerCase()) === i)
 }
 
-const firefoxRoot = (deps: BrowserDeps) => win.join(deps.appData, 'Mozilla', 'Firefox')
+// a Mac keeps Firefox's folder directly under Application Support
+const firefoxRoot = (deps: BrowserDeps) => (deps.appData.startsWith('/') ? path.posix.join(deps.appData, 'Firefox') : win.join(deps.appData, 'Mozilla', 'Firefox'))
 
 async function firefoxProfiles(deps: BrowserDeps) {
   try {
-    return parseProfilesIni(await deps.fs.readText(win.join(firefoxRoot(deps), 'profiles.ini')), firefoxRoot(deps))
+    return parseProfilesIni(await deps.fs.readText(paths(deps.appData).join(firefoxRoot(deps), 'profiles.ini')), firefoxRoot(deps))
   } catch {
     return []
   }
@@ -120,7 +126,7 @@ async function firefoxProfiles(deps: BrowserDeps) {
 
 /** Whether `folder` is one of Firefox's own profile folders on this PC: the only profile the engines may be pointed at. */
 export async function isFirefoxProfile(folder: string, deps: BrowserDeps = defaultDeps()): Promise<boolean> {
-  const wanted = win.normalize(folder).toLowerCase()
+  const wanted = paths(folder).normalize(folder).toLowerCase()
   const known = (await firefoxProfiles(deps)).some((p) => p.path.toLowerCase() === wanted)
   return known && deps.fs.isDir(folder)
 }
@@ -128,14 +134,15 @@ export async function isFirefoxProfile(folder: string, deps: BrowserDeps = defau
 /** True when this Firefox profile holds a live sign-in for the site: read from a copy, because Firefox locks the live files. */
 async function profileSignedIn(profile: string, siteKey: string, deps: BrowserDeps): Promise<boolean> {
   const site = siteByKey(siteKey)
-  const source = win.join(profile, 'cookies.sqlite')
+  const disk = paths(profile)
+  const source = disk.join(profile, 'cookies.sqlite')
   if (!site || !(await deps.fs.isFile(source))) return false
   const temp = await deps.fs.makeTemp(deps.tempDir)
   try {
-    await deps.fs.copy(source, win.join(temp, 'cookies.sqlite'))
-    if (await deps.fs.isFile(`${source}-wal`)) await deps.fs.copy(`${source}-wal`, win.join(temp, 'cookies.sqlite-wal'))
+    await deps.fs.copy(source, disk.join(temp, 'cookies.sqlite'))
+    if (await deps.fs.isFile(`${source}-wal`)) await deps.fs.copy(`${source}-wal`, disk.join(temp, 'cookies.sqlite-wal'))
     const domains = site.domains.map((d) => d.replace(/^\./, ''))
-    const cookies = await deps.readCookies(win.join(temp, 'cookies.sqlite'), domains, site.sessionCookies)
+    const cookies = await deps.readCookies(disk.join(temp, 'cookies.sqlite'), domains, site.sessionCookies)
     return signedIn(siteKey, cookies, deps.nowSeconds())
   } finally {
     await deps.fs.remove(temp).catch(() => undefined)
@@ -155,7 +162,8 @@ export async function findBrowserSignIns(siteKey: string, deps: BrowserDeps = de
   }
   const locked: string[] = []
   for (const b of lockedBrowsers) {
-    const file = win.join(b.root === 'local' ? deps.localAppData : deps.appData, b.state)
+    const base = b.root === 'local' ? deps.localAppData : deps.appData
+    const file = base.startsWith('/') ? path.posix.join(base, b.mac) : win.join(base, b.state)
     if (await deps.fs.isFile(file)) locked.push(b.id)
   }
   return {sources, locked}

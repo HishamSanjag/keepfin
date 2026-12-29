@@ -1,3 +1,4 @@
+import {filesPlace} from '../../platformWords'
 import {useEffect, useState} from 'react'
 import '../../styles/copies.css'
 import '../../styles/where.css'
@@ -28,7 +29,7 @@ type Copies = ReturnType<typeof useCopies>
 const keepCopyPrefix = 'keep-copy:'
 const iconOf: Record<WhereKind, string> = {this: 'home', server: 'devices', pc: 'sidebar', phone: 'pip', drive: 'folder', cloud: 'globe'}
 const toneIcon = {safe: 'check', warn: 'warning', quiet: 'info'} as const
-const THIS = 'this PC'
+const THIS = filesPlace
 
 type Open = {copy: string} | {add: {path?: string; spaces?: string[]; reason?: string}} | {review: true} | {compare: true} | null
 
@@ -90,7 +91,7 @@ export function Places({copies}: {copies: Copies}) {
   return (
     <>
       {/* cards: the summary and each place are cards of their own, not cards inside a box */}
-      <Group id="copies" title="Your library" description="Where your library is kept: the main storage on this PC and its copies." cards>
+      <Group id="copies" title="Your library" description={`Where your library is kept: the main storage on ${filesPlace} and its copies.`} cards>
         {safety && (
           <div className="safety" data-tone={safety.tone} role="status">
             <span className="safety-icon" aria-hidden="true">

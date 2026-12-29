@@ -15,6 +15,8 @@ import {currentOwner} from '../manager/actor.js'
 import {fullHash} from './fingerprint.js'
 import {findSidecars, musicVideoNames} from './tags.js'
 import {isInside, titleFromName, type CollectionMembership, type LibraryEntry, type LibraryIndex} from './index.js'
+import {words} from '../words.js'
+import {foldCase, isAppleDouble} from '../fsutil.js'
 
 /** What download history held for a file, so Undo of a delete can point it at the file again. */
 export type FileRef = {jobId: string; file?: string; files?: string[]; fileSize?: number}
@@ -133,7 +135,7 @@ export async function moveFile(from: string, to: string, deps: FileDeps): Promis
   try {
     await deps.trash(from)
   } catch {
-    return `${path.basename(from)} was copied, but the original could not be sent to the Recycle Bin.`
+    return `${path.basename(from)} was copied, but the original could not be sent to the ${words.bin}.`
   }
 }
 
@@ -158,7 +160,7 @@ export async function expandPaths(paths: unknown): Promise<{sources: Source[]; f
   const failed: {path: string; message: string}[] = []
   const seen = new Set<string>()
   const add = (file: string, relative: string) => {
-    const key = process.platform === 'win32' ? file.toLowerCase() : file
+    const key = foldCase(file)
     if (seen.has(key) || sources.length >= MAX_IMPORT) return
     seen.add(key)
     sources.push({file, relative})
@@ -182,6 +184,7 @@ export async function expandPaths(paths: unknown): Promise<{sources: Source[]; f
         if (dirents.some((dirent) => dirent.name === '.nomedia')) continue
         const videos = musicVideoNames(dirents.filter((dirent) => dirent.isFile()).map((dirent) => dirent.name))
         for (const dirent of dirents) {
+          if (isAppleDouble(dirent.name)) continue
           const full = path.join(dir, dirent.name)
           if (dirent.isDirectory()) {
             if (!dirent.name.startsWith('.')) pending.push(full)
@@ -472,13 +475,13 @@ export async function toKeepfinTrash(index: Pick<LibraryIndex, 'artPath'>, entry
     id: entry.id,
     title: entry.title,
     path: entry.path,
-    relPath: path.relative(root, entry.path),
+    relPath: portableRel(path.relative(root, entry.path)),
     kind: entry.kind,
     space: entry.space,
     size: entry.size,
     deletedAt: Date.now(),
     entry,
-    moved: item.moved.map((m) => ({from: path.relative(root, m.from), to: path.basename(m.to)})),
+    moved: item.moved.map((m) => ({from: portableRel(path.relative(root, m.from)), to: path.basename(m.to)})),
     memberships: mine,
     art: item.art ? path.basename(item.art.file) : undefined,
   }
@@ -487,6 +490,12 @@ export async function toKeepfinTrash(index: Pick<LibraryIndex, 'artPath'>, entry
 }
 
 const TRASH_FILE = 'item.json'
+
+/** Trash records say places with `/`, so a record written on one system reads on the other. */
+export const portableRel = (relative: string, sep = path.sep) => relative.split(sep).join('/')
+
+/** A recorded place as this system spells it: only a record from Windows (X:\ or \\server) has `\` to turn. */
+export const recordRel = (rel: string, stored: string, sep = path.sep) => (/^([A-Za-z]:\\|\\\\)/.test(stored) ? rel.split('\\').join(sep) : rel)
 
 /** What `item.json` in a trash folder holds. Every field may be missing or wrong in a file from elsewhere; readers check before use. */
 type TrashFile = {
@@ -720,7 +729,8 @@ async function loadTrash(root: string, name: string): Promise<LoadedTrash | unde
   let item: TrashedItem | undefined
   // a record from elsewhere (a synced copy) never sends a file outside the Keepfin folder
   const inRoot = (file: string) => isInside(root, file) && !isInside(path.join(root, '.keepfin'), file)
-  const abs = (rel: string) => path.join(root, rel)
+  const stored = typeof parsed?.path === 'string' ? parsed.path : (entry?.path ?? '')
+  const abs = (rel: string) => path.join(root, recordRel(rel, stored))
   const home = typeof parsed?.relPath === 'string' && parsed.relPath ? abs(parsed.relPath) : entry?.path
   if (entry && home && inRoot(home) && moved.length && moved[0].to === mediaFile && moved.every((m) => inRoot(abs(m.from)))) {
     item = {

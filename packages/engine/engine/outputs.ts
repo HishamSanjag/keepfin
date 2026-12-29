@@ -6,6 +6,7 @@
 // damage-tolerant match in the same folder. It is also the matcher the library uses to relink items already damaged.
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import {foldCase} from '../fsutil.js'
 
 /** A name with every non-ASCII character and every whitespace or control character removed, lowercased. */
 export function damageKey(name: string): string {
@@ -39,7 +40,7 @@ export function matchDamaged(wanted: {stems: readonly string[]; ext?: string}, n
   return undefined
 }
 
-const pathKey = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+const pathKey = (file: string) => foldCase(path.normalize(file))
 export const sameFile = (a: string, b: string) => pathKey(a) === pathKey(b)
 
 const isFile = async (file: string) => !!(await fs.stat(file).catch(() => undefined))?.isFile()

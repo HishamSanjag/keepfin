@@ -6,7 +6,7 @@
 // Device-only: flags and caches per item on this replica (placement-state.json) and linked.json.
 import path from 'node:path'
 import fs from 'node:fs/promises'
-import {renameWithRetry} from '../fsutil.js'
+import {renameWithRetry, foldCase} from '../fsutil.js'
 import {readJson} from './atomic.js'
 import {Slicer} from './slices.js'
 
@@ -24,8 +24,8 @@ export type SpaceRoot = {
   linked: boolean
 }
 
-/** The same file on this system: Windows ignores case. */
-export const fold = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+/** The same file on this system: Windows and a Mac ignore case. */
+export const fold = (file: string) => foldCase(path.normalize(file))
 
 /** Whether `file` is below `folder` (equal is not inside). */
 export function isBelow(folder: string, file: string): boolean {
@@ -37,7 +37,9 @@ export function isBelow(folder: string, file: string): boolean {
 /** A relative path below `folder`, '/'-separated, or undefined when `file` is not below it. */
 export function relativeBelow(folder: string, file: string): string | undefined {
   if (!isBelow(folder, file)) return undefined
-  return path.relative(path.normalize(folder), path.normalize(file)).split(path.sep).join('/')
+  // cut by folder depth: the two may spell the shared part differently, and the rest keeps its own spelling
+  const parts = (value: string) => path.normalize(value).split(path.sep).filter(Boolean)
+  return parts(file).slice(parts(folder).length).join('/')
 }
 
 const MAX_PLACEMENT = 1024

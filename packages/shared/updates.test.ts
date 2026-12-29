@@ -2,6 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {betaStableNote, compareReleases, isPrerelease, pickRelease, releaseHighlights} from './updates.js'
 
+const threeNotes = ['## Windows', '- For Windows.', '', '## Mac', '### New', '- For the Mac.', '', '## Android', '- For the phone.', '', '## Keepfin Server', '- For the server.'].join('\n')
+test('release highlights: each app gets its own section, a Mac too', () => {
+  assert.deepEqual(releaseHighlights(threeNotes, 'mac'), ['For the Mac.', 'For the server.'])
+  assert.deepEqual(releaseHighlights(threeNotes, 'windows'), ['For Windows.', 'For the server.'])
+  assert.deepEqual(releaseHighlights(threeNotes, 'android'), ['For the phone.', 'For the server.'])
+})
+
 const notes = ['## Windows', '- Adds **Spotify playlist** matching.', '- Fixes [resuming](https://x.test) downloads.', '- Third change.', '- Fourth change.', '', '## Android', '- Faster share sheet.'].join('\n')
 
 test('release highlights use the platform section, plain text, at most three', () => {

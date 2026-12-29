@@ -20,6 +20,7 @@ import {clearStaging, hashRemote, REMOTE_RULES, scanRemoteInventory, type Remote
 import {DisconnectedError, RemoteStopError, exists, rootGone} from './util.js'
 import {onlineOnlyFiles, volumeFormat} from './winfacts.js'
 import {derivedFilter} from './exports.js'
+import {foldCase} from '../fsutil.js'
 
 export interface RunConfig {
   mainRoot: string
@@ -123,7 +124,7 @@ export async function checkCopyRoot(mainRoot: string, copyRoot: string): Promise
   if (st.isSymbolicLink()) return 'The copy is reached through a link.'
   const a = path.resolve(await fs.realpath(mainRoot))
   const b = path.resolve(await fs.realpath(copyRoot))
-  const norm = (p: string) => (process.platform === 'win32' ? p.toLowerCase() : p)
+  const norm = (p: string) => foldCase(p)
   const na = norm(a)
   const nb = norm(b)
   if (na === nb || nb.startsWith(na + path.sep) || na.startsWith(nb + path.sep)) return 'The copy and the Keepfin folder are nested.'

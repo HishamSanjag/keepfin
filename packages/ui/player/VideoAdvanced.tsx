@@ -1,5 +1,6 @@
 // Advanced controls of the video player: frame controls shown while paused, and the Advanced panel (fine speed,
 // A–B loop, save this frame, go to a time). The player owns the video and the state; this file only draws and decides.
+import {shortcut} from '../platformWords'
 import {useEffect, useRef, useState} from 'react'
 import {clock} from '../../shared/core/playback'
 import {Button, IconButton} from '../ui/controls'
@@ -33,11 +34,11 @@ export function useFps(video: React.RefObject<HTMLVideoElement | null>, playing:
 export function FrameControls({position, fps, chapters, onFrame, onChapter}: {position: number; fps: number; chapters: boolean; onFrame: (dir: 1 | -1) => void; onChapter: (dir: 1 | -1) => void}) {
   return (
     <div className="frame-controls" role="group" aria-label="Frame controls">
-      {chapters && <IconButton icon="skipPrev" size="sm" label="Previous chapter (Ctrl+←)" onClick={() => onChapter(-1)} />}
+      {chapters && <IconButton icon="skipPrev" size="sm" label={`Previous chapter (${shortcut('←')})`} onClick={() => onChapter(-1)} />}
       <IconButton icon="chevronLeft" size="sm" label="Frame back (,)" onClick={() => onFrame(-1)} />
       <output className="frame-time" aria-label="Time with frames">{formatFrameTime(position, fps)}</output>
       <IconButton icon="chevronRight" size="sm" label="Frame forward (.)" onClick={() => onFrame(1)} />
-      {chapters && <IconButton icon="skipNext" size="sm" label="Next chapter (Ctrl+→)" onClick={() => onChapter(1)} />}
+      {chapters && <IconButton icon="skipNext" size="sm" label={`Next chapter (${shortcut('→')})`} onClick={() => onChapter(1)} />}
     </div>
   )
 }

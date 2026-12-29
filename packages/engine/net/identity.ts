@@ -8,6 +8,7 @@ import path from 'node:path'
 import {deviceIdOf, generateDeviceKey} from '../../shared/core/net.js'
 import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import {buildCertificate, CERT_RENEW_BEFORE_MS, certExpiry} from './cert.js'
+import {words as machine} from '../words.js'
 
 /** The secure storage the key is wrapped with (Electron safeStorage; a test box is plain). */
 export interface KeyBox {
@@ -31,7 +32,7 @@ type StoredIdentity = {v: 1; wrapped: string; certPem: string; name: string; cre
 export const identityFile = (deviceDir: string) => path.join(deviceDir, 'net', 'device.json')
 
 export function defaultDeviceName(): string {
-  return os.hostname().slice(0, 40) || 'Windows PC'
+  return os.hostname().slice(0, 40) || (machine.mac ? 'Mac' : 'Windows PC')
 }
 
 /** The short form people compare: the first 20 hex digits of the device id in groups of four. */

@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import {formatBytes} from '../../shared/contracts'
 import type {
@@ -31,7 +32,7 @@ const DONE = 6
 const gains: Array<{icon: 'folder' | 'layers' | 'globe'; title: string; text: string}> = [
   {icon: 'folder', title: 'One folder for everything', text: 'Music, videos, photos, playlists and history in one place you choose, easy to back up or move.'},
   {icon: 'layers', title: 'Copies where you want them', text: 'Keep a copy on another drive, a USB stick or a cloud account, and Keepfin keeps it up to date.'},
-  {icon: 'globe', title: 'Your devices share it', text: 'Pair your PC and your phone, and they sync the library and play from each other.'},
+  {icon: 'globe', title: 'Your devices share it', text: `Pair your ${words.pc} and your phone, and they sync the library and play from each other.`},
 ]
 
 /** The steps ahead, in plain words. */
@@ -65,7 +66,7 @@ const phaseWords: Record<SetupPhase, string> = {
 }
 
 const choiceInfo: Record<SourceChoice, {label: string; icon: string; text: string}> = {
-  move: {label: 'Move', icon: 'move', text: 'Copy the files, check every one, then send the old files to the Recycle Bin.'},
+  move: {label: 'Move', icon: 'move', text: `Copy the files, check every one, then send the old files to the ${words.bin}.`},
   copy: {label: 'Copy', icon: 'copy', text: 'Copy the files and keep the originals where they are.'},
   leave: {label: 'Leave where it is', icon: 'link', text: 'Keep the folder where it is. Keepfin lists it as a linked folder.'},
 }
@@ -221,7 +222,7 @@ export function SetupWindow({state, onDone}: {state: StorageState; onDone: () =>
           <section className="setup-step">
             <StepHeading>Keepfin now keeps everything in one folder</StepHeading>
             <SetupHero>
-              Until now, what you downloaded was spread over a few folders on this PC. From this version on, everything you keep lives together in one Keepfin folder. This setup brings what you already have into it.
+              Until now, what you downloaded was spread over a few folders on {words.thisPc}. From this version on, everything you keep lives together in one Keepfin folder. This setup brings what you already have into it.
             </SetupHero>
             <ul className="setup-gains" aria-label="What the Keepfin folder gives you">
               {gains.map((gain) => (
@@ -504,7 +505,7 @@ export function SetupWindow({state, onDone}: {state: StorageState; onDone: () =>
 
         {step === RUN && (
           <section className="setup-step" aria-busy={running || undefined}>
-            <StepHeading hint="You can leave this window open and keep using your PC. If you close Keepfin, it continues next time.">
+            <StepHeading hint={`You can leave this window open and keep using your ${words.pc}. If you close Keepfin, it continues next time.`}>
               Bringing it over
             </StepHeading>
             <div className="setup-run" aria-live="polite">

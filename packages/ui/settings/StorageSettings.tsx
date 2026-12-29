@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useCallback, useEffect, useState, type ReactNode} from 'react'
 import {formatBytes} from '../../shared/contracts'
 import type {StorageOverview} from '../../shared/storage'
@@ -63,7 +64,7 @@ export function StorageSettings() {
       <Places copies={copies} />
       {serverMode && <ServerBackups />}
       <MainStorage cloud={<CloudAccountsGroup copies={copies} />} />
-      <StartOver anchor="start-over-storage" />
+      {!serverMode && <StartOver anchor="start-over-storage" />}
     </>
   )
 }
@@ -237,8 +238,8 @@ function MainStorage({cloud}: {cloud: ReactNode}) {
         {actionError && <InlineAlert tone="error">{actionError}</InlineAlert>}
       </Group>
       {cloud}
-      <Group cards title="Windows">
-        {!serverMode && (
+      {!words.mac && !serverMode && (
+        <Group cards title="Windows">
           <SettingCard
             anchor="windows-music"
             icon="music"
@@ -246,8 +247,8 @@ function MainStorage({cloud}: {cloud: ReactNode}) {
             description="Adds a Keepfin shortcut to your Music folder. The songs stay in the Keepfin folder."
             control={<Switch label="Show in Windows Music" checked={overview.musicShortcut} disabled={!!busy} onChange={(enabled) => void act('music', () => setMusicShortcut(enabled))} />}
           />
-        )}
-      </Group>
+        </Group>
+      )}
       {moving && <MoveFolderDialog current={overview.path} onClose={() => setMoving(false)} />}
       {bringing && <BringInDialog spaces={outside} root={overview.path} onClose={() => setBringing(false)} />}
     </>

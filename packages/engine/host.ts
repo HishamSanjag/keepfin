@@ -640,8 +640,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'notificationTest':
           return notifications.test()
         case 'notificationSettings':
-          if (process.platform !== 'win32') throw new Error('Open notification settings in your operating system.')
-          await need(platform.openExternal)('ms-settings:notifications')
+          if (process.platform !== 'win32' && process.platform !== 'darwin') throw new Error('Open notification settings in your operating system.')
+          await need(platform.openExternal)(process.platform === 'darwin' ? 'x-apple.systempreferences:com.apple.Notifications-Settings.extension' : 'ms-settings:notifications')
           return notifications.snapshot()
         case 'openReleaseLink': {
           const url = new URL(request.url!)

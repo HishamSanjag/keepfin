@@ -18,6 +18,7 @@ import {DOMAIN_PAIR, deviceIdOf, pairCommitment, pairPin, pairSas, pairTranscrip
 import {fingerprintOf, type DeviceIdentity} from './identity.js'
 import {AttemptLimiter, type Limits} from './limits.js'
 import {isLocalOrTailscale} from './pairSource.js'
+import {wirePlatform} from '../words.js'
 
 export const PAIR_SESSION_MS = 2 * 60 * 1000
 export const PAIRING_MODE_MS = 2 * 60 * 1000
@@ -262,7 +263,7 @@ export class PairingHost {
     session.timer.unref?.()
     this.session = session
     this.options.changed()
-    return {id: session.id, commitment, expiresAt, name: identity.name, platform: 'windows', libraries: this.options.libraries()}
+    return {id: session.id, commitment, expiresAt, name: identity.name, platform: wirePlatform(), libraries: this.options.libraries()}
   }
 
   nonce(peerId: string, id: string, na: Uint8Array): Uint8Array {

@@ -1,3 +1,4 @@
+import {isCommandKey} from '../platformWords'
 import {createContext, memo, useContext, type CSSProperties, type DragEvent, type MouseEvent, type ReactNode} from 'react'
 import {request, serverMode} from '../bridge'
 import type {CardKind} from '../../shared/core/layout'
@@ -322,7 +323,7 @@ export const OpenCard = memo(function OpenCard({
         tabIndex={state.tabIndex}
         aria-label={label || `${title}${sub ? `, ${sub}` : ''}`}
         aria-pressed={select?.selecting ? select.selected : undefined}
-        onClick={(event) => (select && (select.selecting || event.ctrlKey || event.metaKey) ? select.toggle() : onOpen())}
+        onClick={(event) => (select && (select.selecting || isCommandKey(event)) ? select.toggle() : onOpen())}
       >
         <span className={`card-art${artShape(kind)}`}>
           {art && art.length ? <Mosaic ids={art} kind="audio" /> : <span className="art art-placeholder"><Icon name={icon || 'disc'} size={30} /></span>}
@@ -390,7 +391,7 @@ export const OpenRow = memo(function OpenRow({
         tabIndex={state.tabIndex}
         aria-label={`${title}${sub ? `, ${sub}` : ''}`}
         aria-pressed={select?.selecting ? select.selected : undefined}
-        onClick={(event) => (select && (select.selecting || event.ctrlKey || event.metaKey) ? select.toggle() : onOpen())}
+        onClick={(event) => (select && (select.selecting || isCommandKey(event)) ? select.toggle() : onOpen())}
       >
         {select?.selecting && (
           <span className={`check-box${select.selected ? ' on' : ''}`} aria-hidden="true">

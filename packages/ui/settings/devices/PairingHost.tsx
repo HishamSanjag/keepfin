@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useRef, useState} from 'react'
 import type {PairingView} from '../../../shared/devices'
 import {messageOf} from '../../bridge'
@@ -153,7 +154,7 @@ export function PairingDialog({pairing, busy, error, onDecide, onClose, onSetUp}
         {error && <InlineAlert>{error}</InlineAlert>}
         {numbers && (
           <>
-            <p>{waitingOther ? 'You confirmed the code on this PC.' : 'Check that both devices show this code, then tap Codes match on both.'}</p>
+            <p>{waitingOther ? `You confirmed the code on ${words.thisPc}.` : 'Check that both devices show this code, then tap Codes match on both.'}</p>
             <output className="devices-sas tabular" aria-label="Pairing code">
               {groupDigits(pairing.sas!)}
             </output>

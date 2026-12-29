@@ -112,7 +112,7 @@ export function LibrarySettings() {
               </Button>
             </div>
           </Group>
-          <DeviceMusicSettings />
+          {!serverMode && <DeviceMusicSettings />}
           <Group cards title="Tags" description="Genres, tags and categories from the source can be kept on new downloads, so you can filter and build smart spaces by them. Existing items are not changed.">
             <SettingCard
               anchor="tags"

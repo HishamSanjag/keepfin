@@ -268,6 +268,8 @@ export function outputsFor(id, accent) {
   out.set('assets/icons/icon.svg', tiled)
   out.set('assets/icons/mark.svg', markSvg(tiled))
   png('assets/icons/icon.png', 512)
+  // Mac icons leave room around the tile (Apple's grid: 824 of 1024), so it is as big in the Dock as the others
+  out.set('assets/icons/icon-mac.png', centredPng(pngOf(tiled, 824), 1024))
   out.set('packages/ui/public/icon.svg', tiled) // the browser tab icon
   png('packages/ui/public/icon.png', 192)
   png('packages/ui/public/icon-512.png', 512)

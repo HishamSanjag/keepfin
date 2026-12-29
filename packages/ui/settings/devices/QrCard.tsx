@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useRef} from 'react'
 import type {DevicesState} from '../../../shared/devices'
 import {Button} from '../../ui/controls'
@@ -41,7 +42,7 @@ export function QrCard({state, onState}: {state: DevicesState; onState: (state: 
       document.removeEventListener('visibilitychange', visible)
     }
   }, [state.qr])
-  const name = state.thisDevice?.name ?? 'this PC'
+  const name = state.thisDevice?.name ?? words.thisPc
   return (
     <Group id="scan" cards title="Scan with your phone" description="Connects at once.">
     <div className="devices-qr-card devices-panel">

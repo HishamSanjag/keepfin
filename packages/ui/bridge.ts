@@ -10,6 +10,8 @@ declare global {
       onReveal?: (callback: (tab: string) => void) => () => void
       /** Absolute path of a dropped File (webUtils.getPathForFile in the preload); needed for dropping files onto a space. */
       pathForFile?: (file: File) => string
+      /** The desktop's system (`win32`, `darwin`); the web bridge sends none. */
+      platform?: string
       /** Set by the web bridge when the page is served by Keepfin Server. */
       server?: boolean
     }

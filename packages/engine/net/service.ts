@@ -15,7 +15,7 @@ import {askToPair, AskError} from './initiator.js'
 import type {FirewallPort} from './firewall.js'
 import {Discovery, eligibleInterfaces, type EligibleInterface} from './discovery.js'
 import {mergeNearby, NearbyScanner, realScanLayer, type ScanLayer} from './scan.js'
-import {isTailscaleHost, windowsStatusReader, type StatusReader} from './tailscale.js'
+import {isTailscaleHost, tailscaleStatusReader, type StatusReader} from './tailscale.js'
 import {fingerprintOf, loadIdentity, renameDevice, type DeviceIdentity, type KeyBox} from './identity.js'
 import {DEFAULT_LIMITS, type Limits} from './limits.js'
 import {isTerminalJob, JobsHost, OutgoingJobs, type JobPort} from './jobs.js'
@@ -29,6 +29,7 @@ import {isActorId, listSegments, vectorOf} from './segments.js'
 import {NetServer} from './server.js'
 import {pullSegments, syncLibrary} from './sync.js'
 import type {NetLibrary, NetLog} from './types.js'
+import {wirePlatform} from '../words.js'
 
 /**
  * Why a connected device offers no library: it has none (no Keepfin folder), it has one it has not shared with this device yet, this
@@ -269,7 +270,7 @@ export class NetService {
         selfHint: this.identity.deviceId.slice(0, 16),
         port: options.port ?? DEFAULT_PORT,
         layer: options.layer ?? realScanLayer(() => this.identity),
-        tailscaleStatus: this.deps.tailscale ? this.deps.tailscale.status : windowsStatusReader(),
+        tailscaleStatus: this.deps.tailscale ? this.deps.tailscale.status : tailscaleStatusReader(),
         adapters: this.deps.tailscale?.adapters,
         changed: () => this.changed(),
         log: this.deps.log,
@@ -1334,7 +1335,7 @@ export class NetService {
     for (const link of this.links.values()) if (link.versionNote) notes.push(link.versionNote)
     return {
       available: true,
-      thisDevice: {name: this.identity.name, fingerprint: fingerprintOf(this.identity.deviceId), platform: 'windows'},
+      thisDevice: {name: this.identity.name, fingerprint: fingerprintOf(this.identity.deviceId), platform: wirePlatform()},
       enabled: this.enabled,
       port: this.port,
       portError: this.portError,

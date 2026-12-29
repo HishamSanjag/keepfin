@@ -32,7 +32,7 @@ import {emptyCombineState, type CombineArgs, type CombineState} from '../shared/
 import {emptyWhere, type WhereItemView, type WhereState} from '../shared/where.js'
 import {WhereHost} from './whereHost.js'
 import {readJson, writeJsonAtomic} from './store/atomic.js'
-import {acquireFolderLock, createKeepfinFolder, defaultFolderPath, openKeepfinFolder, type KeepfinFolder} from './store/keepfinFolder.js'
+import {acquireFolderLock, createKeepfinFolder, defaultFolderPath, noAccessMessage, openKeepfinFolder, type KeepfinFolder} from './store/keepfinFolder.js'
 import {readJournal} from './store/migration/journal.js'
 import type {Plan} from './store/migration/types.js'
 import {syncMusicShortcut, type ShortcutShell} from './store/musicShortcut.js'
@@ -42,6 +42,8 @@ import {finishMove, forgetMove, forgetPendingBackup, moveProblem, readMove, read
 import {StorageService} from './store/service.js'
 import {StoreClient} from './store/storeClient.js'
 import {createSetupPort} from './store/setupPort.js'
+import {words} from './words.js'
+import {volumeRoot} from './fsutil.js'
 
 export type KeepfinBootDeps = {
   /** %APPDATA%\Keepfin */
@@ -183,9 +185,11 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     const opened = await openKeepfinFolder(profile.folder)
     if (!opened.ok) {
       throw new Error(
-        opened.reason === 'newer-format'
-          ? 'The Keepfin folder was made by a newer version of Keepfin. Update Keepfin to open it.'
-          : `The Keepfin folder at ${profile.folder} could not be opened (${opened.reason}). Reconnect its drive or restore the folder.`,
+        opened.reason === 'no-access'
+          ? noAccessMessage()
+          : opened.reason === 'newer-format'
+            ? 'The Keepfin folder was made by a newer version of Keepfin. Update Keepfin to open it.'
+            : `The Keepfin folder at ${profile.folder} could not be opened (${opened.reason}). Reconnect its drive or restore the folder.`,
       )
     }
     const lock = await acquireFolderLock(deviceDir, opened.folder.replicaId)
@@ -314,7 +318,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
     serverMode = new ServerMode({
       deviceDir,
       box: deps.cloud.box,
-      deviceName: os.hostname().slice(0, 40) || 'This PC',
+      deviceName: os.hostname().slice(0, 40) || words.ThisPc,
       library: async () => (await session.ready, {libraryId: folder.libraryId, name: profile.name, root: folder.root, records: folder.records, replicaId: folder.replicaId, statePath: path.join(profileDir(deviceDir, profile.id), 'state', 'library-state.v1.db'), store: session.store}),
       combine: (op, args) => merging.service.handle(op, args),
       holds: (libraryId) => profileList.find((p) => p.libraryId === libraryId)?.name,
@@ -487,9 +491,9 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
         deps.push({type: 'storage', state: await service.state()})
         return null
       }
-      const sameDrive = path.parse(opened_.root).root.toLowerCase() === path.parse(target).root.toLowerCase()
+      const sameDrive = volumeRoot(opened_.root).toLowerCase() === volumeRoot(target).toLowerCase()
       const overview = (await service.handle('storageOverview', {})) as StorageOverview
-      const free = await fs.statfs(path.parse(target).root).then((s) => Number(s.bavail) * Number(s.bsize)).catch(() => undefined)
+      const free = await fs.statfs(volumeRoot(target)).then((s) => Number(s.bavail) * Number(s.bsize)).catch(() => undefined)
       return {problem: await moveProblem(opened_.root, target), bytes: overview.bytes, freeBytes: free, sameDrive} satisfies MoveCheck
     }
     if (!moving || !move || !profile) throw new Error('There is no move to run.')

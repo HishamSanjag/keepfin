@@ -30,6 +30,7 @@ import type {PeerExecutor} from './peerExecutor.js'
 import type {Peer, PeerStore} from './peers.js'
 import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from './segments.js'
 import type {NetLibrary, NetLog} from './types.js'
+import {wirePlatform} from '../words.js'
 
 export const PROTOCOL_VERSIONS = [1]
 export const PROTOCOL_MIN = 1
@@ -363,7 +364,7 @@ export class NetServer {
   private announceTo(caller: Caller, res: http.ServerResponse): void {
     if (!this.announceRate.take(caller.address)) throw new HttpError(429, 'rate', 'Too many requests.')
     const identity = this.deps.identity()
-    this.json(res, {v: 1, id: identity.deviceId.slice(0, 16), n: identity.name, p: 'windows', ...(this.deps.pairing.codeShowing ? {c: 1} : {})})
+    this.json(res, {v: 1, id: identity.deviceId.slice(0, 16), n: identity.name, p: wirePlatform(), ...(this.deps.pairing.codeShowing ? {c: 1} : {})})
   }
 
   private hello(caller: Caller, url: URL, res: http.ServerResponse): void {
@@ -382,7 +383,7 @@ export class NetServer {
       versions: PROTOCOL_VERSIONS,
       version: Math.max(...common),
       name: identity.name,
-      platform: 'windows',
+      platform: wirePlatform(),
       deviceId: identity.deviceId,
       libraries: libraries.map((l) => ({libraryId: l.libraryId, name: l.name, actor: l.actor(), actions: grants!.libraries[l.libraryId]})),
       // how many libraries this device holds that it has not shared with the asking device (a count only), so it can tell "has no

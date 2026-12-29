@@ -2,6 +2,7 @@
 import path from 'node:path'
 import type {Fold} from './journal.js'
 import type {Counts, FileKind, FileState, Plan} from './types.js'
+import {words} from '../../words.js'
 
 export type AttentionAction = 'retry' | 'locate' | 'leave'
 
@@ -45,7 +46,7 @@ export function buildReport(plan: Plan, fold: Fold, options: ReportOptions = {})
     }
   }
   for (const missing of plan.inventory.missing)
-    attention.push({path: missing.path, kind: 'missing', reason: 'The file is not on this PC any more.', actions: ['locate', 'leave']})
+    attention.push({path: missing.path, kind: 'missing', reason: `The file is not on ${words.thisPc} any more.`, actions: ['locate', 'leave']})
 
   const library = options.libraryAfter ?? {}
   const keep = (key: keyof NonNullable<ReportOptions['libraryAfter']>) => library[key] ?? (committed ? before[key] : 0)

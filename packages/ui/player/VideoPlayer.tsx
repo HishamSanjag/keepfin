@@ -1,3 +1,4 @@
+import {isCommandKey, macKeys} from '../platformWords'
 import {
   MediaControlBar,
   MediaController,
@@ -456,7 +457,7 @@ function VideoSurface({id, context, musicVideo = false, mini, pip}: {id: string;
   // Keyboard shortcuts.
   const keys = useRef<(event: KeyboardEvent) => void>(() => {})
   keys.current = (event) => {
-    if (editable(event.target) || event.metaKey || event.altKey) return
+    if (editable(event.target) || (macKeys ? event.ctrlKey : event.metaKey) || event.altKey) return
     const key = event.key
     if (mini) {
       // the small player takes the playback keys when no field has focus; the keys a focused control or list moves with (Space, Enter, arrows,
@@ -466,9 +467,10 @@ function VideoSurface({id, context, musicVideo = false, mini, pip}: {id: string;
       const moves = [' ', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(key)
       if ((focused && moves) || getPlayer().playing || ['Escape', 'f', 'F', 'v', 'V', '?'].includes(key)) return
     }
-    // Ctrl+←/→ are the only Ctrl shortcuts: previous and next chapter
-    const byChapter = event.ctrlKey && (key === 'ArrowLeft' || key === 'ArrowRight')
-    if (event.ctrlKey && !byChapter) return
+    // Ctrl+←/→ (⌘ on a Mac) are the only such shortcuts: previous and next chapter
+    const command = isCommandKey(event)
+    const byChapter = command && (key === 'ArrowLeft' || key === 'ArrowRight')
+    if (command && !byChapter) return
     const handled = () => {
       event.preventDefault()
       event.stopPropagation()

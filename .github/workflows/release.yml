@@ -136,6 +136,13 @@ jobs:
       tested: ${{ needs.validate.outputs.tested == 'true' }}
     secrets: inherit
 
+  mac:
+    needs: validate
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      handoff: cache
+      tested: ${{ needs.validate.outputs.tested == 'true' }}
+
   # The server container is built and smoke-tested before the release is published, and pushed to the registry after.
   server:
     needs: validate
@@ -148,7 +155,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [validate, windows, android, server]
+    needs: [validate, windows, android, mac, server]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -178,11 +185,25 @@ jobs:
           path: handoff/android
           key: keepfin-android-${{ github.run_id }}
           fail-on-cache-miss: true
+      - name: Receive the Mac app for Apple silicon
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: handoff/mac-arm64
+          key: keepfin-mac-arm64-${{ github.run_id }}
+          fail-on-cache-miss: true
+      - name: Receive the Mac app for Intel
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: handoff/mac-x64
+          key: keepfin-mac-x64-${{ github.run_id }}
+          fail-on-cache-miss: true
       - name: Arrange release files
         run: |
           mkdir -p release-assets
           mv handoff/windows release-assets/windows
           mv handoff/android release-assets/android
+          mkdir -p release-assets/mac
+          mv handoff/mac-arm64/*.dmg handoff/mac-x64/*.dmg release-assets/mac/
       - name: Publish one release with all downloads
         run: |
           node scripts/release/verify-update-assets.mjs release-assets/windows "$VERSION"
@@ -191,6 +212,8 @@ jobs:
             "release-assets/windows/Keepfin-Portable-$VERSION.exe"
             "release-assets/windows/Keepfin-$VERSION.msi"
             "release-assets/android/Keepfin-Android-$VERSION.apk"
+            "release-assets/mac/Keepfin-Mac-arm64-$VERSION.dmg"
+            "release-assets/mac/Keepfin-Mac-x64-$VERSION.dmg"
             "release-assets/windows/latest.yml"
             "release-assets/windows/Keepfin-Setup-$VERSION.exe.blockmap"
           )
@@ -215,6 +238,8 @@ jobs:
         run: |
           gh cache delete "keepfin-windows-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
           gh cache delete "keepfin-android-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          gh cache delete "keepfin-mac-arm64-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
+          gh cache delete "keepfin-mac-x64-$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" || true
 
   # After the release is public, the same tagged source goes to Docker Hub and ghcr.io for both processor kinds.
   server-image:

@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import type {DevicesState} from '../../../shared/devices'
 import {Badge} from '../../ui/controls'
 import {Icon} from '../../ui/Icon'
@@ -12,7 +13,7 @@ export function AwayFromHome({tailscale}: {tailscale: DevicesState['tailscale']}
     <div className="devices-away-card">
       <p className="devices-away-status" role="status">
         <Icon name={on ? 'check' : 'info'} size={16} />
-        <strong>{on ? `Tailscale is on: ${tailscale.name ?? tailscale.address ?? 'this PC'}` : 'Tailscale not detected'}</strong>
+        <strong>{on ? `Tailscale is on: ${tailscale.name ?? tailscale.address ?? words.thisPc}` : 'Tailscale not detected'}</strong>
         <Badge tone={on ? 'success' : 'neutral'}>{on ? 'On' : 'Not detected'}</Badge>
       </p>
       <ol className="small devices-away-steps">

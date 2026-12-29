@@ -33,6 +33,7 @@ import type {BrowserPlayback} from './browserPlayback.js'
 import type {PlayCache} from './prepare.js'
 import {parseCaps} from '../../shared/playbackPlan.js'
 import type {UndoShelf} from './undo.js'
+import {words} from '../words.js'
 
 export type LibraryDeps = {
   index: LibraryIndex
@@ -165,7 +166,7 @@ async function trashNames(root: string, request: Request, see: LibraryVisibility
 export async function handleLibraryRequest(request: Request, deps: LibraryDeps, view: PersonView = primaryView(deps.index)): Promise<unknown> {
   const {index, manager} = deps
   const files = fileDepsOf(deps)
-  if (touchesFiles.has(request.op) && idsOf(request).some(isDeviceId)) throw new Error('Songs from Music on this PC stay where they are.')
+  if (touchesFiles.has(request.op) && idsOf(request).some(isDeviceId)) throw new Error(`Songs from Music on ${words.thisPc} stay where they are.`)
   switch (request.op) {
     case 'libraryUndo':
       return deps.undo.undo(request.undoId)
@@ -396,7 +397,7 @@ export async function handleLibraryRequest(request: Request, deps: LibraryDeps, 
         const found = entry && deps.playFrom ? await deps.playFrom(entry.id, fileName).catch(() => undefined) : undefined
         if (found && 'url' in found) return {url: found.url, remuxed: false, from: found.deviceName}
         if (found) return {unreachable: found.unreachable}
-        if (entry && notOnThisPc(entry)) throw new Error('This is not on this PC, and no device that lets you play its files has it right now.')
+        if (entry && notOnThisPc(entry)) throw new Error(`This is not on ${words.thisPc}, and no device that lets you play its files has it right now.`)
         throw error
       }
     case 'libraryMatch':
@@ -508,7 +509,7 @@ async function deviceMusicRequest(request: Request, deps: LibraryDeps) {
   const {device} = deps.index
   switch (request.op) {
     case 'deviceMusicEnable':
-      if (typeof request.enabled !== 'boolean') throw new Error('Choose whether to show the music on this PC.')
+      if (typeof request.enabled !== 'boolean') throw new Error(`Choose whether to show the music on ${words.thisPc}.`)
       await device.setEnabled(request.enabled)
       break
     case 'deviceMusicFolders': {
@@ -521,7 +522,7 @@ async function deviceMusicRequest(request: Request, deps: LibraryDeps) {
       // no path from the window: the folder comes from the native picker
       const chosen = request.text ?? (await deps.pickFiles('folder'))?.[0]
       if (!chosen) break
-      if (!path.isAbsolute(chosen) || !(await fs.stat(chosen).catch(() => undefined))?.isDirectory()) throw new Error('Choose a folder that exists on this PC.')
+      if (!path.isAbsolute(chosen) || !(await fs.stat(chosen).catch(() => undefined))?.isDirectory()) throw new Error(`Choose a folder that exists on ${words.thisPc}.`)
       device.addFolder(chosen)
       break
     }
