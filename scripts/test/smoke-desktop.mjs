@@ -30,7 +30,7 @@ const app = await electron.launch({
   ...(executable
     ? {executablePath: executable, args: [`--user-data-dir=${userData}`]}
     : {args: ['.', `--user-data-dir=${userData}`]}),
-  env: {...env, KEEPFIN_FOLDER: '0'},
+  env: {...env, KEEPFIN_FOLDER: '0', KEEPFIN_USER_FOLDERS: path.join(userData, 'folders')},
   timeout: 60_000,
 })
 try {
@@ -138,7 +138,7 @@ try {
   const launch = () =>
     electron.launch({
       ...(executable ? {executablePath: executable, args: [`--user-data-dir=${flagData}`]} : {args: ['.', `--user-data-dir=${flagData}`]}),
-      env: {...env, KEEPFIN_FOLDER: '1'},
+      env: {...env, KEEPFIN_FOLDER: '1', KEEPFIN_USER_FOLDERS: path.join(flagData, 'folders')},
       timeout: 60_000,
     })
   const ask = (page, request) => page.evaluate((r) => window.keepfin.request(r), request)
@@ -159,9 +159,6 @@ try {
     await page.getByRole('button', {name: 'Skip intro'}).click()
     await page.getByRole('button', {name: 'Next', exact: true}).click()
     await page.getByRole('button', {name: 'Change…'}).click()
-    // never write a shortcut into the real Music folder
-    const shortcut = page.locator('.setup-host input[type="checkbox"]')
-    if (await shortcut.count()) await shortcut.first().uncheck()
     await shoot(page, '2-folder')
     await page.getByRole('button', {name: 'Start using Keepfin'}).click()
     const findFolderJson = async (dir, depth = 0) => {

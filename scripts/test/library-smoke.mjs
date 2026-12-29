@@ -1,5 +1,5 @@
 // Real Electron playback smoke for the library (run after `npm run gui:build`):
-//   node scripts/test/library-smoke.mjs
+//   node scripts/test/library-smoke.mjs [the built app]
 // Generates an MP4, an MKV and an MP3 with the bundled ffmpeg, imports them into spaces through the real
 // IPC, then plays them with <video>/<audio> elements over keepfin-media:// and checks readiness and seeking.
 import {_electron as electron} from '@playwright/test'
@@ -28,10 +28,11 @@ const mp4 = generate('clip.mp4', [...video, '-c:v', 'libx264', '-pix_fmt', 'yuv4
 const mkv = generate('clip-mkv.mkv', [...video, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '25', '-c:a', 'aac', '-shortest'])
 const mp3 = generate('tone.mp3', ['-f', 'lavfi', '-i', 'sine=frequency=330:duration=8', '-metadata', 'title=Tone', '-metadata', 'artist=Smoke', '-c:a', 'libmp3lame'])
 
+const built = process.argv[2]
 const env = {...process.env}
 delete env.ELECTRON_RUN_AS_NODE
 // the library without a Keepfin folder (KEEPFIN_FOLDER=0); the folder library is covered by smoke-desktop.mjs and the store tests
-const app = await electron.launch({args: ['.', `--user-data-dir=${userData}`], env: {...env, KEEPFIN_FOLDER: '0'}, timeout: 60_000})
+const app = await electron.launch({...(built ? {executablePath: built, args: [`--user-data-dir=${userData}`]} : {args: ['.', `--user-data-dir=${userData}`]}), env: {...env, KEEPFIN_FOLDER: '0', KEEPFIN_USER_FOLDERS: path.join(root, 'folders')}, timeout: 60_000})
 try {
   const page = await app.firstWindow()
   const errors = []

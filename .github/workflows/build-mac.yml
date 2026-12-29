@@ -104,6 +104,12 @@ jobs:
           KEEPFIN_SHOTS: build/mac-shots
         run: node scripts/test/smoke-desktop.mjs releases/desktop/${{ matrix.folder }}/Keepfin.app/Contents/MacOS/Keepfin
 
+      - name: Download a video and a song in the built app
+        run: node scripts/test/smoke-real-workflow.mjs releases/desktop/${{ matrix.folder }}/Keepfin.app/Contents/MacOS/Keepfin
+
+      - name: Play the library in the built app
+        run: node scripts/test/library-smoke.mjs releases/desktop/${{ matrix.folder }}/Keepfin.app/Contents/MacOS/Keepfin
+
       - name: Install from the disk image and open it
         run: bash scripts/test/smoke-mac-install.sh releases/desktop/Keepfin-Mac-${{ matrix.arch }}-*.dmg build/mac-shots
 

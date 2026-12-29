@@ -106,6 +106,10 @@ function hideOnClose(target: BrowserWindow) {
   })
 }
 
+// Tests that start the real app give it folders of their own, so nothing of theirs lands in the person's Music or Videos.
+const testFolders = process.env.KEEPFIN_USER_FOLDERS
+const userFolder = (name: 'music' | 'videos' | 'downloads' | 'home') => (testFolders ? path.join(testFolders, name) : app.getPath(name))
+
 /** Everything the host takes from Electron. */
 function electronPlatform(): Platform {
   const userData = app.getPath('userData')
@@ -149,10 +153,10 @@ function electronPlatform(): Platform {
   return {
     paths: {
       userData,
-      music: app.getPath('music'),
-      videos: app.getPath('videos'),
-      downloads: app.getPath('downloads'),
-      home: app.getPath('home'),
+      music: userFolder('music'),
+      videos: userFolder('videos'),
+      downloads: userFolder('downloads'),
+      home: userFolder('home'),
     },
     appVersion: app.getVersion(),
     packaged: app.isPackaged,
