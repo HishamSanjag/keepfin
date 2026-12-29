@@ -65,18 +65,3 @@ fun connectErrorWords(e: Throwable): String = when (e) {
     is java.io.IOException -> "The server did not answer. Check the address, and that this phone is on the same network or on Tailscale."
     else -> e.message?.takeIf { it.isNotBlank() } ?: "That did not work."
 }
-
-/** The words of a server job's state, as under any "Download on…" row. */
-fun jobStateWords(state: String): String = when (state) {
-    "sending" -> "Waiting for the server"
-    "refused" -> "Refused"
-    "queued" -> "Waiting its turn"
-    "preparing" -> "Getting ready"
-    "downloading" -> "Downloading"
-    "processing" -> "Finishing"
-    "completed" -> "Done"
-    "failed" -> "Failed"
-    "cancelled" -> "Stopped"
-    "paused" -> "Paused"
-    else -> state
-}

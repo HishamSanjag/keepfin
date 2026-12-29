@@ -225,12 +225,14 @@ internal class ServerShared(
         flow.value = compose()
     }
 
-    /** Forgets everything: the person stopped using the server. */
-    fun clear() {
+    /** Removes everything copied from the server; with [rememberKept] (Pause) the spaces chosen to be kept come back with the next pass. */
+    fun clear(rememberKept: Boolean = false) {
         synchronized(lock) {
-            version = null; spaces = emptyList(); keep = emptySet(); snapshots.clear(); byId = null; refreshedAt = null
+            version = null; spaces = emptyList(); snapshots.clear(); byId = null; refreshedAt = null
+            if (!rememberKept) keep = emptySet()
+            dir.deleteRecursively()
+            if (keep.isNotEmpty()) persist()
         }
-        dir.deleteRecursively()
         flow.value = compose()
     }
 

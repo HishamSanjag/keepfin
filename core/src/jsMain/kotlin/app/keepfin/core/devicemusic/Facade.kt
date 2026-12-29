@@ -15,10 +15,4 @@ fun deviceMusicInclude(
 )
 
 @JsExport
-fun deviceMusicLeftOutFolder(relativePath: String, leftOut: Array<String>): Boolean = DeviceMusic.leftOutFolder(relativePath, leftOut.toList())
-
-@JsExport
 fun deviceMusicId(volume: String, key: String): String = DeviceMusic.idOf(volume, key)
-
-@JsExport
-fun deviceMusicDefaultLeftOutNames(): Array<String> = DeviceMusic.DEFAULT_LEFT_OUT_NAMES.toTypedArray()

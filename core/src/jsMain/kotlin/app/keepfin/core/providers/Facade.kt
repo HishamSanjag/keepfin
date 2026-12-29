@@ -57,9 +57,6 @@ fun urlParse(value: String): JsUrl? = Url.parse(value)?.let {
 }
 
 @JsExport
-fun providersHost(url: String): String = Providers.host(url)
-
-@JsExport
 fun providersName(url: String, extractor: String? = null): String = Providers.name(url, extractor)
 
 @JsExport
@@ -122,12 +119,6 @@ fun namingSubfolders(layout: String, job: JsPathJob): Array<String> = Naming.sub
 
 @JsExport
 fun namingStem(naming: String, job: JsPathJob): String = Naming.stem(naming, job.toJob())
-
-@JsExport
-fun namingSpaceSubfolder(layout: String, ctx: JsSpaceContext): String = Naming.spaceSubfolder(layout, ctx.toContext())
-
-@JsExport
-fun namingSpaceStem(naming: String, ctx: JsSpaceContext): String = Naming.spaceStem(naming, ctx.toContext())
 
 private fun JsPathJob.toJob() = PathJob(url, title, uploader, createdAt.toLong(), groupTitle, musicArtist, musicAlbum, musicTrack)
 

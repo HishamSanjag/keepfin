@@ -210,7 +210,7 @@ fun SharedSpaceScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(SharedTags.OFFLINE),
             )
         }
-        SwitchRow("Keep on this phone", space.keep, { api.setSharedKeep(spaceId, it) }, subtitle = sharedKeepLine(space), tag = SharedTags.KEEP)
+        SwitchRow("Keep on this phone", space.keep, { on -> scope.launch(Dispatchers.IO) { api.setSharedKeep(spaceId, on) } }, subtitle = sharedKeepLine(space), tag = SharedTags.KEEP)
         message?.let {
             Text(
                 it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
@@ -236,7 +236,7 @@ fun SharedSpaceScreen(
             if (more) item("more") {
                 LaunchedEffect(loaded.size) {
                     val next = withContext(Dispatchers.IO) { api.sharedItems(spaceId, loaded.lastOrNull()?.id, PAGE) }
-                    loaded = loaded + next
+                    loaded = (loaded + next).distinctBy { it.id } // the refresh above may have read this page meanwhile
                     more = next.size >= PAGE
                 }
             }

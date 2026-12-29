@@ -275,9 +275,6 @@ fun spacesWhereItemLine(names: Array<String>, offline: Array<Boolean>): String =
 fun spacesServerName(): String = WhereWords.SERVER_NAME
 
 @JsExport
-fun spacesServerHolds(): String = WhereWords.SERVER_HOLDS
-
-@JsExport
 fun spacesServerState(reachable: Boolean, at: Double?, now: Double): String = WhereWords.serverState(reachable, at?.toLong(), now.toLong())
 
 @JsExport

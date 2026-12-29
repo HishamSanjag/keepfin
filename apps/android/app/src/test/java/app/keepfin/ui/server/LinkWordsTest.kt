@@ -22,8 +22,6 @@ class LinkWordsTest {
         for (url in listOf("http://100.101.2.3:8080", "https://box.tail1234.ts.net", "http://100.64.0.1:1", "http://100.127.255.255:1")) {
             val v = linkViewFor(at(url)); assertEquals(url, "Home server · Tailscale", v.words); assertEquals("Connected through Tailscale", v.detail)
         }
-        assertFalse(isTailscaleAddress("http://100.63.0.1:80")); assertFalse(isTailscaleAddress("http://100.128.0.1:80"))
-        assertTrue(isTailscaleAddress("box.ts.net"))
     }
 
     @Test fun `the other states`() {

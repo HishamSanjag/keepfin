@@ -18,6 +18,10 @@ internal class ServerStreamer(private val client: PeerHttp) {
             client.request("HEAD", path, timeoutMs = 10_000).use { if (it.code == 200) it.header("content-length")?.toLongOrNull() else null }
         } catch (e: IOException) {
             null
+        } catch (e: ServerSignedOut) {
+            null // the link has ended by now; a paired device may still play it
+        } catch (e: ServerRemoved) {
+            null
         } ?: return null
         return NetService.PeerSource(size, name) { range -> open(path, range) }
     }

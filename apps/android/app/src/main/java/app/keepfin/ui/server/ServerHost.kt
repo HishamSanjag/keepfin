@@ -112,12 +112,6 @@ class ServerMarks(
 
 val LocalServerMarks = androidx.compose.runtime.compositionLocalOf { ServerMarks() }
 
-object ServerMarkTags {
-    fun onServer(id: String) = "server-mark-on-server-$id"
-    fun upload(id: String) = "server-mark-upload-$id"
-    fun waitingLine(id: String) = "server-mark-waiting-line-$id"
-}
-
 @Composable
 fun ProvideServerMarks(content: @Composable () -> Unit) {
     val api = rememberServerApi()

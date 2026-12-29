@@ -89,6 +89,9 @@ class ServerLink(private val deps: ServerLinkDeps) {
     private var failures = 0
     private var thread: Thread? = null
     @Volatile private var socket: WebSocket? = null
+    private val socketLock = Any()
+    private var socketTurn = 0
+    private var closedTurn = 0
     @Volatile private var current: Pair<String, PeerHttp>? = null
     private var offChange: (() -> Unit)? = null
     private var watched: NetLibrary? = null
@@ -115,6 +118,13 @@ class ServerLink(private val deps: ServerLinkDeps) {
         if (t != null && t !== Thread.currentThread()) t.join(3_000)
     }
 
+    /** A request outside the loop was refused (401, or 410 when [removed]): the link ends as it would inside it. */
+    fun refused(removed: Boolean) {
+        if (stopped) return
+        if (removed) end(ServerLinkState.Removed, "The server removed this device.") else end(ServerLinkState.SignedOut, "This device is not signed in to the server any more.")
+        synchronized(lock) { lock.notifyAll() }
+    }
+
     /** Makes the next pass happen now (also ends a back-off wait). */
     fun syncNow() {
         synchronized(lock) {
@@ -131,6 +141,8 @@ class ServerLink(private val deps: ServerLinkDeps) {
     }
 
     private fun set(state: ServerLinkState, note: String? = null, pending: Int? = status.pending, lastSyncAt: Long? = status.lastSyncAt) {
+        // a pass that was still running when the sign-in ended does not bring the link back
+        if (stopped && (status.state == ServerLinkState.SignedOut || status.state == ServerLinkState.Removed)) return
         status = ServerStatus(state, lastSyncAt, pending, note, current?.first ?: status.address)
         deps.onStatus(status)
     }
@@ -242,10 +254,13 @@ class ServerLink(private val deps: ServerLinkDeps) {
 
     private fun openSocket(client: PeerHttp) {
         if (socket != null) return
-        socket = client.events(
+        val turn = synchronized(socketLock) { ++socketTurn }
+        val made = client.events(
             { text -> if ((try { JSONObject(text).optString("t") } catch (e: Exception) { "" }) in WAKE_EVENTS) syncNow() },
-            { socket = null },
+            // a late close of an earlier socket leaves the live one alone
+            { synchronized(socketLock) { if (socketTurn == turn) { closedTurn = turn; socket = null } } },
         )
+        synchronized(socketLock) { if (closedTurn != turn) socket = made }
     }
 
     private fun closeSocket() {

@@ -57,7 +57,6 @@ fun placesItemActions(
 
 @JsExport fun placesKeepOn(device: String): String = Vocabulary.keepOn(device)
 @JsExport fun placesStopKeeping(device: String): String = Vocabulary.stopKeeping(device)
-@JsExport fun placesOnlyOn(device: String): String = Vocabulary.onlyOn(device)
 @JsExport fun placesDeviceMusic(device: String): String = Vocabulary.deviceMusic(device)
 
 // ---- the status button -------------------------------------------------------------------------------------------------------

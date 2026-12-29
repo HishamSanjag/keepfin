@@ -35,13 +35,30 @@ internal class ServerAccount(
 
     /** Enrolls this device and keeps the connection. The password is used once and never kept. */
     fun connect(url: String, deviceName: String, person: String, password: String): ServerConnection {
+        val (base, enrolled) = enrollAt(url, deviceName, person, password)
+        val connection = ServerConnection(listOf(base), enrolled.serverId, enrolled.personId, enrolled.libraryId, enrolled.deviceId, person)
+        write(connection, sealed(enrolled.token))
+        return connection
+    }
+
+    /** A new sign-in for the kept connection (the server signed this phone out). A refusal, another server or another person changes nothing. */
+    fun signInAgain(url: String, deviceName: String, person: String, password: String): ServerConnection {
+        val (base, enrolled) = enrollAt(url, deviceName, person, password)
+        val kept = connection() ?: throw ServerAccountError("This phone is not using a server.")
+        if (kept.serverId != enrolled.serverId) throw ServerAccountError("That is a different server.")
+        if (kept.personId != enrolled.personId) throw ServerAccountError("Sign in as ${kept.personName ?: "the same person"}. To use another person's library, leave the server first.")
+        val connection = ServerConnection(listOf(base) + kept.urls.filter { it != base }, kept.serverId, kept.personId, kept.libraryId, enrolled.deviceId, kept.personName ?: person)
+        write(connection, sealed(enrolled.token))
+        return connection
+    }
+
+    private fun sealed(token: String): String = Base64.getEncoder().encodeToString(box.encrypt(token))
+
+    private fun enrollAt(url: String, deviceName: String, person: String, password: String): Pair<String, Enrolled> {
         val base = normalizeServerUrl(url) ?: throw ServerAccountError("That is not an address of a server. Use something like http://192.168.1.20:8080.")
         if (!serverAddressAllowed(base)) throw ServerAccountError(HTTPS_NEEDED)
         if (!box.available()) throw ServerAccountError("This phone cannot keep the sign-in safe, so the server was not connected.")
-        val enrolled = enroll(base, deviceName, platform, person, password)
-        val connection = ServerConnection(listOf(base), enrolled.serverId, enrolled.personId, enrolled.libraryId, enrolled.deviceId, person)
-        write(connection, Base64.getEncoder().encodeToString(box.encrypt(enrolled.token)))
-        return connection
+        return base to enroll(base, deviceName, platform, person, password)
     }
 
     /** The kept connection, or null. */

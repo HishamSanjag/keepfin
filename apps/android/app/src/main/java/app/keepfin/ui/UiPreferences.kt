@@ -144,7 +144,7 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
     var videoListOpen by mutableStateOf(prefs.getBoolean("videoListOpen", false))
         private set
     fun chooseVideoListOpen(value: Boolean) { videoListOpen = value; prefs.edit().putBoolean("videoListOpen", value).apply() }
-    var videoPanelWidthDp by mutableStateOf(prefs.getFloat("videoPanelWidthDp", 340f))
+    var videoPanelWidthDp by mutableStateOf(prefs.getFloat("videoPanelWidthDp", app.keepfin.ui.player.VideoListLogic.DEFAULT_PANEL_DP))
         private set
     fun chooseVideoPanelWidth(value: Float) { videoPanelWidthDp = value; prefs.edit().putFloat("videoPanelWidthDp", value).apply() }
     var videoPanelOpacity by mutableStateOf(prefs.getFloat("videoPanelOpacity", 0.85f))

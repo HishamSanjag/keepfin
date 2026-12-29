@@ -12,6 +12,7 @@ import app.keepfin.net.PeerHttpError
 import app.keepfin.net.Sync
 import app.keepfin.net.SyncReport
 import java.io.File
+import java.io.InputStream
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONObject
@@ -97,11 +98,11 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
 
     override fun jobExtra(requestId: String): ServerJobExtra? = serverJobs?.extra(requestId)
 
-    override fun jobPicture(requestId: String): File? = serverJobs?.picture(requestId)
+    override fun jobPicture(requestId: String): File? = try { serverJobs?.picture(requestId) } catch (e: ServerSignedOut) { null } catch (e: ServerRemoved) { null }
 
     override fun jobAction(requestId: String, verb: String): String? {
         val j = serverJobs ?: return "This phone is not using a server."
-        return try { j.act(requestId, verb); null } catch (e: java.io.IOException) { "Your server cannot be reached right now." } catch (e: PeerHttpError) { e.message?.takeIf { it.isNotBlank() } ?: "The server did not accept that." }
+        return try { j.act(requestId, verb); null } catch (e: java.io.IOException) { "Your server cannot be reached right now." } catch (e: PeerHttpError) { e.message?.takeIf { it.isNotBlank() } ?: "The server did not accept that." } catch (e: ServerSignedOut) { e.message } catch (e: ServerRemoved) { e.message }
     }
 
     override fun downloadHereInstead(requestId: String): String? {
@@ -137,9 +138,11 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     }
 
     @Synchronized override fun connect(url: String, person: String, password: String, deviceName: String?): ServerConnectResult {
-        if (conn != null) throw ServerAccountError("This phone is already connected to a server. Disconnect it first.")
+        val signedOut = conn != null && (token == null || link?.current()?.state == ServerLinkState.SignedOut)
+        if (conn != null && !signedOut) throw ServerAccountError("This phone is already connected to a server. Disconnect it first.")
         if (url.isBlank() || person.isBlank() || password.isEmpty()) throw ServerAccountError("Enter the server address, your name and your password.")
         val name = deviceName?.trim()?.takeIf { it.isNotEmpty() }?.take(40) ?: deps.deviceName
+        if (signedOut) return signInAgain(url, name, person.trim(), password)
         val cur = deps.current() ?: throw ServerAccountError("Create your Keepfin folder first (Settings › Storage & copies), then connect to the server.")
         val c = account.connect(url, name, person.trim(), password)
         conn = c
@@ -167,6 +170,23 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
             return ServerConnectResult(emit(), joining = true)
         }
         return ServerConnectResult(emit(), needsCombine = true)
+    }
+
+    /** The server signed this phone out: only the sign-in is replaced, everything else goes on. A refusal changes nothing. */
+    private fun signInAgain(url: String, name: String, person: String, password: String): ServerConnectResult {
+        conn = account.signInAgain(url, name, person, password)
+        token = account.token()
+        link?.stop()
+        link = null
+        serverJobs?.close()
+        serverJobs = null
+        reachable = false
+        deps.log("signed in to the server again")
+        if (!paused) {
+            linkUp()
+            jobsUp()
+        }
+        return emit().let { ServerConnectResult(it, needsCombine = it.needsCombine) }
     }
 
     override fun findServers(): List<FoundServer> = deps.find()
@@ -216,7 +236,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         filesPortOf = null
         serverJobs?.close()
         serverJobs = null
-        sharedStore.clear() // a shared space's kept files are not this person's: they leave while paused
+        sharedStore.clear(rememberKept = true) // a shared space's kept files are not this person's: they leave while paused
         jobsFlow.value = emptyList()
         reachable = false
         deps.log("paused using the server; the sign-in and the library stay, nothing was deleted")
@@ -227,6 +247,7 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         if (conn == null || !paused) return
         paused = false
         writeSettings()
+        choices.unhold() // the automatic size applies again
         linkUp()
         jobsUp()
         deps.log("started using the server again")
@@ -238,7 +259,8 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         // the link stops while the library is made over; if that fails it starts again as it was
         val wasPaused = paused
         pause()
-        val problem = try { deps.separate(!reachable) } catch (e: Exception) { e.message ?: "That did not work." }
+        // before a combine the open library is the phone's own: there is nothing to separate
+        val problem = if (deps.current()?.libraryId != c.libraryId) null else try { deps.separate(!reachable) } catch (e: Exception) { e.message ?: "That did not work." }
         if (problem != null) {
             if (!wasPaused) resume()
             deps.log("leaving the server stopped: $problem")
@@ -276,16 +298,22 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         val port = deps.filesPort(c.libraryId) ?: return 0
         val ids = onlyOnServerOf(port).keys
         if (ids.isEmpty()) return 0
-        choices.want(ids, once = true)
         val client = liveClient() ?: throw IllegalStateException("The server cannot be reached right now. Check that it is on and try again.")
-        val outcome = filesFor(c.libraryId)?.run(client) { false }
+        choices.want(ids, once = true)
+        choices.hold(ids) // a pass before the pause that follows must not make room of them
+        var left: Int? = null
+        try {
+            left = filesFor(c.libraryId)?.run(client) { false }?.pending ?: 0
+        } finally {
+            if (left != 0) choices.unhold() // not pausing after all
+        }
         emit()
-        return outcome?.pending ?: 0
+        return left ?: 0
     }
 
     override fun getItems(itemIds: List<String>) {
         if (itemIds.isEmpty()) return
-        choices.want(itemIds, once = true)
+        choices.got(itemIds)
         link?.syncNow()
     }
 
@@ -354,12 +382,6 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
         link?.syncNow() // a new rule shows its effect at once
     }
 
-    override fun setItemAlways(itemId: String, always: Boolean) {
-        if (always) choices.want(listOf(itemId), once = false) // kept again: no longer "let go"
-        val rules = keepStore.get()
-        setKeepRules(rules.copy(items = if (always) rules.items + itemId else rules.items - itemId))
-    }
-
     override fun setDownloadHere(on: Boolean) {
         downloadHere = on
         writeSettings()
@@ -394,13 +416,30 @@ internal class ServerMode(private val deps: ServerModeDeps) : ServerModeApi {
     internal fun clientNow(): PeerHttp? {
         val c = conn ?: return null
         val t = token ?: return null
-        return deps.clientFor(link?.current()?.address ?: c.urls.first(), t)
+        return watched(deps.clientFor(link?.current()?.address ?: c.urls.first(), t))
+    }
+
+    /** A refused sign-in met outside the link's own loop ends the link too, so nothing keeps asking. */
+    private fun watched(client: PeerHttp): PeerHttp = object : PeerHttp by client {
+        override fun request(method: String, path: String, json: JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long) =
+            noting { client.request(method, path, json, body, contentLength, headers, timeoutMs) }
+
+        override fun json(method: String, path: String, json: JSONObject?, timeoutMs: Long) = noting { client.json(method, path, json, timeoutMs) }
+
+        private fun <T> noting(call: () -> T): T = try {
+            call()
+        } catch (e: ServerSignedOut) {
+            link?.refused(removed = false)
+            throw e
+        } catch (e: ServerRemoved) {
+            link?.refused(removed = true)
+            throw e
+        }
     }
 
     internal fun connection(): ServerConnection? = conn
     internal fun isReachable(): Boolean = reachable
     internal fun lastSeen(): Long? = link?.current()?.lastSyncAt
-    internal fun syncPass(): ServerLink? = link
 
     /** Sends one download to the server when it is reachable and the person did not ask for this phone to download; false: download here. */
     fun enqueueOnServer(url: String, format: JSONObject, options: JSONObject?, space: String?, musicVideo: Boolean = false, joinPlaylist: String? = null): Boolean =

@@ -281,10 +281,6 @@ fun copiesNameKey(rules: String, path: String): String = rulesOf(rules).key(path
 @JsExport
 fun copiesConflictPath(path: String, contentId: String): String = Names.conflictPath(path, contentId)
 
-/** The collision name for a different file arriving under an occupied name: `name (copy 1a2b3c4d).ext`. */
-@JsExport
-fun copiesCopyPath(path: String, contentId: String): String = Names.copyPath(path, contentId)
-
 @JsExport
 class JsOnePlace(val kind: String, val count: Int, val place: String, val here: Boolean)
 
@@ -351,10 +347,6 @@ fun copiesCompanionCandidatesOf(
 @JsExport
 fun copiesKeepCompanions(paths: Array<String>, itemIds: Array<String>, isMediaKey: (String) -> Boolean): IntArray =
     keptCompanionIndices(paths.asList(), itemIds.asList(), isMediaKey).toIntArray()
-/** The name key companions are told apart by (letter case ignored). */
-@JsExport
-fun copiesCompanionKey(path: String): String = companionKey(path)
-
 /** A song's music video companion (`.video.mp4`). */
 @JsExport
 fun copiesIsVideoCompanion(suffix: String): Boolean = isVideoCompanion(suffix)
@@ -371,10 +363,6 @@ fun copiesVideoCompanionStem(name: String): String? = videoCompanionStem(name)
 
 @JsExport
 class JsProblemGroup(val text: String, val count: Int)
-
-/** The plain sentence for one failure (what the system said goes in; no code or file name comes out). */
-@JsExport
-fun copiesFailureReason(reason: String): String = copyFailureReason(reason)
 
 /** The failures grouped by plain reason, the most common first. */
 @JsExport

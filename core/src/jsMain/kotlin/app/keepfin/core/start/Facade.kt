@@ -22,9 +22,6 @@ fun startSkipTo(): String = Start.skipTo.name
 fun startIntroduces(page: String): Boolean = Start.introduces(StartPage.valueOf(page))
 
 @JsExport
-fun startCanGoOn(page: String, folderReady: Boolean): Boolean = Start.canGoOn(StartPage.valueOf(page), folderReady)
-
-@JsExport
 fun startWordsJson(phone: Boolean): String {
     val w = Start.words(phone)
     val texts = mapOf(

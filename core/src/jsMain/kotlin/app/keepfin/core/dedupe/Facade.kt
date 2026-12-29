@@ -29,9 +29,6 @@ fun dedupeCleanIsrc(raw: String?): String? = Recordings.cleanIsrc(raw)
 fun dedupeSourceId(url: String?): String? = Recordings.sourceId(url)
 
 @JsExport
-fun dedupeSourceIds(url: String?): Array<String> = Recordings.sourceIds(url).toTypedArray()
-
-@JsExport
 fun dedupeNormalizeTitle(raw: String, artist: String? = null): String = Recordings.normalizeTitle(raw, artist)
 
 @JsExport

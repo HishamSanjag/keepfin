@@ -30,6 +30,11 @@ class ServerModeTest {
     private val combines = ArrayList<Boolean>()
     private val helloMode = AtomicReference("up")
     private var mode: ServerMode? = null
+    private var separations = 0
+    private val enrollFails = AtomicReference<Exception?>(null)
+
+    private val jobsRefused = java.util.concurrent.atomic.AtomicBoolean()
+    private val syncRefused = java.util.concurrent.atomic.AtomicBoolean()
 
     private val peer = object : PeerHttp {
         override fun request(method: String, path: String, json: JSONObject?, body: InputStream?, contentLength: Long, headers: Map<String, String>, timeoutMs: Long): Response = throw UnsupportedOperationException()
@@ -37,7 +42,7 @@ class ServerModeTest {
             "up" -> JSONObject().put("serverId", "srv1")
             "removed" -> throw ServerRemoved()
             else -> throw java.io.IOException("down")
-        }
+        }.also { if (path != "/v1/hello" && jobsRefused.get()) throw ServerSignedOut() }
         override fun events(onMessage: (String) -> Unit, onClose: () -> Unit): WebSocket = object : WebSocket {
             override fun request() = okhttp3.Request.Builder().url("http://127.0.0.1/").build()
             override fun queueSize() = 0L
@@ -58,7 +63,9 @@ class ServerModeTest {
             combinePreview = { CombinePreview("server", "Your Keepfin Server", "lib-server", "Mine", null) },
             combineStart = { keepMine -> combines += keepMine }, combineCancel = {},
             clientFor = { _, _ -> peer },
-            enroll = { _, _, _, _, _ -> enrolled }, sync = { _, _, _ -> app.keepfin.net.SyncReport(0, 0, 0) },
+            enroll = { _, _, _, _, _ -> enrollFails.get()?.let { throw it }; enrolled },
+            sync = { _, _, _ -> if (syncRefused.get()) throw ServerSignedOut(); app.keepfin.net.SyncReport(0, 0, 0) },
+            separate = { _ -> separations++; null },
             tuning = ServerLinkTuning(helloTimeoutMs = 300, heartbeatMs = 60_000, backoffMinMs = 20, backoffMaxMs = 100, libraryWaitMs = 20, jobsPollMs = 20),
         ),
     ).also { mode = it }
@@ -185,9 +192,8 @@ class ServerModeTest {
     @Test fun `keep choices and the download setting are kept`() {
         val m = make()
         assertFalse(m.state.value.downloadHere)
-        m.setItemAlways("item-1", true)
-        m.setItemAlways("item-2", true)
-        m.setItemAlways("item-1", false)
+        m.setKeepRules(KeepRules(items = setOf("item-1", "item-2")))
+        m.setKeepRules(KeepRules(items = setOf("item-2")))
         assertEquals(setOf("item-2"), m.keepRules().items)
         assertEquals(setOf("item-2"), make().keepRules().items)
         m.setDownloadHere(true)
@@ -207,6 +213,76 @@ class ServerModeTest {
         m.setDownloadHere(false)
         assertTrue(m.enqueueOnServer("https://example.com/a", JSONObject().put("type", "audio"), null, null))
         await("row") { m.jobs.value.size == 1 }
+    }
+
+    @Test fun `leaving before a combine leaves the phone's own library alone`() {
+        open.set(FakeNetLibrary(libraryId = "lib-own"))
+        val m = make()
+        m.connect("http://host.local:8080", "Sama", "pw")
+        assertNull(m.leave())
+        assertEquals(0, separations)
+        assertNull(m.state.value.connection)
+    }
+
+    @Test fun `leaving with the server's library open makes it the phone's own`() {
+        current.set(CurrentLibrary("lib-server", false))
+        open.set(FakeNetLibrary(libraryId = "lib-server"))
+        val m = make()
+        m.connect("http://host.local:8080", "Sama", "pw")
+        assertNull(m.leave())
+        assertEquals(1, separations)
+    }
+
+    private fun signedOut(): ServerMode {
+        current.set(CurrentLibrary("lib-server", false))
+        open.set(FakeNetLibrary(libraryId = "lib-server"))
+        syncRefused.set(true)
+        val m = make()
+        m.connect("http://host.local:8080", "Sama", "pw")
+        await("signed out") { m.state.value.status.state == ServerLinkState.SignedOut }
+        syncRefused.set(false)
+        return m
+    }
+
+    @Test fun `signing in again with a wrong password, server or person changes nothing`() {
+        val m = signedOut()
+        val saved = File(dir, "server.json").readText()
+        enrollFails.set(app.keepfin.net.PeerHttpError(401, "password", "The name or password is not right."))
+        assertThrows(app.keepfin.net.PeerHttpError::class.java) { m.connect("http://host.local:8080", "Sama", "bad") }
+        enrollFails.set(null)
+        enrolled = Enrolled("dev2", "T2", "p1", "lib-server", "srv-other")
+        assertEquals("That is a different server.", assertThrows(ServerAccountError::class.java) { m.connect("http://host.local:8080", "Sama", "pw") }.message)
+        enrolled = Enrolled("dev2", "T2", "p2", "lib-ola", "srv1")
+        assertEquals(
+            "Sign in as Sama. To use another person's library, leave the server first.",
+            assertThrows(ServerAccountError::class.java) { m.connect("http://host.local:8080", "Ola", "pw") }.message,
+        )
+        assertEquals(saved, File(dir, "server.json").readText())
+        assertNotNull(m.state.value.connection)
+    }
+
+    @Test fun `signing in again keeps the connection and starts the link again`() {
+        val m = signedOut()
+        m.setKeepRules(KeepRules(items = setOf("item-1")))
+        enrolled = Enrolled("dev2", "T2", "p1", "lib-server", "srv1")
+        val r = m.connect("http://other.local:8080", "Sama", "pw")
+        assertFalse(r.needsCombine)
+        await("connected again") { m.state.value.status.state == ServerLinkState.Connected }
+        assertEquals(listOf("http://other.local:8080", "http://host.local:8080"), m.state.value.connection!!.urls)
+        assertEquals("dev2", JSONObject(File(dir, "server.json").readText()).getString("deviceId"))
+        assertEquals(setOf("item-1"), m.keepRules().items)
+    }
+
+    @Test fun `a sign-in the server refuses outside the link ends it as signed out`() {
+        current.set(CurrentLibrary("lib-server", false))
+        open.set(FakeNetLibrary(libraryId = "lib-server"))
+        val m = make()
+        m.connect("http://host.local:8080", "Sama", "pw")
+        await("up") { m.state.value.status.state == ServerLinkState.Connected }
+        jobsRefused.set(true)
+        assertNotNull(m.jobAction("11111111-1111-1111-1111-111111111111", "cancel"))
+        await("signed out") { m.state.value.status.state == ServerLinkState.SignedOut }
+        assertNull(m.liveClient())
     }
 
     @Test fun `offline, a download is left to this phone`() {

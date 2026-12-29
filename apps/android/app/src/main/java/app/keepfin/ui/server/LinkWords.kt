@@ -12,8 +12,6 @@ enum class LinkTone { None, Success, Accent, Warning, Error }
 /** [words] is the short state, [detail] the full line in the sheet; [tone] colours the dot; [pill] the status pill's words, null when all is well. */
 data class LinkView(val words: String, val detail: String, val tone: LinkTone, val kind: String = "none", val pill: String? = null)
 
-/** True for a Tailscale address: a `.ts.net` name or an address in 100.64.0.0/10 (decided in the shared core). */
-fun isTailscaleAddress(address: String): Boolean = LinkWords.route(address) == "tailscale"
 
 private fun toneOf(tone: String) = when (tone) {
     "success" -> LinkTone.Success

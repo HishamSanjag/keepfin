@@ -60,11 +60,14 @@ internal class KeepStore(private val file: File) {
 /**
  * What this phone let go or asked for one item at a time (plan FILES-AND-PLACES R3): [released] items were removed from this phone by the
  * person or by the automatic tier, so no rule brings them back until they are kept or got again; [once] items are wanted for the files
- * step even when no rule keeps them ("Get it on this phone"). Held in a small file; with no file it only lives in memory (tests).
+ * step even when no rule keeps them ("Get it on this phone"), and stay through automatic making room until removed. Held in a small file;
+ * with no file it only lives in memory (tests).
  */
 internal class HeldChoices(private val file: File? = null) {
     private var released: Set<String>? = null
     private var once: Set<String>? = null
+    private var got: Set<String> = emptySet()
+    private var holding: Set<String> = emptySet() // not saved: it only has to outlast the pause that follows
 
     @Synchronized private fun load() {
         if (released != null) return
@@ -72,19 +75,20 @@ internal class HeldChoices(private val file: File? = null) {
         fun set(name: String) = o.optJSONArray(name)?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
         released = set("released")
         once = set("once")
+        got = set("got")
     }
 
     @Synchronized private fun save() {
         val f = file ?: return
         f.parentFile?.mkdirs()
-        writeLocalAtomic(f, JSONObject().put("v", 1).put("released", JSONArray(released!!.sorted())).put("once", JSONArray(once!!.sorted())).toString().toByteArray(Charsets.UTF_8))
+        writeLocalAtomic(f, JSONObject().put("v", 1).put("released", JSONArray(released!!.sorted())).put("once", JSONArray(once!!.sorted())).put("got", JSONArray(got.sorted())).toString().toByteArray(Charsets.UTF_8))
     }
 
     @Synchronized fun released(): Set<String> { load(); return released!! }
     @Synchronized fun once(): Set<String> { load(); return once!! }
 
     /** The file left this phone and no rule may bring it back. */
-    @Synchronized fun release(ids: Collection<String>) { load(); released = released!! + ids; once = once!! - ids.toSet(); save() }
+    @Synchronized fun release(ids: Collection<String>) { load(); released = released!! + ids; once = once!! - ids.toSet(); got = got - ids.toSet(); holding = holding - ids.toSet(); save() }
 
     /** The person wants it here again: kept, or got once. */
     @Synchronized fun want(ids: Collection<String>, once: Boolean) {
@@ -94,11 +98,21 @@ internal class HeldChoices(private val file: File? = null) {
         save()
     }
 
+    /** What automatic making room never takes. */
+    @Synchronized fun kept(): Set<String> { load(); return got + holding }
+
+    /** "Get it on this phone". */
+    @Synchronized fun got(ids: Collection<String>) { load(); got = got + ids; want(ids, once = true) }
+
+    /** Items "Get them, then pause" is fetching. */
+    @Synchronized fun hold(ids: Collection<String>) { holding = holding + ids }
+    @Synchronized fun unhold() { holding = emptySet() }
+
     /** The files step brought it: it is a normal file again. */
     @Synchronized fun arrived(ids: Collection<String>) { load(); if (ids.any { it in once!! }) { once = once!! - ids.toSet(); save() } }
 
     /** A new library: nothing is remembered. */
-    @Synchronized fun clear() { released = emptySet(); once = emptySet(); file?.delete() }
+    @Synchronized fun clear() { released = emptySet(); once = emptySet(); got = emptySet(); holding = emptySet(); file?.delete() }
 }
 
 /** Keeping an item, a space or a playlist brings back what was let go of exactly the items that rule covers, and nothing else (plan FILES-AND-PLACES R3). */

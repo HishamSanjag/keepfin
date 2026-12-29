@@ -3,6 +3,8 @@ package app.keepfin.server
 import app.keepfin.core.copies.AutoKeep
 import app.keepfin.core.copies.DesiredEntry
 import app.keepfin.core.copies.Holds
+import app.keepfin.core.copies.KeepCandidate
+import app.keepfin.core.copies.autoPicks
 import app.keepfin.core.copies.Tier
 import app.keepfin.folder.FakeFolderAccess
 import app.keepfin.folder.FolderAccess
@@ -44,7 +46,8 @@ private class FakeRevisions : PeerHttp {
         val req = Request.Builder().url("http://server/x").build()
         val hex = path.removePrefix("/v1/revisions/").substringBefore('?')
         return when (method) {
-            "HEAD" -> files[hex]?.let { reply(req, 200, headers = mapOf("content-length" to it.size.toString())) } ?: reply(req, 404)
+            // with read=1 the server reads the file, so one damaged there is not held
+            "HEAD" -> files[hex]?.takeIf { "read=1" !in path || sha(it) == hex }?.let { reply(req, 200, headers = mapOf("content-length" to it.size.toString())) } ?: reply(req, 404)
             "GET" -> {
                 gets += headers["range"]
                 val all = files[hex] ?: return reply(req, 404)
@@ -92,14 +95,15 @@ private class FakePort(val catalog: List<Catalog>, override val folder: FakeFold
         d.record?.let { folder.replace(".keepfin/trash/$itemId/item.json", it) }
     }
 
-    override fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry> = catalog.mapNotNull { c ->
+    override fun desired(holds: Holds, keep: KeepContext): List<DesiredEntry> {
         lastKeep = keep
-        val tier = when {
-            holds.all || c.id in holds.items || c.space in holds.spaces -> Tier.Always
-            holds.auto != null -> Tier.Auto
-            else -> return@mapNotNull null
+        val always = catalog.filter { holds.all || it.id in holds.items || it.space in holds.spaces }.mapTo(HashSet()) { it.id }
+        val auto = holds.auto
+        val picked = if (auto == null) emptySet<String>() else autoPicks(catalog.map { KeepCandidate(it.id, it.bytes.size.toLong(), false, it.playedAt) }, always, keep.downloadedHere, auto, keep.nowMs).toSet()
+        return catalog.mapNotNull { c ->
+            val tier = when (c.id) { in always -> Tier.Always; in picked -> Tier.Auto; else -> return@mapNotNull null }
+            DesiredEntry(placed[c.id] ?: c.path, c.id, "op-${c.id}", hash(c), c.bytes.size.toLong(), tier)
         }
-        DesiredEntry(placed[c.id] ?: c.path, c.id, "op-${c.id}", hash(c), c.bytes.size.toLong(), tier)
     }
 
     override fun held(): List<HeldFile> = placed.mapNotNull { (id, path) -> catalog.firstOrNull { it.id == id }?.let { HeldFile(id, path, hash(it), it.bytes.size.toLong(), if (it.space == "Music") "music-space" else it.space, it.playedAt) } }
@@ -372,6 +376,25 @@ class ServerFilesTest {
         assertTrue(port.folder.stat(a.path) != null)
     }
 
+    @Test fun `a file damaged on the server or changed on this phone is never removed`() {
+        val songs = listOf(song(1), song(2), song(3))
+        val port = FakePort(songs)
+        val f = files(port)
+        songs.forEach { server.files[sha(it.bytes)] = it.bytes }
+        f.run(server, never)
+        assertEquals(3, port.placed.size)
+        server.files[sha(songs[0].bytes)] = ByteArray(100) { 7 }
+        val edited = ByteArray(100) { 8 }
+        port.folder.remove(songs[1].path)
+        port.folder.publishFrom(songs[1].path, edited.inputStream())
+        val out = f.removeConfirmed(server, songs.map { it.id })
+        assertEquals(1, out.removed)
+        assertEquals(listOf("item-1", "item-2"), port.placed.keys.sorted())
+        assertArrayEquals(edited, port.folder.openRead(songs[1].path).use { it.readBytes() })
+        // making room on its own goes by the same rule
+        assertEquals(0, files(port, KeepRules(autoCapBytes = 1)).run(server, never).evicted)
+    }
+
     @Test fun `a file kept through its space stays, and keep every file protects nothing`() {
         val a = song(1)
         val port = FakePort(listOf(a))
@@ -392,6 +415,85 @@ class ServerFilesTest {
         assertEquals(setOf("item-2"), choices.released())
         clearLetGoFor(KeepRules(), KeepRules(items = setOf("item-2")), port, choices, 0L)
         assertEquals(emptySet<String>(), choices.released())
+    }
+
+    @Test fun `a deleted item's path that a live item uses now keeps its file`() {
+        val s = song(1)
+        val port = FakePort(listOf(s))
+        held(port, s)
+        port.deletedHere["item-9"] = "music/song 1.MP3"
+        port.deletedHere["item-8"] = s.path
+        server.files[sha(s.bytes)] = s.bytes
+        assertEquals(0, files(port).run(server, never).trashed)
+        assertArrayEquals(s.bytes, port.folder.read(s.path))
+        assertEquals(listOf("item-9" to null, "item-8" to null), port.placeCalls)
+    }
+
+    private fun tiny(port: FakePort, choices: HeldChoices, cap: Long = 1) = ServerFiles(port, keep = { KeepRules(autoCapBytes = cap) }, partsDir = parts, choices = choices)
+
+    @Test fun `an item got on purpose stays through automatic making room, until Free up`() {
+        val a = song(1)
+        val port = FakePort(listOf(a))
+        server.files[sha(a.bytes)] = a.bytes
+        val choices = HeldChoices()
+        choices.got(listOf("item-1"))
+        val f = tiny(port, choices)
+        assertEquals(1, f.run(server, never).downloaded)
+        assertEquals(0, f.run(server, never).evicted)
+        assertTrue(port.folder.stat(a.path) != null)
+        assertEquals(1, f.freeUp(server, apply = true).removed)
+        assertNull(port.folder.stat(a.path))
+    }
+
+    @Test fun `an item got on purpose is remembered after a restart, and an older file still reads`() {
+        val file = File(Files.createTempDirectory("keepfin-held").toFile(), "held.json")
+        file.writeText("""{"v":1,"released":["x"],"once":[]}""")
+        val old = HeldChoices(file)
+        assertEquals(setOf("x"), old.released())
+        assertEquals(emptySet<String>(), old.kept())
+        old.got(listOf("item-1"))
+        assertEquals(setOf("item-1"), HeldChoices(file).kept())
+    }
+
+    @Test fun `what Get them then pause fetches is not made room of until the phone uses the server again`() {
+        val a = song(1)
+        val b = song(2)
+        val port = FakePort(listOf(a, b))
+        for (s in listOf(a, b)) server.files[sha(s.bytes)] = s.bytes
+        val choices = HeldChoices()
+        choices.want(listOf("item-1", "item-2"), once = true)
+        choices.hold(listOf("item-1", "item-2"))
+        val f = tiny(port, choices)
+        assertEquals(0, f.run(server, never).evicted)
+        assertEquals(0, f.run(server, never).evicted) // a queued pass before the pause takes nothing either
+        choices.unhold()
+        assertEquals(2, f.run(server, never).evicted)
+    }
+
+    @Test fun `a fresh download is picked by the automatic tier and is not the first to go`() {
+        val old = song(1, size = 400, playedAt = 1_000)
+        val fresh = song(2, size = 400)
+        val port = FakePort(listOf(old, fresh))
+        held(port, old, fresh)
+        port.downloaded = setOf("item-2")
+        for (s in listOf(old, fresh)) server.files[sha(s.bytes)] = s.bytes
+        assertEquals(1, files(port, KeepRules(autoCapBytes = 500)).run(server, never).evicted)
+        assertTrue(port.folder.stat(fresh.path) != null)
+        assertNull(port.folder.stat(old.path))
+    }
+
+    @Test fun `a file already standing with the item's content is placed, another one is left alone`() {
+        val a = song(1)
+        val b = song(2)
+        val port = FakePort(listOf(a, b))
+        port.folder.mkdirs("Music")
+        port.folder.publish(a.path, a.bytes) // published, then the app was killed before the placement
+        port.folder.publish(b.path, ByteArray(b.bytes.size))
+        server.files[sha(a.bytes)] = a.bytes
+        server.files[sha(b.bytes)] = b.bytes
+        files(port).run(server, never)
+        assertEquals(listOf("item-1" to a.path), port.placeCalls)
+        assertTrue(server.gets.isEmpty())
     }
 
     @Test fun `keeping everything evicts nothing and the automatic tier off evicts nothing`() {

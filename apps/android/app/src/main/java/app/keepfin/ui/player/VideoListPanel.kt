@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -187,6 +188,7 @@ internal fun BoxScope.VideoListSheet(
     sections: VideoListSections, state: LazyListState, opacity: Float, fraction: Float, onFraction: (Float) -> Unit, onPick: (LibraryItem) -> Unit, onClose: () -> Unit,
 ) {
     var height by remember { mutableIntStateOf(1) }
+    val latest by rememberUpdatedState(fraction) // the gesture block outlives the value it was made with
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(fraction).onSizeChanged { height = it.height.coerceAtLeast(1) }
             .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ink.copy(alpha = opacity)).swallowTaps().testTag("video-list-sheet"),
@@ -196,9 +198,9 @@ internal fun BoxScope.VideoListSheet(
                 .semantics { contentDescription = "Resize the video list" }
                 .clickable(onClickLabel = "Switch between half and full height") { onFraction(if (fraction >= VideoListLogic.SHEET_FULL) VideoListLogic.SHEET_HALF else VideoListLogic.SHEET_FULL) }
                 .pointerInput(Unit) {
-                    var live = fraction
+                    var live = latest
                     detectVerticalDragGestures(
-                        onDragStart = { live = fraction },
+                        onDragStart = { live = latest },
                         onDragEnd = { VideoListLogic.snapSheet(live)?.let(onFraction) ?: onClose() },
                         onVerticalDrag = { change, dy ->
                             change.consume()
@@ -222,14 +224,15 @@ internal fun BoxScope.VideoListPanel(
     onPick: (LibraryItem) -> Unit, onClose: () -> Unit,
 ) {
     val density = LocalDensity.current
+    val latest by rememberUpdatedState(widthDp)
     Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(widthDp.dp).background(Ink.copy(alpha = opacity)).swallowTaps().testTag("video-list-panel")) {
         Box(
             Modifier.fillMaxHeight().width(24.dp)
                 .semantics { contentDescription = "Resize the video list" }
                 .pointerInput(windowWidthDp) {
-                    var live = widthDp
+                    var live = latest
                     detectHorizontalDragGestures(
-                        onDragStart = { live = widthDp },
+                        onDragStart = { live = latest },
                         onDragEnd = onWidthDone, onDragCancel = onWidthDone,
                         onHorizontalDrag = { change, dx ->
                             change.consume()

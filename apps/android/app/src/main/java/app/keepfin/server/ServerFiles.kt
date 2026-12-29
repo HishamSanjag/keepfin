@@ -15,6 +15,7 @@ import app.keepfin.net.PeerHttpError
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.URLEncoder
 import java.security.MessageDigest
 import org.json.JSONObject
@@ -25,6 +26,8 @@ import org.json.JSONObject
 // Which items to keep and in which order to remove them is the core's (Holds, autoPicks via CopiesSql, evictionOrder).
 
 private const val SPARE_BYTES = 256L * 1024 * 1024
+/** The server reads a whole file from a slow disk. */
+private const val READ_TIMEOUT_MS = 15 * 60_000L
 private val CONTENT = Regex("^sha256:([0-9a-f]{64})$")
 
 /** A file this phone holds under its own placement. */
@@ -120,10 +123,19 @@ internal class ServerFiles(
         var left = 0
         val move = canMoveFiles()
         val placed = HashSet<String>()
+        val heldPaths = held.mapTo(HashSet()) { it.path.lowercase() }
         for (e in wanted) {
             if (cancelled()) break
             val hex = CONTENT.matchEntire(e.contentId)?.groupValues?.get(1) ?: continue
-            if (port.folder.stat(e.path)?.isDirectory == false) continue
+            val standing = port.folder.stat(e.path)
+            if (standing?.isDirectory == false) {
+                // published but never placed (the app was stopped between the two): the same content is this item's file
+                if (e.itemId !in heldIds && companionOfEntry(e.revisionOp) == null && standing.size == e.bytes && e.path.lowercase() !in heldPaths && sha256Of(e.path) == hex && placed.add(e.itemId)) {
+                    port.place(e.itemId, e.path)
+                    comingNow.remove(e.itemId)
+                }
+                continue
+            }
             val free = port.folder.freeBytes()
             if (!move || (free != null && free - SPARE_BYTES < e.bytes)) { left++; continue }
             if (download(client, hex, e.bytes, e.path, cancelled, e.itemId)) {
@@ -131,7 +143,7 @@ internal class ServerFiles(
                 if (e.itemId !in heldIds && companionOfEntry(e.revisionOp) == null && placed.add(e.itemId)) port.place(e.itemId, e.path)
             } else left++
         }
-        if (downloaded > 0) held = port.held()
+        if (downloaded > 0 || placed.isNotEmpty()) held = port.held()
         if (once.isNotEmpty()) choices.arrived(held.mapTo(HashSet()) { it.itemId }.filter { it in once })
 
         var uploaded = 0
@@ -153,7 +165,7 @@ internal class ServerFiles(
         waiting = held.filter { h -> CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)?.let { it !in known && it !in refused } == true }.mapTo(HashSet()) { it.itemId }
         left += held.count { h -> CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)?.let { it !in known && it !in refused && !noRoom.containsKey(h.itemId) } == true }
 
-        val evicted = if (cancelled()) 0 else evict(client, holds, held)
+        val evicted = if (cancelled()) 0 else evict(client, holds, held, wanted)
         synchronized(noRoom) { noRoom.keys.retainAll(held.mapTo(HashSet()) { it.itemId }) }
         return FilesOutcome(downloaded, uploaded, evicted, left, trashed)
     }
@@ -161,10 +173,14 @@ internal class ServerFiles(
     /** A deletion a sync brought: the file this phone holds for that item goes to the Trash, whether or not the server ever had it. Nothing re-adds it. */
     private fun trashDeleted(cancelled: () -> Boolean): Int {
         var moved = 0
-        for (d in port.heldDeleted()) {
+        val deleted = port.heldDeleted()
+        if (deleted.isEmpty()) return 0
+        // a new item may stand where a deleted one did (deleted, then downloaded again): that file is not the deleted one's
+        val live = port.held().mapTo(HashSet()) { it.path.lowercase() }
+        for (d in deleted) {
             if (cancelled()) break
             try {
-                if (port.folder.stat(d.path)?.isDirectory == false) {
+                if (d.path.lowercase() !in live && port.folder.stat(d.path)?.isDirectory == false) {
                     port.toTrash(d)
                     moved++
                 }
@@ -176,20 +192,25 @@ internal class ServerFiles(
         return moved
     }
 
-    /** Automatic files over the cap go, least recently played first, and only those whose content the server confirms. */
-    private fun evict(client: PeerHttp, holds: Holds, held: List<HeldFile>): Int {
+    /** Over the cap, only confirmed files go, oldest first; picked ones count against it but stay, got ones stay outside it. */
+    private fun evict(client: PeerHttp, holds: Holds, held: List<HeldFile>, wanted: List<DesiredEntry>): Int {
         val auto = holds.auto ?: return 0
         if (holds.all) return 0
         val always = port.desired(holds.copy(auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId }
-        val files = held.filter { it.itemId !in always }.map { KeptFile(it.path, it.itemId, it.contentId, it.bytes, Tier.Auto, it.lastPlayedAtMs) }
-        if (files.sumOf { it.bytes } <= auto.capBytes) return 0
-        val confirmed = HashSet<String>()
-        for (f in files) {
-            val hex = CONTENT.matchEntire(f.contentId)?.groupValues?.get(1) ?: continue
-            if (hex in known || serverHas(client, hex)) { known.add(hex); confirmed.add(f.contentId) }
-        }
+        val picked = wanted.filter { it.tier == Tier.Auto && companionOfEntry(it.revisionOp) == null }.distinctBy { it.itemId }.associate { it.itemId to it.bytes }
+        val room = maxOf(0L, auto.capBytes - picked.values.sum())
+        val got = choices.kept()
+        val loose = held.filter { it.itemId !in always && it.itemId !in got }
+        if (loose.filter { it.itemId !in picked }.sumOf { it.bytes } <= room) return 0
+        val files = loose.map { KeptFile(it.path, it.itemId, it.contentId, it.bytes, if (it.itemId in picked) Tier.Always else Tier.Auto, it.lastPlayedAtMs) }
+        val hexOf = { f: KeptFile -> CONTENT.matchEntire(f.contentId)?.groupValues?.get(1) }
+        val confirmed = files.filter { f -> hexOf(f)?.let { it in known } == true }.mapTo(HashSet()) { it.contentId }
         var removed = 0
-        for (f in evictionOrder(files, auto.capBytes, confirmed)) {
+        for (f in evictionOrder(files, room, confirmed)) {
+            // what was seen earlier may be gone since, here or there: both files are read right before this one goes
+            val hex = hexOf(f) ?: continue
+            if (!serverHas(client, hex, read = true)) { known.remove(hex); continue }
+            if (sha256Of(f.path) != hex) continue
             try {
                 port.folder.remove(f.path)
                 port.place(f.itemId, null)
@@ -202,8 +223,9 @@ internal class ServerFiles(
         return removed
     }
 
-    private fun serverHas(client: PeerHttp, hex: String): Boolean = try {
-        client.request("HEAD", "/v1/revisions/$hex", timeoutMs = 15_000).use { it.code == 200 }
+    /** Whether the server holds this content now. With [read] it reads the whole file to be sure, as before a removal. */
+    private fun serverHas(client: PeerHttp, hex: String, read: Boolean = false): Boolean = try {
+        client.request("HEAD", "/v1/revisions/$hex" + if (read) "?read=1" else "", timeoutMs = if (read) READ_TIMEOUT_MS else 15_000).use { it.code == 200 }
     } catch (e: java.io.IOException) {
         false
     }
@@ -237,14 +259,15 @@ internal class ServerFiles(
             return false
         }
         if (port.folder.stat(target) != null) {
-            part.delete() // something took the place meanwhile: never write over it
-            return true
+            part.delete() // something took the place meanwhile: never write over it, and only the next pass may call it this item's
+            return false
         }
         port.folder.mkdirs(parentOf(target))
         try {
             FileInputStream(part).use { port.folder.publishFrom(target, it) }
         } catch (e: FolderError.NameConflict) {
-            // the same: taken meanwhile
+            part.delete() // the same: taken meanwhile
+            return false
         }
         part.delete()
         return true
@@ -282,8 +305,8 @@ internal class ServerFiles(
         for (h in port.held()) {
             if (h.itemId !in wanted) continue
             val hex = CONTENT.matchEntire(h.contentId)?.groupValues?.get(1)
-            // asked again now, never from memory: if the server lost the file this phone's copy may be the last one
-            if (h.itemId in kept || h.itemId in rules.items || hex == null || !serverHas(client, hex)) { refused++; continue }
+            // read again now, here and there: if the server lost the file, or this one was changed, this phone's copy may be the last one
+            if (h.itemId in kept || h.itemId in rules.items || hex == null || !serverHas(client, hex, read = true) || sha256Of(h.path) != hex) { refused++; continue }
             known.add(hex)
             try {
                 port.folder.remove(h.path)
@@ -305,7 +328,7 @@ internal class ServerFiles(
         val rules = keep()
         val holds = rules.holds(port.folder.freeBytes())
         // the same reading as Remove: "Keep every file" does not protect what Free up lets go
-        val kept = port.desired(holds.copy(all = false, auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId } + choices.once()
+        val kept = port.desired(holds.copy(all = false, auto = null), KeepContext(nowMs = now())).mapTo(HashSet()) { it.itemId }
         val candidates = port.held().filter { it.itemId !in kept }
         if (apply) return removeConfirmed(client, candidates.map { it.itemId })
         var files = 0
@@ -337,9 +360,17 @@ internal class ServerFiles(
         }
     }
 
-    private fun sha256Of(file: File): String {
+    private fun sha256Of(path: String): String? = try {
+        port.folder.openRead(path).use { sha256Of(it) }
+    } catch (e: FolderError) {
+        null
+    }
+
+    private fun sha256Of(file: File): String = FileInputStream(file).use { sha256Of(it) }
+
+    private fun sha256Of(input: InputStream): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        FileInputStream(file).use { input ->
+        input.let {
             val buf = ByteArray(64 * 1024)
             while (true) {
                 val n = input.read(buf)

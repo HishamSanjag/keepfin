@@ -86,16 +86,8 @@ fun musicScore(track: JsTrack, candidate: JsCandidate): Double =
     MusicMatching.score(track.toTrack(), candidate.toCandidate())
 
 @JsExport
-fun musicRanked(track: JsTrack, candidates: Array<JsCandidate>): Array<JsMatch> =
-    MusicMatching.ranked(track.toTrack(), candidates.map { it.toCandidate() }).map { it.toJs() }.toTypedArray()
-
-@JsExport
 fun musicBest(track: JsTrack, candidates: Array<JsCandidate>): JsMatch? =
     MusicMatching.best(track.toTrack(), candidates.map { it.toCandidate() })?.toJs()
-
-@JsExport
-fun musicIsConfident(match: JsMatch?): Boolean =
-    MusicMatching.isConfident(match?.let { Match(it.candidate.toCandidate(), it.confidence) })
 
 /** The same decision as [musicIsConfident] for a bare confidence, for callers that only keep the number. */
 @JsExport
@@ -105,9 +97,6 @@ fun musicIsConfidentScore(confidence: Double): Boolean = confidence >= MusicMatc
 fun musicAlternates(track: JsTrack, candidates: Array<JsCandidate>, exclude: Array<String>, limit: Int): Array<JsMatch> =
     MusicMatching.alternates(track.toTrack(), candidates.map { it.toCandidate() }, exclude.toSet(), limit)
         .map { it.toJs() }.toTypedArray()
-
-@JsExport
-fun musicNormalize(value: String): String = MusicMatching.normalize(value)
 
 @JsExport
 fun musicCoreTitle(title: String): String = MusicMatching.coreTitle(title)

@@ -7,9 +7,6 @@ package app.keepfin.core.playback
 @JsExport
 fun playbackSpeeds(): Array<Double> = Playback.SPEEDS.toTypedArray()
 
-@JsExport
-fun playbackSkipWindowMs(): Double = Playback.SKIP_WINDOW_MS
-
 /** [total, at] of the run after one more skip of `delta` seconds; `prevTotal`/`prevAt` null when there is no run. */
 @JsExport
 fun playbackAccumulateSkip(prevTotal: Double?, prevAt: Double?, delta: Double, now: Double): Array<Double> {
@@ -44,9 +41,6 @@ fun playbackNeighbour(list: Array<String>, id: String, dir: Int): String? = Play
 
 @JsExport
 fun playbackFolderOrder(ids: Array<String>, titles: Array<String>): Array<String> = Playback.folderOrder(ids.toList(), titles.toList()).toTypedArray()
-
-@JsExport
-fun playbackCompareTitles(a: String, b: String): Int = Playback.compareTitles(a, b)
 
 @JsExport
 fun playbackClock(seconds: Double): String = Playback.clock(seconds)

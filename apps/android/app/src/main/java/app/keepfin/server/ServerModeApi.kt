@@ -79,7 +79,7 @@ interface ServerModeApi {
     /** Brings every item only the server holds to this phone, then returns how many are still to come. Blocks (network): call off the main thread. */
     fun getOnlyOnServer(): Int = 0
 
-    /** "Get it on this phone": the items come now and are kept as the person's choice until they are let go. */
+    /** "Get it on this phone": the items come now and automatic making room leaves them until they are removed. */
     fun getItems(itemIds: List<String>) {}
 
     /** "Remove from this phone": only files the server confirms it holds go. Blocks (network): call off the main thread. */
@@ -102,9 +102,6 @@ interface ServerModeApi {
 
     fun keepRules(): KeepRules
     fun setKeepRules(rules: KeepRules)
-
-    /** "Keep on this phone" for one item. */
-    fun setItemAlways(itemId: String, always: Boolean)
 
     fun setDownloadHere(on: Boolean)
 

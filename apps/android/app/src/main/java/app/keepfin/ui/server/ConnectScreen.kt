@@ -49,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keepfin.server.FoundServer
+import app.keepfin.server.ServerLinkState
 import app.keepfin.server.ServerModeApi
 import app.keepfin.ui.devices.DeviceCombine
 import app.keepfin.ui.theme.Studio
@@ -72,7 +73,7 @@ internal fun ConnectScreen(
 ) {
     val state by api.state.collectAsStateWithLifecycle()
     var url by rememberSaveable { mutableStateOf(start.url) }
-    val combining = !joining && state.connection != null && state.needsCombine
+    val combining = !joining && state.connection != null && state.needsCombine && state.status.state != ServerLinkState.SignedOut
     val step = if (joining) Step.Joining else if (combining) Step.Combine else if (url != null) Step.SignIn else Step.Pick
     // once the library is brought over or combined, the screen has done its job
     var waited by rememberSaveable { mutableStateOf(false) }
@@ -222,11 +223,7 @@ private fun SignIn(api: ServerModeApi, url: String, start: ConnectStart, default
         error = ""
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    // a phone signed out of a server signs in again: the old sign-in is dropped first (the library stays), then the same steps as a first connection
-                    if (again) api.disconnect()
-                    api.connect(url, name.trim(), password, device.trim().ifEmpty { defaultDevice })
-                }
+                runCatching { api.connect(url, name.trim(), password, device.trim().ifEmpty { defaultDevice }) }
             }
             busy = false
             result.onSuccess { r ->

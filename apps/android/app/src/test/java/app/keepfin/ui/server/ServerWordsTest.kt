@@ -77,10 +77,4 @@ class ServerWordsTest {
         assertEquals("Coming to this phone · 40%", placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "on-its-way", remote = true))))
         assertNull(placeLine(app.keepfin.core.places.ItemPlaces.itemPlace(placeInput(online, "here", remote = false))))
     }
-
-    @Test fun `server jobs read like other devices' jobs`() {
-        assertEquals("Waiting for the server", jobStateWords("sending"))
-        assertEquals("Refused", jobStateWords("refused"))
-        assertEquals("Downloading", jobStateWords("downloading"))
-    }
 }

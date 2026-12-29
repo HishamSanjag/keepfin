@@ -30,11 +30,6 @@ fun signInIsSignedIn(key: String, names: Array<String>, domains: Array<String>, 
     return SignIn.signedIn(site, cookies, nowSeconds.toLong())
 }
 
-/** The positions of `sources` in display order. */
-@JsExport
-fun signInOrder(sources: Array<JsSignInSource>): Array<Int> =
-    SignIn.orderIndexes(sources.map { SignInSource(it.kind, it.browser, it.profile, it.label) }).toTypedArray()
-
 @JsExport
 fun signInNotice(source: JsSignInSource): String = SignIn.notice(SignInSource(source.kind, source.browser, source.profile, source.label))
 

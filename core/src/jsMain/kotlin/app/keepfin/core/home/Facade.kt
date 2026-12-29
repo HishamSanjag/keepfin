@@ -47,10 +47,6 @@ private fun releases(text: String): List<FeedRelease> = items(text).mapNotNull {
     )
 }
 
-@JsExport
-fun feedGroupsJson(releasesJson: String, now: Double): String =
-    ReleaseFeed.group(releases(releasesJson), now.toLong()).joinToString(",", "[", "]") { "{\"label\":${jsonQuote(it.label)},\"ids\":${strings(it.ids)}}" }
-
 /** Home's card: {show, count, ids, artistKeys, title}. [seen] are the release ids already seen; [enabled] is the "Show new releases on Home" setting. */
 @JsExport
 fun feedCardJson(releasesJson: String, seen: Array<String>, enabled: Boolean, now: Double): String =
@@ -69,9 +65,6 @@ fun feedMarkSeen(releasesJson: String, seen: Array<String>, now: Double): Array<
     ReleaseFeed.markSeen(releases(releasesJson), seen.toSet(), now.toLong()).toTypedArray()
 
 @JsExport
-fun feedArtistsWithNew(releasesJson: String, now: Double): Array<String> = ReleaseFeed.artistsWithNew(releases(releasesJson), now.toLong()).toTypedArray()
-
-@JsExport
 fun feedFresh(known: Array<String>, found: Array<String>, firstCheck: Boolean): Array<String> = ReleaseFeed.fresh(known.toSet(), found.toList(), firstCheck).toTypedArray()
 
 @JsExport
@@ -81,10 +74,6 @@ fun feedAgeWords(foundAt: Double, now: Double): String = ReleaseFeed.ageWords(fo
 @JsExport
 fun feedPickChannel(names: Array<String>, ids: Array<String>, key: String): String =
     ReleaseFeed.pickChannel(names.toList().zip(ids.toList()), key) ?: ""
-
-/** A release title split into its kind (Album, Single, EP, or empty) and the title. */
-@JsExport
-fun feedSplitKind(title: String): Array<String> = ReleaseFeed.splitKind(title).let { arrayOf(it.first ?: "", it.second) }
 
 /** The key an artist is followed under, or an empty string when the name has none. */
 @JsExport

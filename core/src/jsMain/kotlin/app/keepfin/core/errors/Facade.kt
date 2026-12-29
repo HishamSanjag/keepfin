@@ -56,9 +56,6 @@ fun errorsLastErrorLine(text: String): String? = Errors.lastErrorLine(text)
 fun errorsSuggestsGallery(text: String): Boolean = Errors.suggestsGallery(text)
 
 @JsExport
-fun errorsAllMessages(platform: String): Array<String> = Errors.allMessages(Platform.fromWire(platform)).toTypedArray()
-
-@JsExport
 fun errorsRetryNext(retriesUsed: Int, text: String, crashed: Boolean, platform: String): JsRetryDecision? =
     Retry.next(retriesUsed, text, crashed, Platform.fromWire(platform))?.let {
         JsRetryDecision(it.retry, it.delayMs.toDouble(), it.engineRelated, it.rateLimited, it.refreshEngine)
