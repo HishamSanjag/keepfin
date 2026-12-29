@@ -8,9 +8,11 @@
 
 Save videos, songs and playlists from YouTube, YouTube Music, Facebook, Instagram, TikTok and more. Paste a link, choose video or audio, and download it to your device for offline use.
 
+Or run it on **your own server** with Docker: everyone at home uses it from a browser, each with their own library.
+
 Free and open source. No Keepfin account required.
 
-[**Download for Windows**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Download for Android**](https://github.com/HishamSanjag/keepfin/releases/latest) · [Website](https://keepfin.hishamsanjag.com) · [User guide](docs/README.md)
+[**Download for Windows**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Download for Android**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Run it on your server**](#keepfin-server) · [Website](https://keepfin.hishamsanjag.com) · [User guide](docs/README.md)
 
 <br>
 
@@ -45,7 +47,7 @@ Choose **Just downloads** during setup for a simple downloader, or **Keepfin Com
 
 Optional: run Keepfin on a computer that is always on, and use it from any browser at home. Everyone gets their own library, and the Windows and Android apps can use it as the home of theirs. They keep working when it is off.
 
-All you need is [Docker](https://docs.docker.com/get-started/get-docker/). The image is on [Docker Hub](https://hub.docker.com/r/hishamsanjag/keepfin), for Intel/AMD and ARM computers, including the Raspberry Pi.
+All you need is [Docker](https://docs.docker.com/get-started/get-docker/). The ready-made image is [**hishamsanjag/keepfin**](https://hub.docker.com/r/hishamsanjag/keepfin) on Docker Hub, for Intel/AMD and ARM computers, including the Raspberry Pi.
 
 **1.** Make a folder with a file named `compose.yaml` in it:
 
