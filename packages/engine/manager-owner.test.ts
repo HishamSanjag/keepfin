@@ -55,19 +55,35 @@ test('a single download is stamped with the person who made it; the primary pers
   }
 })
 
-test('a collection review is stamped with who opened it, whoever picks the entries', async () => {
+test('a collection review belongs to who opened it: nobody else reads, stops or downloads from it', async () => {
   const f = await setup()
+  const mia = <T>(work: () => T) => asPerson('mia', work)
+  const sam = <T>(work: () => T) => asPerson('sam', work)
   try {
-    asPerson('mia', () => f.manager.startDiscovery('https://example.com/list', 'd1'))
-    await waitFor(() => f.manager.discoveryState('d1').state === 'completed')
-    const urls = f.manager.discoveryState('d1').entries.slice(0, 2).map((entry) => entry.url)
-    await f.manager.enqueueDiscovered('d1', urls, '720')
+    mia(() => f.manager.startDiscovery('https://example.com/list', 'd1'))
+    assert.equal(f.manager.discoveryOwner('d1'), 'mia')
+    await waitFor(() => mia(() => f.manager.discoveryState('d1').state) === 'completed')
+    const urls = mia(() => f.manager.discoveryState('d1').entries.slice(0, 2).map((entry) => entry.url))
+    for (const other of [sam, <T>(work: () => T) => asPerson(undefined, work)]) {
+      assert.throws(() => other(() => f.manager.discoveryState('d1')), /expired/)
+      assert.throws(() => other(() => f.manager.discoveryMore('d1')), /expired/)
+      assert.equal(other(() => f.manager.cancelDiscovery('d1')), null)
+      await assert.rejects(other(() => f.manager.enqueueDiscovered('d1', urls, '720')), /expired/)
+    }
+    await mia(() => f.manager.enqueueDiscovered('d1', urls, '720'))
     assert.deepEqual(owners(f.manager), ['mia', 'mia'])
     // background work (a follow check) has no person: no stamp
     await f.manager.startDiscovery('https://example.com/other', 'd2')
     await waitFor(() => f.manager.discoveryState('d2').state === 'completed')
     await f.manager.enqueueDiscovered('d2', [f.manager.discoveryState('d2').entries[0].url], '720')
     assert.equal(owners(f.manager)[2], undefined)
+    // one person's many reviews never push out another's
+    for (let i = 0; i < 9; i++) {
+      sam(() => f.manager.startDiscovery('https://example.com/more', `s${i}`))
+      await waitFor(() => sam(() => f.manager.discoveryState(`s${i}`).state) === 'completed')
+    }
+    assert.throws(() => sam(() => f.manager.discoveryState('s0')), /expired/)
+    assert.equal(mia(() => f.manager.discoveryState('d1').state), 'completed')
   } finally {
     await f.cleanup()
   }
@@ -128,10 +144,11 @@ test('a person may steer only their own downloads and collections; owners steer 
 test('group steering needs every job of the group to be theirs', async () => {
   const f = await setup()
   try {
-    asPerson('mia', () => f.manager.startDiscovery('https://example.com/list', 'd1'))
-    await waitFor(() => f.manager.discoveryState('d1').state === 'completed')
-    const urls = f.manager.discoveryState('d1').entries.slice(0, 2).map((entry) => entry.url)
-    await f.manager.enqueueDiscovered('d1', urls, '720')
+    await asPerson('mia', async () => {
+      f.manager.startDiscovery('https://example.com/list', 'd1')
+      await waitFor(() => f.manager.discoveryState('d1').state === 'completed')
+      await f.manager.enqueueDiscovered('d1', f.manager.discoveryState('d1').entries.slice(0, 2).map((entry) => entry.url), '720')
+    })
     const group = f.manager.snapshot().jobs[0].group!.id
     assert.doesNotThrow(() => assertMayAct(op('pauseGroup', group), mia, 'local', f.manager))
     // one job of the set belongs to someone else

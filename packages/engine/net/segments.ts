@@ -1,7 +1,7 @@
 // Segment files on the wire (spec section 4): the receiver stores a peer's `KFSEG` files in the folder like any replica's,
 // and the library store admits them (with the signer the file proves). Nothing here decides what is trusted: a segment is
 // decoded and checksummed, then written under the name its own header gives; membership is admission's job.
-import {createHash, randomBytes} from 'node:crypto'
+import {randomBytes} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import {Transform} from 'node:stream'
@@ -112,8 +112,6 @@ export async function ingestSegment(root: string, libraryId: string, bytes: Uint
   }
   return {status: 'stored', ...info}
 }
-
-export const sha256Hex = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 // ---- framing: `u32be length` then the file's bytes, repeated ----------------------------------------------------------------
 

@@ -102,7 +102,7 @@ export class World {
     const deviceDir = path.join(dir, 'AppData')
     const root = path.join(dir, 'Keepfin')
     const libraryId = options.libraryId ?? this.libraryId
-    const folder = await createKeepfinFolder(root, {libraryId, replicaId: randomUUID(), now: new Date().toISOString(), hide: () => undefined})
+    await createKeepfinFolder(root, {libraryId, replicaId: randomUUID(), now: new Date().toISOString(), hide: () => undefined})
     const identity = await loadIdentity(deviceDir, plainBox)
     const actor = randomUUID()
     const store = await KeepfinStore.open({

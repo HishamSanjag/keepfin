@@ -270,9 +270,6 @@
 .setting-card-extra .plain-fieldset {
   padding: 0;
 }
-.setting-card-extra .app-icon-picker {
-  margin-top: 0;
-}
 
 /* One level of hiding: Speed and connections, Devices > Advanced. */
 .setting-expander {
@@ -432,13 +429,6 @@
 .tool-error {
   font-size: 12.5px;
   color: var(--danger);
-}
-.engine-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0 16px;
 }
 .about-card {
   display: flex;
@@ -815,18 +805,3 @@
 .guide-actions {
   display: flex;
 }
-
-/* Settings -> Appearance -> App icon */
-.app-icon-picker { margin-top: 10px; display: grid; gap: 8px; }
-.app-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
-.app-icon-option {
-  display: grid; justify-items: center; gap: 6px; min-height: 48px; padding: 10px 6px;
-  background: var(--surface-2); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--r-md);
-  font: inherit; font-size: 12px; cursor: pointer;
-}
-.app-icon-option img { width: 56px; height: 56px; border-radius: 12px; }
-.app-icon-option:hover { border-color: var(--line-strong); color: var(--text); }
-.app-icon-option.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); color: var(--text); }
-.app-icon-option:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.app-icon-help { margin: 0; font-size: 12px; color: var(--text-3); }
-@media (prefers-reduced-motion: no-preference) { .app-icon-option { transition: border-color 0.12s, box-shadow 0.12s; } }

@@ -94,9 +94,6 @@ export interface ServerConnectResult {
   needsCombine?: boolean
 }
 
-/** The server* operations of the request contract (packages/shared/contracts.ts). */
-export const SERVER_OPS = ['serverConnect', 'serverFind', 'serverState', 'serverSyncNow', 'serverDisconnect', 'serverCombinePreview', 'serverCombineStart', 'serverCombineCancel', 'serverKeepSet', 'serverAlwaysSet', 'serverAddressAdd', 'serverAddressRemove', 'serverSharedState', 'serverSharedItems', 'serverSharedKeep', 'serverSharedFavorite', 'serverSharedAddToPlaylist', 'serverJobAct', 'serverHistory', 'serverHistoryRemove', 'serverJobPicture', 'serverPause', 'serverResume', 'serverPauseInfo', 'serverItemGet', 'serverItemRemove', 'serverFreeUp'] as const
-
 /** A space someone else shares with this person, as this PC knows it (SERVER-MODE-SPEC 4.3.1). */
 export interface SharedSpaceInfo {
   id: string

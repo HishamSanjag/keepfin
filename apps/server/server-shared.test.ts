@@ -109,6 +109,15 @@ test('offline: the lists stay, kept files play, others refuse, and actions say t
   await until(() => pc.mode.state().status.state === 'connected', 'the link to return')
 })
 
+test('Pause removes the kept shared files but not the choice: Resume brings them back', async () => {
+  assert.equal(space('music')?.kept, true)
+  await pc.mode.handle('serverPause', {pause: {getFirst: false}})
+  assert.equal(fs.existsSync(path.join(keptDir(), 'files')), false)
+  await pc.mode.handle('serverResume', {})
+  await until(() => (sync(), space('music')?.offlineReady === true), 'the kept space to be complete again')
+  assert.equal(fs.readdirSync(path.join(keptDir(), 'files')).length, 2)
+})
+
 test('favourite goes to the server as this person; taking the space back removes its copy and its files at once', async () => {
   const [song] = await items('music')
   await pc.mode.handle('serverSharedFavorite', {shared: {itemId: song.id, on: true}})

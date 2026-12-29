@@ -18,10 +18,13 @@ import {resolvePlacement} from '../store/device.js'
 import type {ServerClient} from './serverClient.js'
 import {emptyKeep, resolveKeep, type KeepStore} from './serverKeep.js'
 import {trashDeletedFiles} from './serverTrash.js'
+import {isContent} from '../copies/removeChecked.js'
 import {holdsOf, keepState, planKept, type ItemInfo, type KeepPlan} from './serverKeepPlan.js'
 
 type Maybe<T> = T | Promise<T>
 const CONTENT = /^sha256:([0-9a-f]{64})$/
+/** The server reads a whole file from a slow disk. */
+const READ_TIMEOUT_MS = 15 * 60_000
 
 export type PlaceChange = {item: string; path: string | null}
 
@@ -102,13 +105,6 @@ export class ServerFiles {
 
   /** The server was seen to hold this content. */
   holds(hex: string): boolean {
-    return this.known.has(hex)
-  }
-
-  /** Asks the server now whether it holds this content (never trusts what was seen before). */
-  async confirmHeld(hex: string, signal: AbortSignal): Promise<boolean> {
-    this.known.delete(hex)
-    await this.confirm(hex, signal)
     return this.known.has(hex)
   }
 
@@ -227,10 +223,10 @@ export class ServerFiles {
     left += uploads.filter((u) => !this.known.has(u.hex) && !this.refused.has(u.hex) && !this.noRoom.has(u.item)).length
     await this.keep.noteDownloadedHere(made)
     // a file that is gone and that the server holds is no longer held here (never when nothing else holds it)
-    await pool(this.deps.concurrency ?? 2, gone.filter((i) => !i.local && !this.known.has(i.hex)).map((i) => () => this.confirm(i.hex, signal)), signal)
+    await pool(this.deps.concurrency ?? 2, gone.filter((i) => !i.local && !this.known.has(i.hex)).map((i) => () => this.confirmHeld(i.hex, signal)), signal)
     for (const info of gone) if (!info.local && this.known.has(info.hex)) setPlace(info.id, null)
     await flushPlaces()
-    const removed = resolved.mode === 'auto' ? await this.evict(infos, plan, resolved.capBytes, signal) : new Set<string>()
+    const removed = resolved.mode === 'auto' ? await this.evict(infos, plan, new Set(settings.got), resolved.capBytes, signal) : new Set<string>()
     for (const info of infos) {
       if (!removed.has(info.id)) continue
       info.local = undefined
@@ -261,29 +257,33 @@ export class ServerFiles {
   }
 
   /** Removes automatic files over the size (the core's order), and only ones the server is confirmed to hold. Returns the items it removed. */
-  private async evict(infos: ItemInfo[], plan: KeepPlan, capBytes: number, signal: AbortSignal): Promise<Set<string>> {
-    const kept = infos.filter((i) => i.local && !plan.always.has(i.id))
+  private async evict(infos: ItemInfo[], plan: KeepPlan, got: ReadonlySet<string>, capBytes: number, signal: AbortSignal): Promise<Set<string>> {
+    const kept = infos.filter((i) => i.local && !plan.always.has(i.id) && !got.has(i.id))
     // the picked ones count as protected, so what is left of the size is for the rest
     const room = Math.max(0, capBytes - infos.reduce((n, i) => (plan.picked.has(i.id) ? n + i.size : n), 0))
     const loose = kept.filter((i) => !plan.picked.has(i.id))
     if (loose.reduce((n, i) => n + (i.local?.size ?? 0), 0) <= room) return new Set()
-    await pool(this.deps.concurrency ?? 2, loose.filter((i) => !this.known.has(i.hex) && i.local?.size === i.size).map((i) => () => this.confirm(i.hex, signal)), signal)
     const files = kept.map((i) => ({path: (i.local as {file: string}).file, itemId: i.id, contentId: `sha256:${i.hex}`, bytes: (i.local as {size: number}).size, tier: plan.picked.has(i.id) ? ('always' as const) : ('auto' as const), lastPlayedAt: i.played}))
-    const confirmed = new Set(kept.filter((i) => this.known.has(i.hex) && i.local?.size === i.size).map((i) => `sha256:${i.hex}`))
+    const held = new Set(kept.filter((i) => this.known.has(i.hex) && i.local?.size === i.size).map((i) => `sha256:${i.hex}`))
     const removed = new Set<string>()
-    for (const file of evictionOrder(files, room, confirmed)) {
+    for (const file of evictionOrder(files, room, held)) {
+      // what was seen earlier may be gone since, here or there: both files are read right before this one goes
+      if (!(await this.confirmHeld(file.contentId.slice('sha256:'.length), signal, true)) || !(await isContent(file.path, file.contentId, signal))) continue
       await fs.rm(file.path, {force: true})
       removed.add(file.itemId)
     }
     return removed
   }
 
-  /** The server holds this content (a HEAD on the revision). */
-  private async confirm(hex: string, signal: AbortSignal): Promise<void> {
-    const head = await this.deps.client.request('HEAD', `/v1/revisions/${hex}`, {signal})
+  /** Asks the server now whether it holds this content (never trusts what was seen before). With [read] the server reads the whole file to be sure. */
+  async confirmHeld(hex: string, signal: AbortSignal, read = false): Promise<boolean> {
+    const head = await this.deps.client.request('HEAD', `/v1/revisions/${hex}${read ? '?read=1' : ''}`, {signal, ...(read ? {timeoutMs: READ_TIMEOUT_MS} : {})})
     head.res.resume()
     if (head.status === 200) this.known.add(hex)
+    else this.known.delete(hex)
+    return head.status === 200
   }
+
   /** A download of the files step: the item shows as coming while it runs, and the server is known to hold it once it arrived. */
   private async comingDownload(transport: PeerTransport, info: ItemInfo, target: string, signal: AbortSignal): Promise<boolean> {
     this.coming_.set(info.id, {hex: info.hex, size: info.size})
@@ -309,8 +309,9 @@ export class ServerFiles {
       throw error
     }
     if (await fs.stat(target).then(() => true, () => false)) {
-      await fs.rm(staged, {force: true}) // something took the place meanwhile: never write over it
-      return true
+      await fs.rm(staged, {force: true})
+      // something took the place meanwhile: never write over it, and only call it this item's when it is the same content
+      return isContent(target, `sha256:${hex}`, signal)
     }
     await fs.mkdir(path.dirname(target), {recursive: true})
     await renameWithRetry(staged, target)

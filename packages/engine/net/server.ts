@@ -15,7 +15,7 @@ import {createReadStream} from 'node:fs'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import https from 'node:https'
-import {constants as cryptoConstants, randomBytes, X509Certificate} from 'node:crypto'
+import {constants as cryptoConstants, X509Certificate} from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
 import type {Duplex} from 'node:stream'
@@ -699,5 +699,3 @@ export class NetServer {
     for (const id of this.eventSockets.keys()) void this.sendVectors(id).catch(() => undefined)
   }
 }
-
-export const randomToken = () => randomBytes(16).toString('hex')

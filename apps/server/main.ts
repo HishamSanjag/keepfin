@@ -42,7 +42,16 @@ function ensureWritable(dir: string, what: string) {
   }
 }
 
+/** A console command (`docker exec`) runs as root: what it writes must still belong to the server's own user. */
+function becomeServerUser() {
+  if (process.getuid?.() !== 0) return
+  process.setgroups?.([])
+  process.setgid?.(Number(process.env.PGID ?? 1000))
+  process.setuid?.(Number(process.env.PUID ?? 1000))
+}
+
 async function run() {
+  if (process.argv.length > 2) becomeServerUser()
   ensureWritable(config, 'config')
   ensureWritable(dataDir, 'config')
   const accounts = new Accounts({dir: dataDir})
@@ -51,7 +60,9 @@ async function run() {
   primary.resolve(accounts)
   const people = new People({dir: path.join(config, 'people')})
 
-  const command = await runCommand(process.argv.slice(2), accounts, sessions)
+  // apps sign in as a person and sync that person's library; removing the person ends their devices at once
+  const devices = new Devices({dir: dataDir, mirror: path.join(media, '.keepfin', 'revoked-devices.json')})
+  const command = await runCommand(process.argv.slice(2), {accounts, sessions, devices})
   if (command) {
     for (const line of command) console.log(line)
     return
@@ -105,8 +116,19 @@ async function run() {
     log: (level, area, line) => log[level](area, line),
   })
   activity.seed(host.snapshot().jobs)
-  // apps sign in as a person and sync that person's library; removing the person ends their devices at once
-  const devices = new Devices({dir: dataDir, mirror: path.join(media, '.keepfin', 'revoked-devices.json')})
+  // the reset-password command runs beside this process: take in what it changed
+  for (const [name, store] of Object.entries({accounts, sessions, devices})) {
+    const file = path.join(dataDir, `${name}.json`)
+    fs.watchFile(file, {interval: 2000, persistent: false}, (now) => {
+      if (!now.size) return // gone or unreadable: keep what is in memory
+      try {
+        const changed = store.reload()
+        if (changed?.length) log.info('people', `password reset from the console for ${changed.map((who) => `"${who}"`).join(', ')}`)
+      } catch (error) {
+        log.error('server', `${name}.json changed and could not be read again: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })
+  }
   const forgetPerson = host.forgetPerson
   host.forgetPerson = async (id) => {
     const revoked = devices.revokePerson(id)

@@ -23,7 +23,7 @@ import {FileJournal} from './journal.js'
 import {CloudRemote} from './cloudRemote.js'
 import {friendlyCloudError, pull, push} from './mirror.js'
 import {migrateLegacyMirror} from './migrate.js'
-import type {MirrorOptions, MirrorProgress, PullReport, PushReport} from './mirror.js'
+import type {MirrorOptions, MirrorProgress, PullReport} from './mirror.js'
 import {CloudTransport, KEEPFIN_DIR} from './transport.js'
 import type {CloudProvider} from '../../shared/core/cloud.js'
 

@@ -22,10 +22,12 @@ export interface KeepSettings {
   downloadedHere: string[]
   /** Items this PC let go on purpose (Remove from this PC): the files step never brings them back. */
   letGo: string[]
+  /** Items the person got here on purpose (Get it on this PC): making room never takes them, only Remove and Free up do. */
+  got: string[]
 }
 
 type Stored = KeepSettings & {v: 1; libraryId: string}
-export const emptyKeep = (): KeepSettings => ({choice: {}, always: {spaces: [], playlists: [], items: []}, downloadedHere: [], letGo: []})
+export const emptyKeep = (): KeepSettings => ({choice: {}, always: {spaces: [], playlists: [], items: []}, downloadedHere: [], letGo: [], got: []})
 const LISTS = {space: 'spaces', playlist: 'playlists', item: 'items'} as const
 
 export class KeepStore {
@@ -63,7 +65,15 @@ export class KeepStore {
     const now = await this.read()
     const rest = now.letGo.filter((id) => !ids.includes(id))
     const next = on ? [...rest, ...ids] : rest
-    if (next.length !== now.letGo.length || next.some((id, i) => id !== now.letGo[i])) await this.save({...now, letGo: next})
+    const got = on ? now.got.filter((id) => !ids.includes(id)) : now.got
+    if (got.length !== now.got.length || next.length !== now.letGo.length || next.some((id, i) => id !== now.letGo[i])) await this.save({...now, letGo: next, got})
+  }
+
+  /** Get it on this PC: wanted here again, and safe from making room. */
+  async noteGot(id: string): Promise<void> {
+    await this.setLetGo([id], false)
+    const now = await this.read()
+    if (!now.got.includes(id)) await this.save({...now, got: [...now.got, id]})
   }
 
   async noteDownloadedHere(ids: string[]): Promise<void> {

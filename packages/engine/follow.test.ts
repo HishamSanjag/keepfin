@@ -252,7 +252,7 @@ test('the schedule: an overdue check shortly after launch, then every 15 minutes
     }
     const manual = other('Manual', 'https://www.youtube.com/playlist?list=PLmanual', 'manual', 90 * HOUR)
     const off = other('Off', 'https://www.youtube.com/playlist?list=PLoff', 'off', 90 * HOUR)
-    const fresh = other('Fresh', 'https://www.youtube.com/playlist?list=PLfresh', 'auto', 2 * HOUR)
+    other('Fresh', 'https://www.youtube.com/playlist?list=PLfresh', 'auto', 2 * HOUR)
     const own = f.index.saveCollection({name: 'Own'}).id
     const mix = f.index.ensureCollection({url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa&list=RDaaaaaaaaaaa', name: 'Mix', kind: 'playlist', space: 'music'})
     f.index.updateCollection(mix.id, (current) => {

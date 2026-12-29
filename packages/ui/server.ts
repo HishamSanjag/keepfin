@@ -104,7 +104,6 @@ export const saveItemFile = (itemId: string) => saveToDevice(`/media/v1/item/${e
 
 // Who is signed in: loaded once at start in server mode, so screens can check role and permissions.
 let me: Person | undefined
-let meError = ''
 let started = false
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
@@ -117,9 +116,7 @@ export function loadMe() {
     .then((result) => {
       me = result.person
     })
-    .catch((error) => {
-      meError = error instanceof Error ? error.message : String(error)
-    })
+    .catch(() => undefined)
     .finally(emit)
 }
 export const refreshMe = () => {
@@ -127,7 +124,6 @@ export const refreshMe = () => {
   loadMe()
 }
 export const getMe = () => me
-export const meLoadError = () => meError
 export const useMe = () => {
   loadMe()
   return useSyncExternalStore(

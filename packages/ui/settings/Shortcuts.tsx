@@ -1,5 +1,4 @@
 import {Kbd} from '../ui/controls'
-import {Group} from '../ui/SettingCard'
 
 const shortcuts: [string[], string][] = [
   [['Ctrl', 'K'], 'Search your library (or paste a link into the search bar)'],
@@ -31,13 +30,5 @@ export function ShortcutList() {
           </div>
         ))}
       </dl>
-  )
-}
-
-export function Shortcuts() {
-  return (
-    <Group id="shortcuts" title="Keyboard shortcuts">
-      <ShortcutList />
-    </Group>
   )
 }

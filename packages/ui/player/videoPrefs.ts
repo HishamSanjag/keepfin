@@ -78,8 +78,3 @@ export const useVideoPrefs = () =>
     },
     current,
   )
-/** Tests start from what storage holds. */
-export const reloadVideoPrefs = () => {
-  state = undefined
-  listeners.forEach((listener) => listener())
-}

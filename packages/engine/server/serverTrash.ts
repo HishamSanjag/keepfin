@@ -6,7 +6,7 @@ import type {SyncViews} from '../../shared/core/sync.js'
 import {isInside} from '../library/index.js'
 import {toKeepfinTrash} from '../library/files.js'
 import {projectEnv, projectItem} from '../store/mapping.js'
-import {resolvePlacement} from '../store/device.js'
+import {fold, resolvePlacement} from '../store/device.js'
 
 type View = Pick<SyncViews, 'items' | 'placements' | 'spaces' | 'sets'>
 
@@ -21,11 +21,11 @@ export async function trashDeletedFiles(root: string, views: View, done: Set<str
   for (const item of views.items) {
     if (item.status !== 'deleted' || done.has(item.id)) continue
     done.add(item.id)
-    live ??= new Set(views.items.filter((i) => i.status !== 'deleted').flatMap((i) => files(i.id).map((f) => f.file)))
+    live ??= new Set(views.items.filter((i) => i.status !== 'deleted').flatMap((i) => files(i.id).map((f) => fold(f.file))))
     env ??= projectEnv({spaces: views.spaces, profile: {}}, {replicaId: 'here', root, linked: {}, items: {}, collections: {}, art: new Set()})
     for (const {placement, file} of files(item.id)) {
       const inside = isInside(root, file) && !isInside(path.join(root, '.keepfin'), file)
-      if (!inside || live.has(file) || !(await fs.stat(file).then((s) => s.isFile(), () => false))) continue // another item still uses it
+      if (!inside || live.has(fold(file)) || !(await fs.stat(file).then((s) => s.isFile(), () => false))) continue // another item still uses it
       try {
         const entry = projectItem(item, {here: placement}, favourites.has(item.id), views.sets[`tags:${item.id}`], env)
         await toKeepfinTrash(noArt, entry, root)

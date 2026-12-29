@@ -1,7 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import https from 'node:https'
 import tls from 'node:tls'
 import {pairPin} from '../../shared/core/net.js'
 import {buildCertificate, certExpiry, spkiOfCertificate} from './cert.js'

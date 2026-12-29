@@ -488,6 +488,37 @@ export async function registerServerSuite({test, sent, last, calls}) {
     assert.equal(await page.locator('#setting-free-up').getByRole('button').count(), 0)
   }, {fake: {server: 'connected', freeNothing: true}})
 
+  const openFullPlayer = async (page) => {
+    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Library'}).or(page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'})).first().click()
+    await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
+    await page.getByRole('dialog', {name: 'Now playing'}).waitFor()
+    await page.waitForURL(/\/playing$/)
+  }
+  const stays = async (page, path_) => {
+    await page.getByRole('dialog', {name: 'Now playing'}).waitFor({state: 'detached'})
+    await page.waitForTimeout(600)
+    assert.match(new URL(page.url()).pathname, path_)
+  }
+  await test('server web history: going to another page from the open music player stays there', async (page) => {
+    await openFullPlayer(page)
+    await page.keyboard.press('Control+l')
+    await stays(page, /^\/downloads/)
+    await page.goBack()
+    await page.waitForFunction(() => !location.pathname.startsWith('/downloads') && location.pathname !== '/playing')
+  }, {server: true})
+  await test('server web history: opening a space from the open music player, on another tab, stays on the space', async (page) => {
+    await openFullPlayer(page)
+    await page.getByRole('button', {name: 'Collapse player'}).click()
+    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Home'}).or(page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Home'})).first().click()
+    await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
+    await page.waitForURL(/\/playing$/)
+    // the player covers the sidebar: the click goes to the button itself (the view changes first, then the tab)
+    await page.locator('aside.rail').getByRole('list', {name: 'Spaces'}).locator('button', {hasText: 'Videos'}).first().dispatchEvent('click')
+    await stays(page, /^\/library\/space\/videos/)
+  }, {server: true})
+
   // The web page Keepfin Server serves: Backups is a group of Settings › Storage, answered here by a stand-in for the server's routes.
   for (const mode of ['dark', 'light']) {
     await test(`server web (${mode}): Backups in Storage lists, adds, runs and removes backups`, async (page) => {

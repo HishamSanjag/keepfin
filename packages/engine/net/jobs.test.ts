@@ -6,10 +6,10 @@ import {randomUUID} from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type {RemoteJobView} from '../manager.js'
-import {PeerClient, PeerHttpError} from './client.js'
+import {PeerClient} from './client.js'
 import {guardUrl, UrlRefused} from './guard.js'
 import {JobsHost, OutgoingJobs, payloadHash, type JobPort} from './jobs.js'
-import {World, until, type Node} from './testkit.js'
+import {World, until} from './testkit.js'
 
 class FakePort implements JobPort {
   created: {jobId: string; url: string; format: unknown; options?: unknown; space?: string; musicVideo?: boolean}[] = []
@@ -344,9 +344,6 @@ test('the guard follows redirects hop by hop, connects only to checked addresses
     (e: UrlRefused) => e.reason.startsWith('address:'),
   )
 })
-
-void PeerHttpError
-type _Unused = Node
 
 test('the music video choice travels with the request: absent or not true means no video, and it is part of the request identity', async () => {
   const r = await rig()

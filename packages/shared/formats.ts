@@ -7,7 +7,6 @@ import {
   type AudioOption,
   type MediaInfo,
   type VideoCodec,
-  type VideoOption,
 } from './contracts.js'
 import {collectSourceTags} from './library.js'
 import {mediaFromInfo} from './core/formats.js'

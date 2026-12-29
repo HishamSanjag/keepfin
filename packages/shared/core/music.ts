@@ -24,9 +24,7 @@ import {
   musicCoreTitle,
   musicFlatCandidates,
   musicIsConfidentScore,
-  musicNormalize,
   musicParseSongsApi,
-  musicRanked,
   musicScore,
   musicSearches,
   musicSongsApiBody,
@@ -142,8 +140,6 @@ function toScored<C extends MatchCandidate>(matches: JsMatch[], candidates: C[])
 
 // -- text ---------------------------------------------------------------------------------------------------------
 
-export const normalize = (value: string): string => musicNormalize(value)
-
 /** Title without featuring credits and edition suffixes, which services format differently. */
 export const coreTitle = (title: string): string => musicCoreTitle(title)
 
@@ -185,11 +181,6 @@ export const parseFlatSearch = (data: unknown, origin: CandidateOrigin): MatchCa
 
 /** 0 to 1, not rounded. */
 export const scoreCandidate = (track: MatchTrack, candidate: MatchCandidate): number => musicScore(toTrack(track), toCandidate(candidate))
-
-/** Every candidate at or above MIN_CONFIDENCE, once per video, best first. */
-export function rankedMatches<C extends MatchCandidate>(track: MatchTrack, candidates: C[]): ScoredCandidate<C>[] {
-  return toScored(musicRanked(toTrack(track), candidates.map(toCandidate)), candidates)
-}
 
 /** The best candidate, or undefined when none reaches MIN_CONFIDENCE. */
 export function bestMatch<C extends MatchCandidate>(track: MatchTrack, candidates: C[]): ScoredCandidate<C> | undefined {

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react'
-import type {DevicesState, PairingView} from '../../../shared/devices'
+import type {PairingView} from '../../../shared/devices'
 import {messageOf} from '../../bridge'
 import {toast} from '../../toasts'
 import {Badge, Button, InlineAlert, Spinner} from '../../ui/controls'

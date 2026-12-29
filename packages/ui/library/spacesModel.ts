@@ -42,8 +42,6 @@ export const iconNames: Record<string, string> = {
   computer: 'Computer',
 }
 
-export const isSmart = (space: Pick<Space, 'type'>) => space.type === 'smart'
-
 /** Items a smart space gathers right now (files that are gone from disk are left out). */
 export function smartMatches(rules: SmartRules | undefined, items: readonly LibraryItem[], collections: readonly Collection[], now = Date.now()): LibraryItem[] {
   if (!rules) return []

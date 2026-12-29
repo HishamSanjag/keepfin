@@ -11,18 +11,14 @@ import {
   defaultFollow,
   defaultSpaceFor,
   folderSpaces,
-  followIntervals,
-  isInfiniteSource,
   mediaKindOf,
   normalizeTags,
   normalizeTitle,
-  parseLrc,
   restoreOrder,
   sameRecording,
   sortBySourceOrder,
   sourceIdFromUrl,
   sourceIdOfCollection,
-  DEVICE_SPACE_ID,
   isDeviceId,
   type Collection,
   type CollectionFollow,
@@ -39,13 +35,12 @@ import {
 import {applyPlayback} from '../../shared/playbackRules.js'
 import type {LibraryBatchPush, LibraryDeltaPush, LibraryMeta} from '../../shared/contracts.js'
 import {providerName} from '../../shared/providers.js'
-import {ArtStore, LibraryArt, posterFrame} from './art.js'
+import {ArtStore, LibraryArt} from './art.js'
 import {buildLookups, type Lookups} from './parts/lookups.js'
-import {findSidecars, isMusicVideoFile, musicVideoNames, readEmbeddedLyrics, readInfoChapters, readTags} from './tags.js'
+import {isMusicVideoFile} from './tags.js'
 import {fingerprint} from './fingerprint.js'
 import {renameWithRetry} from '../fsutil.js'
 import {videoCompanionStem, videoCompanionSuffix} from '../../shared/core/copies.js'
-import {matchDamaged} from '../engine/outputs.js'
 import {Slicer} from '../store/slices.js'
 import {LibraryCollections} from './parts/collections.js'
 import type {LibraryCore} from './parts/core.js'
@@ -226,7 +221,6 @@ export class LibraryIndex {
   /** Completed jobs being added to the library (their files are read before the item exists). */
   private adopting = 0
   private readonly artRequests = new Map<string, {id: string; thumbnail?: string; file: string}>()
-  private readonly idle = new Set<() => void>()
   // lookup tables for duplicate detection, rebuilt after any change to the entries
   private tables?: Lookups
   // lyrics text cache (memory only)
@@ -1151,12 +1145,13 @@ export class LibraryIndex {
     for (const id of ids) {
       const entry = this.entries.get(id)
       if (!entry) continue
+      // while the entry is still there: it says which Keepfin folder holds the picture
+      void this.art.remove(id)
       this.entries.delete(id)
       this.byPath.delete(keyOf(entry.path))
       this.lyricsText.delete(id)
       this.artRequests.delete(id)
       paths.push(entry.path)
-      void this.art.remove(id)
       this.options.persistence?.noteArt?.(id, false)
     }
     if (!paths.length) return

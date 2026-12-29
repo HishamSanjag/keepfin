@@ -44,6 +44,9 @@ export interface ServerJobsDeps {
   removedElsewhere?(ids: string[]): void
 }
 
+/** The history kept beside the outgoing jobs' file. */
+export const historyFileOf = (file: string) => file.replace(/\.json$/, '') + '-history.json'
+
 export class ServerJobs {
   private timer: NodeJS.Timeout | undefined
   private readonly unsure = new Set<string>()
@@ -60,7 +63,7 @@ export class ServerJobs {
     const out = await OutgoingJobs.open(deps.file)
     let jobs: ServerJobs | undefined
     const history = await HistoryClient.open({
-      file: deps.file.replace(/\.json$/, '') + '-history.json',
+      file: historyFileOf(deps.file),
       client: deps.client,
       reachable: deps.reachable,
       deviceName: deps.deviceName ?? 'This PC',

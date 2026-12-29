@@ -598,14 +598,6 @@
 .option-title {
   font-weight: 600;
 }
-.title-with-icon {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.title-with-icon .icon {
-  color: var(--accent-text);
-}
 .option-desc {
   margin-top: 2px;
   font-size: 13px;
@@ -948,10 +940,6 @@
 }
 .sk-line {
   height: 11px;
-}
-.sk-title {
-  height: 18px;
-  width: 92%;
 }
 .sk-chip {
   width: 34px;

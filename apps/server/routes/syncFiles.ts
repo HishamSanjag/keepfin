@@ -1,10 +1,9 @@
 // Files over the sync routes: a library file out with Range (the same answers as the device protocol's revisions), a device's file in.
 import {createHash, randomBytes} from 'node:crypto'
-import {createReadStream, createWriteStream} from 'node:fs'
+import {createReadStream, createWriteStream, existsSync, renameSync} from 'node:fs'
 import fs from 'node:fs/promises'
 import type http from 'node:http'
 import path from 'node:path'
-import {renameWithRetry} from '../../../packages/engine/fsutil.js'
 import {HttpError} from './context.js'
 
 /** GET/HEAD of one file with a single Range; answers like net/server.ts: 200, 206 or 416. */
@@ -72,7 +71,9 @@ export async function receiveFile(req: http.IncomingMessage, target: string, hex
     })
     if (received !== size) throw new HttpError(400, 'The file is shorter than it said.')
     if (hash.digest('hex') !== hex) throw new HttpError(422, 'The file is not the one its hash names.')
-    await renameWithRetry(temp, target)
+    // another upload may have taken the place while this one came in: nothing runs between the look and the rename
+    if (existsSync(target)) throw new HttpError(409, 'A file is already there.')
+    renameSync(temp, target)
   } catch (error) {
     out.destroy()
     await fs.rm(temp, {force: true}).catch(() => undefined)

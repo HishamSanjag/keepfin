@@ -7,7 +7,7 @@ import {useSyncExternalStore} from 'react'
 import {switchStart, type LibraryItem, type PlayQuality, type PlaySub, type PrepareResult} from '../../shared/library'
 import {messageOf, native, request, serverMode} from '../bridge'
 import {saveItemFile} from '../server'
-import {getLibItem, getLibrary, isVideoSong, libraryAct, libraryRequest, librarySettings, notePlayback} from '../library/libStore'
+import {getLibItem, isVideoSong, libraryAct, libraryRequest, librarySettings, notePlayback} from '../library/libStore'
 import {playableKind} from '../library/model'
 import {artworkSrc, itemUrl, musicVideoUrl, playbackUrl} from '../media'
 import {isSharedItem} from '../sharedspaces/registry'
@@ -83,7 +83,6 @@ export const getPlayer = () => state
 export function usePlayer<T>(selector: (state: PlayerState) => T): T {
   return useSyncExternalStore(subscribe, () => selector(state))
 }
-export const usePlayerState = () => useSyncExternalStore(subscribe, () => state)
 
 // ---- time (its own store: only the seek bar and lyrics listen) ---------------------------------------
 
@@ -102,7 +101,6 @@ const subscribeTime = (listener: () => void) => {
   }
 }
 export const useTime = () => useSyncExternalStore(subscribeTime, () => time)
-export const getTime = () => time
 
 // ---- persistence ---------------------------------------------------------------------------------------
 

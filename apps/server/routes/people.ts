@@ -3,12 +3,15 @@ import {clearCookie, type Sessions} from '../sessions.js'
 import type {Throttle} from '../throttle.js'
 import type {Primary} from '../primary.js'
 import {formatBytes} from '../log.js'
+import type {Devices} from '../devices.js'
 import type {Photos} from '../photos.js'
 import {HttpError, type RouteContext} from './context.js'
 
 export type PeopleDeps = {
   accounts: Accounts
   sessions: Sessions
+  /** The apps that sync as someone: listed with the browsers, and signed out with them. */
+  devices?: Devices
   throttle: Throttle
   /** Profile photos: the version rides on each person, and a removed person's photo goes. */
   photos?: Photos
@@ -70,6 +73,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
     throttle.succeed(key)
     await guarded(() => accounts.setPassword(auth.person.id, auth.person.id, String(body.password ?? '')))
     sessions.revokeOthers(auth.person.id, auth.sessionId)
+    deps.devices?.signOutPerson(auth.person.id)
     ctx.log.info('people', `password changed by "${auth.person.name}"`)
     return noContent(), true
   }
@@ -83,27 +87,43 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
   if (pathname === '/api/v1/sessions' && method === 'GET') {
     const all = owner && new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('all') === '1'
     const ids = all ? accounts.list().map((p) => p.id) : [auth.person.id]
-    const list = ids.flatMap((id) =>
-      sessions.list(id).map((s) => ({
+    const list = ids.flatMap((id) => [
+      ...sessions.list(id).map((s) => ({
         id: s.id,
         ...(all ? {personId: s.personId} : {}),
-        kind: s.kind,
+        kind: 'browser',
         label: s.label,
         address: s.address,
         created: s.created,
         lastUsed: s.lastSeen,
         current: s.id === auth.sessionId,
       })),
-    )
+      ...(deps.devices?.list(id) ?? []).map((d) => ({
+        id: d.id,
+        ...(all ? {personId: d.personId} : {}),
+        kind: 'device',
+        label: d.name,
+        address: '',
+        created: d.createdAt,
+        lastUsed: d.lastSeenAt,
+        current: false,
+      })),
+    ])
     return json(200, {sessions: list}), true
   }
 
   if (pathname.startsWith('/api/v1/sessions/') && method === 'DELETE') {
     const id = lastSegment(pathname, '/api/v1/sessions/')
     const target = id ? sessions.list(auth.person.id).find((s) => s.id === id) ?? (owner ? accounts.list().flatMap((p) => sessions.list(p.id)).find((s) => s.id === id) : undefined) : undefined
-    if (!target) throw new HttpError(404, 'Not found.')
+    if (!target) {
+      const device = id ? deps.devices?.get(id) : undefined
+      if (!device || (device.personId !== auth.person.id && !owner)) throw new HttpError(404, 'Not found.')
+      deps.devices!.revoke(device.id)
+      ctx.log.info('auth', `device removed: "${device.name}" by ${auth.person.name}`)
+      return noContent(), true
+    }
     sessions.revoke(target.id)
-    ctx.log.info('auth', `session ended by "${auth.person.name}" (${target.kind}, ${target.address})`)
+    ctx.log.info('auth', `session ended by "${auth.person.name}" (${target.address})`)
     if (target.id === auth.sessionId) return json(204, undefined, {'Set-Cookie': clearCookie(ctx.secure())}), true
     return noContent(), true
   }
@@ -142,6 +162,7 @@ export async function peopleRoutes(ctx: RouteContext, deps: PeopleDeps): Promise
       const body = await ctx.readJson()
       await guarded(() => accounts.setPassword(by, id, String(body.password ?? '')))
       sessions.revokePerson(id)
+      deps.devices?.signOutPerson(id)
       ctx.log.info('people', `password reset by "${auth.person.name}" for "${accounts.get(id)?.name}"`)
       return noContent(), true
     }

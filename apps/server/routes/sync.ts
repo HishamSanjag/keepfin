@@ -5,8 +5,9 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import {formatBytes} from '../../../packages/shared/contracts.js'
 import path from 'node:path'
+import {isContent} from '../../../packages/engine/copies/removeChecked.js'
 import {DEFAULT_LIMITS, AttemptLimiter, type Limits} from '../../../packages/engine/net/limits.js'
-import {formatVector, frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from '../../../packages/engine/net/segments.js'
+import {frame, frameReader, FrameError, ingestSegment, listSegments, missingFor, parseVector, vectorHeader, vectorOf} from '../../../packages/engine/net/segments.js'
 import {targetInside, vectorText, type PersonSyncLibrary, type PersonSyncSource} from '../../../packages/engine/library/personSync.js'
 import type {HostShared} from '../../../packages/engine/library/hostShared.js'
 import type {Devices} from '../devices.js'
@@ -125,6 +126,11 @@ export function createSyncRoutes(deps: SyncDeps): (ctx: RouteContext) => Promise
         if (!file) throw new HttpError(404, 'This file is not in your library.')
         const release = begin(ctx.auth.sessionId)
         try {
+          // a device is about to remove its own copy: the name is no proof, the bytes are
+          if (ctx.method === 'HEAD' && new URL(ctx.req.url ?? '/', 'http://local').searchParams.get('read') === '1' && !(await isContent(file, `sha256:${hex}`))) {
+            ctx.log.warn('files', `"${path.parse(file).name}" is not the file the library knows (changed or damaged); ${who} keeps its own copy`)
+            throw new HttpError(404, 'This file was changed or damaged on the server.')
+          }
           return await sendFile(ctx.req, ctx.res, file, `"sha256:${hex}"`, limits.maxRangeBytes, undefined, ctx.method === 'GET' ? (sent) => ctx.log.info('files', `sent "${path.parse(sent.file).name}" (${formatBytes(sent.size)}) to ${who}`) : undefined), true
         } finally {
           release()

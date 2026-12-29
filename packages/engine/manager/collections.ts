@@ -44,7 +44,7 @@ export class Collections {
 
   /** The app is closing: stop every discovery and follow check. */
   close() {
-    for (const id of this.sessions.keys()) this.cancelDiscovery(id)
+    for (const session of this.sessions.values()) this.stop(session)
     for (const controller of this.followControllers.keys()) controller.abort(new Error('Keepfin is closing.'))
   }
 
@@ -78,9 +78,19 @@ export class Collections {
     return false
   }
 
-  /** The entries of an open review, if the id names one. */
+  /** The entries of an open review of the current person, if the id names one. */
   entriesOf(id: unknown) {
-    return typeof id === 'string' ? this.sessions.get(id)?.discovery.entries : undefined
+    return this.mine(id)?.discovery.entries
+  }
+
+  /** Who opened a review (undefined: the primary person). */
+  ownerOf(id: string) {
+    return this.sessions.get(id)?.owner
+  }
+
+  private mine(id: unknown) {
+    const session = typeof id === 'string' ? this.sessions.get(id) : undefined
+    return session?.owner === currentOwner() ? session : undefined
   }
 
   private pushDiscovery(session: Session, immediate = false) {
@@ -106,19 +116,12 @@ export class Collections {
       throw new Error('Invalid discovery session.')
     if (this.sessions.has(id))
       throw new Error('This discovery session already exists.')
-    if (
-      [...this.sessions.values()].filter(
-        (s) => s.discovery.state === 'discovering',
-      ).length >= 2
-    )
+    // the limits are per person: nobody waits for, or loses a review to, someone else
+    const own = [...this.sessions].filter(([, s]) => s.owner === currentOwner())
+    if (own.filter(([, s]) => s.discovery.state === 'discovering').length >= 2)
       throw new Error('Finish or cancel another collection first.')
-    while (this.sessions.size >= 8) {
-      const old = [...this.sessions].find(
-        ([, s]) => s.discovery.state !== 'discovering',
-      )
-      if (!old) throw new Error('Too many collection sessions.')
-      this.sessions.delete(old[0])
-    }
+    const done = own.filter(([, s]) => s.discovery.state !== 'discovering')
+    for (const [old] of done.slice(0, Math.max(0, own.length - 7))) this.sessions.delete(old)
     const session: Session = {
       discovery: {
         id,
@@ -207,7 +210,7 @@ export class Collections {
   }
 
   private session(id: unknown) {
-    const session = typeof id === 'string' ? this.sessions.get(id) : undefined
+    const session = this.mine(id)
     if (!session)
       throw new Error('Collection review expired. Inspect the link again.')
     return session
@@ -233,14 +236,17 @@ export class Collections {
   }
 
   cancelDiscovery(id: unknown) {
-    const session = typeof id === 'string' ? this.sessions.get(id) : undefined
+    const session = this.mine(id)
     if (!session) return null
-    if (session.discovery.state === 'discovering') {
-      session.discovery.state = 'cancelled'
-      session.controller?.abort(new Error('Discovery cancelled.'))
-      this.pushDiscovery(session, true)
-    }
+    this.stop(session)
     return structuredClone(session.discovery)
+  }
+
+  private stop(session: Session) {
+    if (session.discovery.state !== 'discovering') return
+    session.discovery.state = 'cancelled'
+    session.controller?.abort(new Error('Discovery cancelled.'))
+    this.pushDiscovery(session, true)
   }
 
   async enqueueDiscovered(

@@ -13,7 +13,7 @@
 // Limits: unknown keys reach these endpoints only inside the 2-minute pairing mode; 5 attempts per 10 minutes per peer key and per
 // source address; a session expires 2 minutes after /start; tokens carry 128 random bits, are consumed on first sight, and are
 // never logged.
-import {randomBytes, randomInt, randomUUID, timingSafeEqual} from 'node:crypto'
+import {randomBytes, randomInt, randomUUID} from 'node:crypto'
 import {DOMAIN_PAIR, deviceIdOf, pairCommitment, pairPin, pairSas, pairTranscript, PAIR_NONCE_BYTES, signDomain, verifyDomain, buildPairQr, pairCodeOf} from '../../shared/core/net.js'
 import {fingerprintOf, type DeviceIdentity} from './identity.js'
 import {AttemptLimiter, type Limits} from './limits.js'
@@ -368,9 +368,4 @@ export function peerInfo(spki: Uint8Array, body: {name?: unknown; platform?: unk
   }
   const text = (value: unknown, fallback: string) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 40) : fallback)
   return {spki, deviceId: deviceIdOf(spki), name: text(body.name, 'Another device'), platform: text(body.platform, 'unknown'), libraries}
-}
-
-/** Constant-time equality of two pins. */
-export function samePin(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
 }

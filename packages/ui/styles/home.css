@@ -7,11 +7,6 @@
   align-content: start;
   min-width: 0;
 }
-.home-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 .group-title {
   font-family: var(--font-display);
   font-size: 17px;
@@ -87,9 +82,6 @@
 @container main (max-width: 560px) {
   .online-card {
     flex-wrap: wrap;
-  }
-  .omni-go {
-    display: none;
   }
 }
 /* ---------- Now playing panel, lyrics overlay, quality chip ---------- */

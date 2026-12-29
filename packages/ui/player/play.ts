@@ -123,7 +123,6 @@ export function watchVideoSong(item: LibraryItem) {
 }
 /** A video's sound in the music player. */
 export const playAsAudio = (item: LibraryItem) => playQueue([item.id])
-export const isPlayingAnything = () => getPlayer().playing
 
 const savePosition = (id: string, position: number) => {
   setResumePosition(id, position)

@@ -125,7 +125,7 @@ test('Separate again with Remove: the song A holds is forgotten too', async () =
 })
 
 test('Separate again with A unreachable: refused until the person agrees; then nothing is published and A keeps everything', async () => {
-  const {rig, live, engine, tOf} = await combined()
+  const {rig, live, engine} = await combined()
   try {
     await syncUp(rig, live.store, 'Song 13')
     await rig.a.service.close()

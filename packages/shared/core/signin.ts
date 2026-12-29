@@ -2,7 +2,7 @@
 // and the desktop's sign-in code. This is the only file that imports the core's signin package.
 //
 // The core owns the site table (links, cookie domains, session cookie names) and the decisions; it never sees cookie values.
-import {signInGoogleMessage, signInIsGoogle, signInIsSignedIn, signInNotice, signInOrder, signInRetry, signInSite, signInSiteKeys, signInSiteOf, JsSignInSource} from '../../../build/core-js/keepfin-core.mjs'
+import {signInGoogleMessage, signInIsGoogle, signInIsSignedIn, signInNotice, signInRetry, signInSite, signInSiteKeys, signInSiteOf, JsSignInSource} from '../../../build/core-js/keepfin-core.mjs'
 
 export type SignInSite = {key: string; name: string; domains: string[]; sessionCookies: string[]; loginUrl: string; hint?: string}
 
@@ -37,11 +37,6 @@ export function allSites(): SignInSite[] {
 /** Whether the cookies hold a live sign-in for the site `key` at `nowSeconds`. */
 export function signedIn(key: string, cookies: SignInCookie[], nowSeconds: number): boolean {
   return signInIsSignedIn(key, cookies.map((c) => c.name), cookies.map((c) => c.domain), cookies.map((c) => c.expiry), nowSeconds)
-}
-
-/** The sources in the order they are tried: Keepfin's own first, then browsers (Firefox first). */
-export function orderSources<T extends SignInSource>(sources: T[]): T[] {
-  return Array.from(signInOrder(sources.map(toCore)), (i) => sources[i])
 }
 
 /** The row text for a source: "Signed in" or "Signed in with Firefox". */

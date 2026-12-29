@@ -109,7 +109,6 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
     override fun keepUsage() = KeepUsage(3L * 1024 * 1024 * 1024, 8L * 1024 * 1024 * 1024, 20L * 1024 * 1024 * 1024, 100L * 1024 * 1024 * 1024)
     override fun keepRules(): KeepRules = rules
     override fun setKeepRules(rules: KeepRules) { calls += "rules"; this.rules = rules }
-    override fun setItemAlways(itemId: String, always: Boolean) { calls += "item:$itemId:$always" }
     override fun setDownloadHere(on: Boolean) { calls += "here:$on"; flow.value = flow.value.copy(downloadHere = on) }
     override fun dismissJob(requestId: String) { calls += "dismiss:$requestId" }
 

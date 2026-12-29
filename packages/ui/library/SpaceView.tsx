@@ -34,7 +34,7 @@ import {
 import {HereChip, NothingHere, useHereFilter} from './HereFilter'
 import {HeroTrail} from './Hero'
 import {useKeepEntry} from './keepMenu'
-import {AlbumDetail, AlbumsGrid, ArtistDetail, ArtistsGrid, PlaylistDetail, PlaylistTiles, type PlaylistTarget} from './MusicViews'
+import {AlbumDetail, AlbumsGrid, ArtistDetail, ArtistsGrid, PlaylistDetail, PlaylistTiles} from './MusicViews'
 import {SongList} from './SongList'
 import {Toolbar, type ViewMode} from './Toolbar'
 

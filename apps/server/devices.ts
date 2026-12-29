@@ -18,7 +18,7 @@ export class Devices {
   private readonly file: string
   private readonly now: () => number
   private readonly mirror: string | undefined
-  private items: Stored[]
+  private items: Stored[] = []
   private seenSaved = 0
   private readonly listeners = new Set<(device: DeviceInfo) => void>()
 
@@ -30,7 +30,7 @@ export class Devices {
     this.file = path.join(dir, 'devices.json')
     this.mirror = mirror
     this.now = now ?? Date.now
-    const saved = readJson<{serverId?: string; devices?: Stored[]}>(this.file, {})
+    const saved = this.read()
     this.items = saved.devices ?? []
     this.serverId = saved.serverId ?? randomUUID()
     const revoked = mirror ? readJson<Record<string, number>>(mirror, {}) : {}
@@ -42,6 +42,18 @@ export class Devices {
       }
     }
     if (changed) this.save()
+  }
+
+  private read() {
+    return readJson<{serverId?: string; devices?: Stored[]}>(this.file, {})
+  }
+
+  /** Takes in what another process wrote (the reset-password command); a device it signed out is cut off now. */
+  reload(): void {
+    const before = this.items
+    this.items = this.read().devices ?? []
+    const live = new Set(this.items.filter((d) => !d.revokedAt).map((d) => d.id))
+    for (const device of before) if (!device.revokedAt && !live.has(device.id)) this.cutOff(device)
   }
 
   enroll(personId: string, input: {name: string; platform: string; publicKey?: string}): {device: DeviceInfo; token: string} {
@@ -104,6 +116,17 @@ export class Devices {
     return live.length
   }
 
+  /** The person's password changed: their apps have to sign in again (401, "Sign in again"), unlike a removed device (410). */
+  signOutPerson(personId: string): number {
+    const out = this.items.filter((d) => d.personId === personId && !d.revokedAt)
+    if (!out.length) return 0
+    this.items = this.items.filter((d) => !out.includes(d))
+    this.save()
+    for (const device of out) this.remember(device)
+    for (const device of out) this.cutOff(device)
+    return out.length
+  }
+
   onRevoked(listener: (device: DeviceInfo) => void): () => void {
     this.listeners.add(listener)
     return () => void this.listeners.delete(listener)
@@ -111,7 +134,15 @@ export class Devices {
 
   private markRevoked(device: Stored) {
     device.revokedAt = this.now()
-    if (this.mirror) writeJsonAtomic(this.mirror, {...readJson<Record<string, number>>(this.mirror, {}), [device.id]: device.revokedAt})
+    this.remember(device)
+    this.cutOff(device)
+  }
+
+  private remember(device: Stored) {
+    if (this.mirror) writeJsonAtomic(this.mirror, {...readJson<Record<string, number>>(this.mirror, {}), [device.id]: this.now()})
+  }
+
+  private cutOff(device: Stored) {
     for (const listener of [...this.listeners]) listener(publicOf(device))
   }
 

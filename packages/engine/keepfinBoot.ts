@@ -10,6 +10,7 @@ import type {DevicesArgs, DevicesState, LibraryProfile, PlayFromResult} from '..
 import type {LibrarySettings} from '../shared/library.js'
 import type {MoveCheck, MoveProgress, SetupProgress, StorageArgs, StorageOverview, StorageState} from '../shared/storage.js'
 import {CopiesHost} from './copiesHost.js'
+import {CopyProof} from './copies/removeChecked.js'
 import {loadIdentity, type KeyBox} from './net/identity.js'
 import type {JobPort} from './net/jobs.js'
 import type {FirewallPort} from './net/firewall.js'
@@ -309,6 +310,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
   if (live && profile && opened_ && deps.cloud && !deps.beforeOpen) {
     const session = library.persistence
     const folder = opened_
+    const proof = new CopyProof(folder.root, () => copies?.connectedFolders() ?? [])
     serverMode = new ServerMode({
       deviceDir,
       box: deps.cloud.box,
@@ -320,7 +322,7 @@ export async function bootKeepfinFolder(deps: KeepfinBootDeps): Promise<KeepfinB
         deps.push(event)
         where?.noteOthersChanged()
       },
-      copyHolds: async (id) => (await where?.item(id))?.places.some((p) => p.kind === 'drive' || p.kind === 'cloud') ?? false,
+      copyHolds: (contentId) => proof.holds(contentId),
       filesArrived: (art) => serverFiles?.(art),
       find: () => findServersHere(),
       jobsChanged: () => deps.push({type: 'devices', state: withProfiles(devices ? devices.state() : unavailableState(''))}),

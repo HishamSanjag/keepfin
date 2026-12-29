@@ -42,11 +42,6 @@ export function useFollowing(): FollowingState {
   return useSyncExternalStore(subscribe, () => state)
 }
 
-export const isFollowing = (current: FollowingState, name: string | undefined) => {
-  const key = artistKey(name)
-  return !!key && current.artists.some((artist) => artist.key === key)
-}
-
 export async function followArtist(name: string) {
   try {
     setFollowing(await request<FollowingState>({op: 'followArtist', text: name}))

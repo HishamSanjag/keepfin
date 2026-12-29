@@ -11,10 +11,8 @@ html {
 .tabular,
 .job-stats,
 .seek-time,
-.size-text,
 .nav-count,
 .side-count,
-.queue-count,
 .card-time,
 .thumb-duration,
 .activity-text,
@@ -30,7 +28,6 @@ html {
 }
 .shelf-title,
 .section-title,
-.queue-title,
 .group-title {
   font-family: var(--font-display);
 }
@@ -366,10 +363,6 @@ html {
 .rail-foot {
   gap: 4px;
 }
-.rail-foot-links {
-  border-top: 0;
-  padding-top: 0;
-}
 
 /* ---------- Library home ---------- */
 .library-home {
@@ -572,22 +565,6 @@ html {
 /* Queue */
 .downloads-list {
   gap: 0;
-}
-.queue-title {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  font-size: var(--fs-title);
-  line-height: var(--lh-title);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-.queue-count {
-  font-family: var(--font);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: var(--text-2);
 }
 :root[data-theme] .page-toolbar-left > .segmented button.checked {
   background: var(--accent);
@@ -1061,8 +1038,7 @@ select {
   height: 16px;
   border-radius: 5px;
 }
-.page-actions,
-.hero-actions {
+.page-actions {
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -1115,9 +1091,6 @@ select {
 }
 .play-big {
   min-width: 84px;
-}
-.follow-note {
-  max-width: 28ch;
 }
 @container main (max-width: 560px) {
   .page-art .hero-art {
@@ -1272,8 +1245,7 @@ select {
 }
 /* Rows are as wide as the rail, however long their (nowrap) labels are: the rail clips the labels, they never widen the rows. */
 .rail-nav,
-.rail-foot,
-.rail-foot-links {
+.rail-foot {
   grid-template-columns: minmax(0, 1fr);
 }
 /* ---------- A narrow window's sidebar (below 1100 px): the full sidebar opens over the page as a drawer ---------- */
@@ -1296,14 +1268,12 @@ select {
 }
 .rail .wordmark,
 .rail .nav-label,
-.rail .foot-label,
 .rail .side-status-text,
 .rail .activity-text {
   white-space: nowrap;
   transition: opacity var(--rail-dur) var(--ease);
 }
 .rail .nav-item,
-.rail .foot-item,
 .rail .side-status,
 .rail .activity,
 .rail .rail-brand {
@@ -1369,11 +1339,6 @@ select {
   justify-content: flex-start;
   padding: 0 0 0 16px;
 }
-.app[data-rail='collapsed'] .rail .foot-item {
-  width: 100%;
-  justify-content: flex-start;
-  padding: 0 0 0 17px;
-}
 .app[data-rail='collapsed'] .rail-foot {
   justify-items: stretch;
 }
@@ -1393,7 +1358,7 @@ select {
 .app[data-rail='collapsed'] .rail .side-dot {
   display: none;
 }
-.app[data-rail='collapsed'] .rail :is(.nav-label, .foot-label, .side-status-text, .activity-text) {
+.app[data-rail='collapsed'] .rail :is(.nav-label, .side-status-text, .activity-text) {
   position: static;
   width: auto;
   height: auto;

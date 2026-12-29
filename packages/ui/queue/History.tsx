@@ -21,7 +21,7 @@ import {retryText} from './JobRow'
 import {GroupCard, GroupRow} from './GroupRow'
 import {PlayThumb, usePlayableItem} from './PlayJob'
 import {playItem, openElsewhereLabel} from '../player/play'
-import {canReveal, openFileLabel, openJobFile, revealJobFile} from '../fileActions'
+import {canReveal, openJobFile, revealJobFile} from '../fileActions'
 import {mayIn} from '../library/reach'
 import type {LibraryItem} from '../../shared/library'
 

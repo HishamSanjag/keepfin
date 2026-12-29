@@ -500,7 +500,8 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
       }
     })
     queue.subscribe((event) => {
-      push(event)
+      // what someone is looking at before downloading is shown to nobody else
+      push(event, event.type === 'discovery' ? queue.discoveryOwner(event.discovery.id) ?? primaryPersonId() : undefined)
       if (event.type === 'snapshot') {
         notifications.consume(event.snapshot)
         folderBoot?.noteDownloads(event.snapshot.jobs, (job) => (job.file ? index.entryAt(job.file)?.id : undefined))

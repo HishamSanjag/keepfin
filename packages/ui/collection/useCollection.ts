@@ -313,4 +313,3 @@ export function useCollection(source: CollectionSource, initialSpace?: string) {
     someVisibleSelected: selectedVisible > 0,
   }
 }
-export type CollectionModel = ReturnType<typeof useCollection>

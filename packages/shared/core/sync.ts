@@ -20,15 +20,9 @@ import {
   syncPlaceInTie,
   syncSemantics,
   sqlStateBodyFromRows,
-  sqlStateAdmit,
   sqlStateCatalog,
-  sqlStateLoader,
-  sqlStateProject,
   sqlStateQueries,
-  sqlStateSessionSchema,
-  sqlStateOp,
   sqlStatePartFromRows,
-  sqlStateSchema,
   sqlStateDbOpen,
   sqlStateViewQueries,
   sqlStateShardQueries,
@@ -432,25 +426,9 @@ export function placeInTie(tieKey: string, next: string | null, followers: strin
 
 // ---- the SQL merge state (decision D-T3; packages/engine/sqlstate runs these on node:sqlite) --------------------------------
 
-/** The CREATE statements of the SQL merge state. */
-export function sqlSchema(): string[] {
-  return JSON.parse(sqlStateSchema())
-}
-
 /** The fixed catalog of parameterized statements; a statement id from `sqlOp` indexes it. */
 export function sqlCatalog(): string[] {
   return JSON.parse(sqlStateCatalog())
-}
-
-/** One statement of an op: its catalog id and its parameters. */
-export type SqlCall = [number, ...(string | number | null)[]]
-
-/** The statements that join one canonical op line into the tables, or null when the op does not change the state. */
-export function sqlOp(opText: string): {items: string[]; statements: SqlCall[]} | null {
-  const text = sqlStateOp(opText)
-  if (text === '') return null
-  const parsed = JSON.parse(text) as {i: string[]; s: SqlCall[]}
-  return {items: parsed.i, statements: parsed.s}
 }
 
 /** Table rows as the host reads them (column order of the schema), for rebuilding the state in tests. */
@@ -479,63 +457,9 @@ export function sqlPartBytes(rows: SqlRows, library: string, shard: string, cove
   return bytes ? toUint8(bytes) : null
 }
 
-/** The per-connection helper tables of the SQL merge state. */
-export function sqlSessionSchema(): string[] {
-  return JSON.parse(sqlStateSessionSchema())
-}
-
 /** The named statements of the SQL merge state (admission bookkeeping, projection inputs, songs). */
 export function sqlQueries(): Record<string, string> {
   return JSON.parse(sqlStateQueries())
-}
-
-/** An op line judged for admission, with no state. `h` is only present when the host must not hash the text itself. */
-export type SqlAdmit =
-  | {malformed: string}
-  | {actor: string; seq: number; kind: 0 | 1 | 2; reason?: string; size: number; hlc: string; hash?: string; items: string[]; statements: SqlCall[]}
-
-export function sqlAdmit(opText: string): SqlAdmit {
-  const r = JSON.parse(sqlStateAdmit(opText)) as {m?: string; a: string; q: number; k: 0 | 1 | 2; r?: string; z: number; w: string; h?: string; i?: string[]; s?: SqlCall[]}
-  if (r.m !== undefined) return {malformed: r.m}
-  return {actor: r.a, seq: r.q, kind: r.k, reason: r.r, size: r.z, hlc: r.w, hash: r.h, items: r.i ?? [], statements: r.s ?? []}
-}
-
-/** One projected item row: `[id, status or null (unknown), fields JSON, heads JSON, plays, conflict, delete-conflict heads JSON, cycle]`. */
-export type SqlProjectedRow = [string, string | null, string, string, number, number, string, number]
-
-/** The shared item projection, fed the rows of the touched items (as the `proj*` queries give them). */
-export function sqlProject(input: {ids: string[]; tags: unknown[][]; fields: unknown[][]; revisions: unknown[][]; parents: unknown[][]}): SqlProjectedRow[] {
-  return JSON.parse(sqlStateProject(JSON.stringify(input)))
-}
-
-/** Rows of checkpoint parts, one shard at a time (the bulk loader's input). */
-export interface SqlLoader {
-  /** Keeps a part (reads only its header); returns its shard, or null when it is not a part of this library. */
-  add(bytes: Uint8Array): string | null
-  plan(): {coverage: Record<string, number>; highest: Record<string, number>; maxHlc: string | null; shards: string[]}
-  /** The table rows of one shard in primary-key order, or null when a part of it is unreadable. */
-  shardRows(shard: string): Record<'present' | 'tags' | 'regs' | 'revisions' | 'revParents' | 'entries' | 'removedEntries' | 'findings' | 'itemView' | 'cycles', unknown[][]> | null
-  /** Milliseconds spent so far in the core (decoding parts, making rows) and in parsing its JSON, for measurements. */
-  readonly spent: {coreMs: number; parseMs: number}
-}
-
-export function sqlLoader(library: string): SqlLoader {
-  const handle = sqlStateLoader(library)
-  const spent = {coreMs: 0, parseMs: 0}
-  return {
-    add: (bytes) => handle.add(toInt8(bytes)) ?? null,
-    plan: () => JSON.parse(handle.planJson()),
-    shardRows: (shard) => {
-      const started = performance.now()
-      const text = handle.shardRows(shard)
-      const made = performance.now()
-      const rows = text == null ? null : JSON.parse(text)
-      spent.coreMs += made - started
-      spent.parseMs += performance.now() - made
-      return rows
-    },
-    spent,
-  }
 }
 
 // ---- the shared merge state over SQLite (decision D-A3): admission, bulk load, rebuild and parts, in common Kotlin ------------

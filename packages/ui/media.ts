@@ -33,10 +33,6 @@ export function musicVideoUrl(id: string) {
   const root = base()
   return root ? `${root}/video/${encodeURIComponent(id)}` : mediaUrl('video', id)
 }
-export function jobUrl(id: string) {
-  const root = base()
-  return root ? `${root}/job/${encodeURIComponent(id)}` : mediaUrl('job', id)
-}
 /** A media address the engine handed back (the play cache, for one): on a server it is fetched over http instead. */
 export function playbackUrl(url: string) {
   const root = base()

@@ -6,7 +6,7 @@ import {LyricsPanel, QueuePanel} from './full/lyricsQueue'
 import {closeLyrics, closeNowPlaying, qualityChip, sourceWords, usePanels} from './panels'
 import {usePlayer} from './playerStore'
 import {ArtWash} from './Wash'
-import {getPanelWidth, getRailWidth, PANEL_DEFAULT, PANEL_MAX, PANEL_MIN, resetPanelWidth, setPanelWidth, usePanelWidth} from '../shell/layoutState'
+import {getPanelWidth, getRailWidth, PANEL_MAX, PANEL_MIN, resetPanelWidth, setPanelWidth, usePanelWidth} from '../shell/layoutState'
 
 /** The widest the panel may be so the main column keeps room: the sidebar and about 440 px stay for the page. */
 const maxWidth = () => {

@@ -49,7 +49,6 @@ function update(next: EqState) {
   apply()
 }
 
-export const getEqualizer = () => state
 export const useEqualizer = () =>
   useSyncExternalStore(
     (listener) => {

@@ -28,17 +28,21 @@ export function useServerRecords(): ServerRecords {
   const stamp = link.state?.status.lastSyncAt ?? 0
   const [records, setRecords] = useState<HistoryRow[]>([])
   const [error, setError] = useState('')
+  const show = useCallback((answer: {records: HistoryRow[]}) => {
+    setRecords(answer.records.filter((row) => !row.mine))
+    setError('')
+  }, [])
   const load = useCallback(() => {
     ask('serverHistory')
-      .then((answer) => setRecords(answer.records.filter((row) => !row.mine)))
+      .then(show)
       .catch((caught) => setError(messageOf(caught)))
-  }, [])
+  }, [show])
   useEffect(() => {
     if (connected) load()
   }, [connected, stamp, load])
   const remove = (id: string) =>
     ask('serverHistoryRemove', {historyId: id} as ServerConnectArgs)
-      .then((answer) => setRecords(answer.records.filter((row) => !row.mine)))
+      .then(show)
       .catch((caught) => setError(messageOf(caught)))
   return {records: connected ? records : [], error, remove}
 }

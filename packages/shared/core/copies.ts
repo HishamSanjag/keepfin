@@ -12,8 +12,6 @@ import {
   copiesCompanionsOf,
   copiesCompanionSuffix,
   copiesConflictPath,
-  copiesCopyPath,
-  copiesFailureReason,
   copiesKeepCompanions,
   copiesIsVideoCompanion,
   copiesVideoCompanionStem,
@@ -269,11 +267,6 @@ export function conflictPath(path: string, contentId: string): string {
   return copiesConflictPath(path, contentId)
 }
 
-/** `name (copy 1a2b3c4d).ext`: where a different file that arrived under an occupied name lives. */
-export function copyNamePath(path: string, contentId: string): string {
-  return copiesCopyPath(path, contentId)
-}
-
 /** The same key as [nameKey], computed in JavaScript (sorting calls it millions of times; a test checks they agree). */
 export function fastKey(rules: NameRulesId, path: string): string {
   if (rules === 'exact') return path
@@ -405,9 +398,6 @@ export function compareNames(rules: NameRulesId, a: string, b: string): number {
 // ---- a copy that could not copy some files (core/.../copies/CopyProblems.kt) ----
 
 export type ProblemGroup = {text: string; count: number}
-
-/** The plain sentence for one failure: no code, no file name. */
-export const failureReason = (reason: string): string => copiesFailureReason(reason)
 
 /** The failures grouped by plain reason, the most common first. */
 export const problemGroups = (reasons: readonly string[]): ProblemGroup[] => copiesProblemGroups([...reasons]).map((g) => ({text: g.text, count: g.count}))

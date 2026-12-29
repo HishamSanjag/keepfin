@@ -1,5 +1,5 @@
 import type {Operation} from '../../../shared/contracts'
-import type {DeviceAction, DevicesArgs, DevicesState, PlayFromResult} from '../../../shared/devices'
+import type {DeviceAction, DevicesArgs, DevicesState} from '../../../shared/devices'
 import {request} from '../../bridge'
 
 /** Typed wrappers over the devices* operations (packages/shared/devices.ts). Every call answers with the whole current state. */
@@ -38,5 +38,3 @@ export const sendJob = (deviceId: string, args: {url: string; format: unknown; o
 export const dismissRemoteJob = (requestId: string) => call('devicesJobDismiss', {requestId})
 /** The folder picker of the setup window (a path, or null when cancelled). */
 export const pickLibraryFolder = () => request<string | null>({op: 'storagePickFolder'})
-/** Play from a paired device: a media URL for a file that is on a paired device only. */
-export const playFromDevice = (libraryId: string, contentId: string, name: string) => request<PlayFromResult>({op: 'devicesPlayFrom', devices: {libraryId, contentId, name}})

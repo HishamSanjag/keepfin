@@ -83,10 +83,6 @@ export function under(root: string, rel: string): string {
   return path.join(root, ...parts)
 }
 
-export function stamp(ms: number): string {
-  return new Date(ms).toISOString()
-}
-
 /** Splits `dir/name.ext` into stem and extension (extension includes the dot). */
 export function splitExt(rel: string): {stem: string; ext: string} {
   const slash = rel.lastIndexOf('/')

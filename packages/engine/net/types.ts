@@ -37,10 +37,6 @@ export interface NetLibrary {
   scanInventory(outFile: string, tmpDir: string): Promise<InventoryResult>
 }
 
-export interface NetClock {
-  now(): number
-}
-
 export interface NetLog {
   (message: string): void
 }

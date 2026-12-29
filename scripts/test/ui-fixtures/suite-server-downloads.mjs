@@ -138,6 +138,15 @@ export async function registerServerDownloadsSuite({test, sent, last}) {
     await list.getByText('From the phone').waitFor()
   }, {fake: {server: 'connected', serverHistory: true}})
 
+  await test('server history: the error goes once the records load again', async (page) => {
+    await downloads(page)
+    await page.getByRole('radio', {name: /^Finished/}).click()
+    await page.getByText('The server did not answer.').waitFor()
+    await page.evaluate(() => window.__fake.serverSet({status: {state: 'connected', lastSyncAt: Date.now()}}))
+    await page.getByRole('list', {name: 'Download history'}).getByText('From the phone').waitFor()
+    await page.getByText('The server did not answer.').waitFor({state: 'detached'})
+  }, {fake: {server: 'connected', serverHistory: true, serverHistoryFails: 1}})
+
   await test('server history: removing a local row also removes its record on the server', async (page) => {
     await downloads(page)
     await page.getByRole('radio', {name: /^Finished/}).click()

@@ -1,6 +1,5 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import type {HashRequest, Side} from '../../shared/core/copies.js'
 import {pool} from './util.js'
 
@@ -96,5 +95,3 @@ export async function hashRequests(
   })
   return {hashed, missing}
 }
-
-export const dirOf = (file: string) => path.dirname(file)

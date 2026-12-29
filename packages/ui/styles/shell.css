@@ -87,12 +87,6 @@
   display: grid;
   gap: 8px;
 }
-.rail-foot-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
 .activity {
   display: flex;
   align-items: center;
@@ -138,66 +132,6 @@
 }
 .activity-bars i {
   transform-origin: bottom;
-}
-.engine-chip {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 8px;
-  border-radius: var(--r-md);
-  text-align: left;
-}
-.engine-chip:hover {
-  background: var(--hover);
-}
-.engine-dot {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  flex: none;
-  color: var(--text-3);
-}
-.engine-dot i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 3px var(--success-soft);
-}
-.engine-idle .engine-dot i {
-  background: var(--text-3);
-  box-shadow: none;
-}
-.engine-busy .engine-dot {
-  color: var(--accent-text);
-}
-.engine-warn .engine-dot {
-  color: var(--warning);
-}
-.engine-text {
-  display: grid;
-  min-width: 0;
-  line-height: 1.25;
-}
-.engine-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.engine-detail {
-  font-size: 11.5px;
-  color: var(--text-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.engine-warn .engine-detail {
-  color: var(--warning);
 }
 
 /* ---------- Main column ---------- */
@@ -306,8 +240,6 @@
   color: var(--text-2);
   font-size: 13px;
 }
-
-
 
 /* ---------- App update indicator ---------- */
 .upd {
@@ -443,22 +375,6 @@
   gap: 8px;
 }
 
-/* Footer: engine status plus two compact icon buttons without clipping the version. */
-.rail-foot-row {
-  gap: 0;
-}
-.rail-foot-row .engine-chip {
-  gap: 7px;
-  padding: 6px 4px 6px 8px;
-}
-.rail-foot-row .icon-btn {
-  width: 28px;
-  height: 28px;
-}
-.support-btn:hover:not(:disabled) {
-  color: var(--accent-text);
-}
-
 .update-prompt-icon {
   display: grid;
   place-items: center;
@@ -510,24 +426,6 @@
 .your-lib .side-label {
   margin: 4px 8px 0;
 }
-.side-chips {
-  display: grid;
-  flex: none;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 2px;
-}
-.side-chips .chip {
-  min-width: 0;
-  justify-content: center;
-  padding-inline: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.side-chips .chip.on {
-  font-weight: 700;
-}
 .your-nav {
   display: flex;
   flex: 1;
@@ -568,30 +466,12 @@
   height: 32px;
   flex: none;
 }
-.side-text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  line-height: 1.25;
-}
-.side-sub {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .side-empty {
   padding: 8px;
 }
 
-
 /* ---------- Keepfin mode question ---------- */
 /* Wide enough for the two pictured choices side by side; they stack when the window is narrow. */
-.dialog.dialog-mode {
-  --dialog-s: 660px;
-}
 .mode-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -676,36 +556,6 @@
 }
 .rail-toggle[aria-pressed='true'] {
   color: var(--text-2);
-}
-.foot-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: var(--r-md);
-  color: var(--text-3);
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-.foot-item:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--hover);
-}
-.foot-item.support-btn:hover:not(:disabled) .icon {
-  color: var(--accent-text);
-}
-.foot-item .icon {
-  flex: none;
-}
-.rail-foot-links {
-  display: grid;
-  gap: 1px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
 }
 
 /* The account button at the end of the header: the picture with a status dot, always the same size. */

@@ -3,7 +3,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {clock} from '../../shared/core/playback'
 import {Button, IconButton} from '../ui/controls'
-import {Icon} from '../ui/Icon'
 import {fineRate, formatFrameTime, fpsFromFrameGap, parseTime, setLoopPoint, usableFps, type Loop} from './videoFrames'
 
 type FrameVideo = HTMLVideoElement & {requestVideoFrameCallback?: (cb: (now: number, meta: {mediaTime: number; presentedFrames: number}) => void) => number; cancelVideoFrameCallback?: (id: number) => void}

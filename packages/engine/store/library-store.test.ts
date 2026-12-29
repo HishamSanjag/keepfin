@@ -9,8 +9,8 @@ import path from 'node:path'
 import {setTimeout as delay} from 'node:timers/promises'
 import {defaultLibrarySettings, type LibrarySettings} from '../../shared/library.js'
 import {LibraryIndex, type PersistedLibrary} from '../library/index.js'
-import {deleteItems, importFiles, moveItems, renameItem, restoreTrashed, type TrashRecord} from '../library/files.js'
-import {createKeepfinFolder, dataDir, type KeepfinFolder} from './keepfinFolder.js'
+import {deleteItems, importFiles, listTrash, moveItems, renameItem, restoreFromTrash, restoreTrashed, type TrashRecord} from '../library/files.js'
+import {createKeepfinFolder, dataDir} from './keepfinFolder.js'
 import {StoreLibrary} from './persistence.js'
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -354,6 +354,35 @@ test('store mode: art the library saves lands in .keepfin/art, shows after a res
     assert.equal(d.index!.item(file.id).hasArt, true)
     await deleteItems(d.index!, [file.id], e.deps)
     await until(() => !existsSync(inFolder), 'the art to go')
+  } finally {
+    await e.cleanup()
+  }
+})
+
+test('store mode: a removed item takes its picture out of .keepfin/art, and Undo and the Trash page bring it back', async () => {
+  const e = await env()
+  try {
+    // the real app: this device's own art folder is not the Keepfin folder's
+    let d = await e.device()
+    d.artDir = path.join(e.dir, 'device-art')
+    d = await e.restart(d)
+    const file = (await d.index!.addFile(await write(path.join(e.spaceDir(d, 'music'), 'song.mp3')), {space: 'music', managed: true}))!
+    await d.index!.setArt(file.id, JPEG)
+    const inFolder = path.join(dataDir(e.folder.root), 'art', `${file.id}.jpg`)
+    const deps = {...e.deps, keepfinRoot: () => e.folder.root}
+    let record: TrashRecord | undefined
+    await deleteItems(d.index!, [file.id], deps, (trash) => (record = trash))
+    await until(() => !existsSync(inFolder), 'the art to go')
+    await restoreTrashed(d.index!, record!, deps)
+    assert.ok(existsSync(inFolder), 'Undo brings the picture back')
+    assert.equal(d.index!.item(file.id).hasArt, true)
+    await deleteItems(d.index!, [file.id], deps)
+    await until(() => !existsSync(inFolder), 'the art to go again')
+    // after a restart only the trash folder knows the item
+    d = await e.restart(d)
+    const [entry] = await listTrash(e.folder.root)
+    await restoreFromTrash(d.index!, e.folder.root, [entry.id], deps)
+    assert.ok(existsSync(inFolder), 'the Trash page brings the picture back')
   } finally {
     await e.cleanup()
   }

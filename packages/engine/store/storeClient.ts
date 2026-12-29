@@ -57,7 +57,6 @@ export class StoreClient {
   /** Set while a crashed worker is being started again: requests wait for it. */
   private restart?: Promise<void>
   private _last = new Map<string, number>()
-  private _pending = 0
   actorId: string
   stats!: OpenStats
 
@@ -146,9 +145,8 @@ export class StoreClient {
     })
   }
 
-  private noteState(state: {last: [string, number][]; pending?: number}) {
+  private noteState(state: {last: [string, number][]}) {
     this._last = new Map(state.last)
-    if (state.pending !== undefined) this._pending = state.pending
   }
 
   /** The highest seq per actor the store holds, as of its last answer or event. */

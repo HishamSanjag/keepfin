@@ -10,6 +10,39 @@ if (served && !window.keepfin) {
   let delay = 1000
   let timer: ReturnType<typeof setTimeout> | undefined
 
+  let dropped = false
+
+  const send = async (request: Request) => {
+    const response = await fetch('/api/v1/request', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({request}),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (response.status === 401) {
+      location.href = '/signin'
+      throw new Error('Sign in first.')
+    }
+    if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : 'The server could not do that.')
+    return body.result
+  }
+  const emit = (event: PushEvent) => {
+    for (const listener of [...listeners]) listener(event)
+  }
+  // what was pushed while the socket was down is lost: ask for it all again
+  const catchUp = () => {
+    void send({op: 'state'})
+      .then((snapshot) => emit({type: 'snapshot', snapshot}))
+      .catch(() => {})
+    void send({op: 'libraryResync'})
+      .then((library) => {
+        // a big library follows as pushed batches instead
+        if (library && Array.isArray(library.items)) emit({type: 'library', library})
+      })
+      .catch(() => {})
+  }
+
   const connect = () => {
     timer = undefined
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v1/events`
@@ -17,6 +50,8 @@ if (served && !window.keepfin) {
     socket = ws
     ws.onopen = () => {
       delay = 1000
+      if (dropped) catchUp()
+      dropped = false
     }
     ws.onmessage = (message) => {
       let event: PushEvent
@@ -25,10 +60,11 @@ if (served && !window.keepfin) {
       } catch {
         return
       }
-      for (const listener of [...listeners]) listener(event)
+      emit(event)
     }
     ws.onclose = () => {
       socket = undefined
+      dropped = true
       if (listeners.size === 0 || timer) return
       timer = setTimeout(connect, delay)
       delay = Math.min(delay * 2, 15000)
@@ -38,21 +74,7 @@ if (served && !window.keepfin) {
   window.__KEEPFIN_MEDIA_BASE = '/media/v1'
   window.keepfin = {
     server: true,
-    async request(request: Request) {
-      const response = await fetch('/api/v1/request', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({request}),
-      })
-      const body = await response.json().catch(() => ({}))
-      if (response.status === 401) {
-        location.href = '/signin'
-        throw new Error('Sign in first.')
-      }
-      if (!response.ok) throw new Error(typeof body.error === 'string' ? body.error : 'The server could not do that.')
-      return body.result
-    },
+    request: send,
     onPush(callback) {
       listeners.add(callback)
       if (!socket && !timer) connect()

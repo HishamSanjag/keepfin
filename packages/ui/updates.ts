@@ -71,9 +71,6 @@ export function hidePill(version: string) {
   set({hidden: version})
 }
 export const getUpdates = () => snapshot
-export const setIntroOpen = (introOpen: boolean) => {
-  if (snapshot.introOpen !== introOpen) set({introOpen})
-}
 
 export async function runUpdate(op: Operation) {
   if (serverMode) return undefined // the server updates by pulling a new image, never through the app

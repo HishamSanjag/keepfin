@@ -84,12 +84,19 @@ export function readStorageLimit(saved: unknown): number | undefined {
 /** The household's people, kept in `<dir>/accounts.json`. `by` is always the id of the person acting. */
 export class Accounts {
   private readonly file: string
-  private people: Person[]
+  private people: Person[] = []
   private dummy?: Promise<string>
 
   constructor({dir}: {dir: string}) {
     this.file = path.join(dir, 'accounts.json')
+    this.reload()
+  }
+
+  /** Reads the file again: another process may have changed it (the reset-password command). Returns whose password that changed. */
+  reload(): string[] {
+    const before = new Map(this.people.map((person) => [person.id, person.passwordHash]))
     this.people = readJson<{people: Person[]}>(this.file, {people: []}).people.map(({storageLimit, ...person}) => ({...person, permissions: readPermissions(person.permissions), ...(readStorageLimit(storageLimit) ? {storageLimit: readStorageLimit(storageLimit)} : {})}))
+    return this.people.filter((person) => before.has(person.id) && before.get(person.id) !== person.passwordHash).map((person) => person.name)
   }
 
   needsSetup(): boolean {

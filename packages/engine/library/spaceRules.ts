@@ -2,7 +2,7 @@
 // names that is not theirs behaves as one that does not exist, so a space id cannot be probed.
 import type {Snapshot} from '../../shared/contracts.js'
 import type {LibraryRoutes, Space} from '../../shared/library.js'
-import {describeAccess, parseAccess, sameAccess, tidyAccess, type SpaceAccess} from '../../shared/visibility.js'
+import {describeAccess, parseAccess, sameAccess, tidyAccess} from '../../shared/visibility.js'
 import type {DownloadManager} from '../manager.js'
 import {NOT_ALLOWED} from './guard.js'
 import {folderForNewSpace, ownSpaceId, routesFor} from './personSpaces.js'

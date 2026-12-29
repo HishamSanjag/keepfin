@@ -10,7 +10,6 @@ import {
   netDeniedAddressClass,
   netDeviceId,
   netGenerateKey,
-  netHmacSha256,
   netIsP256Spki,
   netPairCodeOf,
   netPairCommitment,
@@ -66,10 +65,6 @@ export function signDomain(pkcs8: Uint8Array, domain: string, data: Uint8Array):
 /** False for any problem: a wrong key, a wrong domain, altered data or a malformed signature. Never throws. */
 export function verifyDomain(spki: Uint8Array, domain: string, data: Uint8Array, signature: Uint8Array): boolean {
   return netVerify(toInt8(spki), domain, toInt8(data), toInt8(signature))
-}
-
-export function hmacSha256(key: Uint8Array, message: Uint8Array): Uint8Array {
-  return toUint8(netHmacSha256(toInt8(key), toInt8(message)))
 }
 
 // ---- pairing (commitment-based numeric comparison; spec 9.1 #3) --------------------------------------------------------------

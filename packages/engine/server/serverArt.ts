@@ -22,8 +22,6 @@ export interface ServerArtDeps {
   root: string
   /** The records prefix below .keepfin/ ('' or undefined: .keepfin/ itself). */
   records?: string
-  /** Other folders whose pictures also go up (this device's own art folder); they are never written to. */
-  alsoUp?: string[]
   /** Moved at once. */
   concurrency?: number
   log?: (line: string) => void
@@ -36,13 +34,12 @@ export async function syncArt(deps: ServerArtDeps, signal?: AbortSignal): Promis
   const listed = await deps.client.json<{art?: {name: string; size: number}[]}>('GET', base, {signal})
   const server = new Map((listed.art ?? []).filter((one) => typeof one?.name === 'string' && NAME.test(one.name)).map((one) => [one.name, one.size]))
   const here = new Map<string, string>() // name -> file
-  for (const folder of [...(deps.alsoUp ?? []), dir]) for (const name of await fs.readdir(folder).catch(() => [] as string[])) if (NAME.test(name)) here.set(name, path.join(folder, name))
-  const ownNames = new Set(await fs.readdir(dir).catch(() => [] as string[]))
+  for (const name of await fs.readdir(dir).catch(() => [] as string[])) if (NAME.test(name)) here.set(name, path.join(dir, name))
 
   // a real picture beats a stand-in cut from a video frame, on either side
   const realIds = (names: Iterable<string>) => new Set([...names].filter((name) => !isFrameArt(name)).map(artIdOf))
   const serverReal = realIds(server.keys())
-  const hereReal = realIds([...here.keys(), ...ownNames].filter((name) => NAME.test(name)))
+  const hereReal = realIds(here.keys())
 
   const jobs: (() => Promise<'up' | 'down' | 'failed'>)[] = []
   const names: string[] = []
@@ -52,7 +49,7 @@ export async function syncArt(deps: ServerArtDeps, signal?: AbortSignal): Promis
     jobs.push(() => upload(deps, base, name, file, signal))
   }
   for (const name of server.keys()) {
-    if (ownNames.has(name) || here.has(name)) continue
+    if (here.has(name)) continue
     const id = artIdOf(name)
     if (isFrameArt(name) && hereReal.has(id)) continue
     jobs.push(() => download(deps, base, dir, name, signal).then((r) => (r === 'down' && names.push(id), r)))

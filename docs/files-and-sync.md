@@ -50,8 +50,8 @@ The same actions everywhere. When one cannot be used, it says why.
 
 - **Play.**
 - **Keep on this PC / phone**, or **Stop keeping**. Kept items never make room. Without a server nothing leaves by itself, so Keep is only there with one.
-- **Get it on this PC / phone**: copies the file here from your server. A file only another device has plays from that device instead.
-- **Remove from this PC / phone**: frees the space. The item stays in your library and on your other places. Keepfin only offers it when another place is confirmed to have the file, so you never lose the only copy.
+- **Get it on this PC / phone**: copies the file here from your server. It stays until you remove it or free up space. A file only another device has plays from that device instead.
+- **Remove from this PC / phone**: frees the space. The item stays in your library and on your other places. Before the file goes, Keepfin reads it here and on the other place to make sure both are right, so you never lose the only good copy. Your server counts, and so does a copy on a drive that is connected; a cloud account or a disconnected drive does not.
 - **Delete**: removes the item from your library on every device and your server. It waits in **Trash** for 30 days on each, so **Restore** brings it back.
 - **Where is it?**: every place that has the file.
 
@@ -66,7 +66,7 @@ While a server is connected, **On this PC / On this phone** above a space's song
 - If the server goes away in the middle, the row says **Waiting for your server**, with **Download on this PC instead**.
 - **Your download history is yours**: every finished, failed or cancelled download, from any of your devices, shows on all of them, with where it ran. Removing a row from the history removes it everywhere; it never deletes the file.
 - Above the Finished and Failed lists, **All devices** shows everything and **This PC** (on the phone, **This phone**) shows only what ran on that device; downloads that ran on your server or another device are left out of the list and its count.
-- Other people's downloads never show on your devices.
+- Other people's downloads never show in your apps. On the server's web page an owner sees everyone's, because an owner steers the queue.
 
 ## Offline
 
@@ -78,12 +78,12 @@ Everything keeps working on the device: play what is here, download, edit playli
 |---|---|
 | **Connect** a device with an empty library | It takes your library from the server. |
 | **Connect** a device that has its own library | You review a **Combine** first: one library, the same file counted once, nothing deleted. You can separate them again within 30 days. |
-| **Pause using the server** | Same library, the sync stops. Keepfin first tells you how many items are only on your server and offers **Get them, then pause**. Resume carries on where it stopped. |
+| **Pause using the server** | Same library, the sync stops. Keepfin first tells you how many items are only on your server and offers **Get them, then pause**. Spaces others share with you leave this device while it is paused, and the ones you keep come back after. Resume carries on where it stopped. |
 | **Leave the server** | This device keeps a library of its own with the files it holds. Items only on your server leave this device's list. Your library on the server is not touched. Connecting again later is a new Combine. |
 | Removed from the server | The same as Leave. Nothing on the device is deleted. **Forget the server** clears it from the device. |
 | Sign in as another person | Not on a device that holds your library: each person has their own library. |
 
-Nothing you do here deletes a file: not pausing, leaving, signing out, unpairing a device, removing a copy, or being offline for any length of time.
+Nothing you do here deletes a file of yours: not pausing, leaving, signing out, unpairing a device, removing a copy, or being offline for any length of time.
 
 ## Copies and backups
 

@@ -327,9 +327,6 @@
 .retry-note {
   color: var(--warning-text, var(--accent-text));
 }
-.grouping-field {
-  margin-right: auto;
-}
 @container main (max-width: 640px) {
   .group-head {
     grid-template-columns: 28px minmax(0, 1fr) auto;

@@ -1,11 +1,9 @@
-// Apps that sync with this server: enrolling one (answers with its token, once), listing a person's, revoking one.
+// Enrolling an app that syncs with this server: it answers with its token, once. Listing and signing out are with the browsers (people.ts).
 import type {PublicPerson} from '../accounts.js'
 import type {Devices} from '../devices.js'
 import type {PersonSyncSource} from '../../../packages/engine/library/personSync.js'
 import type {Logger} from '../log.js'
-import {HttpError, type RouteContext} from './context.js'
-
-const BASE = '/api/v1/devices'
+import {HttpError} from './context.js'
 
 export type DevicesDeps = {devices: Devices; source?: PersonSyncSource}
 
@@ -20,24 +18,4 @@ export async function enrollDevice(deps: DevicesDeps, person: PublicPerson, body
   const {device, token} = deps.devices.enroll(person.id, {name, platform, publicKey})
   log.info('auth', `device enrolled: "${device.name}" (${device.platform}) for ${person.name} from ${address}`)
   return {deviceId: device.id, token, personId: person.id, libraryId: mine.libraryId, serverId: deps.devices.serverId}
-}
-
-/** GET /api/v1/devices and DELETE /api/v1/devices/<id> for a signed-in browser. True when it answered. */
-export async function deviceRoutes(ctx: RouteContext, deps: Partial<DevicesDeps>): Promise<boolean> {
-  if (ctx.pathname !== BASE && !ctx.pathname.startsWith(`${BASE}/`)) return false
-  const {devices} = deps
-  if (!devices) throw new HttpError(404, 'Not found.')
-  const person = ctx.auth.person
-  if (ctx.pathname === BASE && ctx.method === 'GET') return ctx.json(200, {devices: devices.list(person.id)}), true
-  const id = ctx.pathname.slice(BASE.length + 1)
-  if (ctx.method !== 'DELETE' || !/^[0-9a-f]{16}$/.test(id)) throw new HttpError(404, 'Not found.')
-  const device = devices.get(id)
-  if (!device) throw new HttpError(404, 'Not found.')
-  if (device.personId !== person.id && person.role !== 'owner') {
-    ctx.log.warn('auth', `device revoke refused: ${person.name} tried to remove another person's device`)
-    throw new HttpError(403, 'You can only remove your own devices.')
-  }
-  devices.revoke(id)
-  ctx.log.info('auth', `device removed: "${device.name}" by ${person.name}`)
-  return ctx.json(200, {ok: true}), true
 }

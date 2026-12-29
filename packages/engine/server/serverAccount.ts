@@ -25,15 +25,34 @@ export class ServerAccount {
 
   /** Enrolls this device and keeps the connection. The password is used once and never kept. */
   async connect(url: string, deviceName: string, person: string, password: string): Promise<ServerConnection> {
+    const {base, enrolled} = await this.enroll(url, deviceName, person, password)
+    const connection: ServerConnection = {url: base, serverId: enrolled.serverId, personId: enrolled.personId, libraryId: enrolled.libraryId, deviceId: enrolled.deviceId, personName: person, addresses: [base]}
+    await writeJsonAtomic(this.file, {v: 1, ...connection, token: this.sealed(enrolled.token)} satisfies Stored)
+    return connection
+  }
+
+  /** Signs the kept connection in again as the same person; its addresses and everything else about it stay. */
+  async signInAgain(url: string, deviceName: string, person: string, password: string): Promise<ServerConnection | undefined> {
+    const {base, enrolled} = await this.enroll(url, deviceName, person, password)
+    const kept = await this.read()
+    if (kept && kept.serverId !== enrolled.serverId) throw new ServerAccountError('That is a different server. Leave the one this computer uses first.')
+    if (kept && kept.personId !== enrolled.personId) throw new ServerAccountError(`Sign in as ${kept.personName ?? 'the same person'}. To use another person's library, leave the server first.`)
+    await this.change((stored) => ({...stored, url: base, addresses: [...new Set([...normalizedAddresses(stored), base])], deviceId: enrolled.deviceId, token: this.sealed(enrolled.token)}))
+    return this.connection()
+  }
+
+  private sealed(token: string): string {
+    return this.options.box.encrypt(token).toString('base64')
+  }
+
+  private async enroll(url: string, deviceName: string, person: string, password: string) {
     const base = normalizeServerUrl(url)
     if (!base) throw new ServerAccountError('That is not an address of a server. Use something like http://192.168.1.20:8080.')
     const refused = transportProblem(base)
     if (refused) throw new ServerAccountError(refused)
     if (!this.options.box.available()) throw new ServerAccountError('This computer cannot keep the sign-in safe, so the server was not connected.')
     const enrolled = await enrollDevice(base, {name: deviceName, platform: this.options.platform ?? 'windows', person, password})
-    const connection: ServerConnection = {url: base, serverId: enrolled.serverId, personId: enrolled.personId, libraryId: enrolled.libraryId, deviceId: enrolled.deviceId, personName: person, addresses: [base]}
-    await writeJsonAtomic(this.file, {v: 1, ...connection, token: this.options.box.encrypt(enrolled.token).toString('base64')} satisfies Stored)
-    return connection
+    return {base, enrolled}
   }
 
   /** The kept connection, or undefined. */

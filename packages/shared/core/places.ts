@@ -15,7 +15,6 @@ import {
   placesLinkRoute,
   placesLinkView,
   placesPillSyncDelayMs,
-  placesOnlyOn,
   placesPauseDialog,
   placesRemovedDialog,
   placesStopKeeping,
@@ -73,7 +72,6 @@ export const freeUpDone = (bytes: number, files: number): string => placesFreeUp
 
 export const keepOn = (device: string): string => placesKeepOn(device)
 export const stopKeeping = (device: string): string => placesStopKeeping(device)
-export const onlyOn = (device: string): string => placesOnlyOn(device)
 export const deviceMusicCaption = (device: string): string => placesDeviceMusic(device)
 
 export type LinkRoute = 'home' | 'tailscale' | 'pc' | 'web'

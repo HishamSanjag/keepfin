@@ -7,7 +7,6 @@ import {
   playbackChapterAt,
   playbackChapterTarget,
   playbackClock,
-  playbackCompareTitles,
   playbackCrossedChapter,
   playbackFolderOrder,
   playbackList as coreList,
@@ -16,7 +15,6 @@ import {
   playbackResumeFrom,
   playbackSkipAnnouncement,
   playbackSkipLabel,
-  playbackSkipWindowMs,
   playbackSpeeds,
 } from '../../../build/core-js/keepfin-core.mjs'
 
@@ -25,9 +23,6 @@ export type SkipRun = {total: number; at: number}
 
 /** The speeds a player offers (0.25× to 2×). */
 export const speeds: readonly number[] = Array.from(playbackSpeeds())
-
-/** Skips the same way within this many milliseconds add up. */
-export const skipWindowMs: number = playbackSkipWindowMs()
 
 /** Adds `delta` seconds to `prev` when it points the same way and came within the window; otherwise starts a new run. */
 export function accumulateSkip(prev: SkipRun | undefined, delta: number, now: number): SkipRun {
@@ -71,9 +66,6 @@ export function neighbour(list: readonly string[], id: string, dir: 1 | -1): str
 export function folderOrder(items: readonly {id: string; title: string}[]): string[] {
   return Array.from(playbackFolderOrder(items.map((item) => item.id), items.map((item) => item.title)))
 }
-
-/** Title order as players use it (for sorting elsewhere with the same rule). */
-export const compareTitles = (a: string, b: string): number => playbackCompareTitles(a, b)
 
 /** "2:05", "1:02:03"; negative or unknown time is "0:00". */
 export const clock = (seconds: number): string => playbackClock(seconds)

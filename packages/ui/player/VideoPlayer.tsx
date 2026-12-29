@@ -12,7 +12,7 @@ import {
   MediaTimeRange,
   MediaVolumeRange,
 } from 'media-chrome/react'
-import {memo, type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {request} from '../bridge'
 import {getLibItem, getLibrary, notePlayback, useLibItem} from '../library/libStore'
 import {itemUrl, musicVideoUrl, subtitleUrl, artworkSrc, artUrl} from '../media'
@@ -23,7 +23,7 @@ import {Button, IconButton, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu, type MenuItem} from '../ui/Menu'
 import {getPlayer, pause as pauseSong} from './playerStore'
-import {closeVideo, expandVideo, minimizeVideo, openElsewhereLabel, openExternally, setVideoId, setVideoPip, useOverlay, videoHooks} from './play'
+import {closeVideo, expandVideo, minimizeVideo, openElsewhereLabel, openExternally, setVideoId, useOverlay, videoHooks} from './play'
 import {MiniChrome} from './MiniChrome'
 import {useMiniPlace} from './miniPlayer'
 import {bindSession, clearSession} from './mediaSession'
@@ -174,7 +174,8 @@ function VideoSurface({id, context, musicVideo = false, mini, pip}: {id: string;
   const report = useCallback(
     (finished: boolean) => {
       const video = ref.current
-      if (!video || !item || musicVideo) return
+      // before the length is known the time reads 0, which would wipe the saved place
+      if (!video || !item || musicVideo || (!finished && video.readyState === 0)) return
       lastReport.current = Date.now()
       const position = finished ? 0 : video.currentTime
       notePlayback(item.id, position, finished)

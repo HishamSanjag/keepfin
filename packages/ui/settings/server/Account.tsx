@@ -52,7 +52,7 @@ function PasswordForm() {
         <input id="pw-again" className="input" type="password" autoComplete="new-password" value={again} onChange={(event) => setAgain(event.target.value)} />
       </Field>
       {error && <InlineAlert>{error}</InlineAlert>}
-      {done && <InlineAlert tone="info">Your password is changed.</InlineAlert>}
+      {done && <InlineAlert tone="info">Your password is changed. Your other browsers and the Keepfin app on your devices have to sign in again.</InlineAlert>}
       <div>
         <Button type="submit" variant="primary" loading={busy} disabled={!current || !next || !again}>
           Change password
@@ -103,7 +103,7 @@ function Sessions() {
               {session.label || (session.kind === 'device' ? 'Device' : 'Browser')} {session.current && <Badge tone="accent">This browser</Badge>}
             </>
           }
-          description={[session.address, session.lastUsed ? `Last used ${relativeTime(session.lastUsed)}` : ''].filter(Boolean).join(' · ')}
+          description={[session.kind === 'device' ? 'Keepfin app' : session.address, session.lastUsed ? `Last used ${relativeTime(session.lastUsed)}` : ''].filter(Boolean).join(' · ')}
           control={
             <Button size="sm" loading={ending === session.id} disabled={!!ending} onClick={() => void end(session)}>
               Sign out

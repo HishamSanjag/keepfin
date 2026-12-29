@@ -15,11 +15,16 @@ const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 export class Sessions {
   private readonly file: string
   private readonly now: () => number
-  private items: Stored[]
+  private items: Stored[] = []
 
   constructor({dir, now}: {dir: string; now?: () => number}) {
     this.file = path.join(dir, 'sessions.json')
     this.now = now ?? Date.now
+    this.reload()
+  }
+
+  /** Reads the file again: another process may have changed it (the reset-password command). */
+  reload(): void {
     this.items = readJson<{sessions: Stored[]}>(this.file, {sessions: []}).sessions
   }
 

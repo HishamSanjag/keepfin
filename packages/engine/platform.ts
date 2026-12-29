@@ -1,6 +1,5 @@
 // What the host needs from the program around it. The Electron shell (main.ts) fills it from Electron; a server fills it from Node.
 // An optional member means "this shell lacks it": the requests that need it answer that it is not available.
-import type {PushEvent} from '../shared/contracts.js'
 import type {UpdateChannel, UpdateState} from '../shared/updates.js'
 import type {SecretBox} from './cloud/accounts.js'
 import type {FirewallPort} from './net/firewall.js'
@@ -66,5 +65,3 @@ export type Platform = {
   /** Puts the saved app icon on the window and shortcuts; says whether the shortcuts failed. */
   applyIcon?: (changed: boolean) => {shortcutsFailed: boolean} | undefined
 }
-
-export type PushFn = (event: PushEvent, to?: string) => void

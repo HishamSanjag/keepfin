@@ -19,12 +19,6 @@ import {
 
 export type ErrorAction = 'signIn' | 'updateEngine' | 'retry' | 'tryAnother' | 'none'
 
-/**
- * Whether an automatic retry can help. 'network' = transient connection/site trouble;
- * 'engine' = extractor/engine failure that an engine update may fix. Undefined = permanent.
- */
-export type RetryKind = 'network' | 'engine'
-
 /** Special handling classes: scheduling (rate limits) and one-shot bot checks. */
 export type ErrorKind = 'rateLimited' | 'botCheck'
 

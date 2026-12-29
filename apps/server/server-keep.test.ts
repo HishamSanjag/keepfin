@@ -6,14 +6,11 @@ import type {AddressInfo} from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import {after, before, test} from 'node:test'
-import {setTimeout as delay} from 'node:timers/promises'
 import type {SecretBox} from '../../packages/engine/cloud/accounts.js'
 import {personSyncSource} from '../../packages/engine/library/personSync.js'
-import {listSegments} from '../../packages/engine/net/segments.js'
 import {netLibraryFor} from '../../packages/engine/net/storeLibrary.js'
 import {syncLibrary} from '../../packages/engine/net/sync.js'
 import {ServerAccount} from '../../packages/engine/server/serverAccount.js'
-import {ServerClient} from '../../packages/engine/server/serverClient.js'
 import {ServerFiles} from '../../packages/engine/server/serverFiles.js'
 import {KeepStore} from '../../packages/engine/server/serverKeep.js'
 import {pickAddress} from '../../packages/engine/server/serverAddresses.js'
@@ -41,22 +38,6 @@ async function openStore(root: string, libraryId: string, state: string) {
   const store = await KeepfinStore.open({root, libraryId, actor: randomUUID(), deviceDir: path.join(state, 'dev'), outboxDir: path.join(state, 'outbox'), newId: randomUUID, now: () => (clock += 1), flushIdleMs: 20, watch: false})
   stores.push(store)
   return store
-}
-const add = (store: KeepfinStore, n: number, title: string) => store.apply([{kind: 'item.add', body: {item: item(n), fields: {media: 'audio', title}}}])
-const addWithFile = (store: KeepfinStore, n: number, title: string, rel: string, bytes: Buffer) =>
-  store.apply([
-    {kind: 'item.add', body: {item: item(n), fields: {media: 'audio', title}}},
-    {kind: 'item.place', body: {item: item(n), place: item(900), path: rel}},
-    {kind: 'item.revise', body: {item: item(n), content: `sha256:${sha(bytes)}`, size: bytes.length, parents: []}},
-  ])
-const titles = (store: KeepfinStore) => store.views().items.map((entry) => String(entry.fields.title))
-const until = async (check: () => boolean | Promise<boolean>, what: string, ms = 15_000) => {
-  const end = Date.now() + ms
-  while (Date.now() < end) {
-    if (await check()) return
-    await delay(25)
-  }
-  assert.fail(`timed out waiting for ${what}`)
 }
 
 let devices: Devices
@@ -239,5 +220,71 @@ test('a connection saved with one address reads as a list of one; addresses are 
   assert.deepEqual(rest?.addresses, ['http://my-server.tail1234.ts.net:8420'])
   assert.equal(rest?.url, 'http://my-server.tail1234.ts.net:8420', 'the address in use moves with a removed one')
   await assert.rejects(d.account.removeAddress('http://my-server.tail1234.ts.net:8420'), /last address/)
+  d.client.close()
+})
+
+test('making room asks the server again: a file it lost since is never removed here', async () => {
+  const d = await device('Lost')
+  await serverSongs(1600, 2, (i) => ({lastPlayedAt: NOW - (5 - i) * DAY}))
+  await syncLibrary(d.client.asPeer(), d.lib)
+  const keep = await keepOf(d, {mode: 'everything'})
+  const files = filesFor(d, keep)
+  await files.run(stop) // both are here, and the server was seen to hold them
+  assert.deepEqual([1600, 1601].map((k) => has(d, k)), [true, true])
+  fs.rmSync(path.join(ownerRoot, 'Music', 'k1600.bin'))
+  await keep.setChoice({mode: 'auto', capBytes: 1})
+  await files.run(stop)
+  assert.equal(has(d, 1600), true, 'the only copy left stays')
+  assert.equal(has(d, 1601), false, 'the one the server still holds goes')
+  d.client.close()
+})
+
+test('a file got on purpose is never taken to make room, until it is let go', async () => {
+  const d = await device('Got')
+  await serverSongs(1700, 2)
+  await syncLibrary(d.client.asPeer(), d.lib)
+  const keep = await keepOf(d, {mode: 'auto', capBytes: 1})
+  const files = filesFor(d, keep)
+  await keep.noteGot(item(1700))
+  assert.equal(await files.fetchItem(item(1700), stop), 'ok')
+  assert.equal(await files.fetchItem(item(1701), stop), 'ok')
+  await files.run(stop)
+  assert.deepEqual([1700, 1701].map((k) => has(d, k)), [true, false])
+  await keep.setLetGo([item(1700)], true)
+  assert.deepEqual((await keep.read()).got, [])
+  d.client.close()
+})
+
+test('a different file standing where the item goes is left alone and never counted as the item', async () => {
+  const d = await device('Taken')
+  await serverSongs(1800, 2)
+  await syncLibrary(d.client.asPeer(), d.lib)
+  fs.mkdirSync(path.join(d.root, 'Music'), {recursive: true})
+  const mine = path.join(d.root, 'Music', 'k1800.bin')
+  fs.writeFileSync(mine, 'my own recording')
+  fs.writeFileSync(path.join(d.root, 'Music', 'k1801.bin'), bytesOf(1801)) // the same content, copied by hand
+  const files = filesFor(d, await keepOf(d, {mode: 'everything'}))
+  assert.equal(await files.fetchItem(item(1800), stop), 'missing')
+  assert.equal(await files.fetchItem(item(1801), stop), 'ok')
+  assert.equal(fs.readFileSync(mine, 'utf8'), 'my own recording')
+  assert.equal(d.store.views().placements[item(1800)]?.[d.own.replicaId], undefined)
+  d.client.close()
+})
+
+test('making room reads both files: a damaged one on the server, or a changed one here, keeps the copy on this PC', async () => {
+  const d = await device('Damaged')
+  await serverSongs(1900, 3)
+  await syncLibrary(d.client.asPeer(), d.lib)
+  const keep = await keepOf(d, {mode: 'everything'})
+  const files = filesFor(d, keep)
+  await files.run(stop)
+  assert.deepEqual([1900, 1901, 1902].map((k) => has(d, k)), [true, true, true])
+  fs.writeFileSync(path.join(ownerRoot, 'Music', 'k1900.bin'), Buffer.alloc(SIZE, 7)) // damaged on the server, the same size
+  const edited = path.join(d.root, 'Music', 'k1901.bin')
+  fs.writeFileSync(edited, Buffer.alloc(SIZE, 8)) // changed on this PC, the same size
+  await keep.setChoice({mode: 'auto', capBytes: 1})
+  await files.run(stop)
+  assert.deepEqual([1900, 1901, 1902].map((k) => has(d, k)), [true, true, false])
+  assert.deepEqual(fs.readFileSync(edited), Buffer.alloc(SIZE, 8))
   d.client.close()
 })

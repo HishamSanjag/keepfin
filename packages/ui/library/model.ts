@@ -1,5 +1,5 @@
 // Pure grouping, sorting and search for library views: albums, artists, folders, smart playlists.
-import type {Collection, LibraryItem, Space} from '../../shared/library'
+import type {Collection, LibraryItem} from '../../shared/library'
 
 const collator = new Intl.Collator(undefined, {numeric: true, sensitivity: 'base'})
 export const compareText = (a = '', b = '') => collator.compare(a, b)
@@ -230,10 +230,4 @@ export function folderPlaylists(items: LibraryItem[], collected: ReadonlySet<str
   return [...map.entries()].map(([folder, list]) => ({folder, name: folder.split('/').pop()!, items: list.sort(trackOrder)})).sort((a, b) => compareText(a.name, b.name))
 }
 
-export function kindsIn(items: LibraryItem[]) {
-  const kinds = new Set(items.map((item) => item.kind))
-  return {video: kinds.has('video'), audio: kinds.has('audio'), image: kinds.has('image'), other: kinds.has('other')}
-}
-
-export const isMusicSpace = (space?: Space) => space?.kind === 'music'
 export const playableKind = (item?: LibraryItem) => item?.kind === 'audio' || item?.kind === 'video'

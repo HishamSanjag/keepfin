@@ -24,7 +24,8 @@ export type SpaceRoot = {
   linked: boolean
 }
 
-const fold = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+/** The same file on this system: Windows ignores case. */
+export const fold = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
 
 /** Whether `file` is below `folder` (equal is not inside). */
 export function isBelow(folder: string, file: string): boolean {

@@ -4,7 +4,6 @@
 //
 // The core decides what a failure text means (class, retry kind, message, tool-name scrubbing, details, retry pacing).
 import {
-  errorsAllMessages,
   errorsAnalyze,
   errorsConstants,
   errorsDetail,
@@ -66,11 +65,7 @@ export function nextRetry(retriesUsed: number, text: string, crashed = false, pl
     : {retry: d.retry, delayMs: d.delayMs, engineRelated: d.engineRelated, rateLimited: d.rateLimited, refreshEngine: d.refreshEngine}
 }
 
-/** Every fixed message the core can produce for a platform. */
-export const allMessages = (platform: CorePlatform): string[] => [...errorsAllMessages(platform)]
-
 const constants = errorsConstants()
-export const maxRetries: number = constants.maxRetries
 export const backoffMs: readonly number[] = [...constants.backoffMs]
 export const rateLimitBackoffMs: readonly number[] = [...constants.rateLimitBackoffMs]
 export const botCheckBackoffMs: readonly number[] = [...constants.botCheckBackoffMs]

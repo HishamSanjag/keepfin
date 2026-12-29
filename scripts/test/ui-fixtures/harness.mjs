@@ -72,6 +72,7 @@ export async function openApp(browser, url, {fake = {}, width = 1280, height = 8
     await context.route('**/api/v1/me', (route) => route.fulfill({json: {person: owner}}))
     await context.route('**/api/v1/people', (route) => route.fulfill({json: {people: [owner]}}))
     await context.route('**/api/v1/sessions*', (route) => route.fulfill({json: {sessions: []}}))
+    await context.route('**/api/v1/prefs', (route) => route.fulfill({json: {ui: {}}}))
     await context.route('**/api/v1/playback', (route) => route.fulfill({json: {simultaneous: 1, cacheGb: 5}}))
   }
   const page = await context.newPage()

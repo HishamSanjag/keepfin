@@ -469,22 +469,6 @@
   .size-row {
     padding: 0 8px;
   }
-  .radio-row {
-    grid-template-columns: 16px 40px minmax(0, 1fr) auto;
-    row-gap: 2px;
-    padding: 8px 12px;
-  }
-  .radio-row .row-meta {
-    grid-column: 3;
-    grid-row: 2;
-  }
-  .radio-row .size-cell {
-    grid-column: 4;
-    grid-row: 1 / span 2;
-  }
-  .size-track {
-    display: none;
-  }
   .batch-row {
     grid-template-columns: 64px minmax(0, 1fr);
   }

@@ -1,44 +1,6 @@
 /* Settings → Devices: this device, paired devices, Add a device and the number comparison. Tokens only. */
 
-.devices-intro {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 6px 0 14px;
-  max-width: 62ch;
-}
-.devices-intro ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-}
-
-.devices-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0 14px;
-}
-
 /* ---------- This device ---------- */
-.devices-this {
-  display: grid;
-  gap: 14px;
-  padding: 10px 0 14px;
-}
-.devices-this-main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 16px 28px;
-}
-.devices-name {
-  display: grid;
-  gap: 4px;
-  min-width: min(100%, 240px);
-}
 .devices-fingerprint {
   /* the normal font with tabular digits: a monospace face renders as handwriting on some phones */
   font-variant-numeric: tabular-nums;
@@ -56,20 +18,8 @@
   display: grid;
   gap: 2px;
 }
-.devices-actions {
-  display: flex;
-  gap: 8px;
-}
 
 /* ---------- Paired devices ---------- */
-.devices-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 10px 0 14px;
-}
 .devices-card {
   display: grid;
   gap: 10px;
@@ -98,29 +48,6 @@
 }
 .devices-card p {
   margin: 0;
-}
-.devices-access {
-  display: grid;
-  gap: 6px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: var(--r-md, 10px);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.devices-access legend {
-  padding: 0 6px;
-  font-weight: 600;
-}
-.devices-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 32px;
-}
-.devices-card-foot {
-  display: flex;
-  justify-content: flex-end;
 }
 
 /* ---------- Add a device ---------- */
@@ -174,28 +101,6 @@
 .devices-add-grid p {
   margin: 0;
 }
-.devices-searching {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-.devices-found {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.devices-found li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.devices-found li div {
-  display: grid;
-  min-width: 0;
-}
 .devices-typecode {
   display: grid;
   gap: 8px;
@@ -209,36 +114,8 @@
   flex: 1 1 200px;
   min-width: 0;
 }
-.devices-qr {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-.devices-qr img {
-  border-radius: var(--r-md, 10px);
-  background: #fff;
-  padding: 8px;
-}
 
 /* ---------- The comparison ---------- */
-.devices-pairing {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 14px 16px;
-  border-radius: var(--r-lg);
-  background: var(--surface-2);
-  box-shadow: inset 0 0 0 1px var(--selected-line);
-}
-.devices-pairing h4 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 650;
-}
-.devices-pairing p {
-  margin: 0;
-}
 .devices-sas {
   font-family: var(--font-display);
   font-size: 44px;
@@ -247,15 +124,9 @@
   line-height: 1.1;
   padding: 6px 0;
 }
-.devices-pairing-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .devices-card,
-  .devices-pairing {
+  .devices-card {
     transition: none;
   }
 }
@@ -270,9 +141,6 @@
   padding: 8px 12px;
   border-radius: var(--r-md, 10px);
   box-shadow: inset 0 0 0 1px var(--line-strong);
-}
-.devices-away {
-  color: var(--warning-ink, var(--text-2));
 }
 .devices-offers {
   list-style: none;
@@ -365,12 +233,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.devices-menu {
-  display: grid;
-  gap: 4px;
-  padding: 6px;
-  min-width: 220px;
-}
 
 /* ---------- Status card (first on the page) ---------- */
 .device-status {
@@ -421,9 +283,6 @@
 .device-status[data-state='warn'] .device-status-dot {
   background: var(--warning);
   box-shadow: 0 0 0 4px var(--warning-soft);
-}
-.device-status .devices-intro {
-  padding: 0;
 }
 
 /* ---------- Paired devices as compact rows ---------- */
@@ -477,41 +336,14 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.devices-row-status {
-  flex: none;
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-.devices-row-status.is-online {
-  color: var(--success);
-  font-weight: 600;
-}
 .devices-row > .icon {
   flex: none;
   color: var(--text-3);
 }
 
 /* Remove sits apart from the permissions, in a red area that asks again. */
-.devices-danger {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 16px;
-  margin-top: 4px;
-  padding: 12px 14px;
-  border-radius: var(--r-md);
-  background: var(--danger-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 30%, transparent);
-}
-.devices-danger p {
-  margin: 0;
-}
 .devices-card .btn-ghost.btn-sm {
   justify-self: start;
-}
-.devices-danger .btn-ghost {
-  color: var(--danger);
 }
 
 .settings-cards > .devices-offers,
@@ -531,28 +363,6 @@
   flex: none;
   min-height: 32px;
 }
-.devices-row-status {
-  display: grid;
-  justify-items: end;
-  gap: 1px;
-}
-.devices-row-route {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-3);
-}
-.devices-row-route[data-route='tailscale'] {
-  color: var(--accent-text);
-}
-.devices-row-route[data-route='none'] {
-  color: var(--warning-ink, var(--text-3));
-}
-.devices-card-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
-}
 .devices-nearby {
   margin: 0;
 }
@@ -565,25 +375,6 @@
 }
 .devices-nearby-row .devices-row-text .tabular {
   overflow-wrap: anywhere;
-}
-.devices-nearby-empty {
-  display: grid;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.devices-nearby-empty ul {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 2px;
-}
-.devices-nearby-foot {
-  display: flex;
-  justify-content: flex-start;
-  padding-top: 2px;
 }
 .devices-away-card {
   display: grid;
@@ -610,7 +401,6 @@
 }
 /* inside the group's own panel: no second frame */
 .settings-rows > .devices-away-card,
-.settings-rows > .devices-nearby-empty,
 .settings-rows .devices-nearby-row {
   background: none;
   box-shadow: none;
@@ -671,12 +461,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
   }
-}
-.devices-row-sync {
-  color: var(--text-3);
-}
-.devices-row-sync[data-synced] {
-  color: var(--success);
 }
 
 /* ---------- The new page: Available devices (circle or list) beside the QR code, Your devices as cards ---------- */
@@ -1058,17 +842,6 @@
 }
 .devices-card-body p {
   margin: 0;
-}
-.devices-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
-}
-.devices-card-actions .btn-ghost {
-  color: var(--danger);
 }
 
 /* The pairing dialog */

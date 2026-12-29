@@ -30,7 +30,7 @@ import {uploadRoutes} from './routes/uploads.js'
 import type {Uploads} from './uploads.js'
 import type {Primary} from './primary.js'
 import type {Devices} from './devices.js'
-import {deviceRoutes, enrollDevice} from './routes/devices.js'
+import {enrollDevice} from './routes/devices.js'
 import {createSyncRoutes, watchLibrary, type SyncDeps} from './routes/sync.js'
 import {createHistoryRoutes} from './routes/syncHistory.js'
 import {createJobRoutes} from './routes/syncJobs.js'
@@ -192,9 +192,10 @@ export function createServer(options: ServerOptions): {server: http.Server; push
   /** Who a bearer token is: 401 for an unknown one, 410 for a removed device or person (the app then forgets this server). */
   function bearerAuth(req: http.IncomingMessage, token: string): {person: PublicPerson; sessionId: string; token: string} {
     const key = `bearer:${clientAddress(req)}`
-    if (throttle.retryAfterMs(key) > 0) throw new HttpError(429, 'Too many attempts. Try again later.')
     const found = options.devices?.lookup(token)
     if (!found) {
+      // only unknown tokens wait: one signed-out app must not lock out the others behind the same address
+      if (throttle.retryAfterMs(key) > 0) throw new HttpError(429, 'Too many attempts. Try again later.')
       throttle.fail(key)
       log.warn('auth', `unknown device token from ${clientAddress(req)}`)
       throw new HttpError(401, 'This device is not known here.')
@@ -404,12 +405,11 @@ export function createServer(options: ServerOptions): {server: http.Server; push
       if (await photoRoutes(ctx, {accounts, photos})) return
       if (await backupRoutes(ctx, backups)) return
       if (await storageRoutes(ctx, {mediaRoot: options.mediaRoot, configDir: path.dirname(options.dataDir)})) return
-      if (await peopleRoutes(ctx, {accounts, sessions, throttle, photos, people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
+      if (await peopleRoutes(ctx, {accounts, sessions, devices: options.devices, throttle, photos, people: options.people, forgetPerson: (id) => host.forgetPerson?.(id) ?? Promise.resolve(), primary: options.primary, library: host.libraryUsage && host.welcome && host.removeLibrary ? {usage: () => host.libraryUsage!(), welcome: (id) => host.welcome!(id), remove: (id, choice, to) => host.removeLibrary!(id, choice, to)} : undefined})) return
       if (await signInRoutes(ctx, {dataDir: options.dataDir, importCookiesFile: (file, caller) => host.importCookiesFile(file, caller), policyChanged: () => host.signInsChanged?.(), policy: options.signInPolicy})) return
       if (await prefsRoutes(ctx, {people: options.people})) return
       if (await playbackRoutes(ctx, {playback: options.playback})) return
       if (await uploadRoutes(ctx, {uploads: options.uploads})) return
-      if (await deviceRoutes(ctx, {devices: options.devices, source: options.sync?.source})) return
     }
     if (method === 'POST' && pathname === '/api/v1/request') return runRequest(req, res, auth.person)
     throw new HttpError(404, 'Not found.')

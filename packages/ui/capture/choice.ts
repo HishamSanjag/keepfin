@@ -6,11 +6,10 @@ import type {
   DownloadPreset,
   FormatRequest,
   MediaInfo,
-  VideoOption,
 } from '../../shared/contracts'
 import {galleryContentsLabel} from '../../shared/core/gallery'
 import {containerAfterPick, modesOf, openingPicks, picksForPreset, requestOf, sizeOf, type ChoicePicks} from '../../shared/core/choice'
-import {audioCodecLabel, formatBytes, plural, videoLabel} from '../format'
+import {formatBytes, videoLabel} from '../format'
 
 export type ChoiceTab = 'video' | 'audio' | 'gallery'
 export type Choice = {
@@ -111,20 +110,6 @@ export function formatRequest(media: MediaInfo, choice: Choice): FormatRequest {
 /** The size of what the choice downloads, from the shared choice module; a gallery has none. */
 export function estimate(media: MediaInfo, choice: Choice): {size?: number; approx: boolean} {
   return choice.tab === 'gallery' ? {approx: false} : sizeOf(media, picksOf(choice))
-}
-
-export function choiceLabel(media: MediaInfo, choice: Choice) {
-  if (choice.tab === 'gallery') return media.gallery ? `${media.gallery.count} items` : 'Gallery'
-  if (choice.tab === 'audio') {
-    const target = audioTargets.find((item) => item.value === choice.target)?.label || choice.target
-    if (choice.target === 'original') {
-      const source = media.audio.find((option) => option.formatId === choice.audioSource) || media.audio[0]
-      return source ? `Original ${audioCodecLabel(source.codec)}` : 'Original audio'
-    }
-    return qualityApplies(choice.target) && choice.quality !== 'best' ? `${target} ${choice.quality}` : target
-  }
-  const video = selectedVideo(media, choice)
-  return video ? `${videoLabel(video)}${video.hdr ? ' HDR' : ''} · ${choice.container.toUpperCase()}` : 'Video'
 }
 
 export function estimateLabel(media: MediaInfo, choice: Choice) {

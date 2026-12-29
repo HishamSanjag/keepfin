@@ -124,6 +124,14 @@ export class CopiesView {
     }
   }
 
+  /** The copies on drives and folders that are connected now, with where they are. */
+  connectedFolders(): {id: string; root: string}[] {
+    return [...this.core.rt()].flatMap(([id, rt]) => {
+      const local = this.core.local().places[id]
+      return rt.connected && local && !local.cloud && !local.peer ? [{id, root: local.path}] : []
+    })
+  }
+
   /** Reads the places, rows and what each copy holds (a worker job), then the device-side facts about each copy. */
   async refreshSnapshot(): Promise<void> {
     if (this.snapBusy) {

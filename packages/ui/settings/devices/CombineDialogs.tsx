@@ -4,7 +4,7 @@ import {messageOf} from '../../bridge'
 import {Button, InlineAlert, ProgressBar, Spinner} from '../../ui/controls'
 import {Dialog} from '../../ui/Dialog'
 import {Icon} from '../../ui/Icon'
-import {cancelCombine, deviceOps, keepCombined, pauseCombine, previewCombine, previewSeparate, resumeCombine, separateLibraries, startCombine, type CombineOps} from './combineApi'
+import {cancelCombine, deviceOps, keepCombined, pauseCombine, previewSeparate, resumeCombine, separateLibraries, type CombineOps} from './combineApi'
 import {RUNNING, LOOKING, canSeparate, combineLine, combineQuestion, defaultKeep, forDevice, percentOf, reviewEntry, reviewPicture, separateFacts, type PreviewSizes} from './combineLogic'
 import {broadcastCombine, useCombine} from './useCombine'
 

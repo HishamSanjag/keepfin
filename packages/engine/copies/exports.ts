@@ -203,13 +203,14 @@ export async function syncExports(job: ExportsJob): Promise<ExportsReport> {
       report.skipped.push({path: rel, reason: 'A file that Keepfin did not make is already there.'})
       continue
     }
-    if (have && st && (st.size !== have.size || Math.abs(st.mtimeMs - have.mtimeMs) > 2000) && have.source !== want.source) {
-      // the old export was changed by someone: leave it, the new one cannot take its name
+    // size 0 is an export that was being written when the run stopped: ours, and made again
+    if (have && have.size > 0 && st && (st.size !== have.size || Math.abs(st.mtimeMs - have.mtimeMs) > 2000)) {
+      // the export was changed by someone: leave it, a new one cannot take its name
       report.skipped.push({path: rel, reason: 'The export was changed by hand, so it was left alone.'})
       continue
     }
     todo.push({rel, want})
-    next.files[rel] = {kind: want.kind, source: want.source, size: have?.size ?? 0, mtimeMs: have?.mtimeMs ?? 0}
+    next.files[rel] = {kind: want.kind, source: want.source, size: 0, mtimeMs: 0}
   }
   if (todo.length > 0) await writeJsonAtomic(exportsFile(job.copyRoot), next)
 

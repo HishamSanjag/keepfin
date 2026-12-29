@@ -24,8 +24,8 @@ export type WireItem = {
   favorite?: boolean
 }
 
-export type SharedRecord = {v: 1; libraryId: string; version?: string; spaces: WireSpace[]; kept: string[]; favorites: string[]; updatedAt?: number}
-const empty = (libraryId: string): SharedRecord => ({v: 1, libraryId, spaces: [], kept: [], favorites: []})
+export type SharedRecord = {v: 1; libraryId: string; version?: string; spaces: WireSpace[]; kept: string[]; updatedAt?: number}
+const empty = (libraryId: string): SharedRecord => ({v: 1, libraryId, spaces: [], kept: []})
 const safe = (id: string) => id.replace(/[^\w-]/g, '_').slice(0, 100)
 export const hexOf = (content: string) => /^sha256:([0-9a-f]{64})$/.exec(content)?.[1]
 
@@ -111,12 +111,16 @@ export class SharedStore {
     return total
   }
 
-  /** Everything is removed: the sign-in ended or the person left the server. */
-  async clear(): Promise<void> {
+  /** Everything is removed: the sign-in ended or the person left the server. With rememberKept only the choice of kept spaces stays. */
+  async clear(rememberKept: boolean): Promise<void> {
+    const {kept} = this.record
     this.lists.clear()
     this.have.clear()
     this.art.clear()
     this.record = empty(this.libraryId)
     await fs.rm(this.dir, {recursive: true, force: true}).catch(() => undefined)
+    if (!rememberKept || !kept.length) return
+    this.record.kept = kept
+    await this.save()
   }
 }

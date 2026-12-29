@@ -147,16 +147,17 @@ export class ServerLink {
 
   private openSocket(): void {
     if (this.socket && this.socket.readyState <= 1) return
-    this.socket = this.deps.client.events(
+    const socket = this.deps.client.events(
       (message) => {
         const note = message as {t?: string; version?: unknown}
         if (note?.t === 'segments') this.syncNow()
         else if (note?.t === 'shared' && typeof note.version === 'string') this.deps.onShared?.(note.version)
       },
       () => {
-        this.socket = undefined
+        if (this.socket === socket) this.socket = undefined
       },
     )
+    this.socket = socket
   }
 
   private closeSocket(): void {

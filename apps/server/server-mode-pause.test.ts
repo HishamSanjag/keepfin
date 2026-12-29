@@ -129,3 +129,32 @@ test('Leave the server makes this PC its own library with exactly the items it h
   assert.deepEqual(fs.readdirSync(path.join(pc.root, 'Music')).sort(), filesBefore, 'no file moved or was deleted by leaving')
   assert.equal(maker.store.views().items.filter((i) => i.status === 'present').length, 3, 'the server\'s library is untouched: it still has all three items')
 })
+
+test('signed out by a new password: Sign in again keeps everything; a wrong password or another person changes nothing', async () => {
+  const pc = await joined('againPc')
+  const before = pc.mode.state().connection!
+  await stack.accounts.setPassword(stack.owner.id, stack.bob.id, 'a new password for bob')
+  stack.devices.signOutPerson(stack.bob.id)
+  await until(() => (void pc.mode.handle('serverSyncNow', {}), state(pc) === 'signedOut'), 'the PC to notice')
+  const saved = () => fs.readFileSync(path.join(pc.deviceDir, 'server.json'), 'utf8')
+  const kept = saved()
+  await assert.rejects(pc.mode.connect({url: stack.url, person: stack.bob.name, password: stack.bob.password}), /password is not right/)
+  await assert.rejects(pc.mode.connect({url: stack.url, person: stack.owner.name, password: stack.owner.password}), /Sign in as Bob/)
+  assert.equal(saved(), kept)
+  assert.equal(state(pc), 'signedOut')
+  const relaunches = pc.relaunches
+  await pc.mode.connect({url: stack.url, person: stack.bob.name, password: 'a new password for bob'})
+  await until(() => state(pc) === 'connected', 'the link after signing in again')
+  assert.equal(pc.relaunches, relaunches, 'the same library goes on, no restart')
+  assert.deepEqual(pc.mode.state().connection?.addresses, before.addresses)
+  await stack.accounts.setPassword(stack.owner.id, stack.bob.id, stack.bob.password)
+})
+
+test('Leave takes the history of the account with it', async () => {
+  const pc = await joined('historyPc')
+  const file = path.join(pc.deviceDir, 'server-jobs-history.json')
+  fs.writeFileSync(file, '{}')
+  await pc.mode.handle('serverDisconnect', {})
+  assert.equal(fs.existsSync(file), false)
+})
+

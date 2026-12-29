@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {setScale, setTheme, useAppearance} from '../appearance'
-import {native, serverMode} from '../bridge'
+import {serverMode} from '../bridge'
 import {CardSizeSlider, CardTextChoice} from '../media/CardControls'
 import {useKeepfinMode} from '../mode'
 import {layoutById, layouts, usePlayerLayout} from '../player/full/layouts'

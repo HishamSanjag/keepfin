@@ -1,11 +1,9 @@
 // The phone layout of the web page (like the Android app): large title with the bell and the person's initial on top, tabs below.
 import {useEffect, useRef, type ReactNode} from 'react'
-import {serverMode} from '../bridge'
 import {roleLabel, signOut, switchPerson, useMe} from '../server'
 import {PersonAvatar} from './PersonAvatar'
-import {getLibFilter, getLibView, onLibFilter, onLibView, setLibView} from '../library/libNav'
-import {canGoBack, goBack} from '../history'
-import {getNav, navigate, onNav, openSettingsList, useNav, type Tab} from '../nav'
+import {setLibView} from '../library/libNav'
+import {navigate, openSettingsList, useNav, type Tab} from '../nav'
 import {useAggregate} from '../store'
 import {Icon} from '../ui/Icon'
 import {Activity} from './Activity'
@@ -18,39 +16,6 @@ const tabs: {tab: Tab; icon: string}[] = [
   {tab: 'Library', icon: 'library'},
   {tab: 'Downloads', icon: 'download'},
 ]
-
-/** Browser back and the phone's back gesture step through the pages Keepfin shows, like the in-app back button. */
-export function usePhoneHistory() {
-  useEffect(() => {
-    // the web page keeps every page in the browser's history already (history.ts)
-    if (serverMode) return
-    let key = ''
-    let popping = false
-    const pageKey = () => JSON.stringify([getNav().tab, getNav().group, getNav().listing, getLibView(), getLibFilter()])
-    key = pageKey()
-    const changed = () => {
-      const next = pageKey()
-      if (popping || next === key) return
-      key = next
-      history.pushState({keepfin: true}, '')
-    }
-    const pop = () => {
-      if (!canGoBack()) return
-      popping = true
-      goBack()
-      queueMicrotask(() => {
-        key = pageKey()
-        popping = false
-      })
-    }
-    const stops = [onNav(changed), onLibView(changed), onLibFilter(changed)]
-    window.addEventListener('popstate', pop)
-    return () => {
-      stops.forEach((stop) => stop())
-      window.removeEventListener('popstate', pop)
-    }
-  }, [])
-}
 
 export function PhoneTabBar({library}: {library: boolean}) {
   const {tab} = useNav()

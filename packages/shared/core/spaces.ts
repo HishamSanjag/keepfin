@@ -22,7 +22,6 @@ import {
   spacesWhereItemLine,
   spacesWhereOnePlace,
   spacesServerName,
-  spacesServerHolds,
   spacesServerState,
   spacesBackupName,
   spacesBackupState,
@@ -188,7 +187,6 @@ export const whereState = (status: WhereStateInput, toCopy: boolean, now: number
 
 /** The server as a place: its name, what it holds, and "up to date · 2 min ago" / "off · last seen 5 min ago". */
 export const serverPlaceName = (): string => spacesServerName()
-export const serverPlaceHolds = (): string => spacesServerHolds()
 export const serverPlaceState = (reachable: boolean, at: number | undefined, now: number): string => spacesServerState(reachable, at ?? null, now)
 /** A backup the server makes: "Backup on your server" / "Mirror on your server", and "backed up 3 h ago" / "last backup failed · …". */
 export const backupPlaceName = (mirror: boolean): string => spacesBackupName(mirror)

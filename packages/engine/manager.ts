@@ -990,13 +990,10 @@ export class DownloadManager {
     return this.collections.startDiscovery(input, id)
   }
 
-  discoveryState(id: unknown) {
-    return this.collections.discoveryState(id)
-  }
-
-  discoveryMore(id: unknown) {
-    return this.collections.discoveryMore(id)
-  }
+  discoveryState = (id: unknown) => this.collections.discoveryState(id)
+  discoveryMore = (id: unknown) => this.collections.discoveryMore(id)
+  /** Who a collection review belongs to (undefined: the primary person). */
+  discoveryOwner = (id: string) => this.collections.ownerOf(id)
 
   cancelDiscovery(id: unknown) {
     return this.collections.cancelDiscovery(id)

@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import ffmpegPath from 'ffmpeg-static'
 import type {CopiesState, CopyDraft, CopyPreview} from '../shared/copies.js'
+import {CopyProof} from './copies/removeChecked.js'
 import {CopiesHost} from './copiesHost.js'
 import {createKeepfinFolder} from './store/keepfinFolder.js'
 import {BUILTIN_SPACE_IDS} from './store/mapping.js'
@@ -149,6 +150,23 @@ test('exports: playlist files, a flat folder and MP3 versions are made, never im
     assert.deepEqual((await fs.readdir(path.join(w.folder.root, 'Music'))).sort(), ['plain.mp3', 'song.flac'])
     assert.equal(state.places[0]!.review, 0)
     assert.equal(await exists(path.join(w.folder.root, 'Playlists')), false)
+
+    // a connected copy proves it holds a file by its bytes; changed or damaged ones prove nothing
+    const proof = new CopyProof(w.folder.root, () => w.host.connectedFolders())
+    assert.equal(await proof.holds(sha(flacBytes)), true)
+    assert.equal(await proof.holds(sha(Buffer.from('never copied'))), false)
+    const onCopy = path.join(target, 'Music', 'song.flac')
+    await fs.writeFile(onCopy, Buffer.alloc(flacBytes.length, 1))
+    assert.equal(await proof.holds(sha(flacBytes)), false)
+    await fs.writeFile(onCopy, flacBytes)
+    assert.equal(await new CopyProof(w.folder.root, () => []).holds(sha(flacBytes)), false, 'a disconnected drive is no proof')
+
+    // an export someone edited stays as they left it
+    await fs.writeFile(mp3, 'edited by hand')
+    await w.host.syncPlace(preview.placeId, {})
+    await settle(w.host, preview.placeId, (s) => s.places[0]!.waiting === 0)
+    assert.equal(await fs.readFile(mp3, 'utf8'), 'edited by hand')
+    await fs.rm(mp3)
 
     // turned off: everything derived is removed, the library's files stay
     await w.host.handle('copiesEdit', {placeId: preview.placeId, exports: {playlistFiles: false, flat: false, mp3: false}})

@@ -2,7 +2,7 @@
 // cancel, WebDAV connection with its probe, Disconnect and Revoke, quota for the account cards, replicas found on an account,
 // and the authorization the copies worker asks for. Free of Electron imports: the browser opener and the secure storage are
 // passed in.
-import type {CloudAccountView, CloudFoundReplica, CloudProviderChoice, CloudProviderId} from '../../shared/copies.js'
+import type {CloudAccountView, CloudProviderChoice, CloudProviderId} from '../../shared/copies.js'
 import {CloudAccounts} from './accounts.js'
 import type {AccountView} from './accounts.js'
 import {CloudClient} from './client.js'

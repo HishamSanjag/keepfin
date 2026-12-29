@@ -43,7 +43,7 @@ import {Toasts} from './shell/Toasts'
 import {UploadPanel} from './upload/UploadPanel'
 import {WelcomeGuide} from './welcome/WelcomeGuide'
 import {AppBar, focusSearch, GlobalSearch} from './shell/AppBar'
-import {PersonSheet, PhoneTabBar, PhoneTopBar, usePhoneHistory} from './shell/PhoneShell'
+import {PersonSheet, PhoneTabBar, PhoneTopBar} from './shell/PhoneShell'
 import {usePhone} from './shell/phone'
 import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
@@ -222,7 +222,6 @@ export function App() {
   useCardSizeKeys()
   const railMode = useRailMode()
   const phone = usePhone()
-  usePhoneHistory()
   const panels = usePanels()
   const hasSong = usePlayer((s) => !!s.currentId)
   const nowPanel = !phone && libraryOn && hasSong && panels.nowPlaying

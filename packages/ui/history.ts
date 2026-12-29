@@ -85,11 +85,20 @@ function layerChanged() {
     scrolls.delete(at)
     window.history.pushState({keepfin: at, page, layer: now, depth: (entry?.layer ? entry.depth ?? 1 : 0) + 1} satisfies Entry, '', layerPath(now))
   } else if (entry?.layer && entry.depth) {
-    // closed in the app: leave all its entries, back to the page under it
-    applyingLayer = true
-    window.history.go(-entry.depth)
+    // a click may close the layer before it has finished changing the page: look once it has
+    queueMicrotask(leaveLayer)
   } else window.history.replaceState({keepfin: at, page} satisfies Entry, '', pathOf(route(page)))
   shownLayer = now
+}
+
+/** Closed in the app: back to the page under the layer, unless another page was chosen, which then takes the layer's entry. */
+function leaveLayer() {
+  const entry = entryNow()
+  if (!browser || openLayer() || !entry?.layer || !entry.depth) return
+  const page = current()
+  if (entry.page && key(entry.page) !== key(page)) return window.history.replaceState({keepfin: at, page} satisfies Entry, '', pathOf(route(page)))
+  applyingLayer = true
+  window.history.go(-entry.depth)
 }
 
 /** A /watch/…, /photo/… or /playing address at start: opens once the library (or the music queue) has it, for up to 15 s. */
@@ -110,8 +119,10 @@ function openLayerWhenReady(layer: Layer) {
 
 function recordInBrowser(page: Page) {
   if (starting || applying) return
-  const entry = window.history.state as {keepfin?: number; page?: Page} | null
+  const entry = entryNow()
   if (entry?.page && key(entry.page) === key(page)) return
+  // the page changed as its layer closed: it takes the layer's entry
+  if (entry?.layer && !openLayer()) return window.history.replaceState({keepfin: at, page} satisfies Entry, '', pathOf(route(page)))
   at += 1
   scrolls.delete(at)
   window.history.pushState({keepfin: at, page}, '', pathOf(route(page)))
@@ -250,7 +261,6 @@ function go(step: -1 | 1) {
 }
 
 export const goBack = () => go(-1)
-export const goForward = () => go(1)
 /** True when there is a page to go back to. */
 export const canGoBack = () => (pending ? true : at > 0)
 

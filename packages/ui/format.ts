@@ -2,7 +2,6 @@ import {
   formatBytes,
   formatDuration,
   type AudioCodec,
-  type AudioOption,
   type VideoCodec,
 } from '../shared/contracts'
 
@@ -27,10 +26,6 @@ const audioCodecs: Record<AudioCodec, string> = {
 export const videoCodecLabel = (codec: VideoCodec) => videoCodecs[codec] || codec
 export const audioCodecLabel = (codec: AudioCodec) => audioCodecs[codec] || codec
 
-export function sizeLabel(size?: number, approx?: boolean) {
-  const text = formatBytes(size)
-  return text ? `${approx ? '≈' : ''}${text}` : ''
-}
 export function speedLabel(bytesPerSecond?: number) {
   const text = formatBytes(bytesPerSecond)
   return text ? `${text}/s` : ''
@@ -51,11 +46,6 @@ export function languageName(code?: string) {
   } catch {
     return code
   }
-}
-export function audioLabel(option: AudioOption) {
-  return [audioCodecLabel(option.codec), option.abr ? `${Math.round(option.abr)} kbps` : '']
-    .filter(Boolean)
-    .join(' · ')
 }
 
 /** Parses "83", "1:23" or "1:02:03" into seconds. Empty → undefined, invalid → NaN. */

@@ -382,33 +382,6 @@ export function snapshot(model: Model, context: SnapContext): ModelSnap {
   return {items, collections, spaces, routes, rels, skipped}
 }
 
-/** The same as snapshot(), in slices that give the thread back in between (a library of 200,000 items takes seconds). */
-export async function snapshotInChunks(model: Model, context: SnapContext, chunk = 4000): Promise<ModelSnap> {
-  const skipped: string[] = []
-  const roots = spaceRoots(model.spaces, context.root, context.rels)
-  const rootById = new Map(roots.map((r) => [r.id, r]))
-  const rels = new Map(roots.map((r) => [r.id, r.rel]))
-  const items = new Map<string, ItemSnap>()
-  for (let i = 0; i < model.items.length; i++) {
-    const entry = model.items[i]
-    if (entry.managed !== false) {
-      if (isUuid(entry.id)) items.set(entry.id, itemSnap(entry, roots, context.root))
-      else skipped.push(entry.id)
-    }
-    if ((i + 1) % chunk === 0) await new Promise((resolve) => setImmediate(resolve))
-  }
-  const collections = new Map<string, CollectionSnap>()
-  for (const collection of model.collections) {
-    if (!isUuid(collection.id)) skipped.push(collection.id)
-    else collections.set(collection.id, collectionSnap(collection, items, context.foreign))
-  }
-  const spaces = new Map<string, SpaceSnap>()
-  model.spaces.forEach((space, order) => spaces.set(space.id, spaceSnap(space, order, rootById)))
-  const routes = {value: routesWire(model.routes), key: ''}
-  routes.key = JSON.stringify(routes.value)
-  return {items, collections, spaces, routes, rels, skipped}
-}
-
 /**
  * A baseline of collections, spaces and routes (the items are not kept: what an item looked like when it was last saved is
  * in the item tracker's hashes). Built at once, after a turn of the event loop.
@@ -854,36 +827,6 @@ export function project(views: SyncViews, device: DeviceData): Model {
     const collection = projectCollection(playlist, {seen: views.sets[`seen:${playlist.id}`] ?? [], news: views.sets[`new:${playlist.id}`] ?? [], removed: views.sets[`removed:${playlist.id}`] ?? []}, (id) => present.has(id), env)
     if (collection) collections.push(collection)
   }
-  return {items, collections, spaces: env.spaces, routes: env.routes}
-}
-
-/** The same projection in slices that give the thread back in between, reporting how far it is. */
-export async function projectInChunks(views: SyncViews, device: DeviceData, options: {chunk?: number; onProgress?(done: number, total: number): void} = {}): Promise<Model> {
-  const chunk = options.chunk ?? 4000
-  const env = projectEnv(views, device)
-  const favourites = new Set(views.sets[FAVOURITES] ?? [])
-  const items: LibraryEntry[] = []
-  const present = new Set<string>()
-  const total = views.items.length + views.playlists.length
-  let done = 0
-  const pause = async () => {
-    options.onProgress?.(done, total)
-    await new Promise((resolve) => setImmediate(resolve))
-  }
-  for (const view of views.items) {
-    if (view.status !== 'deleted') {
-      present.add(view.id)
-      items.push(projectItem(view, views.placements[view.id], favourites.has(view.id), views.sets[`tags:${view.id}`], env))
-    }
-    if (++done % chunk === 0) await pause()
-  }
-  const collections: Collection[] = []
-  for (const playlist of views.playlists) {
-    const collection = projectCollection(playlist, {seen: views.sets[`seen:${playlist.id}`] ?? [], news: views.sets[`new:${playlist.id}`] ?? [], removed: views.sets[`removed:${playlist.id}`] ?? []}, (id) => present.has(id), env)
-    if (collection) collections.push(collection)
-    if (++done % chunk === 0) await pause()
-  }
-  options.onProgress?.(total, total)
   return {items, collections, spaces: env.spaces, routes: env.routes}
 }
 

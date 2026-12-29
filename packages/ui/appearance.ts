@@ -40,9 +40,6 @@ function set(next: Partial<typeof state>) {
 export const getScale = () => state.scale
 export const setTheme = (theme: ThemeChoice) => set({theme})
 export const setScale = (scale: number) => set({scale: Math.max(80, Math.min(140, Math.round(scale / 5) * 5))})
-export function resolvedTheme() {
-  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
-}
 export function useAppearance() {
   return useSyncExternalStore(
     (listener) => {

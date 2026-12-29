@@ -192,15 +192,6 @@
   display: grid;
   gap: 12px;
 }
-.setup-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line-strong);
-}
 .setup-card-icon {
   display: grid;
   place-items: center;
@@ -287,47 +278,8 @@
 .setup-folder-text .setup-path {
   font-weight: 600;
 }
-.setup-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  cursor: pointer;
-}
-.setup-check input {
-  margin-top: 3px;
-  accent-color: var(--accent);
-}
-.setup-check > span {
-  display: grid;
-  gap: 1px;
-}
-.setup-check > span > span {
-  color: var(--text-2);
-  font-size: 13px;
-}
 
 /* ---------- Lists and tables ---------- */
-.setup-rows {
-  list-style: none;
-  margin: 0;
-  padding: 0 16px;
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.setup-rows li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 0;
-}
-.setup-rows li + li {
-  border-top: 1px solid var(--line);
-}
-.setup-rows li > .icon {
-  flex: none;
-  color: var(--text-3);
-}
 .setup-row-text {
   display: grid;
   gap: 1px;
@@ -364,30 +316,6 @@
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-}
-.setup-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-.setup-table th,
-.setup-table td {
-  padding: 9px 12px;
-  text-align: right;
-  border-bottom: 1px solid var(--line);
-}
-.setup-table th:first-child {
-  text-align: left;
-  font-weight: 500;
-}
-.setup-table thead th {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-3);
-}
-.setup-table td:last-child {
-  text-align: left;
-  color: var(--success);
 }
 .setup-flag {
   color: var(--warning);
@@ -544,9 +472,6 @@
 }
 
 @container app (max-width: 900px) {
-  .setup-card {
-    flex-wrap: wrap;
-  }
   .setup-folder {
     flex-wrap: wrap;
   }

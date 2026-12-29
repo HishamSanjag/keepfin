@@ -8,7 +8,7 @@ import {folderJsonPath, openKeepfinFolder} from '../store/keepfinFolder.js'
 import {loadProfiles} from '../store/profiles.js'
 import {mapFileOf} from './engine.js'
 import {readJsonLines} from './lines.js'
-import {Crash, mediaTree, mergeRig, uuidN, type MRig} from './testkit.js'
+import {Crash, mediaTree, mergeRig, type MRig} from './testkit.js'
 
 const song = (n: number) => Buffer.from(`audio bytes of song ${n} `.repeat(40))
 

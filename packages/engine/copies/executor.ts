@@ -129,7 +129,6 @@ class Runner {
   private doneBytes = 0
   private lastProgress = 0
   private current: string | null = null
-  private crashed = false
 
   constructor(private readonly cfg: ExecConfig, private readonly totals: {actions: number; bytes: number}) {
     this.now = cfg.now ?? Date.now
@@ -228,7 +227,6 @@ class Runner {
         this.doneBytes += a.bytes
       } catch (error) {
         if (error instanceof CrashError) {
-          this.crashed = true
           this.cfg.journal.kill()
           throw error
         }

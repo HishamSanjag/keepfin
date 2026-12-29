@@ -137,13 +137,3 @@ export async function probeNameRules(dir: string): Promise<NameRulesId> {
     await fs.rm(upper, {force: true}).catch(() => undefined)
   }
 }
-
-/** The complete marker of an inventory file, as written by [scanInventory]. */
-export async function inventoryComplete(file: string): Promise<boolean> {
-  try {
-    await fs.access(`${file}.complete`)
-    return true
-  } catch {
-    return false
-  }
-}

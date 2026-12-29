@@ -464,10 +464,6 @@ export type {PathJob} from './core/providers.js'
 export {cleanIsrc, normalizeArtists, normalizeTitle, sameRecording, sourceIdFromUrl, versionsOf} from './core/dedupe.js'
 export type {Recording} from './core/dedupe.js'
 
-function fold(value: string): string {
-  return value.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
-}
-
 export type ExistingProbe = {sourceId?: string; isrc?: string; recording?: Recording}
 export type Existing = Pick<LibraryItem, 'id' | 'path' | 'space' | 'sourceId' | 'title' | 'artist' | 'albumArtist' | 'album' | 'duration' | 'missing'> & {isrc?: string}
 
@@ -564,7 +560,6 @@ export function restoreOrder(before: readonly string[], now: readonly string[], 
 // Tags
 // ---------------------------------------------------------------------------
 
-export const MAX_TAG_LENGTH = 30
 export {MAX_SOURCE_TAGS, normalizeTags, tagsInScope} from './core/spaces.js'
 
 /** Genre (a list or a single value), tags and categories from inspected metadata, normalised together. */

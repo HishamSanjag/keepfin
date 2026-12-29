@@ -39,9 +39,6 @@
 .hub-help {
   max-width: 70ch;
 }
-.hub-new {
-  justify-self: start;
-}
 .space-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -85,7 +82,6 @@
   color: var(--text-2);
 }
 
-.space-edit,
 .space-list-rows {
   display: grid;
   gap: 6px;
@@ -125,12 +121,6 @@
   flex: 1;
   min-width: 0;
 }
-.space-edit-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
 .space-list-rows li {
   display: flex;
   align-items: center;
@@ -162,12 +152,6 @@
   justify-content: space-between;
 }
 .side-label-row .icon-btn { margin-right: -4px; }
-.side-icon {
-  display: inline-grid;
-  color: var(--sp, var(--text-2));
-}
-.side-item.selected .side-icon { color: var(--sp, var(--accent-text)); }
-.side-all { color: var(--text-2); }
 
 /* ---------- Space editor ---------- */
 .swatches,

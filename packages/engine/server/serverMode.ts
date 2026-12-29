@@ -24,7 +24,7 @@ import {PlaceOps} from './serverPlaceOps.js'
 import {KeepStore} from './serverKeep.js'
 import type {OpDraft} from '../store/mapping.js'
 import {LinkedLibraries, someoneElsesLibrary} from './linkedLibraries.js'
-import {ServerJobs, type ServerDownload} from './serverJobs.js'
+import {historyFileOf, ServerJobs, type ServerDownload} from './serverJobs.js'
 import type {LocalDownload} from './serverHistory.js'
 import type {Job} from '../../shared/contracts.js'
 import {ServerLink, type ServerLinkDeps, type ServerStatus} from './serverLink.js'
@@ -73,8 +73,8 @@ export interface ServerModeDeps {
   addresses?: {timeoutMs?: number; staggerMs?: number}
   /** The search for servers on the networks (serverFind); the app gives the real one. */
   find?(): Promise<FoundServer[]>
-  /** A copy that was verified holds this item: another place for Remove from this PC and Free up space (the boot gives the copies' answer). */
-  copyHolds?(itemId: string): Promise<boolean> | boolean
+  /** A connected copy holds this content right now: another place for Remove from this PC and Free up space (the boot gives the copies' answer). */
+  copyHolds?(contentId: string): Promise<boolean> | boolean
   /** Tests make the link quick. */
   link?: Pick<ServerLinkDeps, 'helloTimeoutMs' | 'heartbeatMs' | 'backoffMinMs' | 'backoffMaxMs'>
 }
@@ -191,10 +191,12 @@ export class ServerMode {
   }
 
   async connect(args: ServerConnectArgs): Promise<ServerConnectResult> {
-    if (this.conn) fail('This computer is already connected to a server. Disconnect it first.')
+    const signedOut = !!this.conn && (!this.client || this.link?.current().state === 'signedOut')
+    if (this.conn && !signedOut) fail('This computer is already connected to a server. Disconnect it first.')
     const {url, person, password} = args
     if (typeof url !== 'string' || typeof person !== 'string' || typeof password !== 'string' || !url || !person || !password) fail('Enter the server address, your name and your password.')
     const name = typeof args.deviceName === 'string' && args.deviceName.trim() ? args.deviceName.trim().slice(0, 40) : this.deps.deviceName
+    if (signedOut) return this.signInAgain(url!, name, person!, password!)
     const conn = await this.account.connect(url!, name, person!, password!)
     this.conn = conn
     this.client = await this.account.client()
@@ -230,6 +232,23 @@ export class ServerMode {
     return {state: this.emit(), needsCombine: true}
   }
 
+  /** The server signed this computer out (the password changed): only the sign-in is replaced, everything else goes on. A refusal changes nothing. */
+  private async signInAgain(url: string, name: string, person: string, password: string): Promise<ServerConnectResult> {
+    this.conn = await this.account.signInAgain(url, name, person, password)
+    await this.link?.stop()
+    this.link = undefined
+    this.stopWatching()
+    this.jobs?.close()
+    this.jobs = undefined
+    this.client?.close()
+    this.client = await this.account.client()
+    this.reachable = true
+    this.deps.log?.('info', 'signed in to the server again')
+    await this.linkUp()
+    await this.jobsUp()
+    return {state: this.emit()}
+  }
+
   /** Stops the link and forgets the sign-in; the library and its files stay as this computer's own. */
   async disconnect(): Promise<ServerModeState> {
     await this.link?.stop()
@@ -241,7 +260,8 @@ export class ServerMode {
     this.stopWatching()
     this.jobs?.close()
     this.jobs = undefined
-    await fs.rm(this.jobsFile(), {force: true}).catch(() => undefined)
+    // the next sign-in may be someone else: nothing of this one's downloads or history stays
+    for (const file of [this.jobsFile(), historyFileOf(this.jobsFile())]) await fs.rm(file, {force: true}).catch(() => undefined)
     this.deps.jobsChanged?.()
     this.client?.close()
     this.client = undefined
@@ -316,7 +336,7 @@ export class ServerMode {
     this.link = undefined
     this.files = undefined
     this.keep = undefined
-    await this.shared?.clear()
+    await this.shared?.clear({rememberKept: true})
     this.shared = undefined
     this.stopWatching()
     this.jobs?.close()

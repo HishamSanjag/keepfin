@@ -3,7 +3,6 @@
 import {useEffect, useState} from 'react'
 import type {MediaInfo} from '../../shared/contracts'
 import type {MusicVideoFound, SongOfLink} from '../../shared/library'
-import {bothWords} from '../../shared/library'
 import {isYouTube, prefersAudio, youTubeVideoId} from '../../shared/providers'
 import {request} from '../bridge'
 import {getMeta} from '../store'

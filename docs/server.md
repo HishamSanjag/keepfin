@@ -94,7 +94,7 @@ The People page also shows how many items and how much space each person's libra
 
 People browse and play what they can see (see Who sees what below), and save it to their own device with **Download**.
 
-**Settings › Account › Signed-in devices** lists where you are signed in, and signs any of them out.
+**Settings › Account › Signed-in devices** lists the browsers and the Keepfin apps you are signed in on, and signs any of them out. Changing or resetting a password signs that person out everywhere, on the apps too: they ask for the new password and then carry on where they were. Do that when a phone is lost.
 
 ## Who sees what
 
@@ -110,7 +110,7 @@ People browse and play what they can see (see Who sees what below), and save it 
 
 Nobody but the owner changes the space itself or who it is shared with. A shared space shows up beside a person's own, marked **from** the owner's name. The change applies at once for everyone who is signed in.
 
-**Owner and Member.** An owner runs the server (people, storage, copies, devices, the engine and the server's settings). That does not open other people's libraries in Keepfin: an owner sees a member's space only when it is shared with them, and the first owner is simply the owner of the spaces that were here from the start.
+**Owner and Member.** An owner runs the server (people, storage, copies, devices, the engine and the server's settings). That does not open other people's libraries in Keepfin: an owner sees a member's space only when it is shared with them, and the first owner is simply the owner of the spaces that were here from the start. One thing an owner does see is the server's **Downloads** page with everyone's downloads, because an owner steers the queue.
 
 **When you remove a person**, Keepfin asks what happens to their library. You can **delete it**, which removes their items and folders from the server for good, or **move it to you**: their spaces become yours, shared with nobody, and their files stay where they are. If they have nothing in it, they are simply removed.
 
@@ -224,7 +224,7 @@ On the server, run:
 docker exec -it keepfin node build/server/server.js reset-password "<owner name>"
 ```
 
-It prints a new password and signs that account out everywhere.
+It prints a new password and signs that account out everywhere, on the apps too. The new password works after a few seconds; you don't need to restart anything.
 
 ## Logs
 

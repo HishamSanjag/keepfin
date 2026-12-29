@@ -145,11 +145,11 @@ test('enrolling by name and password, listing and revoking; tokens are never kep
   // a browser session lists and revokes; a member may not remove another person's device
   const signin = await fetch(base + '/api/v1/signin', {method: 'POST', headers: {'content-type': 'application/json', origin: base}, body: JSON.stringify({name: 'Bob', password: 'bobs long password'})})
   const cookie = (signin.headers.get('set-cookie') ?? '').split(';')[0]
-  const listed = await (await fetch(base + '/api/v1/devices', {headers: {cookie}})).json()
-  assert.deepEqual(listed.devices.map((d: {name: string}) => d.name), ['Phone'])
-  assert.equal((await fetch(`${base}/api/v1/devices/${mine.deviceId}`, {method: 'DELETE', headers: {cookie, origin: base}})).status, 403)
+  const listed = await (await fetch(base + '/api/v1/sessions', {headers: {cookie}})).json()
+  assert.deepEqual(listed.sessions.filter((s: {kind: string}) => s.kind === 'device').map((s: {label: string}) => s.label), ['Phone'], 'the app is listed with the browsers')
+  assert.equal((await fetch(`${base}/api/v1/sessions/${mine.deviceId}`, {method: 'DELETE', headers: {cookie, origin: base}})).status, 404)
   assert.equal((await call('GET', '/api/v1/sync/hello', {token: mine.token})).status, 200)
-  assert.equal((await fetch(`${base}/api/v1/devices/${bob.deviceId}`, {method: 'DELETE', headers: {cookie, origin: base}})).status, 200)
+  assert.equal((await fetch(`${base}/api/v1/sessions/${bob.deviceId}`, {method: 'DELETE', headers: {cookie, origin: base}})).status, 204)
   const gone = await call('GET', '/api/v1/sync/hello', {token: bob.token})
   assert.equal(gone.status, 410)
   assert.deepEqual(await gone.json(), {error: 'This device was removed.', reason: 'removed'})
@@ -159,7 +159,7 @@ test('enrolling by name and password, listing and revoking; tokens are never kep
   const ownerSignin = await fetch(base + '/api/v1/signin', {method: 'POST', headers: {'content-type': 'application/json', origin: base}, body: JSON.stringify({name: 'Owner', password: 'correct horse battery'})})
   const ownerCookie = (ownerSignin.headers.get('set-cookie') ?? '').split(';')[0]
   assert.equal((await fetch(base + '/api/v1/devices', {method: 'POST', headers: {cookie: ownerCookie, 'content-type': 'application/json'}, body: JSON.stringify({name: 'x', platform: 'web'})})).status, 403, 'a cookie needs the origin check')
-  assert.equal((await fetch(`${base}/api/v1/devices/${again.deviceId}`, {method: 'DELETE', headers: {cookie: ownerCookie, origin: base}})).status, 200)
+  assert.equal((await fetch(`${base}/api/v1/sessions/${again.deviceId}`, {method: 'DELETE', headers: {cookie: ownerCookie, origin: base}})).status, 204)
   assert.equal((await call('GET', '/api/v1/sync/hello', {token: again.token})).status, 410)
 })
 
@@ -327,4 +327,16 @@ test('a version vector with 1,000 actors pulls through POST (a URL that long is 
   }
   assert.equal(pullAsPost('GET', '/v1/libraries/abc/segments?vector=a%3A1%2Cb%3A2', {}).path, '/v1/libraries/abc/segments/pull')
   assert.equal(pullAsPost('GET', '/v1/revisions/abc', {}).method, 'GET')
+})
+
+test('a reset password signs the apps out (401: sign in again), and a signed-out app does not lock out the others at its address', async () => {
+  const signin = await fetch(base + '/api/v1/signin', {method: 'POST', headers: {'content-type': 'application/json', origin: base}, body: JSON.stringify({name: 'Owner', password: 'correct horse battery'})})
+  const cookie = (signin.headers.get('set-cookie') ?? '').split(';')[0]
+  const phone = await enroll('Owner', 'correct horse battery', 'Phone')
+  const reset = await fetch(`${base}/api/v1/people/${ownerId}/password`, {method: 'POST', headers: {cookie, origin: base, 'content-type': 'application/json'}, body: JSON.stringify({password: 'correct horse battery'})})
+  assert.equal(reset.status, 204)
+  assert.equal((await call('GET', '/api/v1/sync/hello', {token: phone.token})).status, 401)
+  for (let i = 0; i < 30; i++) await call('GET', '/api/v1/sync/hello', {token: phone.token})
+  const other = await enroll('Owner', 'correct horse battery', 'Other')
+  assert.equal((await call('GET', '/api/v1/sync/hello', {token: other.token})).status, 200)
 })

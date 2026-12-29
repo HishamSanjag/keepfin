@@ -6,6 +6,7 @@ import fs from 'node:fs/promises'
 import type {SyncViews} from '../../shared/core/sync.js'
 import type {FreeUpResult, ServerPauseInfo} from '../../shared/serverMode.js'
 import type {ItemServerFacts} from '../../shared/where.js'
+import {isContent} from '../copies/removeChecked.js'
 import {resolvePlacement} from '../store/device.js'
 import type {ServerFiles, PlaceChange} from './serverFiles.js'
 import type {KeepStore} from './serverKeep.js'
@@ -23,8 +24,8 @@ export interface PlaceOpsDeps {
   place(changes: PlaceChange[]): Promise<void>
   /** The server answers now. */
   reachable(): boolean
-  /** A copy that was verified holds this item (a drive or a cloud account): another place for the rule that nothing is let go unless one holds it. */
-  copyHolds?(itemId: string): Promise<boolean> | boolean
+  /** A connected copy on a drive holds this content right now (its file is read): another place for the rule that nothing is let go unless one holds it. */
+  copyHolds?(contentId: string): Promise<boolean> | boolean
   /** The files of a Get or a Remove changed what is on disk. */
   changed?(): void
   log?(line: string): void
@@ -69,11 +70,12 @@ export class PlaceOps {
     return views.items.filter((item) => String(item.fields.space) === id).map((item) => item.id)
   }
 
-  /** Is another place confirmed to hold this file now? Returns the reason it is not when it is not. */
-  private async confirmed(held: Held, signal: AbortSignal): Promise<string | undefined> {
+  /** Is another place confirmed to hold this file now? Returns the reason it is not when it is not. With [read] both files are read, as before a removal. */
+  private async confirmed(held: Held, signal: AbortSignal, read: boolean): Promise<string | undefined> {
     const {files} = this.deps
-    if (files && this.deps.reachable() && (await files.confirmHeld(held.hex, signal).catch(() => false))) return undefined
-    if (await this.deps.copyHolds?.(held.id)) return undefined
+    if (read && !(await isContent(held.file, `sha256:${held.hex}`, signal))) return 'This file was changed on this PC, so it stays.'
+    if (files && this.deps.reachable() && (await files.confirmHeld(held.hex, signal, read).catch(() => false))) return undefined
+    if (await this.deps.copyHolds?.(`sha256:${held.hex}`)) return undefined
     return files && !this.deps.reachable() ? 'Your server cannot be reached, so Keepfin cannot be sure it holds this file.' : 'This is the only copy. It stays until another place holds it.'
   }
 
@@ -98,7 +100,7 @@ export class PlaceOps {
     const {files} = this.deps
     if (!files) throw new Error('Connect to your server first, or connect the device that holds it.')
     if (!this.deps.reachable()) throw new Error('Your server cannot be reached right now. Try again when it is on.')
-    await this.deps.keep?.setLetGo([itemId], false)
+    await this.deps.keep?.noteGot(itemId)
     if ((await files.fetchItem(itemId, signal)) === 'missing') throw new Error('Your server does not have this file yet.')
     this.deps.log?.('files: got one file on this PC')
     this.deps.changed?.()
@@ -128,7 +130,7 @@ export class PlaceOps {
         if (named) result.refused.push({item: held.id, reason: 'Stop keeping it on this PC first.'})
         continue
       }
-      const why = await this.confirmed(held, signal)
+      const why = await this.confirmed(held, signal, !preview)
       if (why) {
         if (named) result.refused.push({item: held.id, reason: why})
         continue

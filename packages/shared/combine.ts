@@ -106,7 +106,4 @@ export interface CombineArgs {
   anyway?: boolean
 }
 
-/** The combine* operations of the request contract (packages/shared/contracts.ts). */
-export const COMBINE_OPS = ['combineState', 'combinePreview', 'combineStart', 'combinePause', 'combineResume', 'combineCancel', 'combineSeparatePreview', 'combineSeparate', 'combineKeep'] as const
-
 export const emptyCombineState = (why?: string): CombineState => ({available: !why, ...(why ? {unavailable: why} : {}), phase: 'idle'})

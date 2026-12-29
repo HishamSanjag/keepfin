@@ -15,7 +15,7 @@ import {readGeneration, setGeneration} from '../copies/generation.js'
 import type {Progress} from '../copies/executor.js'
 import {runPlace, type CloudRunInfo, type PlaceRunJob, type RunSummary} from '../copies/placeRun.js'
 import {CloudError} from '../cloud/http.js'
-import {push, readState, type MirrorOptions, type MirrorProgress, type MirrorTransport} from '../cloud/mirror.js'
+import {push, readState, type MirrorOptions, type MirrorTransport} from '../cloud/mirror.js'
 import {migrateLegacyMirror} from '../cloud/migrate.js'
 import type {RemoteBase, RemoteErrorKind, RemoteMedia, RemoteScan, RemoteStopState} from '../copies/remote.js'
 import type {TransportInventoryLine} from '../copies/transport.js'
@@ -226,11 +226,6 @@ export function describePeerFailure(error: unknown): {state: Exclude<CloudRunInf
   }
   if (error instanceof PeerHttpError && error.status === 403) return {state: 'unavailable', message: 'That device does not let this device keep a copy on it. Ask it to allow "Keep a copy on this device".'}
   return {state: 'offline', message: 'That device could not be reached. Keepfin will try again.'}
-}
-
-function toProgress(p: MirrorProgress): Progress {
-  const verb = p.phase === 'downloading' ? 'Reading the other device' : p.phase === 'uploading' ? 'Sending' : p.phase === 'listing' ? 'Reading the other device' : 'Finishing'
-  return {doneActions: p.done, totalActions: p.total, doneBytes: p.doneBytes, totalBytes: p.totalBytes, current: p.current ?? verb}
 }
 
 const NETWORK = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'EPIPE', 'ENOTFOUND', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNABORTED', 'EAI_AGAIN'])

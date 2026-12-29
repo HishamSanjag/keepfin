@@ -4,7 +4,6 @@ import {isPrerelease, type UpdateChannel} from './core/versions.js'
 // (core/, see ./core/versions.ts); they are re-exported here so call sites keep importing from this module.
 export {compareReleases, isPrerelease, isValidVersion, pickRelease, releaseHighlights, whatsNewDue} from './core/versions.js'
 export type {UpdateChannel}
-export const updateChannels: UpdateChannel[] = ['stable', 'beta']
 
 export type UpdateState = {
   current: string

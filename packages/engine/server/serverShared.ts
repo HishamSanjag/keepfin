@@ -197,7 +197,7 @@ export class ServerShared {
     for (const space of body.spaces) {
       const items = await this.fetchItems(space.id, signal)
       if (items) await this.store.setItems(space.id, items)
-      else now.delete(space.id) // taken back between the two calls
+      else (now.delete(space.id), await this.store.dropItems(space.id)) // taken back between the two calls
     }
     record.spaces = body.spaces.filter((space) => now.has(space.id))
     record.kept = record.kept.filter((id) => now.has(id))
@@ -279,9 +279,9 @@ export class ServerShared {
     this.bytesOnDisk = await this.store.usedBytes()
   }
 
-  /** The sign-in ended: everything copied from the server's shared spaces goes. */
-  async clear(): Promise<void> {
-    await this.serial(() => this.store.clear())
+  /** Everything copied from the server's shared spaces goes; with rememberKept (Pause) the spaces chosen to be kept come back with the next pass. */
+  async clear({rememberKept = false} = {}): Promise<void> {
+    await this.serial(async () => (await this.ready(), this.store.clear(rememberKept)))
     this.loaded = undefined
     this.byId = undefined
     this.bytesOnDisk = 0

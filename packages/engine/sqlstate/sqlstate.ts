@@ -16,9 +16,6 @@ import {existsSync, renameSync, rmSync} from 'node:fs'
 import {DatabaseSync, type StatementSync} from 'node:sqlite'
 import {sqlDbOpen, sqlPartBytes, sqlQueries, sqlShardQueries, sqlViewQueries, type SqlDb, type SqlRows, type SqlViewQueries, type SyncItem, type SyncJson, type SyncMembership, type SyncObserved, type SyncObservedQuery, type SyncPartialViews, type SyncSong, type SyncTouched, type SyncViews} from '../../shared/core/sync.js'
 
-/** The tables' rows are read by the core's queries for the host to rebuild the State in tests (shard rows included). */
-export const ALL_SHARDS = (1 << 17) - 1
-
 export interface SqlStateOptions {
   /** `FULL` waits for the disk on every commit (a crash loses nothing); `NORMAL` may lose the last commits in WAL mode. */
   synchronous?: 'FULL' | 'NORMAL'

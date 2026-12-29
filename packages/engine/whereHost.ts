@@ -7,7 +7,7 @@
 import type {SyncMembership} from '../shared/core/sync.js'
 import type {CopyPlaceView, CopyRow} from '../shared/copies.js'
 import type {DevicesState} from '../shared/devices.js'
-import {emptyWhere, type ItemServerFacts, type WhereItemView, type WhereState} from '../shared/where.js'
+import {type ItemServerFacts, type WhereItemView, type WhereState} from '../shared/where.js'
 import type {ServerLinkState} from '../shared/serverMode.js'
 import type {StoreClient} from './store/storeClient.js'
 import type {WhereCounts} from './store/where.js'
@@ -154,5 +154,3 @@ export class WhereHost {
     return itemPlaces({mainReplica: this.deps.mainReplica, thisName: net?.thisDevice?.name ?? this.deps.thisName(), paired: net?.paired ?? [], membership, copies: this.copyInputs().copies, facts, server})
   }
 }
-
-export const whereUnavailable: WhereState = emptyWhere

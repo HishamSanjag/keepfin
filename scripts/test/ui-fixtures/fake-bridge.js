@@ -755,6 +755,7 @@
     // A song of a shared library that was added on another device: no file on this PC (the engine lists it at a path that never exists).
     if (options.noMissing) libItems.splice(0, libItems.length, ...libItems.filter((item) => item.id !== 'a-ghost'))
     if (options.awayItem) libItems.push({id: 'a-far', space: 'music', path: 'D:\\Keepfin\\.keepfin\\unplaced\\a-far', folder: '', kind: 'audio', title: 'Far Song', artist: 'Far Artist', duration: 200, size: 3 * MB, modifiedAt: 0, addedAt: now - day, hasArt: false, missing: true})
+    if (options.awayItem === 2) libItems.push({id: 'a-far2', space: 'music', path: 'D:\\Keepfin\\.keepfin\\unplaced\\a-far2', folder: '', kind: 'audio', title: 'Farther Song', artist: 'Far Artist', duration: 180, size: 2 * MB, modifiedAt: 0, addedAt: now - day, hasArt: false, missing: true})
     if (options.goneFiles) {
       const moved = jobs.find((entry) => entry.title === 'Moved away clip')
       libItems.push({id: 'v-moved', space: 'downloads', path: `${FOLDERS.downloads}\\moved.mp4`, folder: '', kind: 'video', title: 'Moved away clip', duration: 6, size: 40 * MB, modifiedAt: now - day, addedAt: now - 2 * hour, hasArt: false, jobId: moved.id, missing: true})
@@ -2615,17 +2616,17 @@
     await wait(20)
     // an item that is not on this PC (awayItem): the library says Laptop holds it, unless awayHolder is 'nobody' (no placement is known)
     // options.awayServer (SYNTHETIC): the item is on your server: 'on', 'off' (server not reachable), 'coming' (35%), 'kept'
-    if (options.awayItem && req.id === 'a-far' && options.awayServer) {
+    if (options.awayItem && req.id.startsWith('a-far') && options.awayServer) {
       const mode = options.awayServer
       return {places: [{name: 'Your server', server: true, offline: mode === 'off'}], server: {holds: true, reachable: mode !== 'off', ...(mode === 'coming' ? {coming: 35} : {}), noRoom: false, kept: mode === 'kept'}}
     }
     // options.placeHere (SYNTHETIC): a file that is here and also on the server ('server'), or alone with no room there ('noRoom')
-    if (options.placeHere && req.id !== 'a-far') {
+    if (options.placeHere && !req.id.startsWith('a-far')) {
       const mine = {name: devicesData.name, thisDevice: true, offline: false}
       if (options.placeHere === 'noRoom') return {places: [mine], server: {holds: false, reachable: true, noRoom: true, kept: false}}
       return {places: [mine, {name: 'Your server', server: true, offline: false}], server: {holds: true, reachable: true, noRoom: false, kept: options.placeHere === 'kept'}}
     }
-    if (options.awayItem && req.id === 'a-far') return {places: options.awayHolder === 'nobody' ? [] : [{name: 'Laptop', deviceId: 'dev-laptop', kind: 'device', playable: options.awayDevice !== 'none', offline: options.awayDevice === 'offline'}]}
+    if (options.awayItem && req.id.startsWith('a-far')) return {places: options.awayHolder === 'nobody' ? [] : [{name: 'Laptop', deviceId: 'dev-laptop', kind: 'device', playable: options.awayDevice !== 'none', offline: options.awayDevice === 'offline'}]}
     if (!options.where) return {places: []}
     const places = [{name: devicesData.name, thisDevice: true, offline: false}]
     if (options.where !== 'one') places.push({name: 'Pixel 9', offline: true}, {name: 'Backup drive (E:)', offline: false})
@@ -2764,6 +2765,8 @@
         return record ? artwork(record.url, false) : null
       }
       case 'serverHistory':
+        // options.serverHistoryFails: that many answers fail before the records come
+        if (options.serverHistoryFails-- > 0) throw new Error('The server did not answer.')
         return {records: clone(serverHistory)}
       case 'serverHistoryRemove': {
         const at = serverHistory.findIndex((r) => r.id === args.historyId)

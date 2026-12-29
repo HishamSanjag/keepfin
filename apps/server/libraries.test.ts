@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {test} from 'node:test'
-import {activeLibrary, boot, bob, boss, carol, favorite, importBoss, itemOf, library, musicOf, playlistItems, opsText, state, playlistsOf, registryOf, site, stop, stored, titles, upload} from './librariesKit.js'
+import {activeLibrary, boot, bob, boss, carol, favorite, importBoss, itemOf, library, musicOf, playlistItems, opsText, playlistsOf, registryOf, site, stop, stored, titles, upload} from './librariesKit.js'
 test('a member\'s upload lands in a library of their own; favorites and playlists are each person\'s', async () => {
   const s = site()
   await boot(s, true)

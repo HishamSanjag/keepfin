@@ -72,12 +72,12 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
 
   async apply({drafts, external}) {
     await store!.apply(drafts, {external: external === true})
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   async flush() {
     await store!.flush()
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   /** A segment transfer starts: compaction removes no file until it ends (see KeepfinStore.beginTransfer). */
@@ -92,12 +92,12 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
 
   async compact() {
     const stats = await store!.compact()
-    return {stats, last: lastOf(), pending: store!.pendingOps}
+    return {stats, last: lastOf()}
   },
 
   async rescan({force}: {force?: boolean}) {
     await store!.rescan({force})
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   membership() {
@@ -106,17 +106,17 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
 
   async enableMembership(grant?: {actor: string; spkiBase64: string; perms: string[]}) {
     await store!.enableMembership(grant)
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   async grantMember({actor, spki, perms}: {actor: string; spki: string; perms: string[]}) {
     await store!.grantMember(actor, spki, perms)
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   async revokeMember({actor, cutoff}: {actor: string; cutoff: number}) {
     await store!.revokeMember(actor, cutoff)
-    return {last: lastOf(), pending: store!.pendingOps}
+    return {last: lastOf()}
   },
 
   contentItems({contentId}: {contentId: string}) {
@@ -136,7 +136,7 @@ const handlers: Record<string, (args: any, id: number) => Promise<unknown> | unk
   },
 
   status() {
-    return {last: lastOf(), pending: store!.pendingOps, findings: store!.findings(), actorId: store!.actorId, revision: store!.revision}
+    return {last: lastOf(), findings: store!.findings(), actorId: store!.actorId, revision: store!.revision}
   },
 
   observed({query}) {

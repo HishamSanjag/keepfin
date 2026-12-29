@@ -60,6 +60,23 @@ export async function registerMiniPlayerSuite({test}) {
     return b.left >= -1 && b.top >= -1 && b.right <= win.w + 1 && b.bottom <= win.h + 1
   }
 
+  await test('video: closing or switching before the video has loaded keeps the saved place', async (page) => {
+    // the files never arrive, so the video never learns its length
+    await page.route('**/__media/**', (route) => (/\.(mp4|webm|mkv)|\/item\//.test(route.request().url()) ? undefined : route.continue()))
+    await openVideoLibrary(page)
+    await page.getByRole('button', {name: /^Lofoten in Winter/}).click()
+    await full(page, 'Lofoten').waitFor()
+    await page.waitForTimeout(300)
+    assert.equal(await videos(page).evaluate((v) => v.readyState), 0, 'nothing loaded')
+    await page.keyboard.press('Shift+n')
+    await page.waitForTimeout(200)
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', {name: /close/i}).first().click()
+    await page.waitForTimeout(200)
+    const saved = await page.evaluate(() => window.__calls.filter((c) => c.op === 'libraryPlayback'))
+    assert.deepEqual(saved, [])
+  })
+
   await test('mini player: the owner’s picture-in-picture steps end with exactly one video, and the app shows it', async (page) => {
     await emulatePip(page)
     await openSalt(page)

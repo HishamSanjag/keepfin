@@ -100,6 +100,3 @@ export async function acquireCopyLock(copyRoot: string, options: LockOptions): P
     },
   }
 }
-
-/** Reads the lock without taking it (for status displays and tests). */
-export const peekLock = (copyRoot: string): Promise<LockBody | undefined> => readLock(lockFile(copyRoot))
