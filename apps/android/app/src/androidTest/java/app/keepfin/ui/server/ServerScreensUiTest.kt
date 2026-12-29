@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.keepfin.merge.CombineDryRun
@@ -37,6 +38,7 @@ import app.keepfin.server.KeepRules
 import app.keepfin.server.KeepUsage
 import app.keepfin.server.SERVER_DEVICE_ID
 import app.keepfin.server.ServerConnectResult
+import app.keepfin.server.ServerAccountError
 import app.keepfin.server.ServerConnectionInfo
 import app.keepfin.server.ServerLinkState
 import app.keepfin.server.ServerModeApi
@@ -78,7 +80,7 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
     override fun connect(url: String, person: String, password: String, deviceName: String?): ServerConnectResult {
         calls += "connect:$url:$person:$deviceName"
         connectFails?.let { throw it }
-        val next = flow.value.copy(connection = ServerConnectionInfo(listOf(url), person, "lib"))
+        val next = flow.value.copy(connection = ServerConnectionInfo(listOf(url), person, "lib"), status = ServerStatus(ServerLinkState.Connected))
         flow.value = next
         return connectResult(next)
     }
@@ -480,11 +482,20 @@ class ServerScreensUiTest {
         rule.onNodeWithText("The server signed this phone out. Sign in again to keep your library in step.").assertIsDisplayed()
         rule.onNodeWithTag(ServerTags.PERSON).assertTextContains("Sama")
         rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().assertIsNotEnabled()
+        // a refusal is said in the screen and the phone keeps its connection
+        api.connectFails = ServerAccountError("The name or password is not right.")
+        type(ServerTags.PASSWORD, "typo")
+        // the keyboard's Go key: a tap can land while the keyboard is still sliding in
+        rule.onNodeWithTag(ServerTags.PASSWORD).performImeAction()
+        waitFor(ServerTags.ERROR)
+        assertTrue(api.flow.value.connection != null)
+        api.connectFails = null
+        rule.onNodeWithTag(ServerTags.PASSWORD).performScrollTo().performTextClearance()
         type(ServerTags.PASSWORD, "secret")
-        rule.onNodeWithTag(ServerTags.CONNECT).performScrollTo().performClick()
-        rule.waitUntil(5_000) { api.calls.any { it.startsWith("connect:http://192.168.1.20:8080:Sama") } }
-        assertTrue(api.calls.contains("disconnect"))
+        rule.onNodeWithTag(ServerTags.PASSWORD).performImeAction()
+        rule.waitUntil(5_000) { api.calls.count { it.startsWith("connect:http://192.168.1.20:8080:Sama") } == 2 }
         waitFor(ServerTags.FACTS)
+        assertTrue("signing in again never disconnects first", "disconnect" !in api.calls)
     }
 
     @Test fun removedOffersToForget() {
