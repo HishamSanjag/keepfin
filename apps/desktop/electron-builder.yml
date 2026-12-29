@@ -37,6 +37,8 @@ extraResources:
     to: tools
     filter:
       - '*.exe'
+      - yt-dlp
+      - gallery-dl
       - tools.json
 asarUnpack:
   - node_modules/ffmpeg-static/**
@@ -74,5 +76,13 @@ msi:
   runAfterFinish: true
 mac:
   target: dmg
+  category: public.app-category.music
+  # until there is an Apple developer account: signed for this Mac only, so macOS asks before the first start
+  identity: '-'
+  hardenedRuntime: false
+  extendInfo:
+    NSLocalNetworkUsageDescription: Keepfin finds your other devices and your Keepfin Server on your home network.
+dmg:
+  artifactName: Keepfin-Mac-${arch}-${version}.${ext}
 linux:
   target: AppImage

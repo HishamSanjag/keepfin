@@ -1,0 +1,56 @@
+name: Build Mac (trial)
+
+# Builds the desktop app on Apple's own hardware and checks that it starts, downloads and plays. Nothing is published:
+# the file is kept with the run for seven days. Without an Apple developer account macOS asks before the first start.
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: chmod +x core/gradlew
+      - run: npm ci
+      - name: Unit tests on a Mac
+        id: tests
+        continue-on-error: true
+        run: npm run gui:test
+      - name: Build the app and the disk image
+        env:
+          KEEPFIN_GOOGLE_CLIENT_ID: ${{ vars.KEEPFIN_GOOGLE_CLIENT_ID }}
+          KEEPFIN_GOOGLE_CLIENT_SECRET: ${{ vars.KEEPFIN_GOOGLE_CLIENT_SECRET }}
+          KEEPFIN_DROPBOX_APP_KEY: ${{ vars.KEEPFIN_DROPBOX_APP_KEY }}
+        run: npm run desktop:build -- --mac --arm64 --publish never
+      - name: Engine smoke test
+        run: npm run engine:test
+      - name: Start the built app
+        run: node scripts/test/smoke-desktop.mjs releases/desktop/mac-arm64/Keepfin.app/Contents/MacOS/Keepfin
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: Keepfin-Mac
+          path: releases/desktop/*.dmg
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Say whether the unit tests passed
+        run: test "${{ steps.tests.outcome }}" = success
