@@ -65,6 +65,8 @@ export async function registerDevicesSuite({test, sent}) {
     await page.getByRole('textbox', {name: 'Enter the code or address shown on your other device'}).waitFor()
   }
   const sideBySide = async (first, second) => {
+    // the window may still be sliding open, and the two are measured one after the other
+    await first.evaluate((el) => Promise.all(el.closest('[role=dialog]')?.getAnimations({subtree: true}).map((a) => a.finished.catch(() => {})) ?? []))
     const a = await first.boundingBox()
     const b = await second.boundingBox()
     assert.ok(a && b, 'both buttons are drawn')
