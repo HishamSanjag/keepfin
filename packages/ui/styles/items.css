@@ -1,0 +1,679 @@
+/* ---------- Pictures ---------- */
+.art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  color: var(--text-3);
+  background: var(--thumb-bg);
+}
+.art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.art-mosaic {
+  grid-template: 1fr 1fr / 1fr 1fr;
+  gap: 1px;
+}
+.art-mosaic .art {
+  border-radius: 0;
+}
+/* Without artwork: a calm cover from the space's colour, with the title's initials. */
+.art-fallback {
+  container-type: size;
+  color: color-mix(in srgb, var(--sp, var(--text-2)) 82%, var(--text));
+  background: linear-gradient(150deg, color-mix(in srgb, var(--sp, var(--accent)) 36%, var(--surface)), color-mix(in srgb, var(--sp, var(--accent)) 12%, var(--canvas)));
+}
+.art-initials {
+  font-family: var(--font-display);
+  font-size: min(36cqmin, 40px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  user-select: none;
+}
+.art-placeholder {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--thumb-bg));
+}
+.poster-progress {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  height: 4px;
+  background: var(--media-shade);
+}
+.poster-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+/* ---------- Virtual lists ---------- */
+.list-host,
+.vc-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.vc-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--gutter) 20px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  contain: strict;
+}
+.vc-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--canvas);
+}
+.vc-body {
+  position: relative;
+  width: 100%;
+}
+.vc-row {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.vc-row-grid {
+  display: grid;
+  align-items: start;
+  gap: var(--vc-gap, 16px);
+}
+.vc-cell {
+  min-width: 0;
+  height: 100%;
+}
+.vc-heading {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: var(--fs-subtitle);
+  font-weight: 700;
+}
+/* The strip to jump along a long list. */
+.jump-strip {
+  position: absolute;
+  inset: 48px 12px 12px auto;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  width: 24px;
+  max-height: 620px;
+  margin-block: auto;
+  padding: 6px 0;
+  border-radius: 13px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-3);
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.jump-strip:hover {
+  color: var(--text-2);
+  background: var(--raised);
+}
+.jump-strip .on {
+  color: var(--accent-text);
+}
+
+/* ---------- Rows ---------- */
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: var(--r-sm);
+}
+/* The row itself is the button; its words lie over it and let the mouse through, except what is a button of its own. */
+.row-main {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.row > :not(.row-main) {
+  position: relative;
+  pointer-events: none;
+}
+.row :is(.row-link, .row-actions, .row-follow) {
+  pointer-events: auto;
+}
+.row:hover,
+.row:focus-within {
+  background: var(--hover);
+}
+.row.is-selected {
+  background: var(--selected);
+}
+.row.is-current .row-title {
+  color: var(--accent-text);
+}
+.row:is(.is-missing, .is-removed) .row-what {
+  opacity: 0.6;
+}
+.row-lead {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  font-size: var(--fs-body);
+  color: var(--text-3);
+}
+.row-lead > * {
+  grid-area: 1 / 1;
+}
+.row-lead .row-play {
+  color: var(--text);
+  opacity: 0;
+}
+.row:is(:hover, :focus-within) .row-lead :is(.row-index, .eq) {
+  opacity: 0;
+}
+.row:is(:hover, :focus-within) .row-lead .row-play {
+  opacity: 1;
+}
+.row-lead.is-current {
+  color: var(--accent-text);
+}
+.row-what {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+}
+.row-art {
+  flex: none;
+  width: auto;
+  height: calc(100% - 8px);
+  max-height: 48px;
+  aspect-ratio: 1;
+  border-radius: calc(var(--r-sm) * 0.75);
+  overflow: hidden;
+}
+.row-art.round {
+  border-radius: 50%;
+}
+.file-thumb {
+  position: relative;
+  flex: none;
+  height: calc(100% - 8px);
+  max-height: 60px;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--r-sm) * 0.75);
+  overflow: hidden;
+}
+.row-text {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.row-title,
+.row-sub,
+.row-col {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-title {
+  font-weight: 600;
+  line-height: 18px;
+}
+.row-sub {
+  font-size: var(--fs-caption);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.row-note {
+  color: var(--text-3);
+}
+.row-sub .row-note {
+  margin-left: 6px;
+}
+/* "Video" before the artist: a music video kept as a song. */
+.row-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  vertical-align: 1px;
+}
+.row.is-line .row-text {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.row.is-line .row-title {
+  flex: 0 1 auto;
+}
+.row.is-line .row-sub {
+  flex: 1 1 0;
+  min-width: 40px;
+}
+.row-col {
+  flex: none;
+  min-width: 0;
+  color: var(--text-2);
+}
+.row-time {
+  min-width: 44px;
+  text-align: right;
+}
+.row-link {
+  max-width: 100%;
+  overflow: hidden;
+  color: inherit;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.row-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+}
+.row-actions .icon-btn {
+  opacity: 0;
+}
+.row:is(:hover, :focus-within) .row-actions .icon-btn,
+.row-actions .icon-btn[aria-expanded='true'],
+.row-actions .heart.on {
+  opacity: 1;
+}
+.heart.on {
+  color: var(--danger);
+}
+.check-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-inline: 5px;
+  border-radius: 5px;
+  color: var(--on-accent);
+  box-shadow: inset 0 0 0 1.5px var(--control);
+}
+.check-box.on {
+  background: var(--accent);
+  box-shadow: none;
+}
+.drag-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 100%;
+  margin-left: -8px;
+  color: var(--text-3);
+  cursor: grab;
+  opacity: 0;
+}
+.reorder-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+.reorder-cell:is(:hover, :focus-within) .drag-handle {
+  opacity: 1;
+}
+.reorder-cell > .row {
+  flex: 1;
+}
+.reorder-cell.drop-before::before,
+.reorder-cell.drop-after::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  height: 2px;
+  background: var(--accent);
+}
+.reorder-cell.drop-before::before {
+  top: 0;
+}
+.reorder-cell.drop-after::after {
+  bottom: 0;
+}
+
+/* ---------- Tables: every row shares the columns of the list (--cols) ---------- */
+.list-host[data-style='table'] .vc-body .row,
+.table-head {
+  display: grid;
+  grid-template-columns: var(--cols);
+  column-gap: 12px;
+}
+.list-host[data-style='table'] .vc-body .row > .check-box {
+  margin-inline: auto;
+}
+.table-head {
+  align-items: center;
+  height: 34px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.table-head > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  height: 26px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  color: inherit;
+}
+.table-head button:hover,
+.table-head button.on {
+  color: var(--text);
+}
+.table-head .col-lead {
+  text-align: center;
+}
+:is(.col-plays, .col-size, .col-length) {
+  text-align: right;
+}
+
+/* ---------- Cards ---------- */
+.card {
+  position: relative;
+  min-width: 0;
+}
+.card-main {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  border-radius: var(--r-card);
+  text-align: left;
+}
+.card-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  background: var(--thumb-bg);
+}
+.card-art.square {
+  aspect-ratio: 1;
+}
+.card-art.round {
+  border-radius: 50%;
+}
+.card-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--media-shade);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+  pointer-events: none;
+}
+.card:hover .card-art::after {
+  opacity: 0.42;
+}
+.card-time {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--media-text);
+  background: var(--media-shade);
+}
+.card-play {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  opacity: 0;
+  transform: translateY(5px);
+  transition:
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+.card-main:is(:hover, :focus-visible) .card-play {
+  opacity: 1;
+  transform: none;
+}
+.card-check {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  z-index: 3;
+  margin: 0;
+  background: var(--media-shade);
+  box-shadow: inset 0 0 0 1.5px var(--media-text-2);
+}
+.card-check.on {
+  background: var(--accent);
+}
+.card-words {
+  display: grid;
+  min-width: 0;
+}
+.card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 18px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.card[data-kind='video'] .card-title {
+  -webkit-line-clamp: 2;
+}
+.card-sub {
+  overflow: hidden;
+  font-size: var(--fs-caption);
+  line-height: 17px;
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card.is-selected .card-art {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.card.is-current .card-title {
+  color: var(--accent-text);
+}
+.card[data-kind='round'] .card-main {
+  text-align: center;
+}
+.card-follow {
+  display: grid;
+  justify-items: center;
+  margin-top: 6px;
+}
+/* The heart and the menu lie on the picture's corner, never over the words. */
+.card-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+}
+.card[data-kind='round'] .card-actions {
+  top: 10%;
+  right: 10%;
+}
+.card-actions .icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--media-text);
+  background: var(--media-shade);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.card:is(:hover, :focus-within) .card-actions .icon-btn,
+.card-actions .icon-btn[aria-expanded='true'],
+.card-actions .heart.on {
+  opacity: 1;
+}
+.card-actions .icon-btn:hover:not(:disabled) {
+  color: var(--media-text);
+  background: color-mix(in srgb, var(--media-shade), var(--scrim) 40%);
+}
+/* A photo keeps its own shape on a shelf; in the photo list it fills a square without words. */
+.card[data-kind='photo'] {
+  width: calc(var(--card-photo) * clamp(0.6, var(--ratio, 1), 2.2));
+}
+.card-art.photo {
+  height: var(--card-photo);
+}
+.vc-cell .card[data-kind='photo'] {
+  width: 100%;
+}
+.vc-cell .card-art.photo {
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: calc(var(--r-card) * 0.4);
+}
+.vc-cell .card[data-kind='photo'] .card-words {
+  display: none;
+}
+.card[data-kind='mix'] .card-time {
+  inset: 7px auto auto 7px;
+  letter-spacing: 0.06em;
+}
+/* A tile: the picture at the left of its words, on a surface of its own. */
+.card[data-kind='tile'] .card-main {
+  grid-template-columns: calc(var(--row-h) + 4px) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+  padding-right: 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  transition: background-color var(--t-fast) var(--ease);
+}
+.card[data-kind='tile']:hover .card-main {
+  background: var(--raised);
+}
+.card[data-kind='tile'] .card-art {
+  aspect-ratio: 1;
+  border-radius: 0;
+}
+.card[data-kind='tile'] :is(.card-play, .card-time) {
+  display: none;
+}
+.card[data-kind='tile'] .card-actions {
+  top: 50%;
+  right: 8px;
+  flex-direction: row-reverse;
+  translate: 0 -50%;
+}
+.card[data-kind='tile'] .card-actions .icon-btn {
+  color: var(--text-2);
+  background: var(--raised);
+}
+.card[data-kind='tile'] .card-actions .heart.on {
+  color: var(--danger);
+  background: none;
+}
+.card[data-kind='tile']:has(.heart.on) .card-main {
+  padding-right: 42px;
+}
+.card[data-kind='tile']:is(:hover, :focus-within) .card-main {
+  padding-right: 72px;
+}
+/* Text under cards (Settings > Appearance); a tile always keeps its words. */
+[data-card-text='title'] .card:not([data-kind='tile']) .card-sub,
+[data-card-text='none'] .card:not([data-kind='tile']) .card-words {
+  display: none;
+}
+
+/* ---------- Selection ---------- */
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--selected);
+}
+.selection-count {
+  font-weight: 600;
+}
+.selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+.selection-bar .select-all-btn {
+  color: var(--accent-text);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.selection-bar .select-all-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-play,
+  .card-art::after,
+  .card-actions .icon-btn {
+    transition: none;
+  }
+}

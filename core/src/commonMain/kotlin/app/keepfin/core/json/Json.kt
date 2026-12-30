@@ -226,3 +226,13 @@ private fun escapeUnit(out: StringBuilder, c: Char) {
     out.append('\\').append('u')
     for (shift in intArrayOf(12, 8, 4, 0)) out.append(HEX[(code shr shift) and 15])
 }
+
+/** One value as text, the way JSON.stringify writes it without spaces. */
+internal fun stringifyJson(value: JsonValue): String = when (value) {
+    is JsonObject -> value.members.entries.joinToString(",", "{", "}") { "${jsonQuote(it.key)}:${stringifyJson(it.value)}" }
+    is JsonArray -> value.items.joinToString(",", "[", "]") { stringifyJson(it) }
+    is JsonString -> jsonQuote(value.value)
+    is JsonNumber -> if (value.value == value.value.toLong().toDouble()) value.value.toLong().toString() else value.value.toString()
+    is JsonBool -> value.value.toString()
+    JsonNull -> "null"
+}

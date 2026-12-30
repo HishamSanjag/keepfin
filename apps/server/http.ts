@@ -422,7 +422,7 @@ export function createServer(options: ServerOptions): {server: http.Server; push
     if (!request || typeof request !== 'object' || typeof request.op !== 'string') throw new HttpError(400, 'The request is not valid.')
     checkBrowserRequest(request as {op: string} & Record<string, unknown>, options.mediaRoot)
     // Neither means anything on a server (no window, no earlier install), so every signed-in person gets the same quiet answer.
-    if (request.op === 'windowScale' || request.op === 'startOverResult') return json(res, 200, {result: null})
+    if (request.op === 'windowScale' || request.op === 'systemAccent' || request.op === 'startOverResult') return json(res, 200, {result: null})
     if (!authorize(person, request.op)) throw new HttpError(403, 'You do not have permission for this.')
     logRequest(request as {op: string} & Record<string, unknown>, person)
     try {

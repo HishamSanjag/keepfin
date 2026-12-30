@@ -3,6 +3,7 @@
 // server's web page it is the browser's own history, with an address per page (urlRoutes.ts), so Back, reload and bookmarks work.
 // A video, photo or the full music player open over the page is a layer (urlRoutes.ts): Back closes it first, and on the web page it has
 // its own address and history entry (switching videos adds one, like YouTube).
+import {useSyncExternalStore} from 'react'
 import {historyStep} from './platformWords'
 import {serverMode} from './bridge'
 import {getLibItem, onLibrary} from './library/libStore'
@@ -85,6 +86,8 @@ function layerChanged() {
     at += 1
     scrolls.delete(at)
     window.history.pushState({keepfin: at, page, layer: now, depth: (entry?.layer ? entry.depth ?? 1 : 0) + 1} satisfies Entry, '', layerPath(now))
+    furthest = at
+    stepsChanged()
   } else if (entry?.layer && entry.depth) {
     // a click may close the layer before it has finished changing the page: look once it has
     queueMicrotask(leaveLayer)
@@ -127,6 +130,8 @@ function recordInBrowser(page: Page) {
   at += 1
   scrolls.delete(at)
   window.history.pushState({keepfin: at, page}, '', pathOf(route(page)))
+  furthest = at
+  stepsChanged()
 }
 
 /** Shows a page the address or a history entry names. */
@@ -143,6 +148,7 @@ function popped(event: PopStateEvent) {
   restoring?.cancel()
   applying = true
   at = entry.keepfin
+  stepsChanged()
   show(route(entry.page))
   applyingLayer = true
   showLayer(entry.layer)
@@ -184,6 +190,7 @@ function record() {
   }
   pages = [...pages.slice(0, at + 1), page].slice(-MAX)
   at = pages.length - 1
+  stepsChanged()
 }
 
 /** A selector for the panel that scrolled: `#main` itself, or the element inside it with these classes. */
@@ -252,6 +259,7 @@ function go(step: -1 | 1) {
   const next = at + step
   if (next < 0 || next >= pages.length) return
   at = next
+  stepsChanged()
   const page = pages[at]
   // a restore still running belongs to the page being left
   restoring?.cancel()
@@ -262,6 +270,30 @@ function go(step: -1 | 1) {
 }
 
 export const goBack = () => go(-1)
+export const goForward = () => go(1)
+
+// The Back and Forward buttons of the top bar. The browser does not say how far its list goes on, so the furthest entry reached is kept.
+let furthest = 0
+let steps = {back: false, forward: false}
+const stepListeners = new Set<() => void>()
+function stepsChanged() {
+  if (browser) furthest = Math.max(furthest, at)
+  const back = at > 0
+  const forward = at < (browser ? furthest : pages.length - 1)
+  if (back === steps.back && forward === steps.forward) return
+  steps = {back, forward}
+  stepListeners.forEach((listener) => listener())
+}
+export const useHistorySteps = () =>
+  useSyncExternalStore(
+    (listener) => {
+      stepListeners.add(listener)
+      return () => {
+        stepListeners.delete(listener)
+      }
+    },
+    () => steps,
+  )
 /** True when there is a page to go back to. */
 export const canGoBack = () => (pending ? true : at > 0)
 
@@ -272,6 +304,7 @@ const editable = (target: EventTarget | null) =>
 export function installHistory() {
   pages = [current()]
   at = 0
+  furthest = 0
   const stops = [onNav(schedule), onLibView(schedule), onLibFilter(schedule), onOverlay(layerChanged), onPlayer(layerChanged)]
   if (serverMode) {
     // the browser has Back and Forward of its own (buttons, mouse side buttons, Alt+Left, the phone's back gesture)
@@ -281,6 +314,7 @@ export function installHistory() {
     // a reload keeps the browser's entries: carry on counting from the one shown
     const shown = (window.history.state as {keepfin?: unknown} | null)?.keepfin
     at = typeof shown === 'number' ? shown : 0
+    stepsChanged()
     window.addEventListener('popstate', popped)
     window.addEventListener('scroll', scrolled, true)
     return () => {

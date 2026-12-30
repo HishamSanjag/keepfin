@@ -2,13 +2,21 @@
 
 The library keeps everything you've saved organized and ready to play. If you'd rather have a plain downloader, switch to **Just downloads** in **Settings › Library & playback › Keepfin mode**.
 
+## Where things are
+
+- **Music** lists every song, album and artist. **Videos**, **Photos** and **Playlists** do the same for theirs. They gather everything you keep, whichever space it is in.
+- **Library** shows a little of everything, with your spaces at the top.
+- On a computer these are in the sidebar. On the phone they are the chips at the top of **Library**.
+- **Back** and **Forward** at the top of the window (or the side buttons of your mouse) take you through the pages you visited, back to where you had scrolled.
+- **Search** is always at the top (**Ctrl+K**). It shows the likeliest result first, remembers your last searches on this device, and a chip such as **Songs** shows every match.
+
 ## Spaces
 
-A **space** is a home for one kind of thing, such as Music or Videos. Open **Library** and tap a space to open it.
+A **space** is a folder for one kind of thing, such as Music or Videos. Open **Library** and pick a space to open it.
 
-- **Create, color, pin or reorder:** on Windows press **Edit Library** at the top of Library; on the phone, Library › Edit. Drag a card to move it, tap the pin to show or hide it on the home page, and tap **+ New space** to add one.
+- **Create, color, pin or reorder:** open **Library**, then **Spaces**, and press **Arrange**. Drag a space to move it; the switch decides whether it shows in Library and the sidebar. **New space** adds one.
 - **Smart spaces** fill themselves: choose **Smart**, add rules, and watch the live count.
-- **Show one kind at a time:** tap a chip such as Videos. Tap All to see everything again.
+- **Show one kind at a time:** inside a space, press a chip such as Videos. Press All to see everything again.
 
 ## Music on this PC and phone
 
@@ -23,28 +31,47 @@ Keepfin can show the music that is already on your device, where it is. Nothing 
 ## Home: mixes and new releases
 
 - **Made from your listening:** Home builds mixes from your own plays and library: On repeat, Forgotten favourites, Recently added music, Never played, Because you play an artist you play a lot, and a Late-night mix (songs you play after 10 pm). They are made on your device and never leave it. A mix appears once it has five songs. Tap a mix to open it, or **See all**.
-- **Follow an artist:** in Library, open **Artists** and press **+ Follow** on any row, or press **Follow** on the artist's page, or open a song's menu and choose the **Follow** entry with the artist's name.
+- **Follow an artist:** open **Music**, then **Artists**, and press **+ Follow** on any artist, or press **Follow** on the artist's page, or open a song's menu and choose the **Follow** entry with the artist's name.
 - **New releases card:** Keepfin looks about every 12 hours for new releases on YouTube Music. While there are releases you have not seen, Home shows one small card with a few covers and **Review**. Review lists them under **This week** and **Earlier this month**; nothing downloads on its own, press **Keep it** to save a release with your usual settings. The **x** hides the current releases (the card comes back only for newer ones). **Don't show on Home** removes the card for good; turn it back on in Settings, Library, **Show new releases on Home**.
-- **Who you follow:** in Library, Artists, choose **Following** to see everyone you follow, when they were last checked, and **Check now**. An artist that could not be checked shows a quiet note and is tried again later.
+- **Who you follow:** in Music, Artists, choose **Following** to see everyone you follow, when they were last checked, and **Check now**. An artist that could not be checked shows a quiet note and is tried again later.
 
-## Arrange Home and Library
+## Make it yours
 
-- **Sections:** tap the pencil at the top of Home or Library (**Edit Home**, **Edit Library**). Each section gets an eye to hide or show it and **Row** or **Grid**. On Windows, drag a section's handle (or focus it and press the up and down arrow keys); on the phone, use the section's **⋮** menu, **Move up** or **Move down**. Tap **Done**; **Reset** puts the page back as it came.
-- **Card size and text:** while editing, the bar at the bottom has **Card size** (80% to 125%) and **Text** under cards: title and info, title only, or none. On Windows they are also in **Settings › Appearance › Cards**, and **Ctrl +** and **Ctrl −** change the size anywhere (**Ctrl 0** resets, or hold Ctrl and turn the mouse wheel).
-- **A wider window shows more cards.** They grow only a little, never all at once.
+Every page is finished and **locked**, so nothing moves by accident. Unlock a page when you want to change it.
 
-## The sidebar (Windows)
+**How a list shows.** Press **View** above any list.
 
-- **Edit sidebar:** press the pencil at the bottom of the sidebar. Drag the handles to reorder Home, Search, Library and Downloads, press the eye to hide a row, and the pin to keep a space or playlist at the top under **Pinned**. Right-click any row for **Pin to top** or **Hide**.
-- **Floating or docked:** the **Floating** switch while editing, or **Settings › Appearance › Sidebar**.
-- **Width:** drag the sidebar's right edge; double-click it to go back. **Ctrl+B** collapses it to icons.
+- **Sort by** always works, also on a locked page. The arrows beside it turn the order round. In a table you can also click a column's name.
+- Press **Unlock** to change the rest: a grid, a list, compact lines or a table (tables are for computers), small, medium or large, which columns a table has and in what order, and how the top of an album or playlist looks.
+- Press **Lock** when you are done. **Reset this page** puts it back as it came.
 
-## Collections
+**What is on a page.** Press **Customize** on Home, Library, an artist or the search results (the pencil on the phone).
 
-Collections are your playlists, plus the albums and playlists you've downloaded.
+- Drag a section to move it, or focus its handle and use the up and down arrow keys. The eye hides it.
+- Click a section's name to choose its shape (shelf, grid, list, compact or tiles) and its size.
+- **Add a section** puts one of your own playlists, collections or spaces on the page.
+- **Undo** and **Redo** step through your changes. **Done** locks the page again.
 
-- Open a space, then the **Collections** tab, or open Library › Collections › See all.
-- Tap **+** to make your own playlist.
+**The whole look.** Open **Settings › Appearance**.
+
+- **Look** arranges every page at once: Standard, Music first, Video first or Compact.
+- **Theme**: twelve themes. Pick one for dark and one for light; with **System**, Keepfin follows your device.
+- **Accent**: the colour of buttons and what is selected. Take a ready one, your system's, or any colour you like. Keepfin keeps the text readable whatever you choose.
+- **Corners, Density, Typeface, Interface size, Cards** and **More contrast** set the rest. **Ctrl +** and **Ctrl −** change the card size anywhere.
+- **Pages** lists every page, what it is set to and its lock.
+- **Share your look** copies everything as one line of text. Paste it on another device, or send it to a friend. Your own playlists and spaces are not part of it.
+
+## The sidebar (Windows and Mac)
+
+- **Edit sidebar:** press the pencil at the bottom of the sidebar. Drag the handles to reorder, press the eye to hide a row, and the pin to keep a space or playlist at the top under **Pinned**. Right-click any row for **Pin to top** or **Hide**.
+- **Width:** drag the sidebar's right edge; double-click it to go back. **Ctrl+B** closes it to icons.
+- **Panels:** Settings › Appearance › Panels chooses between panels with a gap around them and edge to edge.
+
+## Playlists and collections
+
+Open **Playlists**. It holds your own playlists, smart ones that fill themselves, and the albums and playlists you've downloaded; the chips show one kind.
+
+- Tap **New playlist** to make your own.
 - Tap **▶** to play one collection, or **Play all** to play the whole space.
 - To move or copy a collection to another space, open its menu **⋮** and choose **Move to space…** or **Copy to space…**.
 

@@ -38,7 +38,7 @@
 .release-cover {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: var(--raised);
   box-shadow: 0 0 0 2px var(--surface);
@@ -67,11 +67,11 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: 2px 12px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .release-card-sub .link-btn {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 500;
 }
 .release-card .icon-btn {
@@ -112,7 +112,7 @@
   flex: none;
   width: 48px;
   height: 48px;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   overflow: hidden;
 }
 .release-art > * {
@@ -135,7 +135,7 @@
   font-weight: 600;
 }
 .release-sub {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 
@@ -145,7 +145,7 @@
   min-height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line-strong);
@@ -159,12 +159,6 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
   box-shadow: none;
 }
-.row-follow {
-  display: flex;
-  align-items: center;
-  flex: none;
-  padding-right: 6px;
-}
 .follow-bar {
   display: flex;
   align-items: center;
@@ -174,31 +168,6 @@
 }
 .follow-bar .follow-checked {
   margin: 0;
-}
-.row-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: 10px;
-  color: var(--text-3);
-}
-.card-sub:has(.row-note) {
-  white-space: normal;
-  min-height: 34px;
-}
-.card-sub .row-note {
-  margin-left: 0;
-}
-.card-follow {
-  display: flex;
-  margin-top: 6px;
-}
-.row-note::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warning);
 }
 @media (max-width: 640px) {
   .release-card {

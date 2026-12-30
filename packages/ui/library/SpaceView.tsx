@@ -14,7 +14,10 @@ import {Menu} from '../ui/Menu'
 import {Skeleton} from './Skeleton'
 import {EmptySpace, NoMatches} from './Empty'
 import {useStoredChoice} from './controller'
-import {useDensity} from './density'
+import {usePage} from '../media/pageStore'
+import {ViewMenu} from '../media/ViewMenu'
+import {usePhone} from '../shell/phone'
+import {ItemList} from './ItemList'
 import {setLibView, useLibView, type SpaceDetail} from './libNav'
 import {openDialog} from './dialogState'
 import {FilesView, type KindFilter} from './FilesView'
@@ -26,24 +29,18 @@ import {
   groupArtists,
   matchesQuery,
   queryWords,
-  sortItems,
   type Album,
   type Artist,
-  type SortKey,
 } from './model'
 import {HereChip, NothingHere, useHereFilter} from './HereFilter'
 import {HeroTrail} from './Hero'
 import {useKeepEntry} from './keepMenu'
 import {AlbumDetail, AlbumsGrid, ArtistDetail, ArtistsGrid, PlaylistDetail, PlaylistTiles} from './MusicViews'
-import {SongList} from './SongList'
-import {Toolbar, type ViewMode} from './Toolbar'
+import {Toolbar} from './Toolbar'
 
 type Tab = 'songs' | 'albums' | 'artists' | 'collections'
 const tabs: Tab[] = ['songs', 'albums', 'artists', 'collections']
 type Detail = SpaceDetail
-const songSorts: SortKey[] = ['title', 'artist', 'album', 'added', 'duration', 'plays']
-const albumSorts: SortKey[] = ['title', 'artist', 'duration']
-const fileSorts: SortKey[] = ['added', 'title', 'duration', 'size', 'plays']
 const EMPTY: LibraryItem[] = []
 
 /** Search with lyric matches: instant on the loaded items; lyrics are looked up by the main process. */
@@ -97,9 +94,9 @@ export function SpaceView({space}: {space: Space}) {
   const [query, setQuery] = useState('')
   const [selecting, setSelecting] = useState(false)
   const [tab, setTab] = useStoredChoice<Tab>(`keepfin-lib-tab:${space.id}`, 'songs', tabs)
-  const [view, setView] = useStoredChoice<ViewMode>(`keepfin-lib-view:${space.id}`, music ? 'grid' : 'grid', ['list', 'grid'])
-  const [sort, setSort] = useStoredChoice<SortKey>(`keepfin-lib-sort:${space.id}`, music ? 'title' : 'added', [...songSorts, ...fileSorts])
-  const [density, setDensity] = useDensity(space.id)
+  // each space may show its own way; until it is changed it follows its kind
+  const phone = usePhone()
+  const page = usePage(!music ? 'files' : tab === 'collections' ? 'playlists' : tab, phone, space.id)
   // What is open inside the space lives in the Library's view (not here), so the back button and Alt+Left close it
   const libView = useLibView()
   const detail = libView.type === 'space' && libView.id === space.id ? libView.detail : undefined
@@ -107,6 +104,7 @@ export function SpaceView({space}: {space: Space}) {
     (next: Detail | undefined) => setLibView(next ? {type: 'space', id: space.id, detail: next} : {type: 'space', id: space.id}),
     [space.id],
   )
+  const collectionsPage = usePage('playlists', phone, space.id)
   const [path, setPath] = useState('')
   const [kind, setKind] = useState<KindFilter>('all')
   const keepEntry = useKeepEntry()
@@ -116,13 +114,7 @@ export function SpaceView({space}: {space: Space}) {
   const filtered = useMemo(() => filterByTags(searched, tagState.tags, tagState.mode), [searched, tagState])
   const songs = useMemo(() => (music ? filtered.filter(isSong) : EMPTY), [music, filtered])
   const here = useHereFilter(music ? songs : filtered, !space.deviceOnly)
-  const sortedSongs = useMemo(() => (music ? sortItems(here.shown, songSorts.includes(sort) ? sort : 'title') : EMPTY), [music, here.shown, sort])
-  const groupedAlbums = useMemo(() => (music ? groupAlbums(songs) : []), [music, songs])
-  const albumSort = albumSorts.includes(sort) ? sort : 'title'
-  const albums = useMemo(() => {
-    if (albumSort === 'title') return groupedAlbums
-    return [...groupedAlbums].sort((a, b) => (albumSort === 'duration' ? b.duration - a.duration : a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title)))
-  }, [groupedAlbums, albumSort])
+  const albums = useMemo(() => (music ? groupAlbums(songs) : []), [music, songs])
   const artists = useMemo(() => (music ? groupArtists(songs, albums) : []), [music, songs, albums])
   const collections = useMemo(() => (music ? [] : collectionViews(lib.downloaded, all)), [music, all, lib.downloaded])
   const [shelf, setShelf] = useState<'files' | 'collections'>('files')
@@ -149,7 +141,7 @@ export function SpaceView({space}: {space: Space}) {
     const present = new Set(all.map((item) => item.kind))
     return (['video', 'audio', 'image'] as const).filter((entry) => present.has(entry))
   }, [all])
-  const select = {selecting, onSelectingChange: setSelecting, density}
+  const select = {selecting, onSelectingChange: setSelecting}
 
   // Leaving the folder or tab ends a selection that belonged to it.
   useEffect(() => setSelecting(false), [tab, detail, path, kind])
@@ -183,10 +175,10 @@ export function SpaceView({space}: {space: Space}) {
       }
       actions={
         <>
-          <Button size="sm" variant="primary" icon="play" className="play-all" aria-label="Play all" title="Play all" disabled={!playable.length} onClick={() => playAll(playable)}>
-            Play all
+          <Button variant="primary" icon="play" aria-label="Play all" disabled={!playable.length} onClick={() => playAll(playable)}>
+            Play
           </Button>
-          <Button size="sm" icon="shuffle" aria-label="Shuffle" title="Shuffle" disabled={!playable.length} onClick={() => playAll(playable, true)}>
+          <Button icon="shuffle" disabled={!playable.length} onClick={() => playAll(playable, true)}>
             Shuffle
           </Button>
           <Menu
@@ -275,20 +267,20 @@ export function SpaceView({space}: {space: Space}) {
       if (detail?.type === 'playlist')
         return <PlaylistDetail target={detail.target} songs={allSongs} playlists={lib.playlists} {...select} />
       if (query && !songs.length) return <NoMatches query={query} onClear={() => setQuery('')} />
-      if (tab === 'songs' && here.on && songs.length > 0 && !sortedSongs.length) return <NothingHere onClear={() => here.setOn(false)} />
+      if (tab === 'songs' && here.on && songs.length > 0 && !here.shown.length) return <NothingHere onClear={() => here.setOn(false)} />
       if (tab === 'songs')
         return (
-          <SongList
-            items={sortedSongs}
+          <ItemList
+            page={page}
+            items={here.shown}
             label="Songs"
             {...select}
-            noActions
-            below={lyricOnly > 0 ? <p className="search-note">{plural(lyricOnly, 'song')} matched by lyrics.</p> : undefined}
+            header={lyricOnly > 0 ? <p className="search-note">{plural(lyricOnly, 'song')} matched by lyrics.</p> : undefined}
           />
         )
-      if (tab === 'albums') return <AlbumsGrid albums={albums} view={view} {...select} onOpen={(album) => setDetail({type: 'album', key: album.key})} />
-      if (tab === 'artists') return <ArtistsGrid artists={artists} query={query} view={view} {...select} onOpen={(artist: Artist) => setDetail({type: 'artist', key: artist.key})} />
-      return <PlaylistTiles songs={allSongs} playlists={lib.playlists} query={query} view={view} {...select} onOpen={(target) => setDetail({type: 'playlist', target})} />
+      if (tab === 'albums') return <AlbumsGrid page={page} albums={albums} {...select} onOpen={(album) => setDetail({type: 'album', key: album.key})} />
+      if (tab === 'artists') return <ArtistsGrid page={page} artists={artists} query={query} {...select} onOpen={(artist: Artist) => setDetail({type: 'artist', key: artist.key})} />
+      return <PlaylistTiles page={page} songs={allSongs} playlists={lib.playlists} query={query} {...select} onOpen={(target) => setDetail({type: 'playlist', target})} />
     }
     return (
       <HeroTrail.Provider value={trail}>
@@ -312,9 +304,8 @@ export function SpaceView({space}: {space: Space}) {
                 />
               }
               search={{value: query, onChange: setQuery, placeholder: `Filter ${space.name}`, busy: searching}}
-              sort={tab === 'songs' ? {value: songSorts.includes(sort) ? sort : 'title', options: songSorts, onChange: setSort} : tab === 'albums' ? {value: albumSort, options: albumSorts, onChange: setSort} : undefined}
-              view={tab !== 'songs' ? {value: view, onChange: setView} : undefined}
-              density={{value: density, onChange: setDensity}}
+              page={page}
+              name={space.name}
               selection={{selecting, setSelecting}}
               addTo={space.deviceOnly ? undefined : space.id}
             />
@@ -348,12 +339,12 @@ export function SpaceView({space}: {space: Space}) {
         <div className="space-view">
           {!detail && header}
           {!detail && problemsNode}
-          {!detail && <PageToolbar label="Library toolbar" left={shelfTabs} />}
+          {!detail && <PageToolbar label="Library toolbar" left={shelfTabs} right={<ViewMenu page={collectionsPage} name="Collections" />} />}
           <div className="space-body">
             {detail?.type === 'playlist' ? (
               <PlaylistDetail target={detail.target} songs={all} playlists={[]} {...select} />
             ) : (
-              <PlaylistTiles songs={all} playlists={[]} query="" view={view} collectionsOnly {...select} onOpen={(target) => setDetail({type: 'playlist', target})} />
+              <PlaylistTiles page={collectionsPage} songs={all} playlists={[]} query="" collectionsOnly {...select} onOpen={(target) => setDetail({type: 'playlist', target})} />
             )}
           </div>
         </div>
@@ -379,9 +370,8 @@ export function SpaceView({space}: {space: Space}) {
           </>
         }
         search={{value: query, onChange: setQuery, placeholder: `Filter ${space.name}`, busy: searching}}
-        sort={{value: fileSorts.includes(sort) ? sort : 'added', options: fileSorts, onChange: setSort}}
-        view={{value: view, onChange: setView}}
-        density={{value: density, onChange: setDensity}}
+        page={page}
+        name={space.name}
         selection={{selecting, setSelecting}}
         addTo={space.deviceOnly ? undefined : space.id}
       />
@@ -396,8 +386,7 @@ export function SpaceView({space}: {space: Space}) {
             items={here.shown}
             path={path}
             onPath={setPath}
-            view={view}
-            sort={fileSorts.includes(sort) ? sort : 'added'}
+            page={page}
             kind={kind}
             query={query}
             onClearQuery={() => setQuery('')}

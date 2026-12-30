@@ -1,13 +1,20 @@
-// The app bar, identical on every page and rendered once by the shell (dev-docs/plans/PAGE-LAYOUT.md): the global search on the left,
-// the update indicator and Activity on the right. Settings lives in the sidebar (Ctrl+, opens it); no page has a bar of its own.
-import {useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent} from 'react'
+// The bar at the top of the window, the same on every page: the sidebar button and the logo, Back and Forward, the search, and at the end
+// updates, activity and the person. In the desktop app it is also the window's title bar: any empty part of it moves the window, and the
+// system's own buttons lie at its end (Windows) or its start (Mac), see apps/desktop/windowFrame.ts.
+import {useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent} from 'react'
+import {focusCapture} from '../capture/useCapture'
 import {extractLinks} from '../format'
+import {goBack, goForward, useHistorySteps} from '../history'
 import {routeLinks} from '../library/OmniBox'
+import {keepSearch} from '../library/recentSearches'
 import {setSearchQuery, useSearchQuery} from '../library/searchStore'
-import {serverMode} from '../bridge'
+import {native, onPush, serverMode} from '../bridge'
 import {navigate, useNav} from '../nav'
+import {macKeys, shortcut} from '../platformWords'
 import {Icon} from '../ui/Icon'
+import {IconButton} from '../ui/controls'
 import {Activity} from './Activity'
+import {toggleRail, useRailMode} from './layoutState'
 import {PersonMenu} from './PersonMenu'
 import {LinkButton, useLinkMenu} from './LinkButton'
 import {StatusPill} from './StatusPill'
@@ -38,8 +45,9 @@ export function GlobalSearch() {
     event.preventDefault()
     const text = query.trim()
     if (!text) return
-    if (routeLinks(text)) setSearchQuery('')
-    else if (tab !== 'Search') navigate('Search')
+    if (routeLinks(text)) return setSearchQuery('')
+    keepSearch(text)
+    if (tab !== 'Search') navigate('Search')
   }
   const paste = (event: ClipboardEvent<HTMLInputElement>) => {
     const text = event.clipboardData.getData('text/plain')
@@ -56,7 +64,7 @@ export function GlobalSearch() {
     } else input.current?.blur()
   }
   return (
-    <form className="app-search" role="search" aria-label="Search" onSubmit={submit}>
+    <form className="app-search" role="search" onSubmit={submit}>
       <Icon name={extractLinks(query).length ? 'link' : 'search'} size={16} />
       <input
         ref={input}
@@ -72,10 +80,14 @@ export function GlobalSearch() {
         onPaste={paste}
         onKeyDown={keys}
       />
-      {query && (
+      {query ? (
         <button type="button" className="icon-btn app-search-clear" aria-label="Clear search" onClick={() => (setSearchQuery(''), input.current?.focus())}>
           <Icon name="close" size={14} />
         </button>
+      ) : (
+        <kbd className="app-search-key" aria-hidden="true">
+          {shortcut('K')}
+        </kbd>
       )}
     </form>
   )
@@ -96,10 +108,56 @@ function LinkParts() {
   )
 }
 
-// Three columns: search, the status pill in the middle, then the end; the outer two are equal, so the pill is centred and nothing shifts.
-export function AppBar({search}: {search: boolean}) {
+/** The logo goes Home; with downloads only there is no Home, so it goes to the link field. */
+function Brand({full}: {full: boolean}) {
+  const home = () => {
+    if (full) return navigate('Home')
+    navigate('Downloads')
+    requestAnimationFrame(focusCapture)
+  }
   return (
-    <div className="app-bar">
+    <button type="button" className="app-brand" aria-label={full ? 'Keepfin, go to Home' : 'Keepfin, add a link'} onClick={home}>
+      <img src="./brand/emblem.png" alt="" draggable={false} className="brand-emblem" />
+      <img src="./brand/wordmark.png" alt="" draggable={false} className="wordmark wordmark-plain" />
+      <img src="./brand/wordmark-light.png" alt="" draggable={false} className="wordmark wordmark-light" />
+    </button>
+  )
+}
+
+function RailButton() {
+  const mode = useRailMode()
+  const open = mode !== 'collapsed'
+  const words = mode === 'drawer' ? 'Close sidebar' : open ? 'Collapse sidebar' : 'Expand sidebar'
+  return <IconButton icon="sidebar" className="rail-toggle" label={words} title={`${words} (${shortcut('B')})`} aria-expanded={open} onClick={toggleRail} />
+}
+
+function HistoryButtons() {
+  const {back, forward} = useHistorySteps()
+  return (
+    <div className="app-history" role="group" aria-label="Pages you visited">
+      <IconButton icon="chevronLeft" label="Back" title={macKeys ? 'Back (⌘[)' : 'Back (Alt+Left)'} disabled={!back} onClick={goBack} />
+      <IconButton icon="chevron" label="Forward" title={macKeys ? 'Forward (⌘])' : 'Forward (Alt+Right)'} disabled={!forward} onClick={goForward} />
+    </div>
+  )
+}
+
+/** Which system's window buttons the bar makes room for: none on a web page, none on a Mac in full screen. */
+function useWindowButtons() {
+  const [fullScreen, setFullScreen] = useState(false)
+  useEffect(() => (serverMode ? undefined : onPush((event) => event.type === 'window' && setFullScreen(event.fullScreen))), [])
+  if (!native || serverMode || fullScreen) return undefined
+  return macKeys ? 'mac' : 'windows'
+}
+
+export function AppBar({search}: {search: boolean}) {
+  const buttons = useWindowButtons()
+  return (
+    <header className="app-bar" data-window={buttons}>
+      <div className="app-bar-start">
+        <RailButton />
+        <Brand full={search} />
+      </div>
+      <HistoryButtons />
       {search ? <GlobalSearch /> : <span className="app-bar-fill" />}
       {!serverMode && serverLinkAvailable ? (
         <LinkParts />
@@ -113,6 +171,6 @@ export function AppBar({search}: {search: boolean}) {
           </div>
         </>
       )}
-    </div>
+    </header>
   )
 }

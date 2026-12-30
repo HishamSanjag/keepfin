@@ -1,8 +1,8 @@
 import {useEffect, useRef, type KeyboardEvent as ReactKeyEvent, type PointerEvent} from 'react'
 import {Art} from '../library/Art'
 import {useLibItem} from '../library/libStore'
-import {IconButton} from '../ui/controls'
-import {LyricsPanel, QueuePanel} from './full/lyricsQueue'
+import {IconButton, Tabs} from '../ui/controls'
+import {LyricsPanel, pickSide, QueuePanel, useSide, type Side} from './full/lyricsQueue'
 import {closeLyrics, closeNowPlaying, qualityChip, sourceWords, usePanels} from './panels'
 import {usePlayer} from './playerStore'
 import {ArtWash} from './Wash'
@@ -59,6 +59,19 @@ function ResizeHandle() {
   )
 }
 
+/** Up next and Lyrics as two small tabs; the choice is the one the full player uses. */
+function PanelTabs({id}: {id: string}) {
+  const side = useSide(id, 'queue')
+  return (
+    <>
+      <Tabs<Side> label="Up next or lyrics" idBase="np" value={side} onChange={pickSide} tabs={[{value: 'queue', label: 'Up next'}, {value: 'lyrics', label: 'Lyrics'}]} />
+      <div id="np-panel" role="tabpanel" aria-labelledby={`np-tab-${side}`} className={`np-side np-${side}`}>
+        {side === 'lyrics' ? <LyricsPanel id={id} /> : <QueuePanel />}
+      </div>
+    </>
+  )
+}
+
 /** Right panel: cover, title, where it came from, and Up next. Toggled from the bar; the video player is untouched. */
 export function NowPlayingPanel() {
   const width = usePanelWidth()
@@ -73,7 +86,7 @@ export function NowPlayingPanel() {
   const quality = qualityChip(item.path)
   return (
     <>
-      <aside className="np-panel" aria-label="Now playing panel">
+      <aside className="side-panel np-panel" aria-label="Now playing panel">
         <header className="np-head">
           <strong>Now playing</strong>
           <IconButton icon="close" size="sm" label="Close Now playing panel" onClick={closeNowPlaying} />
@@ -86,7 +99,7 @@ export function NowPlayingPanel() {
           <p className="np-artist">{item.artist || item.albumArtist || ''}</p>
           <p className="muted small">{[item.album, source, quality].filter(Boolean).join(' · ')}</p>
         </div>
-        <QueuePanel />
+        <PanelTabs id={item.id} />
       </aside>
       <ResizeHandle />
     </>

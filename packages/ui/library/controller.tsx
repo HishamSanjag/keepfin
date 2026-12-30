@@ -4,7 +4,7 @@ import type {LibraryItem} from '../../shared/library'
 import {readPreference, savePreference} from '../prefs'
 import {playItem} from '../player/play'
 import {ContextMenu} from '../ui/Menu'
-import type {CollectionApi} from './cells'
+import type {CollectionApi} from './collectionContext'
 import {itemMenu} from './itemMenu'
 import {getLibItem} from './libStore'
 

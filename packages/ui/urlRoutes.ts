@@ -4,7 +4,7 @@ import type {SettingsGroup, Tab} from './nav'
 
 export type RoutePage = {tab: Tab; group?: SettingsGroup; listing?: boolean; view?: LibView; filter?: LibFilter}
 
-const FILTERS: readonly LibFilter[] = ['all', 'spaces', 'playlists', 'collections', 'albums', 'artists', 'videos']
+const FILTERS: readonly LibFilter[] = ['all', 'songs', 'albums', 'artists', 'videos', 'photos', 'playlists', 'collections', 'spaces']
 const enc = encodeURIComponent
 
 function libraryPath(view: LibView): string {
@@ -17,6 +17,10 @@ function libraryPath(view: LibView): string {
       return '/trash'
     case 'musicVideos':
       return '/music-videos'
+    case 'mixes':
+      return '/mixes'
+    case 'mix':
+      return `/mix/${enc(view.id)}`
     case 'space':
       return `/space/${enc(view.id)}`
     case 'smart':
@@ -57,12 +61,15 @@ function libraryView(kind: string | undefined, value: string | undefined): LibVi
   if (kind === 'spaces') return {type: 'spaces'}
   if (kind === 'trash') return {type: 'trash'}
   if (kind === 'music-videos') return {type: 'musicVideos'}
+  if (kind === 'mixes') return {type: 'mixes'}
   if (!value) return undefined
   switch (kind) {
     case 'space':
       return {type: 'space', id: value}
     case 'smart':
       return {type: 'smart', id: value as Extract<LibView, {type: 'smart'}>['id']}
+    case 'mix':
+      return {type: 'mix', id: value as Extract<LibView, {type: 'mix'}>['id']}
     case 'collection':
       return {type: 'collection', id: value}
     case 'playlist':

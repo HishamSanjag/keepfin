@@ -43,7 +43,7 @@
     "engine:test": "npm run core:build && tsx scripts/test/smoke-engine.ts",
     "desktop:test": "node scripts/test/smoke-desktop.mjs",
     "library:test": "node scripts/test/library-smoke.mjs",
-    "check": "npm run sizes && npm run check:boundaries && npm run check:apis && npm run check:links && npm run gui:typecheck && npm run gui:test && npm run gui:build",
+    "check": "npm run sizes && npm run check:boundaries && npm run check:colours && npm run check:apis && npm run check:links && npm run gui:typecheck && npm run gui:test && npm run gui:build",
     "tools:fetch": "node scripts/build/fetch-tools.mjs",
     "gallery:fetch": "node scripts/build/fetch-gallery-python.mjs",
     "gui:flows-test": "node scripts/test/smoke-ui-flows.mjs",
@@ -54,6 +54,7 @@
     "readme:images": "node scripts/capture/readme-images.mjs",
     "dev:demo": "npm run core:build && npm run icons:build && node scripts/dev/dev-demo.mjs",
     "check:boundaries": "node scripts/check/check-boundaries.mjs",
+    "check:colours": "node scripts/check/check-colours.mjs",
     "check:apis": "node scripts/check/check-banned-apis.mjs",
     "check:links": "node scripts/check/check-links.mjs",
     "sizes": "node scripts/check/report-sizes.mjs"

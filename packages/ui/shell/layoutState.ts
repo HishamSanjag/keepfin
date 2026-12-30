@@ -80,8 +80,8 @@ export const closeDrawer = () => setDrawerOpen(false)
 /** The sidebar button and Ctrl+B: dock or undock (and remember it) in a wide window, open or close the drawer in a narrow one. */
 export const toggleRail = () => (isNarrow() ? setDrawerOpen(!drawer.get()) : setRailCollapsed(!rail.get()))
 
-export const PANEL_DEFAULT = 320
-export const PANEL_MIN = 280
+export const PANEL_DEFAULT = 300
+export const PANEL_MIN = 260
 export const PANEL_MAX = 520
 const panel = makeStore<number>('keepfin-np-width', PANEL_DEFAULT, (v) => typeof v === 'number' && v >= PANEL_MIN && v <= PANEL_MAX)
 export const usePanelWidth = panel.use
@@ -89,9 +89,9 @@ export const getPanelWidth = panel.get
 export const setPanelWidth = (width: number) => panel.set(Math.round(Math.min(PANEL_MAX, Math.max(PANEL_MIN, width))))
 export const resetPanelWidth = () => panel.set(PANEL_DEFAULT)
 
-export const RAIL_DEFAULT = 224
+export const RAIL_DEFAULT = 232
 export const RAIL_MIN = 200
-export const RAIL_MAX = 320
+export const RAIL_MAX = 360
 const railWidth = makeStore<number>('keepfin-rail-width', RAIL_DEFAULT, (v) => typeof v === 'number' && v >= RAIL_MIN && v <= RAIL_MAX)
 export const useRailWidth = railWidth.use
 export const getRailWidth = railWidth.get

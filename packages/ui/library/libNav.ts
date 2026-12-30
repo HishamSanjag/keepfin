@@ -1,10 +1,13 @@
 // Which part of the Library tab is showing, kept outside React so "Show in Library" can aim it from anywhere.
 import {useSyncExternalStore} from 'react'
+import type {Mix} from '../../shared/core/home'
 import type {SmartId} from './model'
 import type {PlaylistTarget} from './MusicViews'
 
 /** An album, artist or playlist opened inside a space. It is part of the page, so Back closes it and the list is where it was. */
 export type SpaceDetail = {type: 'album'; key: string} | {type: 'artist'; key: string} | {type: 'playlist'; target: PlaylistTarget}
+
+export type MixId = Mix['id']
 
 export type LibView =
   | {type: 'home'}
@@ -20,6 +23,9 @@ export type LibView =
   | {type: 'artist'; key: string}
   /** What was deleted from the Keepfin folder and still waits to be restored or erased. */
   | {type: 'trash'}
+  /** One of Home's mixes, or all of them. */
+  | {type: 'mix'; id: MixId}
+  | {type: 'mixes'}
   /** Every song's music video as a list (See all on the Library shelf). */
   | {type: 'musicVideos'}
   /** A space someone shares with this person (Windows app, server mode). */
@@ -70,15 +76,17 @@ export const useSpacesEditing = () =>
   )
 
 /** Which kind the Library page lists. It lives here so "Back to Library" returns to the same filter. */
-export type LibFilter = 'all' | 'spaces' | 'playlists' | 'collections' | 'albums' | 'artists' | 'videos'
+export type LibFilter = 'all' | 'songs' | 'albums' | 'artists' | 'videos' | 'photos' | 'playlists' | 'collections' | 'spaces'
 export const libFilters: {id: LibFilter; label: string}[] = [
   {id: 'all', label: 'All'},
-  {id: 'spaces', label: 'Spaces'},
-  {id: 'playlists', label: 'Playlists'},
-  {id: 'collections', label: 'Collections'},
+  {id: 'songs', label: 'Songs'},
   {id: 'albums', label: 'Albums'},
   {id: 'artists', label: 'Artists'},
   {id: 'videos', label: 'Videos'},
+  {id: 'photos', label: 'Photos'},
+  {id: 'playlists', label: 'Playlists'},
+  {id: 'collections', label: 'Collections'},
+  {id: 'spaces', label: 'Spaces'},
 ]
 let filter: LibFilter = 'all'
 const filterListeners = new Set<() => void>()

@@ -1,5 +1,6 @@
 // Library, player, Save to and onboarding flows against the synthetic bridge. Registered by smoke-ui-flows.mjs,
 // so `npm run gui:ui-test` runs them. Fixtures never certify real playback: gui:real-test and the Electron smoke do.
+import {openSpace, ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
@@ -8,10 +9,6 @@ const SPOT_LIST = 'https://open.spotify.com/playlist/37i9dQZF1DX4sWSpwq3LiO'
 
 export async function registerLibrarySuite({test, calls, last, sent, field}) {
   const side = (page) => page.getByRole('navigation', {name: 'Your library'})
-  const openSpace = async (page, name) => {
-    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
-    await side(page).getByRole('button', {name: new RegExp('^' + name)}).click()
-  }
   const toLibrary = (page) => page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
   const libMain = (page) => page.getByRole('region', {name: 'Library content'})
   const toCollections = async (page) => {
@@ -226,7 +223,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('music video: Show video opens the music video beside the paused song and Song returns to it', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
     await page.waitForFunction(() => window.__keepfinTest.audio().active.currentTime > 0.3)
@@ -247,14 +244,14 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     // songs without a video have no video button
     await view.getByRole('button', {name: 'Collapse player'}).click()
     await view.waitFor({state: 'detached'})
-    await song(page, 'Glass Harbour').click()
+    await song(page, 'Glass Harbour').click(ROW)
     await page.waitForFunction(() => /Glass Harbour/.test(document.querySelector('[aria-label="Now playing"]')?.textContent || ''))
     assert.equal(await bar.getByRole('button', {name: 'Show video'}).count(), 0)
   })
 
   await test('music: playing shows the bar on every tab; queue, shuffle, repeat, lyrics and sleep timer', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Glass Harbour').click()
+    await song(page, 'Glass Harbour').click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
     await page.waitForFunction(() => window.__keepfinTest.audio().active.currentTime > 0.3)
@@ -315,7 +312,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('music: synced lyrics follow playback; media session carries metadata and actions', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Glass Harbour').click()
+    await song(page, 'Glass Harbour').click(ROW)
     await page.getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
     await full.getByRole('button', {name: 'First line of the fixture lyrics'}).waitFor()
@@ -334,7 +331,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('music: queue and position persist across a reload and restore paused', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     await page.waitForFunction(() => window.__keepfinTest.audio().active.currentTime > 0.4)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: 'Pause'}).click()
     await page.waitForTimeout(600)
@@ -352,7 +349,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
       const original = window.keepfin.request
       window.keepfin.request = async (req) => (req.op === 'libraryPrepare' && req.id === 'a-amber' ? {unsupported: true, reason: 'This audio uses a codec Keepfin cannot decode here.'} : original(req))
     })
-    await song(page, 'Amber Coastline').click()
+    await song(page, 'Amber Coastline').click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.getByRole('alert').getByText(/cannot decode/).waitFor()
     await bar.getByRole('button', {name: 'Open in another app'}).click()
@@ -361,7 +358,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('music: user playlists - create, add songs, reorder, export, delete', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Add to playlist'}).click()
     const dialog = page.getByRole('dialog', {name: 'Add to playlist'})
     await dialog.getByRole('textbox', {name: 'New playlist name'}).fill('Gym')
@@ -389,7 +386,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await page.getByRole('tab', {name: /^Collections/}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
     const remove = async (title) => {
-      await song(page, title).click({button: 'right'})
+      await song(page, title).click({...ROW, button: 'right'})
       await page.getByRole('menuitem', {name: 'Remove from playlist'}).click()
     }
     const rows = async (n) => {
@@ -426,8 +423,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
   await test('undo: Move to a space says where, and Undo moves the files back', async (page) => {
     await openSpace(page, 'Music')
     await page.getByRole('button', {name: 'Select'}).click()
-    await song(page, 'Cold Front').click()
-    await song(page, 'Fog Signals').click()
+    await song(page, 'Cold Front').click(ROW)
+    await song(page, 'Fog Signals').click(ROW)
     await page.getByRole('button', {name: 'Move to…'}).click()
     const dialog = page.getByRole('dialog', {name: 'Move to…'})
     await dialog.getByRole('radio', {name: /Videos/}).click()
@@ -462,7 +459,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('undo: Tags saved, and Undo takes off the tag the action added', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Tags…'}).click()
     const dialog = page.getByRole('dialog', {name: 'Tags'})
     await dialog.getByRole('textbox', {name: 'New tag'}).fill('workout')
@@ -477,7 +474,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('undo: Delete file names the Keepfin trash, and Undo brings the file back into the library', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Glass Harbour').click({button: 'right'})
+    await song(page, 'Glass Harbour').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Delete file…'}).click()
     const confirm = page.getByRole('dialog', {name: /Delete file from disk/})
     assert.match(await confirm.textContent(), /Keepfin trash for 30 days, and Undo can bring it back/)
@@ -494,7 +491,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('undo: Delete for good keeps Undo while its notice shows, and closing the notice erases the file', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Glass Harbour').click({button: 'right'})
+    await song(page, 'Glass Harbour').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Delete file…'}).click()
     const confirm = page.getByRole('dialog', {name: /Delete file from disk/})
     await confirm.getByRole('checkbox', {name: /Delete for good/}).check()
@@ -654,7 +651,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('undo: a delete outside the Keepfin folder goes to the Recycle Bin and offers no Undo', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Glass Harbour').click({button: 'right'})
+    await song(page, 'Glass Harbour').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Delete file…'}).click()
     await page.getByRole('dialog').getByRole('button', {name: 'Delete file'}).click()
     await page.getByText('Deleted “Glass Harbour”. It went to the Recycle Bin.').waitFor()
@@ -668,7 +665,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await page.getByRole('button', {name: 'Undo'}).click()
     await undoSent(page, 'libraryFavorite')
     await page.waitForFunction(() => !window.__fake.library.items().find((item) => item.id === 'a-front').favorite)
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Rename…'}).click()
     const rename = page.getByRole('dialog', {name: 'Rename file'})
     await rename.getByLabel('File name').fill('Cold Front Renamed')
@@ -698,7 +695,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('menu: a right-click menu survives a scroll event that moved nothing, and closes when its list scrolls', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Café Océan').click({button: 'right'})
+    await song(page, 'Café Océan').click({...ROW, button: 'right'})
     const menu = page.getByRole('menu', {name: 'Item actions'})
     await menu.waitFor()
     const scroll = (by) => song(page, 'Café Océan').evaluate((row, by) => {
@@ -721,7 +718,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     const itemsOf = (name) => page.evaluate((name) => window.__fake.library.playlists().find((entry) => entry.name === name)?.itemIds, name)
     // Edit info: the previous value is written back
     const album = await page.evaluate(() => window.__fake.library.items().find((item) => item.title === 'Café Océan')?.album)
-    await song(page, 'Café Océan').click({button: 'right'})
+    await song(page, 'Café Océan').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Edit info…'}).click()
     const edit = page.getByRole('dialog', {name: 'Edit info'})
     await edit.getByLabel('Album', {exact: true}).fill('Terrace Sessions')
@@ -732,7 +729,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await page.waitForFunction((album) => window.__fake.library.items().find((item) => item.title === 'Café Océan').album === album, album)
     const original = await itemsOf('Night drive')
     // add to an existing collection: only the song this action added comes out again
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Add to playlist'}).click()
     await page.getByRole('dialog', {name: 'Add to playlist'}).getByRole('listitem').filter({hasText: 'Night drive'}).click()
     await page.getByText('Added to “Night drive”').waitFor()
@@ -741,7 +738,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await undoSent(page, 'collectionAdd')
     await page.waitForFunction(() => !window.__fake.library.playlists().find((entry) => entry.name === 'Night drive').itemIds.includes('a-front'))
     // make a collection with the song: Undo deletes it
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Add to playlist'}).click()
     const dialog = page.getByRole('dialog', {name: 'Add to playlist'})
     await dialog.getByRole('textbox', {name: 'New playlist name'}).fill('Gym')
@@ -1308,8 +1305,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
   await test('multi-select: Move to… sends libraryMove; Delete file… needs a confirmation', async (page) => {
     await openSpace(page, 'Music')
     await page.getByRole('button', {name: 'Select'}).click()
-    await song(page, 'Cold Front').click()
-    await song(page, 'Fog Signals').click()
+    await song(page, 'Cold Front').click(ROW)
+    await song(page, 'Fog Signals').click(ROW)
     await page.getByRole('status').filter({hasText: /^2 selected/}).waitFor()
     await page.getByRole('button', {name: 'Move to…'}).click()
     const dialog = page.getByRole('dialog', {name: 'Move to…'})
@@ -1321,7 +1318,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(move.space, 'videos')
     await page.getByText(/Moved 2 files to Videos/).waitFor()
     assert.equal(await rowCount(page, 'Songs'), 11)
-    await song(page, 'Glass Harbour').click()
+    await song(page, 'Glass Harbour').click(ROW)
     await page.getByRole('button', {name: 'Delete file…'}).click()
     assert.equal((await calls(page, 'libraryDeleteFile')).length, 0, 'nothing is deleted before the confirmation')
     const confirm = page.getByRole('dialog', {name: /Delete file from disk/})
@@ -1335,7 +1332,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('item menu uses the shared words; missing files offer Remove only; rename follows the new id', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click({button: 'right'})
+    await song(page, 'Cold Front').click({...ROW, button: 'right'})
     const menu = page.getByRole('menu', {name: 'Item actions'})
     const labels = await menu.getByRole('menuitem').allTextContents()
     for (const word of ['Play', 'Play next', 'Add to queue', 'Add to playlist', 'Edit info…', 'Rename…', 'Move to…', 'Open in another app', 'Show in folder', 'Delete file…']) assert.ok(labels.includes(word), `menu has ${word}`)
@@ -1345,11 +1342,11 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await rename.getByRole('button', {name: 'Rename'}).click()
     await sent(page, 'libraryRename')
     await page.getByRole('button', {name: /^Cold Front/}).waitFor()
-    await song(page, 'Ghost Song').click({button: 'right'})
+    await song(page, 'Ghost Song').click({...ROW, button: 'right'})
     const missing = await page.getByRole('menu', {name: 'Item actions'}).getByRole('menuitem').allTextContents()
     assert.deepEqual(missing, ['Remove from library'])
     await page.keyboard.press('Escape')
-    await song(page, 'Café Océan').click({button: 'right'})
+    await song(page, 'Café Océan').click({...ROW, button: 'right'})
     await page.getByRole('menuitem', {name: 'Edit info…'}).click()
     const edit = page.getByRole('dialog', {name: 'Edit info'})
     await edit.getByLabel('Album', {exact: true}).fill('Terrace Sessions')
@@ -1447,7 +1444,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('bulk delete: select all, progress while it runs, actions disabled, a result toast, and a clean library after', async (page) => {
     await openSpace(page, 'Music')
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).waitFor()
     await page.getByRole('button', {name: 'Select'}).click()
     await page.getByRole('button', {name: 'Select all'}).click()

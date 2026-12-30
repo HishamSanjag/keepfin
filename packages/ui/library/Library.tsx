@@ -11,6 +11,7 @@ import {LibraryDetail} from './LibraryDetail'
 import {Overview} from './Overview'
 import {setLibView, useLibView} from './libNav'
 import {libraryAct, loadLibrary, useLibrary, useLibraryEnabled, useLibrarySettings} from './libStore'
+import {MixPage} from './MixPage'
 import {MusicVideosPage} from './musicVideos/MusicVideosPage'
 import {SharedSpacePage} from '../sharedspaces/SharedSpacePage'
 import {SmartView} from './SmartView'
@@ -126,6 +127,7 @@ function LibraryTab() {
         {view.type === 'spaces' && <AllSpaces />}
         {view.type === 'trash' && <TrashView />}
         {view.type === 'musicVideos' && <MusicVideosPage />}
+        {(view.type === 'mix' || view.type === 'mixes') && <MixPage id={view.type === 'mix' ? view.id : undefined} />}
         {view.type === 'shared' && <SharedSpacePage key={view.id} id={view.id} />}
         {view.type === 'smart' && <SmartView id={view.id} />}
         {(view.type === 'album' || view.type === 'artist' || view.type === 'playlist' || view.type === 'collection') && <LibraryDetail view={view} />}

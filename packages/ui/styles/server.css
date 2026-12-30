@@ -26,10 +26,10 @@
 }
 .copy-line code {
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   padding: 6px 9px;
-  border-radius: 6px;
-  background: var(--surface-2, rgba(127, 127, 127, 0.12));
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
   overflow-wrap: anywhere;
 }
 .server-note {
@@ -125,10 +125,10 @@
 }
 .server-addresses code {
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .server-using {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--accent, inherit);
 }
 .server-keep-modes {
@@ -155,7 +155,7 @@
   height: 6px;
   max-width: 420px;
   border-radius: 3px;
-  background: var(--surface-2, rgba(127, 127, 127, 0.18));
+  background: var(--surface-2);
   overflow: hidden;
 }
 .server-keep-bar span {
@@ -165,7 +165,7 @@
 }
 .server-keep-head {
   margin: 16px 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -211,7 +211,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .link-node {
@@ -292,7 +292,7 @@ button.connect-server:hover {
 }
 .connect-go {
   color: var(--accent-text);
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 .connect-typed {
@@ -328,7 +328,7 @@ button.connect-server:hover {
 }
 .connect-back {
   justify-self: start;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .connect-actions {
   justify-content: flex-start;

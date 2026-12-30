@@ -7,37 +7,41 @@ import {playAll} from '../player/play'
 import {addToQueue, playNext} from '../player/playerStore'
 import {EmptyState, IconButton} from '../ui/controls'
 import {Menu, type MenuItem} from '../ui/Menu'
+import {PageSections} from '../media/PageSections'
+import {usePage, type PageHandle} from '../media/pageStore'
+import {ItemSection} from '../media/ItemSection'
 import {Section} from '../media/Section'
 import {useCardSizes} from '../media/useCardSizes'
+import {arrangeAlbums, arrangeArtists} from './arrange'
 import {Hero} from './Hero'
 import {CollectionDetail} from './CollectionDetail'
 import {albumSub, artistSub, OpenCard, OpenRow, sectionCell} from './cells'
 import {ArtistFilterBar, checkFailed, CHECK_FAILED_NOTE, isStub, useArtistRows} from './ArtistFollowBar'
 import {FollowButton, FollowToggle} from './Follow'
-import {useTileSelection} from './controller'
-import {sizes, type Density} from './density'
+import {usePhone} from '../shell/phone'
 import {openDialog} from './dialogState'
 import {setLibView} from './libNav'
 import {getLibItem, isSong, libraryAct, useLibrary} from './libStore'
 import {useKeepEntry} from './keepMenu'
 import {
-  durationWords,
-  norm,
   collectionViews,
+  coversOf,
+  durationWords,
   folderPlaylists,
+  norm,
   smartItems,
   smartPlaylists,
   smartTitle,
+  sortItems,
   totalDuration,
   trackOrder,
   type Album,
   type Artist,
   type SmartId,
 } from './model'
+import {OpenList, type OpenEntry} from './OpenList'
 import {SongList} from './SongList'
 import {collectionSubtitle} from './spacesModel'
-import {SelectionBar, type ViewMode} from './Toolbar'
-import {VirtualCollection} from './VirtualCollection'
 
 /**
  * Takes songs out of a playlist of yours (the files and the library keep them). Main removes them from the playlist as it is saved, so a
@@ -83,115 +87,62 @@ export function collectionSpaceMenu(id: string, name: string): MenuItem[] {
 }
 
 export type TileKindFilter = 'all' | 'yours' | 'downloaded' | 'smart' | 'folders' | 'mine'
-type SelectProps = {selecting: boolean; onSelectingChange: (on: boolean) => void; density: Density}
-type TileProps = SelectProps & {view: ViewMode}
+export type SelectProps = {selecting: boolean; onSelectingChange: (on: boolean) => void}
 
 // ---------------------------------------------------------------------------
 // Albums and artists
 // ---------------------------------------------------------------------------
 
-/** The bar shown above selectable tiles, wired to a tile selection. */
-function TileBar({picked, noun, safe}: {picked: ReturnType<typeof useTileSelection>; noun: string; safe?: boolean}) {
-  return (
-    <SelectionBar
-      selection={{selecting: picked.selecting, selected: new Set(picked.ids), setSelecting: () => {}, clear: picked.clear, selectAll: picked.selectAll, toggle: () => {}}}
-      total={picked.total}
-      tiles={{noun, count: picked.count, total: picked.total, ids: picked.ids, selectAll: picked.selectAll, clear: picked.clear, safe}}
-    />
+export function AlbumsGrid({page, albums, onOpen, ...select}: {page: PageHandle; albums: Album[]; onOpen: (album: Album) => void} & SelectProps) {
+  const {sort, reverse} = page.list
+  const entries = useMemo(
+    () =>
+      arrangeAlbums(albums, {sort, reverse}).map(
+        (album): OpenEntry => ({
+          key: album.key,
+          title: album.title,
+          sub: albumSub(album),
+          detail: plural(album.items.length, 'song'),
+          art: album.artId ? [album.artId] : [],
+          label: `${album.title}, ${albumSub(album)}`,
+          items: album.items,
+          onOpen: () => onOpen(album),
+          menu: () => <Menu label={`More actions for ${album.title}`} items={songsMenu(album.items)} tabbable={false} />,
+        }),
+      ),
+    [albums, sort, reverse],
   )
+  return <OpenList page={page} entries={entries} label="Albums" noun="album" {...select} />
 }
 
-export function AlbumsGrid({albums, onOpen, selecting, onSelectingChange, density, view}: {albums: Album[]; onOpen: (album: Album) => void} & TileProps) {
-  const size = sizes[density]
-  const picked = useTileSelection(
-    albums.map((album) => ({key: album.key, items: album.items})),
-    {selecting, onSelectingChange},
-  )
-  return (
-    <VirtualCollection
-      count={albums.length}
-      mode={view}
-      rowHeight={size.songRow}
-      cardKind="square"
-      cellAspect={1}
-      cellExtra={size.cellExtra}
-      gap={size.gap}
-      density={density}
-      onSelectAll={albums.length ? picked.selectAll : undefined}
-      header={<TileBar picked={picked} noun="album" />}
-      label="Albums"
-      keyOf={(index) => albums[index].key}
-      renderCell={(state) => {
-        const album = albums[state.index]
-        const menu = () => <Menu label={`More actions for ${album.title}`} items={songsMenu(album.items)} tabbable={false} />
-        return view === 'grid' ? (
-          <OpenCard state={state} title={album.title} sub={albumSub(album)} art={album.artId ? [album.artId] : []} onOpen={() => onOpen(album)} menu={menu} label={`${album.title}, ${albumSub(album)}`} select={picked.forTile(album.key)} />
-        ) : (
-          <OpenRow state={state} title={album.title} sub={`${albumSub(album)} · ${plural(album.items.length, 'song')}`} art={album.artId ? [album.artId] : []} onOpen={() => onOpen(album)} menu={menu} select={picked.forTile(album.key)} />
-        )
-      }}
-    />
-  )
-}
-
-export function ArtistsGrid({artists: everyone, query = '', onOpen, selecting, onSelectingChange, density, view}: {artists: Artist[]; query?: string; onOpen: (artist: Artist) => void} & TileProps) {
-  const size = sizes[density]
-  const {filter, rows: artists, failed} = useArtistRows(everyone, query)
-  const picked = useTileSelection(
-    artists.map((artist) => ({key: artist.key, items: artist.songs})),
-    {selecting, onSelectingChange},
-  )
-  return (
-    <VirtualCollection
-      count={artists.length}
-      mode={view}
-      rowHeight={size.songRow}
-      cardKind="round"
-      cellAspect={1}
-      cellExtra={size.cellExtra + 40}
-      gap={size.gap}
-      density={density}
-      onSelectAll={artists.length ? picked.selectAll : undefined}
-      header={
-        <>
-          <ArtistFilterBar />
-          <TileBar picked={picked} noun="artist" />
-        </>
-      }
-      label="Artists"
-      keyOf={(index) => artists[index].key}
-      renderCell={(state) => {
-        const artist = artists[state.index]
-        const stub = isStub(artist)
+export function ArtistsGrid({page, artists: everyone, query = '', onOpen, ...select}: {page: PageHandle; artists: Artist[]; query?: string; onOpen: (artist: Artist) => void} & SelectProps) {
+  const {filter, rows, failed} = useArtistRows(everyone, query)
+  const {sort, reverse} = page.list
+  const entries = useMemo(
+    () =>
+      arrangeArtists(rows, {sort, reverse}).map((artist): OpenEntry => {
         // a followed artist that is not in the library has no page to open and no songs to act on
-        const open = () => {
-          if (!stub) onOpen(artist)
+        const stub = isStub(artist)
+        return {
+          key: artist.key,
+          title: artist.name,
+          sub: stub ? 'Not in your library yet' : artistSub(artist),
+          note: filter === 'following' && checkFailed(failed, artist) ? CHECK_FAILED_NOTE : undefined,
+          art: artist.artId ? [artist.artId] : [],
+          icon: 'user',
+          items: artist.songs,
+          onOpen: () => void (!stub && onOpen(artist)),
+          menu: stub ? undefined : () => <Menu label={`More actions for ${artist.name}`} items={songsMenu(artist.songs)} tabbable={false} />,
+          follow: <FollowToggle name={artist.name} />,
         }
-        const sub = stub ? 'Not in your library yet' : artistSub(artist)
-        const menu = stub ? undefined : () => <Menu label={`More actions for ${artist.name}`} items={songsMenu(artist.songs)} tabbable={false} />
-        const note = filter === 'following' && checkFailed(failed, artist) ? CHECK_FAILED_NOTE : undefined
-        return view === 'grid' ? (
-          <OpenCard state={state} kind="round" title={artist.name} sub={sub} note={note} art={artist.artId ? [artist.artId] : []} icon="user" onOpen={open} menu={menu} select={picked.forTile(artist.key)} follow={<FollowToggle name={artist.name} />} />
-        ) : (
-          <OpenRow
-            state={state}
-            title={artist.name}
-            sub={sub}
-            note={note}
-            art={artist.artId ? [artist.artId] : []}
-            icon="user"
-            onOpen={open}
-            menu={menu}
-            select={picked.forTile(artist.key)}
-            follow={<FollowToggle name={artist.name} />}
-          />
-        )
-      }}
-    />
+      }),
+    [rows, sort, reverse, filter, failed],
   )
+  return <OpenList page={page} entries={entries} label="Artists" noun="artist" round under={40} header={<ArtistFilterBar />} {...select} />
 }
 
 export function AlbumDetail({album, ...select}: {album: Album} & SelectProps) {
+  const page = usePage('album', usePhone())
   const meta = [
     album.artist,
     album.year,
@@ -205,6 +156,7 @@ export function AlbumDetail({album, ...select}: {album: Album} & SelectProps) {
   return (
     <SongList
       {...select}
+      page={page}
       items={album.items}
       label={`Songs on ${album.title}`}
       menu={[
@@ -212,49 +164,62 @@ export function AlbumDetail({album, ...select}: {album: Album} & SelectProps) {
         ...(album.compilation || !album.artist ? [] : [{label: 'Go to artist', icon: 'user', onSelect: () => (setLibView({type: 'artist', key: norm(album.artist)}), navigate('Library'))}]),
       ]}
       byDisc={album.discs > 1}
-      showAlbum={false}
       hero={<Hero art={album.artId ? [album.artId] : []} title={album.title} kicker={album.compilation ? 'Compilation' : 'Album'} meta={meta} />}
     />
   )
 }
 
-function ArtistAlbums({artist, onOpenAlbum}: {artist: Artist; onOpenAlbum: (album: Album) => void}) {
-  const cardSizes = useCardSizes()
-  return (
-    <div ref={cardSizes}>
-      <Section
-        id="albums"
-        title="Albums"
-        kind="square"
-        items={artist.albums}
-        itemKey={(album) => album.key}
-        renderItem={(album, index) => (
-          <OpenCard state={sectionCell(index)} title={album.title} sub={album.year ? String(album.year) : plural(album.items.length, 'song')} art={album.artId ? [album.artId] : []} onOpen={() => onOpenAlbum(album)} label={`${album.title}${album.year ? `, ${album.year}` : ''}`} />
-        )}
-      />
-    </div>
-  )
-}
-
+/** An artist: what is played most, the albums and the videos as sections, then every song. */
 export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; onOpenAlbum: (album: Album) => void} & SelectProps) {
+  const page = usePage('artist', usePhone())
+  const lib = useLibrary()
+  const cardSizes = useCardSizes()
   const songs = useMemo(() => artist.songs.slice().sort((a, b) => (a.album || '').localeCompare(b.album || '') || trackOrder(a, b)), [artist])
+  const top = useMemo(() => smartItems('most-played', artist.songs, 10), [artist])
+  const videos = useMemo(() => sortItems(lib.snapshot.items.filter((item) => item.kind === 'video' && !isSong(item) && norm(item.artist) === artist.key), 'added'), [lib.snapshot.items, artist.key])
   return (
     <SongList
       {...select}
+      page={page}
       items={songs}
       label={`Songs by ${artist.name}`}
       menu={songsMenu(songs).slice(1)}
       followButton={<FollowButton name={artist.name} />}
+      heading="All songs"
       hero={<Hero art={artist.artId ? [artist.artId] : []} round title={artist.name} kicker="Artist" meta={artistSub(artist)} />}
       below={
-        <>
-          {artist.albums.length > 0 && (
-            <>
-              <ArtistAlbums artist={artist} onOpenAlbum={onOpenAlbum} />
-              <h3 className="shelf-title">All songs</h3>
-            </>
-          )}
-        </>
+        <div className="detail-sections" ref={cardSizes}>
+          <PageSections
+            page="artist"
+            views={{
+              'top-songs': (style, size) => <ItemSection id="top-songs" title="Most played" kind="square" items={top} style={style} size={size} />,
+              albums: (style, size) => (
+                <Section
+                  id="albums"
+                  title="Albums"
+                  kind="square"
+                  items={artist.albums}
+                  style={style}
+                  size={size}
+                  itemKey={(album) => album.key}
+                  renderItem={(album, index, shape) => {
+                    const entry = {
+                      state: sectionCell(index),
+                      title: album.title,
+                      sub: album.year ? String(album.year) : plural(album.items.length, 'song'),
+                      art: album.artId ? [album.artId] : [],
+                      onOpen: () => onOpenAlbum(album),
+                      label: `${album.title}${album.year ? `, ${album.year}` : ''}`,
+                    }
+                    return shape === 'row' || shape === 'line' ? <OpenRow {...entry} line={shape === 'line'} /> : <OpenCard {...entry} kind={shape === 'tile' ? 'tile' : 'square'} />
+                  }}
+                />
+              ),
+              videos: (style, size) => <ItemSection id="videos" title="Videos" kind="video" items={videos} style={style} size={size} />,
+              songs: () => null,
+            }}
+          />
+        </div>
       }
     />
   )
@@ -266,30 +231,32 @@ export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; 
 
 export type PlaylistTarget = {type: 'playlist'; id: string} | {type: 'smart'; id: SmartId} | {type: 'folder'; folder: string} | {type: 'collection'; id: string}
 
-type Tile =
-  | {kind: 'new'}
-  | {kind: 'smart'; id: SmartId; name: string; icon: string; blurb: string; items: LibraryItem[]}
-  | {kind: 'playlist'; playlist: Collection; items: LibraryItem[]}
-  | {kind: 'folder'; folder: string; name: string; items: LibraryItem[]}
-  | {kind: 'collection'; id: string; name: string; items: LibraryItem[]}
+type Tile = {kind: 'smart' | 'playlist' | 'folder' | 'collection'; id: string; name: string; icon: string; items: LibraryItem[]; target: PlaylistTarget; collection?: Collection}
+
+const kindsOf: Record<TileKindFilter, readonly Tile['kind'][]> = {
+  all: ['smart', 'playlist', 'collection', 'folder'],
+  mine: ['smart', 'playlist'],
+  yours: ['playlist'],
+  downloaded: ['collection'],
+  smart: ['smart'],
+  folders: ['folder'],
+}
 
 export function PlaylistTiles({
+  page,
   songs,
   playlists,
   query,
-  view,
   onOpen,
   scopeFolders = true,
   collectionsOnly = false,
   kindFilter = 'all',
-  selecting,
-  onSelectingChange,
-  density,
+  ...select
 }: {
+  page: PageHandle
   songs: LibraryItem[]
   playlists: Collection[]
   query: string
-  view: ViewMode
   onOpen: (target: PlaylistTarget) => void
   scopeFolders?: boolean
   /** Only the downloaded collections (video and mixed spaces have no other playlists). */
@@ -297,82 +264,58 @@ export function PlaylistTiles({
   /** Narrows a list that mixes kinds: yours, downloaded, smart or folders. */
   kindFilter?: TileKindFilter
 } & SelectProps) {
-  const size = sizes[density]
   const lib = useLibrary()
-  const tiles = useMemo(() => {
+  const {sort, reverse} = page.list
+  const entries = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const out: Tile[] = []
-    const wants = (kind: Tile['kind']) => kindFilter === 'all' || (kindFilter === 'mine' && (kind === 'playlist' || kind === 'smart')) || (kindFilter === 'yours' && kind === 'playlist') || (kindFilter === 'downloaded' && kind === 'collection') || (kindFilter === 'smart' && kind === 'smart') || (kindFilter === 'folders' && kind === 'folder')
-    const matches = (name: string) => !q || name.toLowerCase().includes(q)
-    if (!q && !collectionsOnly && (kindFilter === 'all' || kindFilter === 'mine')) out.push({kind: 'new'})
-    if (!collectionsOnly && wants('smart')) for (const smart of smartPlaylists) if (matches(smart.name)) out.push({kind: 'smart', ...smart, items: smartItems(smart.id, songs)})
-    if (!collectionsOnly && wants('playlist')) for (const playlist of playlists)
-      if (matches(playlist.name)) out.push({kind: 'playlist', playlist, items: playlist.itemIds.map(getLibItem).filter((item): item is LibraryItem => !!item)})
-    if (wants('collection')) for (const collection of collectionViews(lib.downloaded, songs)) if (matches(collection.title)) out.push({kind: 'collection', id: collection.id, name: collection.title, items: collection.items})
-    if (scopeFolders && !collectionsOnly && wants('folder')) for (const folder of folderPlaylists(songs, lib.collectedIds)) if (matches(folder.name)) out.push({kind: 'folder', ...folder})
+    const wants = new Set(collectionsOnly ? (['collection'] as const) : kindsOf[kindFilter])
+    const tiles: Tile[] = []
+    if (wants.has('smart')) for (const smart of smartPlaylists) tiles.push({kind: 'smart', id: smart.id, name: smart.name, icon: smart.icon, items: smartItems(smart.id, songs), target: {type: 'smart', id: smart.id}})
+    if (wants.has('playlist'))
+      for (const playlist of playlists)
+        tiles.push({kind: 'playlist', id: playlist.id, name: playlist.name, icon: 'queue', collection: playlist, items: playlist.itemIds.map(getLibItem).filter((item): item is LibraryItem => !!item), target: {type: 'playlist', id: playlist.id}})
+    if (wants.has('collection'))
+      for (const view of collectionViews(lib.downloaded, songs)) tiles.push({kind: 'collection', id: view.id, name: view.title, icon: 'queue', collection: lib.downloaded.find((entry) => entry.id === view.id), items: view.items, target: {type: 'collection', id: view.id}})
+    if (wants.has('folder') && scopeFolders) for (const folder of folderPlaylists(songs, lib.collectedIds)) tiles.push({kind: 'folder', id: folder.folder, name: folder.name, icon: 'folder', items: folder.items, target: {type: 'folder', folder: folder.folder}})
+    const shown = tiles.filter((tile) => !q || tile.name.toLowerCase().includes(q))
+    // the smart ones stay first; the rest follow the chosen order
+    const newest = (tile: Tile) => tile.items.reduce((latest, item) => Math.max(latest, item.addedAt), 0)
+    const by = sort === 'count' ? (a: Tile, b: Tile) => b.items.length - a.items.length : sort === 'added' ? (a: Tile, b: Tile) => newest(b) - newest(a) : (a: Tile, b: Tile) => a.name.localeCompare(b.name)
+    const rest = shown.filter((tile) => tile.kind !== 'smart').sort(by)
+    if (reverse) rest.reverse()
+    const words = {smart: 'Smart · ', playlist: 'Yours · ', folder: 'Folder · ', collection: ''}
+    const out = [...shown.filter((tile) => tile.kind === 'smart'), ...rest].map((tile): OpenEntry => {
+      const noun = tile.items.some((item) => !isSong(item)) ? 'item' : 'song'
+      const count = plural(tile.items.length, noun)
+      const extra = tile.kind === 'playlist' || tile.kind === 'collection' ? (['separator', ...collectionSpaceMenu(tile.id, tile.name)] as MenuItem[]) : []
+      return {
+        key: `${tile.kind}:${tile.id}`,
+        title: tile.name,
+        sub: tile.kind === 'collection' && tile.collection ? collectionSubtitle(tile.collection, noun, tile.items.length) : `${words[tile.kind]}${count}`,
+        art: coversOf(tile.items),
+        icon: tile.icon,
+        items: tile.items,
+        onOpen: () => onOpen(tile.target),
+        menu: tile.items.length
+          ? () => (
+              <>
+                <IconButton icon="play" size="sm" tabIndex={-1} label={`Play ${tile.name}`} onClick={() => playAll(tile.items)} />
+                <Menu label={`More actions for ${tile.name}`} items={[...songsMenu(tile.items), ...extra]} tabbable={false} />
+              </>
+            )
+          : undefined,
+      }
+    })
+    if (!q && !collectionsOnly && kindFilter !== 'downloaded' && kindFilter !== 'smart') out.unshift({key: 'new', title: 'New playlist', sub: 'Collect songs from anywhere', art: [], icon: 'plus', label: 'New playlist', items: [], onOpen: () => openDialog({type: 'playlistName'})})
     return out
-  }, [songs, playlists, query, scopeFolders, collectionsOnly, kindFilter, lib.downloaded, lib.collectedIds])
-  const tileKey = (tile: Tile) =>
-    tile.kind === 'new' ? 'new' : tile.kind === 'smart' ? `smart:${tile.id}` : tile.kind === 'playlist' ? `pl:${tile.playlist.id}` : tile.kind === 'collection' ? `collection:${tile.id}` : `folder:${tile.folder}`
-  // "New playlist" is an action, not a playlist; tiles without songs have nothing to act on.
-  const picked = useTileSelection(
-    tiles.flatMap((tile) => (tile.kind !== 'new' && tile.items.length ? [{key: tileKey(tile), items: tile.items}] : [])),
-    {selecting, onSelectingChange},
-  )
-  if (!tiles.length) return <EmptyState icon="search" title={collectionsOnly ? 'No collections match' : 'No playlists match'}>Try a different word.</EmptyState>
-  return (
-    <VirtualCollection
-      count={tiles.length}
-      mode={view}
-      rowHeight={size.songRow}
-      cardKind="square"
-      cellAspect={1}
-      cellExtra={size.cellExtra}
-      gap={size.gap}
-      density={density}
-      onSelectAll={picked.total ? picked.selectAll : undefined}
-      header={<TileBar picked={picked} noun="playlist" safe />}
-      label="Playlists"
-      keyOf={(index) => tileKey(tiles[index])}
-      renderCell={(state) => {
-        const tile = tiles[state.index]
-        if (tile.kind === 'new')
-          return view === 'grid' ? (
-            <OpenCard state={state} title="New playlist" sub="Collect songs from anywhere" icon="plus" onOpen={() => openDialog({type: 'playlistName'})} label="New playlist" />
-          ) : (
-            <OpenRow state={state} title="New playlist" sub="Collect songs from anywhere" icon="plus" onOpen={() => openDialog({type: 'playlistName'})} />
-          )
-        const art = tile.kind === 'smart' ? tile.items.filter((item) => item.hasArt).slice(0, 4).map((item) => item.id) : tile.items.filter((item) => item.hasArt).slice(0, 4).map((item) => item.id)
-        const title = tile.kind === 'smart' ? tile.name : tile.kind === 'playlist' ? tile.playlist.name : tile.name
-        const target: PlaylistTarget = tile.kind === 'smart' ? {type: 'smart', id: tile.id} : tile.kind === 'playlist' ? {type: 'playlist', id: tile.playlist.id} : tile.kind === 'collection' ? {type: 'collection', id: tile.id} : {type: 'folder', folder: tile.folder}
-        const noun = tile.items.some((item) => !isSong(item)) ? 'item' : 'song'
-        const count = plural(tile.items.length, noun)
-        const downloaded = tile.kind === 'collection' ? lib.downloaded.find((entry) => entry.id === tile.id) : undefined
-        const sub =
-          tile.kind === 'collection' && downloaded
-            ? collectionSubtitle(downloaded, noun, tile.items.length)
-            : tile.kind === 'playlist'
-              ? `Yours · ${count}`
-              : `${tile.kind === 'smart' ? 'Smart · ' : tile.kind === 'folder' ? 'Folder · ' : ''}${count}`
-        const icon = tile.kind === 'smart' ? tile.icon : tile.kind === 'folder' ? 'folder' : 'queue'
-        const menu = () => (
-          <>
-            <IconButton icon="play" size="sm" tabIndex={-1} label={`Play ${title}`} onClick={() => playAll(tile.items)} />
-            <Menu label={`More actions for ${title}`} items={tile.kind === 'collection' || tile.kind === 'playlist' ? [...songsMenu(tile.items), 'separator', ...collectionSpaceMenu(tile.kind === 'collection' ? tile.id : tile.playlist.id, title)] : songsMenu(tile.items)} tabbable={false} />
-          </>
-        )
-        return view === 'grid' ? (
-          <OpenCard state={state} title={title} sub={sub} art={art} icon={icon} onOpen={() => onOpen(target)} menu={tile.items.length ? menu : undefined} select={tile.items.length ? picked.forTile(tileKey(tile)) : undefined} />
-        ) : (
-          <OpenRow state={state} title={title} sub={sub} art={art} icon={icon} onOpen={() => onOpen(target)} menu={tile.items.length ? menu : undefined} select={tile.items.length ? picked.forTile(tileKey(tile)) : undefined} />
-        )
-      }}
-    />
-  )
+  }, [songs, playlists, query, scopeFolders, collectionsOnly, kindFilter, lib.downloaded, lib.collectedIds, sort, reverse])
+  if (!entries.length) return <EmptyState icon="search" title={collectionsOnly ? 'No collections match' : 'No playlists match'}>Try a different word.</EmptyState>
+  return <OpenList page={page} entries={entries} label="Playlists" noun="playlist" safe {...select} />
 }
 
 export function PlaylistDetail({target, songs, playlists, ...select}: {target: PlaylistTarget; songs: LibraryItem[]; playlists: Collection[]} & SelectProps) {
   const lib = useLibrary()
+  const page = usePage('playlist', usePhone())
   const keepEntry = useKeepEntry()
   if (target.type === 'smart') {
     const items = smartItems(target.id, songs)
@@ -380,10 +323,11 @@ export function PlaylistDetail({target, songs, playlists, ...select}: {target: P
     return (
       <SongList
         {...select}
+        page={page}
         items={items}
         label={smartTitle(target.id)}
         menu={songsMenu(items).slice(1)}
-        hero={<Hero art={items.filter((i) => i.hasArt).slice(0, 4).map((i) => i.id)} title={smartTitle(target.id)} kicker="Smart playlist" meta={`${info?.blurb ?? ''} ${plural(items.length, 'song')}`.trim()} />}
+        hero={<Hero art={coversOf(items)} title={smartTitle(target.id)} kicker="Smart playlist" meta={`${info?.blurb ?? ''} ${plural(items.length, 'song')}`.trim()} />}
         empty={
           <EmptyState icon={info?.icon || 'music'} title={target.id === 'favorites' ? 'No favorites yet' : 'Nothing here yet'}>
             {target.id === 'favorites'
@@ -405,10 +349,11 @@ export function PlaylistDetail({target, songs, playlists, ...select}: {target: P
     return (
       <SongList
         {...select}
+        page={page}
         items={items}
         label={folder?.name || 'Folder'}
         menu={songsMenu(items).slice(1)}
-        hero={<Hero art={items.filter((i) => i.hasArt).slice(0, 4).map((i) => i.id)} title={folder?.name || 'Folder'} kicker="Folder playlist" meta={`${plural(items.length, 'song')} · ${durationWords(totalDuration(items))}`} />}
+        hero={<Hero art={coversOf(items)} title={folder?.name || 'Folder'} kicker="Folder playlist" meta={`${plural(items.length, 'song')} · ${durationWords(totalDuration(items))}`} />}
       />
     )
   }
@@ -420,6 +365,7 @@ export function PlaylistDetail({target, songs, playlists, ...select}: {target: P
   return (
     <SongList
       {...select}
+      page={page}
       items={items}
       label={playlist.name}
       menu={[
@@ -435,7 +381,7 @@ export function PlaylistDetail({target, songs, playlists, ...select}: {target: P
       ]}
       onReorder={(ids) => void save([...ids, ...playlist.itemIds.filter((id) => !ids.includes(id) && !getLibItem(id))])}
       onRemove={(ids) => void removeFromPlaylist(playlist, ids)}
-      hero={<Hero art={items.filter((i) => i.hasArt).slice(0, 4).map((i) => i.id)} title={playlist.name} kicker="Playlist" meta={`${plural(items.length, 'song')} · ${durationWords(totalDuration(items))}${missing ? ` · ${plural(missing, 'song')} no longer in your library` : ''}`} />}
+      hero={<Hero art={coversOf(items)} title={playlist.name} kicker="Playlist" meta={`${plural(items.length, 'song')} · ${durationWords(totalDuration(items))}${missing ? ` · ${plural(missing, 'song')} no longer in your library` : ''}`} />}
       empty={
         <EmptyState icon="playlistAdd" title="This playlist is empty">
           Open Songs, pick a few and choose <strong>Add to playlist</strong>.

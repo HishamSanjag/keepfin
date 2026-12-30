@@ -1,6 +1,7 @@
 // The mini player (dev-docs/plans/VIDEO-PLAYER-MINI.md, R1-R7): one video element for the whole app, Full and Mini as two placements of it,
 // picture-in-picture that the app keeps showing, drag and snap, resize. Registered by smoke-ui-flows.mjs.
 // SHOT_DIR=<folder> also saves screenshots. The browser's picture-in-picture is emulated with its real events (stubbed API on the page).
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerMiniPlayerSuite({test}) {
@@ -287,7 +288,7 @@ export async function registerMiniPlayerSuite({test}) {
     await mini(page).waitFor()
     await mainNav(page).getByRole('button', {name: 'Library'}).click()
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).waitFor()
     await page.waitForFunction(() => document.querySelector('video.video-el').paused)
     assert.equal(await mini(page, 'Salt Flats').count(), 1)

@@ -59,7 +59,10 @@ export type Platform = {
   guardLinks?: boolean
   relaunch: () => void
   quit: () => void
-  windowScale?: (scale: number) => void
+  /** The page's size and the look of its title bar (unchecked: it comes from the page). */
+  windowScale?: (scale: number, look: unknown) => void
+  /** The accent colour of the system, `#rrggbb`. */
+  systemAccent?: () => string | undefined
   /** What Start over needs to start its helper: this process and the program to open again. */
   startOver?: {pid: number; execPath: string; relaunch?: string}
   /** Puts the saved app icon on the window and shortcuts; says whether the shortcuts failed. */

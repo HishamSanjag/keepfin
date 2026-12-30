@@ -35,7 +35,7 @@ export type Meta = {
 }
 /** `retrying` marks a queued job parked on an automatic-retry countdown: it holds no worker slot. */
 export type IndexEntry = {id: string; status: JobStatus; group?: string; retrying?: boolean}
-export type Aggregate = {active: number; transferring: number; speed: number; engineWaiting: number}
+export type Aggregate = {active: number; transferring: number; speed: number; engineWaiting: number; percent: number}
 
 export const previewSettings: Settings = {
   outDir: 'Downloads/Keepfin',
@@ -71,7 +71,7 @@ let meta: Meta = {
 }
 const jobs = new Map<string, Job>()
 let index: IndexEntry[] = []
-let aggregate: Aggregate = {active: 0, transferring: 0, speed: 0, engineWaiting: 0}
+let aggregate: Aggregate = {active: 0, transferring: 0, speed: 0, engineWaiting: 0, percent: 0}
 
 const metaListeners = new Set<() => void>()
 const indexListeners = new Set<() => void>()
@@ -133,23 +133,27 @@ function recomputeAggregate() {
   let active = 0,
     transferring = 0,
     speed = 0,
-    engineWaiting = 0
+    engineWaiting = 0,
+    done = 0
   for (const job of jobs.values()) {
     if (isActive(job.status)) active++
     if (job.retry?.updating) engineWaiting++
     if (job.status === 'downloading') {
       transferring++
       speed += job.speed && Number.isFinite(job.speed) ? job.speed : 0
+      done += job.percent || 0
     }
   }
+  const percent = transferring ? Math.round(done / transferring) : 0
   if (
     active === aggregate.active &&
     transferring === aggregate.transferring &&
     speed === aggregate.speed &&
-    engineWaiting === aggregate.engineWaiting
+    engineWaiting === aggregate.engineWaiting &&
+    percent === aggregate.percent
   )
     return
-  aggregate = {active, transferring, speed, engineWaiting}
+  aggregate = {active, transferring, speed, engineWaiting, percent}
   emit(aggregateListeners)
 }
 function notifyJob(id: string) {

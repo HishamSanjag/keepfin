@@ -60,9 +60,9 @@ export const Art = memo(function Art({
   )
 })
 
-/** Up to four covers as a 2x2 mosaic (folders, playlists); one cover fills the tile. */
+/** Four covers as a 2x2 mosaic (folders, playlists); with fewer, the first one fills the tile. */
 export const Mosaic = memo(function Mosaic({ids, kind = 'audio', className = ''}: {ids: string[]; kind?: LibraryItem['kind']; className?: string}) {
-  if (ids.length < 2) return <Art id={ids[0]} hasArt={ids.length > 0} kind={kind} className={className} />
+  if (ids.length < 4) return <Art id={ids[0]} hasArt={ids.length > 0} kind={kind} className={className} />
   return (
     <div className={`art art-mosaic ${className}`}>
       {ids.slice(0, 4).map((id) => (

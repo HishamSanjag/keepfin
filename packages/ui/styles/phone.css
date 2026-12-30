@@ -15,19 +15,88 @@
 :root[data-phone] .app {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto;
+  column-gap: 0;
   height: 100dvh;
+  padding: 0;
 }
 :root[data-phone] .app > .main {
   grid-column: 1;
   grid-row: 1;
   scrollbar-gutter: auto;
   padding-bottom: 24px;
+  border-radius: 0;
   -webkit-overflow-scrolling: touch;
 }
 :root[data-phone] .app > .now-bar {
   grid-column: 1;
   grid-row: 2;
   margin: 6px 8px 8px;
+}
+/* A page that is one long list has no padding of its own, so its bar needs none taken back. */
+:root[data-phone] .main:has(.lib-shell) {
+  padding: 0;
+}
+:root[data-phone] .main:has(.lib-shell) .phone-top {
+  margin-inline: 0;
+}
+:root[data-phone] .space-view > :not(.space-body) {
+  margin-inline: var(--gutter);
+}
+:root[data-phone] :is(.vc-scroll, .lib-page) {
+  scrollbar-gutter: auto;
+}
+:root[data-phone] .jump-strip {
+  inset: 12px 0 12px auto;
+}
+/* Customize takes the lower part of the screen, so the page above shows what changes. */
+:root[data-phone] .app > .side-panel {
+  position: fixed;
+  inset: 38% 0 0;
+  z-index: 40;
+  justify-self: stretch;
+  width: auto;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface-2);
+  box-shadow: var(--shadow-lg);
+}
+:root[data-phone] .cz-foot {
+  padding-bottom: calc(12px + var(--safe-b));
+  background: var(--surface-2);
+}
+:root[data-phone] .popover {
+  inset: auto 0 0 !important;
+  width: auto !important;
+  max-height: 84dvh !important;
+  padding: 16px 16px calc(16px + var(--safe-b));
+  border-radius: 20px 20px 0 0;
+}
+:root[data-phone] .style-choice button {
+  min-height: 60px;
+}
+/* A row keeps its menu button in view; the heart shows only when it is on. */
+:root[data-phone] .row-actions .icon-btn {
+  opacity: 1;
+}
+:root[data-phone] .row-actions .heart:not(.on) {
+  display: none;
+}
+:root[data-phone] .row {
+  padding-inline: 0;
+}
+/* A head with nothing but the page's name, which the top bar shows already. */
+:root[data-phone] .page-header:not(.has-art, :has(.page-caption, .page-actions > *)) {
+  position: absolute;
+}
+/* A row of chips scrolls sideways instead of filling half the screen. */
+:root[data-phone] .chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root[data-phone] .chip {
+  flex: none;
+  height: 36px;
+  min-height: 36px;
 }
 :root[data-phone] .phone-tabs {
   grid-column: 1;
@@ -66,6 +135,7 @@
   color: var(--accent-text);
 }
 .phone-tab .nav-count {
+  position: absolute;
   top: -2px;
   right: 6px;
   transform: none;
@@ -360,10 +430,7 @@
   inset: 4px;
   z-index: -1;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--canvas) 90%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--text) 16%, transparent),
-    0 1px 4px rgba(0, 0, 0, 0.3);
+  background: var(--media-shade);
 }
 :root[data-phone] .row-actions .icon-btn::before {
   content: '';
@@ -393,14 +460,8 @@
 :root[data-phone] .page-caption {
   white-space: normal;
 }
-:root[data-phone] .page-header:not(.has-art) .page-actions {
-  margin-left: -8px;
-}
 
 /* ---------- Cards: one tile per row; the buttons that show on hover on a desktop are always there ---------- */
-:root[data-phone] .section-body[data-kind='tile'] {
-  --card-w: 100%;
-}
 :root[data-phone] .card[data-kind='tile'] .card-main {
   padding-right: 96px;
 }
@@ -408,9 +469,6 @@
   top: 50%;
   right: 2px;
   translate: 0 -50%;
-}
-:root[data-phone] .card:not([data-kind='tile']) :is(.card-title, .card-sub) {
-  padding-right: 48px;
 }
 :root[data-phone] .settings[data-phone-view='list'] .settings-nav button.selected {
   background: none;
@@ -446,27 +504,12 @@
   max-width: 100%;
   overflow: hidden;
 }
-/* ---------- The sheet of a space: sort, view and density as choices, then Select and Add ---------- */
+/* ---------- The sheet of a list: how it shows, then Select and Add ---------- */
 .phone-sheet-body {
   display: grid;
   gap: 14px;
   padding: 8px 20px 12px;
 }
-.phone-choices {
-  display: grid;
-  gap: 8px;
-}
-.phone-choices-label {
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--text-3);
-}
-.phone-choices-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 /* ---------- The link box: Paste stays inside the box, the hint may take two lines ---------- */
 :root[data-phone] .capture-field {
   align-items: center;

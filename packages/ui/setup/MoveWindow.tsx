@@ -11,7 +11,7 @@ import {Button, ConfirmInline, InlineAlert, ProgressBar, Spinner, Switch} from '
 import {SettingCard} from '../ui/SettingCard'
 import {Icon, Mark} from '../ui/Icon'
 import {FolderStep, StepHeading, StepIndicator} from './FolderStep'
-import {PathCrumbs, SpaceBar} from './parts'
+import {PathCrumbs, SpaceBar, WindowStrip} from './parts'
 import {cancelMove, checkMove, requestMove, startMove} from './storageApi'
 
 const steps = ['Where', 'Review', 'Move', 'Done']
@@ -19,16 +19,19 @@ const [WHERE, REVIEW, MOVE, DONE] = [0, 1, 2, 3]
 
 function Shell({step, children}: {step: number; children: React.ReactNode}) {
   return (
-    <main className="setup-page" id="main">
-      <div className="setup-col">
-        <div className="setup-brand">
-          <Mark size={28} />
-          <span>Move your Keepfin folder</span>
+    <>
+      <WindowStrip />
+      <main className="setup-page" id="main">
+        <div className="setup-col">
+          <div className="setup-brand">
+            <Mark size={28} />
+            <span>Move your Keepfin folder</span>
+          </div>
+          <StepIndicator steps={steps} current={step} label="Move steps" />
+          {children}
         </div>
-        <StepIndicator steps={steps} current={step} label="Move steps" />
-        {children}
-      </div>
-    </main>
+      </main>
+    </>
   )
 }
 

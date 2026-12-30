@@ -1,6 +1,12 @@
 import type {ReactNode} from 'react'
 import {formatBytes} from '../../shared/contracts'
+import {native, serverMode} from '../bridge'
 import {Icon, Logo} from '../ui/Icon'
+
+/** The pages that replace the whole app have no top bar, so this keeps the system's window buttons clear and moves the window. */
+export function WindowStrip() {
+  return native && !serverMode ? <div className="window-strip" aria-hidden="true" /> : null
+}
 
 /** The folder shape the pictures use, 26 x 21. */
 const folderShape = 'M0 3a3 3 0 0 1 3-3h7l3 3h10a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3Z'

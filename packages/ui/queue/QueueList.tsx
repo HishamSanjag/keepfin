@@ -29,8 +29,8 @@ function Section({title, count, aside, children}: {title: string; count: number;
   return (
     <section className="queue-section" aria-label={title}>
       <header className="section-head">
-        <h2 className="section-title">
-          {title} <span className="count tabular">{count}</span>
+        <h2 className="shelf-title">
+          {title} <span className="shelf-count tabular">{count}</span>
         </h2>
         {aside}
       </header>
@@ -58,7 +58,7 @@ function collapse(entries: IndexEntry[]): Item[] {
 function group(index: IndexEntry[]) {
   // Order of active jobs follows the engine queue: running first, then waiting/paused.
   const rank: Partial<Record<JobStatus, number>> = {downloading: 0, processing: 0, preparing: 0, paused: 1, queued: 2}
-  // A collection lives in Transfers while a member is running, paused or waiting for a slot. As soon as
+  // A collection is in progress while a member is running, paused or waiting for a slot. As soon as
   // nothing is moving (members that failed or wait on an automatic retry do not count), it settles.
   const liveGroups = liveGroupIds(index)
   const active = index.filter((entry) => (entry.group ? liveGroups.has(entry.group) : liveStatuses.includes(entry.status)))
@@ -120,7 +120,7 @@ export const QueueList = memo(function QueueList({filter = 'all', onFilter}: {fi
     <div className="queue">
       {everything && <RemoteRows />}
       {active.length > 0 ? (
-        <Section title="Transfers" count={active.length} aside={<Throughput />}>
+        <Section title="In progress" count={active.length} aside={<Throughput />}>
           {active.map((item) => rowFor(item, 'queue', {canMoveUp: item.entry.status === 'queued' && item.entry.id !== firstQueued}))}
         </Section>
       ) : (
@@ -140,7 +140,7 @@ export const QueueList = memo(function QueueList({filter = 'all', onFilter}: {fi
               'This browser preview shows the interface only. Install Keepfin for Windows to inspect links and save media locally.'
             ) : (
               <>
-                Paste a link above, drop links onto the window, or press <span className="nowrap"><Kbd>{commandCap()}</Kbd> <Kbd>V</Kbd></span> anywhere. Transfers
+                Paste a link above, drop links onto the window, or press <span className="nowrap"><Kbd>{commandCap()}</Kbd> <Kbd>V</Kbd></span> anywhere. Downloads
                 appear here with live speed and progress.
               </>
             )}

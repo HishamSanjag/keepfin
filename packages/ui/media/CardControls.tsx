@@ -1,7 +1,7 @@
 // Card size and Text under cards: the same two controls on a page's edit bar and in Settings > Appearance.
 import {MAX_CARD_SCALE, MIN_CARD_SCALE, type CardText} from '../../shared/core/layout'
 import {Segmented} from '../ui/controls'
-import {setCardScale, setCardText, useCardPrefs} from './layoutStore'
+import {setCardScale, setCardText, useCardPrefs} from './cardStore'
 
 const MIN_PERCENT = Math.round(MIN_CARD_SCALE * 100)
 const MAX_PERCENT = Math.round(MAX_CARD_SCALE * 100)

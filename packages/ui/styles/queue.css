@@ -1,6 +1,6 @@
 .queue {
   display: grid;
-  gap: 28px;
+  gap: 16px;
   margin-top: 8px;
 }
 .queue-loading {
@@ -16,13 +16,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 32px;
+  min-height: 24px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 0;
+  padding: 0 4px 6px;
 }
 .section-head .count {
   margin-left: 4px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: 600;
   color: var(--text-3);
 }
@@ -30,7 +31,7 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .section-aside .speed {
@@ -39,13 +40,16 @@
 }
 .jobs {
   display: grid;
+  overflow: hidden;
+  border-radius: var(--r-xl);
+  background: var(--surface);
 }
 .job {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr) auto;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 16px;
-  padding: 14px 4px 14px 0;
+  gap: 2px 12px;
+  padding: 8px 12px 8px 8px;
   border-bottom: 1px solid var(--line);
   animation: rise var(--t) var(--ease);
 }
@@ -53,12 +57,13 @@
   border-bottom: 0;
 }
 .thumb-job {
-  width: 120px;
+  width: 112px;
   align-self: start;
+  border-radius: var(--r-sm);
 }
 .job-body {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 .job-head {
@@ -69,7 +74,7 @@
 }
 .job-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--fs-body);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -80,14 +85,14 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--text-2);
   white-space: nowrap;
 }
 .job-meta,
 .job-saved {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .job-meta span,
@@ -100,11 +105,13 @@
 
 .job .progress {
   margin-top: 4px;
+  height: 4px;
+  background: color-mix(in srgb, var(--text) 16%, transparent);
 }
 .job-stats {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
-  min-height: 18px;
+  min-height: 16px;
 }
 .job-stats .pct {
   color: var(--text);
@@ -121,26 +128,26 @@
   color: var(--text-3);
 }
 .job-error {
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--danger);
   overflow-wrap: anywhere;
 }
 .job-note {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .job-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
-  min-width: 140px;
+  gap: 6px;
+  min-width: 96px;
 }
 .job-completed .job-title {
   color: var(--text);
 }
 .job .match-line {
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 .job-details {
   display: grid;
@@ -150,11 +157,11 @@
   border-radius: var(--r-md);
   background: var(--surface-2);
   border: 1px solid var(--line);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .job-details div {
   display: grid;
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 84px minmax(0, 1fr);
   gap: 10px;
 }
 .job-details dt {
@@ -172,7 +179,7 @@
     padding-right: 0;
   }
   .thumb-job {
-    width: 88px;
+    width: 84px;
   }
   .job-actions {
     grid-column: 2;
@@ -210,7 +217,7 @@
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text-2);
   cursor: pointer;
@@ -238,8 +245,8 @@
   gap: 4px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(10, 12, 16, 0.78);
-  color: #fff;
+  background: var(--media-shade);
+  color: var(--media-text);
   font-size: 11.5px;
   font-weight: 650;
 }
@@ -252,7 +259,7 @@
   margin-top: 4px;
 }
 .group-counts {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .group-counts.has-failed {
@@ -308,7 +315,7 @@
 @keyframes group-flash {
   0%,
   60% {
-    background: var(--accent-soft, rgba(80, 120, 255, 0.14));
+    background: var(--accent-soft);
   }
   100% {
     background: transparent;
@@ -344,7 +351,7 @@
   overflow: auto;
   padding: 10px 12px;
   border: 1px solid var(--border, currentColor);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   font: 12.5px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -358,4 +365,38 @@
 .lib-gone .lib-title,
 .lib-gone .lib-card-media {
   opacity: 0.7;
+}
+
+.group-title {
+  font-family: var(--font-display);
+}
+.section-title {
+  font-family: var(--font);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.job-live .job-meta {
+  display: none;
+}
+.job-actions .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.job-actions .icon-btn[aria-haspopup] {
+  box-shadow: none;
+  color: var(--text-2);
+}
+.job-actions .icon-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+/* Rows and lists only change colour on hover; nothing animates while scrolling. */
+.job,
+.group-row {
+  animation: none;
 }

@@ -1,13 +1,14 @@
 // Home: "Made from your listening", mix cards built from what the person plays. What a mix holds is the shared core logic
 // (packages/shared/core/home.ts). The new-releases card of Home lives in Follow.tsx.
-import type {SectionStyle} from '../../shared/core/layout'
+import type {ItemSize, SectionStyle} from '../../shared/core/pages'
 import type {Mix} from '../../shared/core/home'
 import {Section} from '../media/Section'
 import {Icon} from '../ui/Icon'
-import {OpenCard, sectionCell} from './cells'
+import {OpenCard, OpenRow, sectionCell} from './cells'
 import {getLibItem} from './libStore'
+import {coversOf} from './model'
 
-const covers = (mix: Mix) => mix.ids.filter((id) => getLibItem(id)?.hasArt).slice(0, 4)
+const covers = (mix: Mix) => coversOf(mix.ids.map(getLibItem))
 
 function NothingPlayed({hasSongs}: {hasSongs: boolean}) {
   return (
@@ -27,7 +28,7 @@ function NothingPlayed({hasSongs}: {hasSongs: boolean}) {
   )
 }
 
-export function MixSection({mixes, style, onOpen, onSeeAll, hasSongs}: {mixes: Mix[]; style: SectionStyle; onOpen: (mix: Mix) => void; onSeeAll: () => void; hasSongs: boolean}) {
+export function MixSection({mixes, style, size, onOpen, onSeeAll, hasSongs}: {mixes: Mix[]; style: SectionStyle; size: ItemSize; onOpen: (mix: Mix) => void; onSeeAll: () => void; hasSongs: boolean}) {
   return (
     <Section
       id="mixes"
@@ -35,14 +36,16 @@ export function MixSection({mixes, style, onOpen, onSeeAll, hasSongs}: {mixes: M
       blurb={mixes.length > 0 ? 'Mixes update as you play' : undefined}
       kind="mix"
       style={style}
+      size={size}
       items={mixes}
       itemKey={(mix) => mix.id}
       onSeeAll={onSeeAll}
       seeAllLabel="See all mixes made from your listening"
       empty={<NothingPlayed hasSongs={hasSongs} />}
-      renderItem={(mix, index) => (
-        <OpenCard state={sectionCell(index)} kind="mix" title={mix.title} sub={mix.blurb} badge="MIX" art={covers(mix)} icon="music" label={`${mix.title}. ${mix.blurb}`} onOpen={() => onOpen(mix)} />
-      )}
+      renderItem={(mix, index, shape) => {
+        const entry = {state: sectionCell(index), title: mix.title, sub: mix.blurb, art: covers(mix), icon: 'music', label: `${mix.title}. ${mix.blurb}`, onOpen: () => onOpen(mix)}
+        return shape === 'row' || shape === 'line' ? <OpenRow {...entry} line={shape === 'line'} /> : <OpenCard {...entry} kind={shape === 'tile' ? 'tile' : 'mix'} badge="MIX" />
+      }}
     />
   )
 }

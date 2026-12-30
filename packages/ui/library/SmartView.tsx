@@ -1,5 +1,4 @@
 import {useState} from 'react'
-import {useDensity} from './density'
 import {HeroTrail} from './Hero'
 import {libraryTrail} from './LibraryDetail'
 import {isSong, useLibrary} from './libStore'
@@ -11,7 +10,6 @@ import {Skeleton} from './Skeleton'
 export function SmartView({id}: {id: SmartId}) {
   const lib = useLibrary()
   const [selecting, setSelecting] = useState(false)
-  const [density] = useDensity('playlists')
   if (!lib.loaded) return <Skeleton rows={6} />
   return (
     <HeroTrail.Provider value={libraryTrail('smart')}>
@@ -22,7 +20,6 @@ export function SmartView({id}: {id: SmartId}) {
             songs={lib.snapshot.items.filter(isSong)}
             playlists={lib.playlists}
             selecting={selecting}
-            density={density}
             onSelectingChange={setSelecting}
           />
         </div>

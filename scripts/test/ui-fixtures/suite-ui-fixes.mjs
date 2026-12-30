@@ -3,6 +3,7 @@
 // opens the player and has the row menu, scrolling down collapses the full player without fighting its lists, the card heart and
 // menu are chips on the artwork corner, and the collapsed sidebar opens from its logo with an animated width and fading labels.
 // Registered by smoke-ui-flows.mjs. Set UI_FIXES_SHOTS to a folder to also save screenshots. Fixtures never certify playback.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,7 +27,7 @@ export async function registerUiFixesSuite({test, sent}) {
   const playGlassHarbour = async (page) => {
     await toLibrary(page)
     await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await bar(page).waitFor()
   }
 

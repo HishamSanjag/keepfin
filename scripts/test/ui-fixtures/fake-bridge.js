@@ -802,13 +802,20 @@
     }
     libPlaylists = [{id: 'pl-night', name: 'Night drive', kind: 'own', space: 'music', itemIds: ['a-tidal', 'a-glass', 'a-radio'], seen: [], createdAt: now - day, updatedAt: now - day}]
     if (libScenario === 'stress')
-      for (let i = 0; i < 10000; i++)
-        libItems.push(song(`a-bulk-${i}`, `Bulk song ${String(i).padStart(5, '0')} ${words[i % words.length]}`, artists[i % artists.length], `Album ${Math.floor(i / 12)}`, (i % 12) + 1, {size: 4 * MB, hasArt: i % 3 === 0}))
+      // options.bulkSongs: how many; their titles then start with many different letters, as a real library's do
+      for (let i = 0; i < (options.bulkSongs || 10000); i++)
+        libItems.push(song(`a-bulk-${i}`, options.bulkSongs ? `${words[i % words.length]} ${String(i).padStart(5, '0')}` : `Bulk song ${String(i).padStart(5, '0')} ${words[i % words.length]}`, artists[i % artists.length], `Album ${Math.floor(i / 12)}`, (i % 12) + 1, {size: 4 * MB, hasArt: i % 3 === 0}))
   }
   // Music on this PC (SYNTHETIC): off until the card or Settings switches it on; its three songs then join the library.
   const libDevice = {enabled: false, folders: ['C:\\Users\\me\\Music'], excluded: [], scanning: false, found: 0, count: 0}
   const deviceSong = (id, title, artist) => ({id, space: 'device', path: `C:\\Users\\me\\Music\\${title}.mp3`, folder: '', kind: 'audio', title, artist, album: 'On this PC', duration: 200, size: 4 * MB, modifiedAt: now - day, addedAt: now - day, hasArt: false})
   const libDeviceItems = [deviceSong('dm-pc-1', 'Roadside', 'Kite Radio'), deviceSong('dm-pc-2', 'Slow Harbor', 'Kite Radio'), deviceSong('dm-pc-3', 'Winter Light', 'Ashe')]
+  // options.showcase: a made-up library for pictures (scripts/capture/showcase.mjs)
+  if (options.showcase) {
+    libItems = options.showcase.items
+    libPlaylists = options.showcase.playlists
+    libDownloaded = []
+  }
   const libSnapshot = () => clone({items: libDevice.enabled ? [...libItems, ...libDeviceItems] : libItems, collections: [...libPlaylists, ...libDownloaded], scanning: false, problems: [], ...(libScenario === 'off' ? {} : {deviceMusic: libDevice}), ...(libOperation ? {operation: libOperation} : {})})
   // The window gets what changed (a libraryDelta) whenever the order allows it, and the whole library otherwise, exactly as the
   // desktop app does: every scenario here exercises the same push path.

@@ -1,24 +1,14 @@
 /* ---------- Home and the paste/search box ---------- */
-.home {
-  display: grid;
-  /* one column as wide as the page: a long row inside (chips, spaces, shelves) scrolls or wraps, it never widens the page */
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-content: start;
-  min-width: 0;
-}
 .group-title {
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
-.shelf-heading {
-  display: grid;
-  gap: 1px;
-}
+/* Downloading now: a line of small tiles, not a list of boxes. */
 .dl-now {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -27,32 +17,143 @@
 .dl-now-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
+  gap: 7px 12px;
   align-items: center;
-  padding: 10px 12px;
+  padding: 9px 12px 10px;
   border-radius: var(--r-md);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .dl-now-row .progress {
   grid-column: 1 / -1;
 }
 .dl-now-title {
-  font-weight: 600;
   overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.search-group {
-  display: grid;
-  gap: 14px;
+/* ---------- Search ---------- */
+.top-result {
+  position: relative;
+  max-width: 560px;
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
-.search-songs {
-  display: grid;
+.top-result:hover {
+  background: var(--raised);
 }
-.search-songs .song-row {
-  min-height: 52px;
+.top-result-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 14px 72px 14px 14px;
+  border-radius: inherit;
+  text-align: left;
+}
+.top-result-art {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+}
+.top-result-art.round {
+  border-radius: 50%;
+}
+.top-result-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.top-result-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-result-kicker {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.top-result strong {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.top-result-play {
+  position: absolute;
+  top: 50%;
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--on-accent);
+  background: var(--accent);
+  translate: 0 -50%;
+}
+.top-result-play:hover:not(:disabled) {
+  color: var(--on-accent);
+  background: var(--accent-hover);
+}
+.recent-searches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recent-searches li {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding-right: 4px;
+  border-radius: 17px;
+  background: var(--surface);
+}
+.recent-searches li:hover {
+  background: var(--raised);
+}
+.recent-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border-radius: 17px;
+}
+.recent-search .icon {
+  flex: none;
+  color: var(--text-3);
+}
+.recent-search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browse {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 8px;
+  max-width: 900px;
+}
+.browse-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  text-align: left;
+}
+.browse-tile .icon {
+  color: var(--accent-text);
+}
+.browse-tile:hover {
+  background: var(--raised);
 }
 .online-card {
   display: flex;
@@ -61,7 +162,6 @@
   padding: 14px 16px;
   border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
 }
 .online-icon {
   display: grid;
@@ -85,56 +185,6 @@
   }
 }
 /* ---------- Now playing panel, lyrics overlay, quality chip ---------- */
-.app[data-np] {
-  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--np-w, 320px);
-}
-.np-panel {
-  grid-column: 3;
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-  padding: 14px 14px 0;
-  overflow-y: auto;
-  background: var(--rail);
-  border-left: 1px solid var(--line);
-}
-.np-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.np-cover {
-  aspect-ratio: 1;
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-}
-.np-title {
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.np-artist {
-  color: var(--text-2);
-}
-.np-panel .queue-panel {
-  min-height: 200px;
-}
-.lyrics-overlay {
-  grid-column: 2;
-  grid-row: 1;
-  z-index: 15;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  padding: 16px var(--gutter) 0;
-  overflow-y: auto;
-  background: var(--canvas);
-}
 .lyrics-overlay .lyrics {
   flex: 1;
   max-width: 760px;
@@ -156,50 +206,4 @@
 }
 .now-bar .icon-btn.on {
   color: var(--accent-text);
-}
-/* Below 960 px the Now playing panel opens over the page (in the page's grid cell), so the page keeps its width. */
-@container app (max-width: 959px) {
-  .np-panel {
-    grid-column: 2;
-    justify-self: end;
-    position: relative;
-    z-index: 15;
-    width: min(320px, 100%);
-    box-shadow: var(--shadow-lg);
-  }
-  .app[data-np] {
-    grid-template-columns: var(--rail-w) minmax(0, 1fr);
-  }
-}
-
-/* Resize handle on the panel's left edge: a thin hit area over the border, a line on hover/focus. */
-.np-resize {
-  grid-column: 3;
-  grid-row: 1;
-  z-index: 20;
-  justify-self: start;
-  width: 10px;
-  margin-left: -5px;
-  cursor: col-resize;
-  touch-action: none;
-  position: relative;
-}
-.np-resize::after {
-  content: '';
-  position: absolute;
-  inset: 0 4px;
-  background: transparent;
-  transition: background-color var(--t-fast) var(--ease);
-}
-.np-resize:hover::after,
-.np-resize:focus-visible::after {
-  background: var(--accent);
-}
-.np-resize:focus-visible {
-  outline: none;
-}
-@container app (max-width: 959px) {
-  .np-resize {
-    display: none;
-  }
 }

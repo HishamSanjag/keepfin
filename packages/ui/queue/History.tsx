@@ -5,7 +5,9 @@ import {focusCapture} from '../capture/useCapture'
 import {fileName, formatBytes, formatDuration, plural, providerFromUrl, relativeTime} from '../format'
 import {useJobGone} from '../library/libStore'
 import {navigate} from '../nav'
-import {usePreference} from '../prefs'
+import {usePage} from '../media/pageStore'
+import {ViewMenu} from '../media/ViewMenu'
+import {usePhone} from '../shell/phone'
 import {useStartedBy} from './startedBy'
 import {act, getJob, liveGroupIds, useIndex, useJob, type IndexEntry} from '../store'
 import {removedFromHistory, removeFromHistory} from './removal'
@@ -29,8 +31,6 @@ import type {LibraryItem} from '../../shared/library'
 const terminal: JobStatus[] = ['completed', 'failed', 'cancelled']
 type Kind = 'all' | 'video' | 'audio' | 'gallery'
 type StatusFilter = 'all' | 'completed' | 'failed' | 'cancelled'
-type Sort = 'newest' | 'oldest' | 'largest' | 'title'
-type View = 'list' | 'grid'
 
 const when = (job?: Job) => job?.completedAt || job?.createdAt || 0
 
@@ -253,8 +253,8 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
   const [kind, setKind] = useState<Kind>('all')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [provider, setProvider] = useState('all')
-  const [sort, setSort] = usePreference<Sort>('keepfin-library-sort', 'newest', (v) => ['newest', 'oldest', 'largest', 'title'].includes(v as string))
-  const [view, setView] = usePreference<View>('keepfin-library-view', 'list', (v) => v === 'list' || v === 'grid')
+  const page = usePage('downloads', usePhone())
+  const {style: view, sort, reverse} = page.list
 
   const history = useMemo(
     () =>
@@ -273,14 +273,10 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
         (provider === 'all' || (job.provider || providerFromUrl(job.url)) === provider) &&
         (!q || [job.title, job.uploader, job.file, job.url].some((value) => value?.toLowerCase().includes(q))),
     )
-    const sorters: Record<Sort, (a: Job, b: Job) => number> = {
-      newest: (a, b) => when(b) - when(a),
-      oldest: (a, b) => when(a) - when(b),
-      largest: (a, b) => (b.fileSize || 0) - (a.fileSize || 0),
-      title: (a, b) => a.title.localeCompare(b.title),
-    }
-    return list.sort(sorters[sort])
-  }, [history, query, kind, status, provider, sort])
+    const by = sort === 'title' ? (a: Job, b: Job) => a.title.localeCompare(b.title) : sort === 'size' ? (a: Job, b: Job) => (b.fileSize || 0) - (a.fileSize || 0) : (a: Job, b: Job) => when(b) - when(a)
+    list.sort(by)
+    return reverse ? list.reverse() : list
+  }, [history, query, kind, status, provider, sort, reverse])
   // Standalone jobs and one entry per collection (at its first visible member).
   const rows = useMemo(() => {
     const seen = new Set<string>()
@@ -320,14 +316,9 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
       ...rows.map((row) => ({key: row.key, time: when(row.job), size: row.job.fileSize || 0, title: row.job.title, row})),
       ...records.map((record) => ({key: 'record:' + record.id, time: record.finishedAt, size: record.size || 0, title: record.title ?? record.url, record})),
     ]
-    const by: Record<Sort, (a: Entry, b: Entry) => number> = {
-      newest: (a, b) => b.time - a.time,
-      oldest: (a, b) => a.time - b.time,
-      largest: (a, b) => b.size - a.size,
-      title: (a, b) => a.title.localeCompare(b.title),
-    }
-    return all.sort(by[sort])
-  }, [rows, shownRecords, query, kind, status, provider, sort])
+    all.sort(sort === 'title' ? (a, b) => a.title.localeCompare(b.title) : sort === 'size' ? (a, b) => b.size - a.size : (a, b) => b.time - a.time)
+    return reverse ? all.reverse() : all
+  }, [rows, shownRecords, query, kind, status, provider, sort, reverse])
   const mixing = server.records.length > 0
   const savedBytes = history.reduce((sum, job) => sum + (job.status === 'completed' ? job.fileSize || 0 : 0), 0)
   const groupCount = new Set(history.map((job) => job.group?.id).filter(Boolean)).size
@@ -436,40 +427,12 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
           onChange={setProvider}
           options={[{value: 'all', label: 'All sources'}, ...providers.map((name) => ({value: name, label: name}))]}
         />
-        <Select<Sort>
-          label="Sort"
-          value={sort}
-          onChange={setSort}
-          options={[
-            {value: 'newest', label: 'Newest first'},
-            {value: 'oldest', label: 'Oldest first'},
-            {value: 'largest', label: 'Largest first'},
-            {value: 'title', label: 'Title A–Z'},
-          ]}
-        />
-        <Segmented<View>
-          label="View"
-          size="sm"
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: 'list',
-              label: <Icon name="list" size={16} />,
-              title: 'List view',
-            },
-            {
-              value: 'grid',
-              label: <Icon name="grid" size={16} />,
-              title: 'Grid view',
-            },
-          ]}
-        />
+        <ViewMenu page={page} name="Finished downloads" />
       </div>
       <RecordsError error={server.error} />
       {entries.length ? (
-        view === 'list' ? (
-          <ul className="lib-list" aria-label="Download history">
+        view !== 'grid' ? (
+          <ul className={`lib-list${view === 'compact' ? ' is-compact' : ''}`} data-size={page.list.size} aria-label="Download history">
             {entries.map((entry) =>
               entry.record ? (
                 <RecordRow key={entry.key} row={entry.record} onRemove={() => void server.remove(entry.record!.id)} />
@@ -481,7 +444,7 @@ export function History({only, server, devices}: {only?: 'finished' | 'failed'; 
             )}
           </ul>
         ) : (
-          <ul className="lib-grid" aria-label="Download history">
+          <ul className="lib-grid" data-size={page.list.size} aria-label="Download history">
             {entries.map((entry) =>
               entry.record ? (
                 <RecordRow key={entry.key} row={entry.record} onRemove={() => void server.remove(entry.record!.id)} />

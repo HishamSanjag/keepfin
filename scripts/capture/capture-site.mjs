@@ -6,7 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {spawnSync} from 'node:child_process'
 import {createRequire} from 'node:module'
-import {startServer, launch, openApp} from '../test/ui-fixtures/harness.mjs'
+import {startServer, launch, openApp, openSpace, ROW} from '../test/ui-fixtures/harness.mjs'
+import {artwork, showcase} from './showcase.mjs'
 import {mediaDir} from '../test/ui-fixtures/media.mjs'
 
 const out = process.env.SITE_OUT || 'docs/screenshots'
@@ -39,28 +40,10 @@ const lyricLines = [
 const APP_VERSION = JSON.parse(fs.readFileSync('package.json', 'utf8')).version.replace(/-.*$/, '')
 const V2 = {libraryScenario: 'v2', noMissing: true, simulate: false, lyricLines, songSeconds: SONG_SECONDS, appVersion: APP_VERSION}
 
-// Generated artwork: album covers for songs, landscapes for videos. Deterministic per id.
-const palettes = [
-  ['#1b2a6b', '#4c7eff', '#a7c3ff', '#f4d35e', '#0b1020'],
-  ['#3a0f2e', '#c2185b', '#ff8a65', '#ffd180', '#1a0612'],
-  ['#0f3d3e', '#1f9e89', '#9be3c4', '#f6f7d7', '#06201f'],
-  ['#2b1b4f', '#7c4dff', '#e1bee7', '#ffab91', '#120a24'],
-  ['#3b2a10', '#e0892b', '#ffd59e', '#fff3e0', '#1c1206'],
-  ['#102a43', '#2f80ed', '#56ccf2', '#e0f7fa', '#081521'],
-  ['#2d0f0f', '#d64545', '#ffb199', '#ffe8d6', '#160707'],
-]
-const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7)
-function cover(id) {
-  const h = hash(id)
-  const p = palettes[h % palettes.length]
-  const r = (n) => ((h >>> n) & 255) / 255
-  if (id.startsWith('v-')) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset=".7" stop-color="${p[1]}"/><stop offset="1" stop-color="${p[2]}"/></linearGradient></defs><rect width="640" height="360" fill="url(#s)"/><circle cx="${180 + r(3) * 280}" cy="${120 + r(5) * 50}" r="${40 + r(7) * 26}" fill="${p[3]}" opacity=".92"/><path d="M0 260 L${120 + r(9) * 60} ${170 + r(11) * 40} L${260 + r(2) * 60} 240 L${400 + r(4) * 60} ${160 + r(6) * 50} L640 250 V360 H0Z" fill="${p[4]}" opacity=".85"/><path d="M0 300 L${200 + r(8) * 80} 250 L${420 + r(10) * 80} 290 L640 270 V360 H0Z" fill="${p[4]}"/></svg>`
-  }
-  const cx = 110 + r(3) * 100
-  const cy = 100 + r(5) * 80
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient><radialGradient id="o" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${p[3]}"/><stop offset="1" stop-color="${p[2]}"/></radialGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="${cx}" cy="${cy}" r="${70 + r(7) * 40}" fill="url(#o)"/>${[0, 1, 2, 3].map((i) => `<rect x="0" y="${250 + i * 30}" width="400" height="${14 + i * 2}" fill="${p[4]}" opacity="${0.35 + i * 0.15}"/>`).join('')}<circle cx="${cx}" cy="${cy}" r="${150 + r(9) * 30}" fill="none" stroke="${p[2]}" stroke-opacity=".35" stroke-width="2"/></svg>`
-}
+const show = showcase()
+const SHOW = {libraryScenario: 'v2', showcase: {items: show.items, playlists: show.playlists}, simulate: true, lyricLines, appVersion: APP_VERSION}
+/** Songs of an album share the album's cover. */
+const cover = (id) => artwork(show.coverOf(id))
 
 const srv = await startServer()
 const browser = await launch()
@@ -116,14 +99,10 @@ async function open(theme, fake, {server = false, ...size} = {}) {
   await page.getByRole('navigation', {name: 'Main navigation'}).waitFor({timeout: 30_000})
   return page
 }
-const nav = (page, name) => page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name}).click()
-const openSpace = async (page, name) => {
-  await nav(page, 'Library')
-  await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: new RegExp('^' + name)}).click()
-}
+const nav = (page, name) => page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name}).first().click()
 const audio = (page) => page.evaluate(() => window.__keepfinTest.audio().active.currentTime)
 const playAt = async (page, title, seconds) => {
-  await page.getByRole('button', {name: new RegExp('^' + title)}).click()
+  await page.getByRole('button', {name: new RegExp('^' + title)}).first().click(ROW)
   const bar = page.getByRole('region', {name: 'Now playing'})
   await bar.waitFor()
   await page.waitForFunction(() => window.__keepfinTest.audio().active.duration > 200)
@@ -134,24 +113,54 @@ const playAt = async (page, title, seconds) => {
 }
 
 const scenes = {
-  // Music space: album grid with a song playing in the bar.
+  // Every song in a table, one of them playing.
   async 'desktop-music'(page) {
-    await openSpace(page, 'Music')
-    await page.getByRole('tab', {name: /^Albums/}).click()
-    await playAt(page, 'Glass Harbour', 71).catch(async () => {
-      await page.getByRole('tab', {name: /^Songs/}).click()
-      await playAt(page, 'Glass Harbour', 71)
-      await page.getByRole('tab', {name: /^Albums/}).click()
-    })
+    await nav(page, 'Music')
+    await playAt(page, 'Glass Harbour', 71)
   },
-  // Library home: shelves and spaces.
+  // Home, with what was played last and the mixes.
+  async 'desktop-home'(page) {
+    await nav(page, 'Music')
+    await playAt(page, 'Glass Harbour', 71)
+    await nav(page, 'Home')
+    await page.getByRole('region', {name: 'Continue watching'}).first().waitFor()
+  },
+  // The Library: spaces, playlists, albums and artists.
   async 'desktop-library-home'(page) {
     await nav(page, 'Library')
-    await page.getByRole('region', {name: 'Spaces', exact: true}).waitFor()
+    await page.getByRole('region', {name: 'Albums'}).waitFor()
+  },
+  // An album in the colour of its cover, with the queue beside it.
+  async 'desktop-album'(page) {
+    await nav(page, 'Music')
+    await playAt(page, 'Glass Harbour', 71)
+    await page.getByRole('tab', {name: /^Albums/}).click()
+    await page.locator('.vc-body .card-main', {hasText: 'Weather Systems'}).click()
+    await page.getByRole('button', {name: 'Queue and Now playing'}).click()
+  },
+  async 'desktop-videos'(page) {
+    await nav(page, 'Videos')
+  },
+  // Home while it is arranged.
+  async 'desktop-customize'(page) {
+    await nav(page, 'Home')
+    await page.getByRole('button', {name: 'Customize Home'}).click()
+    await page.getByRole('complementary', {name: 'Customize Home'}).getByRole('button', {name: 'Continue watching', exact: true}).click()
+  },
+  // Looks, themes and accents.
+  async 'desktop-appearance'(page) {
+    await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+    await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Appearance'}).click()
+  },
+  // A list's View menu, unlocked, over the songs.
+  async 'desktop-view'(page) {
+    await nav(page, 'Music')
+    await page.getByRole('button', {name: 'View of Songs'}).click()
+    await page.getByRole('button', {name: 'Unlock'}).click()
   },
   // Full player on the lyrics, paused mid-song so the current line is centred.
   async 'desktop-player-lyrics'(page) {
-    await openSpace(page, 'Music')
+    await nav(page, 'Music')
     await playAt(page, 'Glass Harbour', 71)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
@@ -200,9 +209,8 @@ Object.assign(scenes, {
 })
 const openVideo = async (page) => {
   await page.evaluate(() => localStorage.setItem('keepfin-video-autoplay', 'false'))
-  await openSpace(page, 'Videos')
-  await page.getByRole('button', {name: /^Folder Northbound Films/}).click()
-  await page.getByRole('button', {name: /^Salt Flats/}).click()
+  await nav(page, 'Videos')
+  await page.locator('.vc-body').getByRole('button', {name: /^Salt Flats/}).first().click()
   await page.getByRole('dialog', {name: /Playing Salt Flats/}).waitFor()
   await page.waitForFunction(() => document.querySelector('video.video-el').currentTime > 0.3)
 }
@@ -253,6 +261,7 @@ Object.assign(scenes, {
 })
 const served = new Set(['desktop-server', 'desktop-server-people'])
 const fakeFor = {
+  ...Object.fromEntries(['music', 'home', 'library-home', 'album', 'videos', 'customize', 'appearance', 'view', 'player-lyrics', 'mini-player', 'video-list', 'server'].map((name) => [`desktop-${name}`, SHOW])),
   'desktop-places': {...V2, awayItem: true, awayServer: 'on', server: 'connected'},
   'desktop-activity': {scenario: 'groups', libraryScenario: 'v2', activity: 'seed', simulate: false, appVersion: APP_VERSION},
   'desktop-review-video': {libraryScenario: 'v2', simulate: true, appVersion: APP_VERSION},

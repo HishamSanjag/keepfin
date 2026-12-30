@@ -62,7 +62,7 @@
 }
 .wn-text {
   margin-top: 12px;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
   line-height: 1.55;
   color: var(--text-2);
 }

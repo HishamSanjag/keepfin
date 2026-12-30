@@ -3,7 +3,6 @@
 import {useMemo, useState} from 'react'
 import type {Crumb} from '../shell/PageHeader'
 import {EmptyState} from '../ui/controls'
-import {useDensity} from './density'
 import {HeroTrail} from './Hero'
 import {setLibFilter, setLibView, type LibFilter, type LibView} from './libNav'
 import {isSong, useLibrary} from './libStore'
@@ -17,7 +16,7 @@ const parents: Record<Detail['type'], {filter: LibFilter; label: string}> = {
   album: {filter: 'albums', label: 'Albums'},
   artist: {filter: 'artists', label: 'Artists'},
   playlist: {filter: 'playlists', label: 'Playlists'},
-  collection: {filter: 'collections', label: 'Collections'},
+  collection: {filter: 'collections', label: 'Playlists'},
 }
 
 /** "Library › Albums": every step is a link back; the filter it lands on is the kind of thing that was open. */
@@ -40,12 +39,11 @@ export function libraryTrail(type: Detail['type'] | 'smart'): Crumb[] {
 export function LibraryDetail({view}: {view: Detail}) {
   const lib = useLibrary()
   const [selecting, setSelecting] = useState(false)
-  const [density] = useDensity('playlists')
   const songs = useMemo(() => lib.snapshot.items.filter(isSong), [lib.snapshot.items])
   const albums = useMemo(() => (view.type === 'album' || view.type === 'artist' ? groupAlbums(songs) : []), [view.type, songs])
   const artists = useMemo(() => (view.type === 'artist' ? groupArtists(songs, albums) : []), [view.type, songs, albums])
   if (!lib.loaded) return <Skeleton rows={6} />
-  const select = {selecting, onSelectingChange: setSelecting, density}
+  const select = {selecting, onSelectingChange: setSelecting}
   let body
   if (view.type === 'album') {
     const album = albums.find((entry) => entry.key === view.key)

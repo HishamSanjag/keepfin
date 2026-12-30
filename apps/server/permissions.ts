@@ -31,7 +31,7 @@ export const OP_CLASSES: Readonly<Record<string, OpClass>> = Object.fromEntries(
   // adding files
   ...group('upload', 'libraryImport libraryScan libraryAddFrom'),
   // the server's own machine and settings
-  ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale
+  ...group('owner', `open reveal libraryOpen libraryReveal libraryDrag openGroupLink openReleaseLink openSupportLink windowScale systemAccent
     chooseFolder importCookies engineState engineUpdate notificationState notificationConfigure
     notificationTest notificationSettings updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases
     startOver startOverResult signInOpen remoteJobAllow remoteJobDecline deviceMusicEnable deviceMusicFolders deviceMusicScan deviceMusicUnhide libraryHide`),

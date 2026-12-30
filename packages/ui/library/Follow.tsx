@@ -29,7 +29,7 @@ export function FollowButton({name}: {name: string}) {
       </Button>
     )
   return (
-    <Button variant="primary" icon="plus" onClick={() => void followArtist(name)} aria-label={`Follow ${name}`}>
+    <Button icon="plus" onClick={() => void followArtist(name)} aria-label={`Follow ${name}`}>
       Follow
     </Button>
   )

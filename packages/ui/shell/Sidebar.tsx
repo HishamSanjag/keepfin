@@ -1,15 +1,13 @@
-import {shortcut} from '../platformWords'
 import {memo, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react'
-import {focusCapture} from '../capture/useCapture'
-import {speedLabel} from '../format'
 import {native} from '../bridge'
-import {setLibView, useLibView, type LibView} from '../library/libNav'
-import {libraryAct, useLibrary, useLibrarySettings} from '../library/libStore'
+import {setLibView, useLibFilter, useLibView, type LibView} from '../library/libNav'
+import {isSong, libraryAct, useLibrary, useLibrarySettings} from '../library/libStore'
 import {SpaceMark, togglePin as toggleSpaceShown} from '../library/SpacesHub'
 import {useSpaceCounts} from '../library/spacesModel'
 import {openDialog} from '../library/dialogState'
 import {useFullMode} from '../mode'
-import {closeDrawer, getRailWidth, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN, resetRailWidth, setRailWidth, toggleRail, useRailMode, useRailWidth} from './layoutState'
+import {openPlace, placeIcons, placeOf, spacesInPlaces} from './places'
+import {closeDrawer, getRailWidth, RAIL_DEFAULT, RAIL_MAX, RAIL_MIN, resetRailWidth, setRailWidth, useRailMode, useRailWidth} from './layoutState'
 import {canHideTab, moveKey, setSidebarStyle, stepKey, toggleHidden, togglePinned, toggleTabHidden, updateSidebarPrefs, useSidebarPrefs, type NavTab} from './sidebarPrefs'
 import {navigate, useNav} from '../nav'
 import {useDevices} from '../settings/devices/useDevices'
@@ -20,51 +18,33 @@ import {SharedGroup} from '../sharedspaces/SharedGroup'
 import {DEVICE_SPACE_ID, isPinned as isSpaceShown, type Space} from '../../shared/library'
 import {ContextMenu, type MenuItem} from '../ui/Menu'
 import {Button, IconButton, Switch} from '../ui/controls'
-import {Icon, Mark} from '../ui/Icon'
-
-const tabIcons: Record<NavTab, string> = {Home: 'home', Search: 'search', Library: 'library', Downloads: 'download'}
+import {Icon} from '../ui/Icon'
 
 type OpenMenu = (event: MouseEvent, label: string, items: MenuItem[]) => void
 
-/** The active-downloads summary at the bottom of the sidebar; it opens Downloads. */
-function Transfers() {
-  const aggregate = useAggregate()
-  if (!aggregate.active) return null
-  return (
-    <button type="button" className="activity" onClick={() => navigate('Downloads')} aria-label={`${aggregate.active} active downloads`}>
-      <span className="activity-bars" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span className="activity-text tabular">
-        {aggregate.active} active
-        {aggregate.transferring > 0 && aggregate.speed > 0 && <span className="activity-speed"> · {speedLabel(aggregate.speed)}</span>}
-      </span>
-    </button>
-  )
-}
-
-/** The sidebar's single status line: active downloads on the left, connected devices on the right. Empty when there is nothing to say. */
+/** Devices that are connected right now, only while devices are switched on. */
 function StatusLine() {
-  const {active} = useAggregate()
   const {state} = useDevices()
-  if (!active && !state?.enabled) return null
+  if (!state?.enabled) return null
   return (
     <div className="side-status-row">
-      <Transfers />
       <DevicesStatus />
     </div>
   )
 }
 
-/** The last row: the version (opens About Keepfin), then Edit sidebar and Settings. */
+/** The last row: Settings, the version (opens About Keepfin) and Edit sidebar. */
 function FootRow({editing, setEditing}: {editing: boolean; setEditing: (editing: boolean) => void}) {
   const {state} = useUpdates()
   const {tab, group} = useNav()
-  const label = state?.current ?? 'About'
   return (
     <div className="side-foot-row">
+      <button type="button" className={`nav-item${tab === 'Settings' ? ' selected' : ''}`} aria-label="Settings" aria-current={tab === 'Settings' ? 'page' : undefined} title="Settings" onClick={() => navigate('Settings', 'downloads')}>
+        <span className="nav-icon">
+          <Icon name="gear" size={18} />
+        </span>
+        <span className="nav-label">Settings</span>
+      </button>
       <button
         type="button"
         className="side-version tabular"
@@ -73,17 +53,28 @@ function FootRow({editing, setEditing}: {editing: boolean; setEditing: (editing:
         title="About Keepfin"
         onClick={() => navigate('Settings', 'about')}
       >
-        {label}
+        {state?.current ?? 'About'}
       </button>
       <IconButton
         icon={editing ? 'check' : 'edit'}
+        size="sm"
         className="side-edit-toggle"
         label={editing ? 'Done editing sidebar' : 'Edit sidebar'}
         aria-pressed={editing}
         onClick={() => setEditing(!editing)}
       />
-      <IconButton icon="gear" label="Settings" aria-current={tab === 'Settings' ? 'page' : undefined} onClick={() => navigate('Settings', 'downloads')} />
     </div>
+  )
+}
+
+/** How far the running downloads are, as a hairline under the Downloads row. */
+function DownloadsLine() {
+  const {active, percent} = useAggregate()
+  if (!active) return null
+  return (
+    <span className="nav-progress" aria-hidden="true">
+      <span style={{transform: `scaleX(${Math.max(0.02, Math.min(1, percent / 100))})`}} />
+    </span>
   )
 }
 
@@ -94,9 +85,9 @@ function EditBar({onDone}: {onDone: () => void}) {
     <div className="side-editbar" role="group" aria-label="Edit sidebar">
       <p className="side-editbar-text">Drag to reorder. The eye hides a row; the pin keeps it on top.</p>
       <div className="side-editbar-row">
-        <Switch label="Floating sidebar" checked={style === 'floating'} onChange={(on) => setSidebarStyle(on ? 'floating' : 'docked')} />
+        <Switch label="Floating panels" checked={style === 'floating'} onChange={(on) => setSidebarStyle(on ? 'floating' : 'docked')} />
         <span className="side-editbar-label" aria-hidden="true">
-          Floating
+          Floating panels
         </span>
         <Button size="sm" variant="primary" onClick={onDone}>
           Done
@@ -255,7 +246,12 @@ function YourLibrary({editing, collapsed, openMenu, startEditing}: {editing: boo
   const pinned = prefs.pinned.flatMap((key) => byKey.get(key) ?? [])
   const isHidden = (entry: Entry) => (entry.space ? !isSpaceShown(entry.space) : prefs.hidden.includes(entry.key))
   const notPinned = (entry: Entry) => !prefs.pinned.includes(entry.key)
-  const shownSpaces = spaces.filter((entry) => notPinned(entry) && (editing || !isHidden(entry)))
+  // all songs and all videos are places of their own while those rows show
+  const inPlace = (entry: Entry) => {
+    const place = entry.space && spacesInPlaces[entry.space.id]
+    return !!place && !prefs.hiddenNav.includes(place)
+  }
+  const shownSpaces = spaces.filter((entry) => notPinned(entry) && !inPlace(entry) && (editing || !isHidden(entry)))
   const shownPlaylists = playlists.filter((entry) => notPinned(entry) && (editing || !isHidden(entry)))
 
   // Music on this PC is shown or hidden in Settings, not here
@@ -329,19 +325,21 @@ function YourLibrary({editing, collapsed, openMenu, startEditing}: {editing: boo
             {editing && !pinned.length && <p className="side-hint">Use the pin on any space or playlist to keep it here.</p>}
           </>
         )}
-        {/* a section stays while it has rows or nothing exists yet; it goes when everything in it is pinned or hidden */}
-        {(shownSpaces.length > 0 || !spaces.length) && (
+        {(shownSpaces.length > 0 || editing || native) && (
           <>
             <div className="side-label side-label-row">
               <span>Spaces</span>
               {<IconButton icon="plus" size="sm" label="New space" disabled={!native} onClick={() => openDialog({type: 'space'})} />}
             </div>
-            {list('Spaces', shownSpaces, reorderSpaces, 'No spaces yet.')}
+            {list('Spaces', shownSpaces, reorderSpaces)}
           </>
         )}
         {(shownPlaylists.length > 0 || !playlists.length) && (
           <>
-            <div className="side-label">Playlists</div>
+            <div className="side-label side-label-row">
+              <span>Playlists</span>
+              <IconButton icon="plus" size="sm" label="New playlist" disabled={!native} onClick={() => openDialog({type: 'playlistName'})} />
+            </div>
             {list('Playlists', shownPlaylists, undefined, 'No playlists yet.')}
           </>
         )}
@@ -400,6 +398,23 @@ function RailResize() {
   )
 }
 
+/** How many things a place holds, for the quiet number beside its name. */
+function usePlaceCounts(): Partial<Record<NavTab, number>> {
+  const {snapshot, loaded, playlists, downloaded} = useLibrary()
+  return useMemo(() => {
+    if (!loaded) return {}
+    let songs = 0
+    let videos = 0
+    let photos = 0
+    for (const item of snapshot.items) {
+      if (item.kind === 'image') photos++
+      else if (isSong(item)) songs++
+      else if (item.kind === 'video') videos++
+    }
+    return {Music: songs, Videos: videos, Photos: photos, Playlists: playlists.length + downloaded.length}
+  }, [snapshot.items, loaded, playlists, downloaded])
+}
+
 export const Sidebar = memo(function Sidebar() {
   const {tab} = useNav()
   const {active} = useAggregate()
@@ -408,7 +423,9 @@ export const Sidebar = memo(function Sidebar() {
   const mode = useRailMode()
   const collapsed = mode === 'collapsed'
   const view = useLibView()
+  const filter = useLibFilter()
   const width = useRailWidth()
+  const counts = usePlaceCounts()
   const [editing, setEditing] = useState(false)
   const [menu, setMenu] = useState<{label: string; items: MenuItem[]; at: {x: number; y: number}}>()
   const openMenu: OpenMenu = (event, label, items) => {
@@ -416,6 +433,7 @@ export const Sidebar = memo(function Sidebar() {
     setMenu({label, items, at: {x: event.clientX, y: event.clientY}})
   }
   const tabs: NavTab[] = full ? prefs.nav.filter((entry) => editing || !prefs.hiddenNav.includes(entry)) : ['Downloads']
+  const lit = placeOf(tab, view, filter)
   const reorderTabs = useReorder(prefs.nav, (nav) => updateSidebarPrefs(() => ({nav})))
   // The grid and the expand animation read the open width from a root variable.
   useEffect(() => document.documentElement.style.setProperty('--rail-open-w', `${width}px`), [width])
@@ -423,7 +441,7 @@ export const Sidebar = memo(function Sidebar() {
     if (collapsed) setEditing(false)
   }, [collapsed])
   // The drawer of a narrow window closes when a page is chosen, and on Esc.
-  useEffect(() => closeDrawer(), [tab, view])
+  useEffect(() => closeDrawer(), [tab, view, filter])
   useEffect(() => {
     if (mode !== 'drawer') return
     const keydown = (event: KeyboardEvent) => event.key === 'Escape' && !document.querySelector('dialog[open]') && closeDrawer()
@@ -435,55 +453,14 @@ export const Sidebar = memo(function Sidebar() {
     {label: 'Edit sidebar', icon: 'edit', onSelect: () => setEditing(true)},
   ]
   return (
-    <aside className="rail" data-style={prefs.style} data-editing={editing || undefined}>
-      <div className="rail-top">
-        {/* While the sidebar is collapsed the logo is the way to open it: on hover or focus the mark gives way to the sidebar icon. */}
-        <button
-          type="button"
-          className={`rail-brand${collapsed ? ' is-expander' : ''}`}
-          aria-label={collapsed ? 'Expand sidebar' : full ? 'Keepfin, go to Home' : 'Keepfin, add a link'}
-          aria-expanded={collapsed ? false : undefined}
-          title={collapsed ? `Expand sidebar (${shortcut('B')})` : undefined}
-          onClick={() => {
-            if (collapsed) {
-              toggleRail()
-              return
-            }
-            // Home exists only in full mode; downloader-only mode has Downloads (and its paste box) as home.
-            if (full) navigate('Home')
-            else {
-              navigate('Downloads')
-              requestAnimationFrame(focusCapture)
-            }
-          }}
-        >
-          <span className="brand-mark">
-            {collapsed ? <Mark size={30} /> : <img src="./brand/emblem.png" alt="" draggable={false} className="brand-emblem" />}
-            {collapsed && <Icon name="sidebar" size={18} className="brand-expand" />}
-          </span>
-          <img src="./brand/wordmark.png" alt="" draggable={false} className="wordmark wordmark-plain" />
-          <img src="./brand/wordmark-light.png" alt="" draggable={false} className="wordmark wordmark-light" />
-        </button>
-        {!collapsed && (
-          <button
-            type="button"
-            className="icon-btn icon-btn-md rail-toggle"
-            aria-label={mode === 'drawer' ? 'Close sidebar' : 'Collapse sidebar'}
-            aria-expanded={true}
-            title={`${mode === 'drawer' ? 'Close' : 'Collapse'} sidebar (${shortcut('B')})`}
-            onClick={toggleRail}
-          >
-            <Icon name="sidebar" size={18} />
-          </button>
-        )}
-      </div>
+    <aside className="rail" data-editing={editing || undefined}>
       <nav className="rail-nav" aria-label="Main navigation">
         {editing && full ? (
           <ul className="your-list is-editing" aria-label="Pages">
             {tabs.map((entry) => {
               const hidden = prefs.hiddenNav.includes(entry)
               return (
-                <EditRow key={entry} name={entry} mark={<Icon name={tabIcons[entry]} size={17} />} hidden={hidden} drag={reorderTabs(entry)}>
+                <EditRow key={entry} name={entry} mark={<Icon name={placeIcons[entry]} size={17} />} hidden={hidden} drag={reorderTabs(entry)}>
                   {canHideTab(entry) && <IconButton icon={hidden ? 'eyeOff' : 'eye'} size="sm" label={hidden ? `Show ${entry}` : `Hide ${entry}`} onClick={() => toggleTabHidden(entry)} />}
                 </EditRow>
               )
@@ -494,22 +471,25 @@ export const Sidebar = memo(function Sidebar() {
             <button
               key={entry}
               type="button"
-              className={`nav-item${tab === entry ? ' selected' : ''}`}
-              aria-current={tab === entry ? 'page' : undefined}
+              className={`nav-item${lit === entry ? ' selected' : ''}`}
+              aria-current={lit === entry ? 'page' : undefined}
               aria-label={entry === 'Downloads' && active ? `Downloads, ${active} active` : entry}
-              title={entry}
-              onClick={() => {
-                // The sidebar's Library is the root of the library, whatever page of it was open.
-                if (entry === 'Library') setLibView({type: 'home'})
-                navigate(entry)
-              }}
+              title={collapsed ? entry : undefined}
+              onClick={() => openPlace(entry)}
               onContextMenu={full ? (event) => openMenu(event, entry, navMenu(entry)) : undefined}
             >
               <span className="nav-icon">
-                <Icon name={tabIcons[entry]} size={19} />
-                {entry === 'Downloads' && <ActiveCount />}
+                <Icon name={placeIcons[entry]} size={18} />
               </span>
               <span className="nav-label">{entry}</span>
+              {entry === 'Downloads' && active > 0 ? (
+                <>
+                  <ActiveCount />
+                  <DownloadsLine />
+                </>
+              ) : (
+                !!counts[entry] && <span className="side-count tabular">{counts[entry]!.toLocaleString()}</span>
+              )}
             </button>
           ))
         )}

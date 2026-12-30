@@ -7,6 +7,10 @@
   background: var(--canvas);
   color: var(--text);
 }
+/* No frame gap around a page that fills the window (outweighs the frame's own padding). */
+:root .app.setup-host {
+  padding: 0;
+}
 /* Storage › Change location: the same full-window look over the open app, until Keepfin restarts into the move. */
 .move-overlay {
   position: fixed;
@@ -33,7 +37,7 @@
 }
 .move-plan-label {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .move-plan-row .setup-path {
   overflow-wrap: anywhere;
@@ -44,7 +48,7 @@
   gap: 8px;
   padding-left: calc(4.5em + 12px);
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 /* Bring them in: one row per space, its paths and the Move in / Copy in / Leave choice. */
 .bring-in-list {
@@ -85,7 +89,7 @@
   gap: 10px;
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
 }
 
 /* ---------- Step indicator ---------- */
@@ -96,7 +100,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-3);
 }
 .setup-steps li {
@@ -110,7 +114,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--line-strong);
 }
@@ -155,11 +159,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .setup-note {
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .setup-path,
 .setup-path-inline {
@@ -210,7 +214,7 @@
 }
 .setup-card-text span {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 .setup-result {
   display: grid;
@@ -241,7 +245,7 @@
 }
 .setup-ahead h2 {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
   font-weight: 600;
 }
 .setup-ahead ol {
@@ -288,11 +292,11 @@
 }
 .setup-row-text .setup-path,
 .setup-row-text span {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .setup-row-meta {
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
   text-align: right;
 }
@@ -309,7 +313,7 @@
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .setup-counts dt {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .setup-counts dd {
@@ -320,7 +324,7 @@
 .setup-flag {
   color: var(--warning);
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 
 /* ---------- Move or copy ---------- */
@@ -383,7 +387,7 @@
   gap: 3px;
 }
 .setup-radio > span > span {
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .setup-tag {
@@ -426,7 +430,7 @@
   gap: 2px;
 }
 .setup-room span {
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .setup-room[data-fits='false'] {
@@ -452,11 +456,11 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .setup-run-current {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -484,8 +488,6 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-
-/* ================= Visual setup (same cards and tokens as Settings) ================= */
 
 /* ---------- Hero: the mark, a sentence and a drawn Keepfin folder ---------- */
 .setup-hero {
@@ -537,12 +539,12 @@
 .tree-label {
   fill: var(--text);
   font-family: var(--font);
-  font-size: 14px;
+  font-size: var(--fs-subtitle);
   font-weight: 600;
 }
 .tree-root-label {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: var(--fs-title);
 }
 .tree-label-hidden {
   fill: var(--text-3);
@@ -591,7 +593,7 @@
 }
 .setup-choice-text span {
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 .setup-choice-action .btn {
   /* The whole card is the target: the button's box stretches over it. */
@@ -622,7 +624,7 @@
   align-items: center;
   gap: 2px;
   color: var(--text-2);
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 .setup-crumbs li > span {
   padding: 3px 9px;
@@ -665,7 +667,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .setup-step > .setting-card {
@@ -717,7 +719,7 @@
   gap: 4px 10px;
 }
 .source-card-text .setup-path {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .source-bar {
@@ -796,7 +798,7 @@
   padding: 8px 12px;
   border-radius: var(--r-md);
   background: var(--surface-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .setup-flow .setup-path {
@@ -839,7 +841,7 @@
   border-radius: var(--r-pill, 9999px);
   background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 .setup-diagram-arrow em {
@@ -872,7 +874,7 @@
 .setup-lines > summary {
   cursor: pointer;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
   padding: 4px 0;
 }
 
@@ -884,7 +886,7 @@
   margin: 0 0 4px;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-3);
 }
 .setup-phases li {
@@ -948,7 +950,7 @@
 .setup-tile-label {
   grid-area: label;
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
 }
 .setup-tile-ok {
   grid-area: status;
@@ -1052,7 +1054,7 @@
   border-radius: var(--r-pill, 9999px);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--line);
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .setup-copies-places li > .icon {
@@ -1074,6 +1076,11 @@
   .space-bar-fill {
     transition: width 0.3s var(--ease, ease-out);
   }
+}
+
+/* What follows the window strip keeps the page exactly as tall as the window. */
+.window-strip ~ :is(.start, .setup-page, .start-opening) {
+  min-height: calc(100% - 52px / var(--zoom));
 }
 
 /* ---------- Start pages (dev-docs/plans/START-PAGES.md): a picture on the left, the page on the right ---------- */
@@ -1106,7 +1113,7 @@
   font-size: 30px;
 }
 .start-eyebrow {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1153,7 +1160,7 @@
   background: var(--accent-soft);
   color: var(--accent-text);
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .start-chip {
   margin-left: 8px;
@@ -1196,7 +1203,7 @@
 .start-how-art {
   display: grid;
   gap: 12px;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .start-card {
   display: grid;
@@ -1289,7 +1296,7 @@
   gap: 8px;
 }
 .start-sites-title {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: var(--text-2);
 }
@@ -1297,7 +1304,7 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .start-chips li {
   padding: 4px 10px;

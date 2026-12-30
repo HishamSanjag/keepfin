@@ -1,5 +1,6 @@
 // Spaces v2 flows (hub edit, smart spaces, tag filter, add from library, collection follow, start page) against the
 // synthetic bridge. Registered by smoke-ui-flows.mjs, so `npm run gui:ui-test` runs them.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const V2 = {libraryScenario: 'v2'}
@@ -167,7 +168,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     await tagDialog.getByRole('button', {name: 'Done'}).click()
     // The selection bar offers the same.
     await page.getByRole('button', {name: 'Select', exact: true}).click()
-    await page.getByRole('button', {name: /^Cold Front/}).click()
+    await page.getByRole('button', {name: /^Cold Front/}).click(ROW)
     await page.getByRole('region', {name: 'Selection'}).getByRole('button', {name: 'Tags…'}).click()
     await page.getByRole('dialog', {name: 'Tags'}).waitFor()
   }, {fake: V2})

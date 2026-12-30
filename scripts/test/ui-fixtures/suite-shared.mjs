@@ -1,5 +1,6 @@
 // Spaces other people share, on the Windows app (server mode): the sidebar group, the read-only page, Keep on this PC, and offline.
 // The engine's answers come from the fake bridge (SYNTHETIC); these prove what the UI sends and shows, not a real server. DEVICES_SHOTS=<folder> saves screenshots.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -50,7 +51,7 @@ export async function registerSharedSuite({test, sent, last, calls}) {
     assert.deepEqual((await last(page, 'serverSharedKeep')).server.shared, {spaceId: 'sh-films', on: true})
     await page.waitForFunction(() => document.querySelector('.shared-keep')?.textContent?.includes('plays without the server'))
     const loadTried = page.waitForEvent('console', {predicate: (m) => m.text().includes('keepfin-media://shared/'), timeout: 4000}).catch(() => {})
-    await page.locator('.song-row .row-main').first().click()
+    await page.locator('.song-row .row-main').first().click(ROW)
     assert.equal((await calls(page, 'libraryPrepare')).length, 0)
     assert.equal((await calls(page, 'libraryPlayback')).length, 0)
     // this browser cannot open the server's shared address, so the player's load fails here by design; only that failure is dropped

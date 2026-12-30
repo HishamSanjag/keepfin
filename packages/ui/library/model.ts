@@ -67,6 +67,21 @@ export function durationWords(seconds: number) {
 // Music: albums and artists
 // ---------------------------------------------------------------------------
 
+/** Up to four covers for a mosaic, one of each album: four times the same cover says nothing. */
+export function coversOf(items: Iterable<LibraryItem | undefined>): string[] {
+  const seen = new Set<string>()
+  const covers: string[] = []
+  for (const item of items) {
+    if (!item?.hasArt) continue
+    const album = item.kind === 'audio' && item.album ? `${norm(item.album)}|${norm(item.albumArtist)}` : item.id
+    if (seen.has(album)) continue
+    seen.add(album)
+    covers.push(item.id)
+    if (covers.length === 4) break
+  }
+  return covers
+}
+
 export type Album = {
   key: string
   title: string

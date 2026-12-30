@@ -7,7 +7,7 @@ import {rememberStartMode, type KeepfinMode} from '../mode'
 import {DownloaderPicture, LibraryPicture} from '../onboarding/ModePictures'
 import {FirstStart, findKeepfinFolder, FoundFolder} from '../setup/FirstStart'
 import {FolderStep, StepHeading} from '../setup/FolderStep'
-import {FolderTreeArt} from '../setup/parts'
+import {FolderTreeArt, WindowStrip} from '../setup/parts'
 import {createFolder, openExisting} from '../setup/storageApi'
 import {Button, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
@@ -71,11 +71,14 @@ export function StartPages({state, onDone}: {state: StorageState; onDone: () => 
 
   if (opening)
     return (
-      <main className="start-opening" id="main" role="status">
-        <Spinner />
-        <strong>Opening your library…</strong>
-        <span className="muted">Keepfin restarts once to open it. This takes a moment.</span>
-      </main>
+      <>
+        <WindowStrip />
+        <main className="start-opening" id="main" role="status">
+          <Spinner />
+          <strong>Opening your library…</strong>
+          <span className="muted">Keepfin restarts once to open it. This takes a moment.</span>
+        </main>
+      </>
     )
   if (advanced) return <FirstStart state={state} onDone={finish} onBack={() => setAdvanced(false)} />
 
@@ -87,140 +90,143 @@ export function StartPages({state, onDone}: {state: StorageState; onDone: () => 
     </span>
   )
   return (
-    <main className="start" id="main">
-      <section className="start-art" aria-hidden="true">
-        {page === 'WELCOME' && <LibraryPicture />}
-        {page === 'HOW' && <HowArt />}
-        {page === 'MODE' && (mode === 'full' ? <LibraryPicture /> : <DownloaderPicture />)}
-        {page === 'FOLDER' && <FolderTreeArt />}
-      </section>
-      <div className="start-main" key={page}>
-        <p className="start-eyebrow">{eyebrow(page)}</p>
-        {page === 'FOLDER' ? (
-          <FolderStep
-            title={words.folderTitle}
-            hint={words.folderHint}
-            path={path}
-            onPath={setPath}
-            suggested={state.defaultPath}
-            musicShortcut={music}
-            onMusicShortcut={setMusic}
-            onBack={() => go(-1)}
-            onContinue={create}
-            continueLabel={words.start}
-            onOpenExisting={open}
-            busy={busy}
-            error={error}
-            extra={
-              <>
-                <div className="start-links">
-                  <button type="button" className="link-btn" disabled={busy} onClick={findExisting}>
-                    {words.haveFolder}
-                  </button>
-                  <button type="button" className="link-btn" disabled={busy} onClick={() => setAdvanced(true)}>
-                    {words.advanced} ›
-                  </button>
-                </div>
-                <p className="setup-note muted">{words.advancedHint}</p>
-                {found && <FoundFolder found={found} busy={busy} onOpen={open} />}
-                <p className="setup-note muted">{words.folderLater}</p>
-                {dots}
-              </>
-            }
-          />
-        ) : (
-          <section className="setup-step">
-            <StepHeading hint={page === 'WELCOME' ? words.welcomeBody : undefined}>{title(page)}</StepHeading>
-            {page === 'WELCOME' && (
-              <ul className="start-features">
-                {words.features.map((feature, i) => (
-                  <li key={feature.title}>
-                    <span className="start-icon">
-                      <Icon name={featureIcons[i] ?? 'sparkle'} size={18} />
-                    </span>
-                    <span>
-                      <strong>{feature.title}</strong> {feature.body}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {page === 'WELCOME' && (
-              <div className="start-sites">
-                <span className="start-sites-title">{words.sitesTitle}</span>
-                <ul className="start-chips" aria-label={words.sitesTitle}>
-                  {words.sites.map((site) => (
-                    <li key={site}>{site}</li>
+    <>
+      <WindowStrip />
+      <main className="start" id="main">
+        <section className="start-art" aria-hidden="true">
+          {page === 'WELCOME' && <LibraryPicture />}
+          {page === 'HOW' && <HowArt />}
+          {page === 'MODE' && (mode === 'full' ? <LibraryPicture /> : <DownloaderPicture />)}
+          {page === 'FOLDER' && <FolderTreeArt />}
+        </section>
+        <div className="start-main" key={page}>
+          <p className="start-eyebrow">{eyebrow(page)}</p>
+          {page === 'FOLDER' ? (
+            <FolderStep
+              title={words.folderTitle}
+              hint={words.folderHint}
+              path={path}
+              onPath={setPath}
+              suggested={state.defaultPath}
+              musicShortcut={music}
+              onMusicShortcut={setMusic}
+              onBack={() => go(-1)}
+              onContinue={create}
+              continueLabel={words.start}
+              onOpenExisting={open}
+              busy={busy}
+              error={error}
+              extra={
+                <>
+                  <div className="start-links">
+                    <button type="button" className="link-btn" disabled={busy} onClick={findExisting}>
+                      {words.haveFolder}
+                    </button>
+                    <button type="button" className="link-btn" disabled={busy} onClick={() => setAdvanced(true)}>
+                      {words.advanced} ›
+                    </button>
+                  </div>
+                  <p className="setup-note muted">{words.advancedHint}</p>
+                  {found && <FoundFolder found={found} busy={busy} onOpen={open} />}
+                  <p className="setup-note muted">{words.folderLater}</p>
+                  {dots}
+                </>
+              }
+            />
+          ) : (
+            <section className="setup-step">
+              <StepHeading hint={page === 'WELCOME' ? words.welcomeBody : undefined}>{title(page)}</StepHeading>
+              {page === 'WELCOME' && (
+                <ul className="start-features">
+                  {words.features.map((feature, i) => (
+                    <li key={feature.title}>
+                      <span className="start-icon">
+                        <Icon name={featureIcons[i] ?? 'sparkle'} size={18} />
+                      </span>
+                      <span>
+                        <strong>{feature.title}</strong> {feature.body}
+                      </span>
+                    </li>
                   ))}
-                  <li className="start-chip-more">{words.sitesMore}</li>
                 </ul>
-                <p className="setup-note muted">{words.musicLinks}</p>
-              </div>
-            )}
-            {page === 'HOW' && (
-              <ol className="start-steps">
-                {words.steps.map((step, i) => (
-                  <li key={step.title}>
-                    <span className="start-number" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <span>
-                      <strong>{step.title}</strong>
-                      <span className="muted">{step.body}</span>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {page === 'HOW' && (
-              <div className="start-tip">
-                <Icon name="key" size={18} />
-                <span>
-                  <strong>{words.signIn.title}</strong>
-                  <span className="muted">{words.signIn.body}</span>
-                </span>
-              </div>
-            )}
-            {page === 'MODE' && (
-              <>
-                <div className="mode-choices" role="radiogroup" aria-label="Keepfin mode">
-                  {(['full', 'downloader'] as const).map((choice) => {
-                    const line = choice === 'full' ? words.complete : words.downloads
-                    return (
-                      <label key={choice} className={`mode-choice${mode === choice ? ' on' : ''}`}>
-                        <input type="radio" name="keepfin-mode" value={choice} checked={mode === choice} onChange={() => setMode(choice)} />
-                        {choice === 'full' ? <LibraryPicture /> : <DownloaderPicture />}
-                        <span className="mode-text">
-                          <strong>
-                            {line.title}
-                            {choice === 'full' && <span className="start-chip">{words.recommended}</span>}
-                          </strong>
-                          <span>{line.body}</span>
-                        </span>
-                      </label>
-                    )
-                  })}
-                </div>
-                <p className="setup-note muted">{words.modeLater}</p>
-              </>
-            )}
-            {error && <InlineAlert tone="error">{error}</InlineAlert>}
-            {dots}
-            <div className="setup-actions">
-              {introduces(page) && (
-                <Button variant="ghost" className="start-skip" onClick={() => setPage(skipTo)}>
-                  {words.skipIntro}
-                </Button>
               )}
-              {index > 0 && <Button onClick={() => go(-1)}>{words.back}</Button>}
-              <Button variant="primary" autoFocus onClick={() => go(1)}>
-                {words.next}
-              </Button>
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
+              {page === 'WELCOME' && (
+                <div className="start-sites">
+                  <span className="start-sites-title">{words.sitesTitle}</span>
+                  <ul className="start-chips" aria-label={words.sitesTitle}>
+                    {words.sites.map((site) => (
+                      <li key={site}>{site}</li>
+                    ))}
+                    <li className="start-chip-more">{words.sitesMore}</li>
+                  </ul>
+                  <p className="setup-note muted">{words.musicLinks}</p>
+                </div>
+              )}
+              {page === 'HOW' && (
+                <ol className="start-steps">
+                  {words.steps.map((step, i) => (
+                    <li key={step.title}>
+                      <span className="start-number" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <span>
+                        <strong>{step.title}</strong>
+                        <span className="muted">{step.body}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {page === 'HOW' && (
+                <div className="start-tip">
+                  <Icon name="key" size={18} />
+                  <span>
+                    <strong>{words.signIn.title}</strong>
+                    <span className="muted">{words.signIn.body}</span>
+                  </span>
+                </div>
+              )}
+              {page === 'MODE' && (
+                <>
+                  <div className="mode-choices" role="radiogroup" aria-label="Keepfin mode">
+                    {(['full', 'downloader'] as const).map((choice) => {
+                      const line = choice === 'full' ? words.complete : words.downloads
+                      return (
+                        <label key={choice} className={`mode-choice${mode === choice ? ' on' : ''}`}>
+                          <input type="radio" name="keepfin-mode" value={choice} checked={mode === choice} onChange={() => setMode(choice)} />
+                          {choice === 'full' ? <LibraryPicture /> : <DownloaderPicture />}
+                          <span className="mode-text">
+                            <strong>
+                              {line.title}
+                              {choice === 'full' && <span className="start-chip">{words.recommended}</span>}
+                            </strong>
+                            <span>{line.body}</span>
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                  <p className="setup-note muted">{words.modeLater}</p>
+                </>
+              )}
+              {error && <InlineAlert tone="error">{error}</InlineAlert>}
+              {dots}
+              <div className="setup-actions">
+                {introduces(page) && (
+                  <Button variant="ghost" className="start-skip" onClick={() => setPage(skipTo)}>
+                    {words.skipIntro}
+                  </Button>
+                )}
+                {index > 0 && <Button onClick={() => go(-1)}>{words.back}</Button>}
+                <Button variant="primary" autoFocus onClick={() => go(1)}>
+                  {words.next}
+                </Button>
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
+    </>
   )
 }
 

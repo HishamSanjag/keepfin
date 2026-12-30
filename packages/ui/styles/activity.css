@@ -17,7 +17,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: var(--accent);
   color: var(--on-accent);
   font-size: 10.5px;
@@ -38,7 +38,7 @@
   border-radius: var(--r-xl);
   background: var(--overlay);
   box-shadow:
-    var(--shadow-lg),
+    var(--shadow-md),
     inset 0 0 0 1px var(--line-strong);
   transform-origin: top right;
   animation: act-in var(--spring-snappy-ms, 340ms) var(--spring-snappy, var(--ease)) both;
@@ -63,7 +63,7 @@
   padding: 12px 14px 8px;
 }
 .act-head strong {
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
   font-weight: 650;
 }
 .act-head .link-btn:disabled {
@@ -82,7 +82,7 @@
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   transition:
     background-color var(--spring-quick-ms, 240ms) var(--spring-quick, var(--ease)),
     color var(--spring-quick-ms, 240ms) var(--spring-quick, var(--ease));
@@ -126,7 +126,7 @@
   margin: 0;
   padding: 28px 22px;
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
   text-align: center;
   text-wrap: balance;
 }
@@ -157,7 +157,7 @@
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: var(--r-md);
 }
 .act-ico-new {
   background: var(--accent-soft);
@@ -183,7 +183,7 @@
 }
 .act-text strong {
   overflow: hidden;
-  font-size: 13.5px;
+  font-size: var(--fs-body);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -191,7 +191,7 @@
 .act-detail {
   overflow: hidden;
   color: var(--text-2);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -203,7 +203,7 @@
 .act-action {
   padding: 2px 0;
   color: var(--accent-text);
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
 }
 .act-action:hover {

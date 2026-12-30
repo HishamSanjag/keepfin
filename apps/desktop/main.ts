@@ -11,6 +11,7 @@ import {
   Menu,
   safeStorage,
   screen,
+  systemPreferences,
 } from 'electron'
 import fs from 'node:fs/promises'
 import {existsSync, copyFileSync, readFileSync} from 'node:fs'
@@ -21,6 +22,7 @@ import electronUpdater from 'electron-updater'
 import {windowsMetered} from '../../packages/engine/remoteJobs.js'
 import {DesktopUpdates, handFile, updateMode} from './updates.js'
 import {macMenu} from './macMenu.js'
+import {frameOptions, keepFrame, placeOn, readFrameFile, readLook} from './windowFrame.js'
 import {boundedThumbnail} from '../../packages/engine/thumbnail-image.js'
 import {audioExtensions, imageExtensions, MEDIA_SCHEME, videoExtensions} from '../../packages/shared/library.js'
 import {safeStorageBox} from '../../packages/engine/cloud/accounts.js'
@@ -50,6 +52,7 @@ if (!process.argv.some((argument) => argument.startsWith('--user-data-dir='))) {
 }
 let host: Host | undefined
 let window: BrowserWindow
+let frame: ReturnType<typeof keepFrame> | undefined
 /** The layout is designed down to 560 px of app width (window ÷ UI scale; dev-docs/plans/DESKTOP-WIDTHS.md), so the window never gets narrower. */
 const MIN_LAYOUT_WIDTH = 560
 const MIN_WINDOW_HEIGHT = 640
@@ -320,7 +323,16 @@ function electronPlatform(): Platform {
       app.quit()
     },
     quit: () => app.quit(),
-    windowScale: keepLayoutWidth,
+    windowScale: (scale, look) => {
+      keepLayoutWidth(scale)
+      const wanted = readLook(look)
+      if (wanted) frame?.setLook(wanted)
+    },
+    systemAccent: () => {
+      if (process.platform !== 'win32' && process.platform !== 'darwin') return undefined
+      const accent = systemPreferences.getAccentColor()
+      return /^[0-9a-f]{6}/i.test(accent) ? `#${accent.slice(0, 6).toLowerCase()}` : undefined
+    },
     startOver: {
       pid: process.pid,
       execPath: process.execPath,
@@ -348,13 +360,16 @@ else {
           throw new Error('Untrusted caller.')
         return started.handle(request, LOCAL)
       })
+      const frameFile = path.join(app.getPath('userData'), 'window.json')
+      const saved = readFrameFile(frameFile)
+      const place = placeOn(saved.bounds, screen.getAllDisplays().map((display) => display.workArea))
       window = new BrowserWindow({
-        width: 1240,
-        height: 860,
+        ...place,
+        ...frameOptions(process.platform, saved.look),
+        show: false,
         // The renderer reports its UI scale at start (windowScale), which adjusts the minimum width.
         minWidth: MIN_LAYOUT_WIDTH,
         minHeight: MIN_WINDOW_HEIGHT,
-        backgroundColor: '#10151e',
         title: 'Keepfin',
         icon: path.join(here, '../web/icon.png'),
         autoHideMenuBar: true,
@@ -365,6 +380,11 @@ else {
           sandbox: true,
         },
       })
+      frame = keepFrame(window, saved, place, frameFile, process.platform)
+      if (saved.maximized) window.maximize()
+      window.show()
+      window.on('enter-full-screen', () => push({type: 'window', fullScreen: true}))
+      window.on('leave-full-screen', () => push({type: 'window', fullScreen: false}))
       window.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
       window.webContents.on('will-navigate', (e) => e.preventDefault())
       if (process.platform === 'darwin') hideOnClose(window)

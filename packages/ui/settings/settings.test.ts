@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {readdirSync, readFileSync} from 'node:fs'
+import {listPage, readPage} from '../../shared/core/pages'
+import {isChangedPage, pageSummary} from './appearance/pageWords'
 import {deriveAttention} from './attention'
 import {categories, resolveSection, visibleCategories} from './sections'
 import {entryPath, searchSettings, settingsIndex} from './searchIndex'
@@ -72,6 +75,37 @@ test('a title match ranks above a keyword match', () => {
 test('no search keyword names an external tool', () => {
   const text = JSON.stringify(settingsIndex).toLowerCase()
   for (const name of ['yt-dlp', 'ffmpeg', 'gallery-dl', 'aria2c']) assert.ok(!text.includes(name), name)
+})
+
+test('every new Appearance setting is found by search', () => {
+  const found: [string, string][] = [
+    ['accent', 'accent'],
+    ['corners', 'corners'],
+    ['density', 'density'],
+    ['typeface', 'typeface'],
+    ['contrast', 'contrast'],
+    ['artwork', 'artwork'],
+    ['music first', 'look'],
+    ['page lock', 'page-locks'],
+    ['look code', 'look-code'],
+  ]
+  for (const [query, anchor] of found) assert.equal(searchSettings(query)[0]?.anchor, anchor, query)
+})
+
+test('every Appearance entry has its anchor on the page', () => {
+  const folder = new URL('./', import.meta.url)
+  const files = ['AppearanceSettings.tsx', ...readdirSync(new URL('appearance/', folder)).map((name) => `appearance/${name}`)]
+  const source = files.map((name) => readFileSync(new URL(name, folder), 'utf8')).join('')
+  for (const {anchor} of settingsIndex.filter((entry) => entry.category === 'appearance'))
+    assert.ok(source.includes(`anchor="${anchor}"`) || source.includes(`id="setting-${anchor}"`), anchor)
+})
+
+test('a page is said in words, and unlocking it alone does not count as a change', () => {
+  const songs = readPage('songs', false, undefined)
+  assert.equal(pageSummary(songs, false), 'Table, medium, by title')
+  assert.match(pageSummary(readPage('home', false, undefined), false), /^\d+ sections$/)
+  assert.equal(isChangedPage({...songs, locked: false}, false), false)
+  assert.equal(isChangedPage(listPage(songs, false, {style: 'grid'}), false), true)
 })
 
 test('the attention list is empty when nothing is wrong', () => {

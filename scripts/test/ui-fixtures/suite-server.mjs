@@ -1,6 +1,7 @@
 // Settings › Server on the Windows app (connecting to a Keepfin Server) and the header link button. Registered by smoke-ui-flows.mjs. The server
 // answers come from the fake bridge (serverConnect/serverState/... fakes, synthetic), so these prove what the UI sends and shows, not a real server.
 // DEVICES_SHOTS=<folder> saves screenshots (the connect form, the combine review, the link button).
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -517,7 +518,7 @@ export async function registerServerSuite({test, sent, last, calls}) {
   const openFullPlayer = async (page) => {
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('link', {name: 'Library'}).or(page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'})).first().click()
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     await page.getByRole('dialog', {name: 'Now playing'}).waitFor()
     await page.waitForURL(/\/playing$/)

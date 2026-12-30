@@ -7,12 +7,12 @@
   max-height: 50vh;
   overflow: auto;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--r-card);
   background: var(--overlay);
   box-shadow:
-    var(--shadow-lg),
+    var(--shadow-md),
     inset 0 0 0 1px var(--line-strong);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .upload-panel header {
   display: flex;
@@ -41,7 +41,7 @@
 .upload-status {
   grid-column: 1;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--fs-caption);
 }
 .upload-failed .upload-status {
   color: var(--danger);

@@ -659,9 +659,11 @@ export async function startHost(platform: Platform, push: (event: PushEvent, to?
         case 'windowScale': {
           const scale = Number(request.scale)
           if (!Number.isFinite(scale) || scale < 80 || scale > 140) throw new Error('Unknown scale.')
-          platform.windowScale?.(scale)
+          platform.windowScale?.(scale, request.look)
           return null
         }
+        case 'systemAccent':
+          return platform.systemAccent?.() ?? null
         case 'signInState':
         case 'signInOpen':
         case 'signInRemove':

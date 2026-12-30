@@ -621,6 +621,7 @@ export type Operation =
   | 'openSupportLink'
   // the window (dev-docs/plans/DESKTOP-WIDTHS.md)
   | 'windowScale'
+  | 'systemAccent'
   // activity centre
   | 'activityList'
   | 'activityRead'
@@ -769,6 +770,9 @@ export type StartOverOutcome = {
   problems: string[]
 }
 
+/** The title bar the page draws: the window's own buttons take its colours and height (px). */
+export type WindowLook = {floor: string; text: string; dark: boolean; height: number}
+
 export type Request = {
   op: Operation
   /** startOver: also delete the Keepfin folder. Main decides which folder; the renderer never sends a path. */
@@ -777,6 +781,8 @@ export type Request = {
   site?: string
   /** windowScale: the UI scale in percent (80–140); main keeps the window at least 560 px of layout wide. */
   scale?: number
+  /** windowScale: the colours and height of the title bar the page draws. */
+  look?: WindowLook
   url?: string
   id?: string
   /** For enqueue / enqueueDiscovered. */
@@ -897,6 +903,8 @@ export type PushEvent =
   | {type: 'discovery'; discovery: PlaylistDiscovery}
   | {type: 'reveal'; tab: 'Downloads' | 'Library'; group?: string}
   | {type: 'menu'; command: MenuCommand}
+  /** The window went full screen or came back: a Mac then has no buttons in the title bar. */
+  | {type: 'window'; fullScreen: boolean}
   | {type: 'library'; library: LibrarySnapshot}
   /** What changed in the library since push `base` (D-T2). A renderer whose current seq is not `base` drops it and asks for libraryResync. */
   | LibraryDeltaPush

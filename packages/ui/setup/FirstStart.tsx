@@ -6,7 +6,7 @@ import {Button, InlineAlert} from '../ui/controls'
 import {Icon, Mark} from '../ui/Icon'
 import {keepfinInside} from './folderPlace'
 import {FolderStep, StepHeading, StepIndicator} from './FolderStep'
-import {ChoiceCard, PathCrumbs, SetupHero} from './parts'
+import {ChoiceCard, PathCrumbs, SetupHero, WindowStrip} from './parts'
 import {createFolder, inspectFolder, openExisting, pickFolder} from './storageApi'
 
 const steps = ['Welcome', 'Where', 'Extra copies']
@@ -113,96 +113,99 @@ export function FirstStart({state, onDone, onBack}: {state: StorageState; onDone
     })
 
   return (
-    <main className="setup-page" id="main">
-      <div className="setup-col">
-        <div className="setup-brand">
-          <Mark size={28} />
-          <span>Welcome to Keepfin</span>
-        </div>
-        <StepIndicator steps={steps} current={step} label="First start steps" />
-        {step === 0 && (
-          <section className="setup-step" aria-busy={busy || undefined}>
-            <StepHeading>New to Keepfin, or bringing a Keepfin folder?</StepHeading>
-            <SetupHero>
-              Everything you keep (music, videos, photos, playlists and history) lives in one Keepfin folder on {words.thisPc}.
-            </SetupHero>
-            <div className="setup-choices">
-              <ChoiceCard icon="sparkle" title="I am new here" text="Start fresh. Next you choose where Keepfin keeps its folder.">
-                <Button variant="primary" disabled={busy} onClick={() => setStep(1)}>
-                  Start fresh
-                </Button>
-              </ChoiceCard>
-              <ChoiceCard icon="folder" title="I have a Keepfin folder" text="From another computer, a phone or a backup drive. Choose it and your library, playlists and history come back.">
-                <Button loading={busy} onClick={choose}>
-                  Choose the folder…
-                </Button>
-              </ChoiceCard>
-            </div>
-            {looked && found && <FoundFolder found={found} busy={busy} onOpen={open} />}
-            {error && <InlineAlert tone="error">{error}</InlineAlert>}
-            {onBack && (
+    <>
+      <WindowStrip />
+      <main className="setup-page" id="main">
+        <div className="setup-col">
+          <div className="setup-brand">
+            <Mark size={28} />
+            <span>Welcome to Keepfin</span>
+          </div>
+          <StepIndicator steps={steps} current={step} label="First start steps" />
+          {step === 0 && (
+            <section className="setup-step" aria-busy={busy || undefined}>
+              <StepHeading>New to Keepfin, or bringing a Keepfin folder?</StepHeading>
+              <SetupHero>
+                Everything you keep (music, videos, photos, playlists and history) lives in one Keepfin folder on {words.thisPc}.
+              </SetupHero>
+              <div className="setup-choices">
+                <ChoiceCard icon="sparkle" title="I am new here" text="Start fresh. Next you choose where Keepfin keeps its folder.">
+                  <Button variant="primary" disabled={busy} onClick={() => setStep(1)}>
+                    Start fresh
+                  </Button>
+                </ChoiceCard>
+                <ChoiceCard icon="folder" title="I have a Keepfin folder" text="From another computer, a phone or a backup drive. Choose it and your library, playlists and history come back.">
+                  <Button loading={busy} onClick={choose}>
+                    Choose the folder…
+                  </Button>
+                </ChoiceCard>
+              </div>
+              {looked && found && <FoundFolder found={found} busy={busy} onOpen={open} />}
+              {error && <InlineAlert tone="error">{error}</InlineAlert>}
+              {onBack && (
+                <div className="setup-actions">
+                  <Button variant="ghost" disabled={busy} onClick={onBack}>
+                    Back
+                  </Button>
+                </div>
+              )}
+            </section>
+          )}
+          {step === 1 && (
+            <FolderStep
+              title="Where should Keepfin keep everything?"
+              hint="Pick a place with room to grow. Your music, videos and library live here."
+              path={path}
+              onPath={setPath}
+              suggested={state.defaultPath}
+              musicShortcut={music}
+              onMusicShortcut={setMusic}
+              onBack={() => setStep(0)}
+              onContinue={() => setStep(2)}
+              onOpenExisting={open}
+              busy={busy}
+              error={error}
+            />
+          )}
+          {step === 2 && (
+            <section className="setup-step" aria-busy={busy || undefined}>
+              <StepHeading hint="A copy is a drive or folder that keeps your Keepfin folder up to date: a backup drive, a USB stick or a folder on another disk.">
+                Keep extra copies?
+              </StepHeading>
+              <div className="setup-copies-art">
+                <div className="setup-copies-main">
+                  <Icon name="folder" size={22} />
+                  <div>
+                    <strong>Your Keepfin folder</strong>
+                    <PathCrumbs path={path} />
+                  </div>
+                </div>
+                <Icon name="chevronRight" size={18} />
+                <ul className="setup-copies-places" aria-label="Places a copy can live">
+                  {copyPlaces.map((place) => (
+                    <li key={place.name}>
+                      <Icon name={place.icon} size={16} />
+                      <span>{place.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <p className="setup-prose">
+                Your Keepfin folder will be <strong className="setup-path-inline">{path}</strong>. You can add a copy on another drive or folder at any time in Settings → Storage & copies → Copies, so there is nothing to decide now.
+              </p>
+              {error && <InlineAlert tone="error">{error}</InlineAlert>}
               <div className="setup-actions">
-                <Button variant="ghost" disabled={busy} onClick={onBack}>
+                <Button variant="ghost" disabled={busy} onClick={() => setStep(1)}>
                   Back
                 </Button>
+                <Button variant="primary" loading={busy} onClick={create}>
+                  Create my Keepfin folder
+                </Button>
               </div>
-            )}
-          </section>
-        )}
-        {step === 1 && (
-          <FolderStep
-            title="Where should Keepfin keep everything?"
-            hint="Pick a place with room to grow. Your music, videos and library live here."
-            path={path}
-            onPath={setPath}
-            suggested={state.defaultPath}
-            musicShortcut={music}
-            onMusicShortcut={setMusic}
-            onBack={() => setStep(0)}
-            onContinue={() => setStep(2)}
-            onOpenExisting={open}
-            busy={busy}
-            error={error}
-          />
-        )}
-        {step === 2 && (
-          <section className="setup-step" aria-busy={busy || undefined}>
-            <StepHeading hint="A copy is a drive or folder that keeps your Keepfin folder up to date: a backup drive, a USB stick or a folder on another disk.">
-              Keep extra copies?
-            </StepHeading>
-            <div className="setup-copies-art">
-              <div className="setup-copies-main">
-                <Icon name="folder" size={22} />
-                <div>
-                  <strong>Your Keepfin folder</strong>
-                  <PathCrumbs path={path} />
-                </div>
-              </div>
-              <Icon name="chevronRight" size={18} />
-              <ul className="setup-copies-places" aria-label="Places a copy can live">
-                {copyPlaces.map((place) => (
-                  <li key={place.name}>
-                    <Icon name={place.icon} size={16} />
-                    <span>{place.name}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <p className="setup-prose">
-              Your Keepfin folder will be <strong className="setup-path-inline">{path}</strong>. You can add a copy on another drive or folder at any time in Settings → Storage & copies → Copies, so there is nothing to decide now.
-            </p>
-            {error && <InlineAlert tone="error">{error}</InlineAlert>}
-            <div className="setup-actions">
-              <Button variant="ghost" disabled={busy} onClick={() => setStep(1)}>
-                Back
-              </Button>
-              <Button variant="primary" loading={busy} onClick={create}>
-                Create my Keepfin folder
-              </Button>
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
+            </section>
+          )}
+        </div>
+      </main>
+    </>
   )
 }

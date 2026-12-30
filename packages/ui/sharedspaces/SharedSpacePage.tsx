@@ -4,7 +4,10 @@ import {formatBytes} from '../format'
 import {plural} from '../format'
 import {setLibView} from '../library/libNav'
 import {Skeleton} from '../library/Skeleton'
-import {SongList} from '../library/SongList'
+import {ItemList} from '../library/ItemList'
+import {Toolbar} from '../library/Toolbar'
+import {usePage} from '../media/pageStore'
+import {usePhone} from '../shell/phone'
 import {playAll} from '../player/play'
 import {PageHeader} from '../shell/PageHeader'
 import {useServerLink} from '../serverLink'
@@ -23,6 +26,7 @@ export function SharedSpacePage({id}: {id: string}) {
   const [failed, setFailed] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const online = shared?.online ?? false
+  const page = usePage('files', usePhone(), id)
   const stamp = `${space?.count}:${space?.keptBytes}:${online}:${shared?.updatedAt}`
 
   // the list is read again whenever the copy changes (a pass, the switch, the server coming or going)
@@ -52,10 +56,10 @@ export function SharedSpacePage({id}: {id: string}) {
       caption={`From ${space.ownerName} · ${plural(space.count, 'item')} · ${formatBytes(space.bytes)} · ${LEVELS[space.level]}`}
       actions={
         <>
-          <Button size="sm" variant="primary" icon="play" className="play-all" aria-label="Play all" disabled={!playable.length} onClick={() => playAll(playable)}>
-            Play all
+          <Button variant="primary" icon="play" aria-label="Play all" disabled={!playable.length} onClick={() => playAll(playable)}>
+            Play
           </Button>
-          <Button size="sm" icon="shuffle" aria-label="Shuffle" disabled={!playable.length} onClick={() => playAll(playable, true)}>
+          <Button icon="shuffle" disabled={!playable.length} onClick={() => playAll(playable, true)}>
             Shuffle
           </Button>
         </>
@@ -72,6 +76,7 @@ export function SharedSpacePage({id}: {id: string}) {
         </span>
       </div>
       {!online && <p className="shared-note muted small" role="status">Shared spaces need the server; kept ones play offline.</p>}
+      <Toolbar name={space.name} page={page} selection={{selecting, setSelecting}} />
       <div className="space-body">
         {failed ? (
           <EmptyState icon="folder" title="This space could not be read">Try again in a moment.</EmptyState>
@@ -80,7 +85,7 @@ export function SharedSpacePage({id}: {id: string}) {
         ) : !items.length ? (
           <EmptyState icon="folder" title="Nothing here yet">What {space.ownerName} adds to this space shows up here.</EmptyState>
         ) : (
-          <SongList items={items} label={space.name} selecting={selecting} onSelectingChange={setSelecting} noActions removedIds={dimmed} />
+          <ItemList page={page} items={items} label={space.name} selecting={selecting} onSelectingChange={setSelecting} removed={dimmed} />
         )}
       </div>
     </div>

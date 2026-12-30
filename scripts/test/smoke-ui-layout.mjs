@@ -1,9 +1,9 @@
-// Layout and accessibility checks for every screen: no horizontal overflow at 420/1280 px and
-// 80/140% scale in both themes, every control has an accessible name, no clipped dialogs.
+// Layout and accessibility checks for every screen: no horizontal overflow from 560 to 1920 px and
+// 80/140% scale in both themes, readable text on five themes, every control has an accessible name, no clipped dialogs.
 // With SHOTS=<dir> it also writes screenshots (for reviewing the screens).
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {startServer, launch, openApp, noHorizontalOverflow} from './ui-fixtures/harness.mjs'
+import {startServer, launch, openApp, noHorizontalOverflow, ROW} from './ui-fixtures/harness.mjs'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
 const MUSIC = 'https://music.youtube.com/watch?v=tidal88'
@@ -27,6 +27,19 @@ const finishedList = async (page) => {
   await page.getByRole('radio', {name: /^Finished/}).click()
 }
 const nav = (page, name) => (name === 'Settings' ? page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}) : page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name})).click()
+/** A list's shape is chosen in its View menu, which a locked page keeps off. */
+const showAsGrid = async (page, list) => {
+  await page.getByRole('button', {name: `View of ${list}`}).click()
+  const view = page.getByRole('dialog', {name: `View of ${list}`})
+  await view.getByRole('button', {name: 'Unlock'}).click()
+  await view.getByRole('button', {name: 'Grid', exact: true}).click()
+  await page.keyboard.press('Escape')
+  await view.waitFor({state: 'detached'})
+}
+const search = async (page, words) => {
+  await page.getByRole('textbox', {name: /Search your library/}).fill(words)
+  await page.getByRole('region', {name: 'On YouTube'}).waitFor()
+}
 const group = (page, name) => page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name}).click()
 
 /** Screens: name, fake options, optional file name for screenshots, setup. */
@@ -37,7 +50,7 @@ const screens = [
     fake: {scenario: 'groups', simulate: false},
     setup: async (page) => {
       await finishedList(page)
-      await page.getByTitle('Grid view').click()
+      await showAsGrid(page, 'Finished downloads')
       // Enough additional members to verify scrolling inside the popup at every viewport and scale.
       await page.evaluate(() => {
         const seed = window.__fake.jobs().find((job) => job.group?.id === 'grp-album')
@@ -287,7 +300,7 @@ const screens = [
     fake: {library: 'off'},
     setup: async (page) => {
       await finishedList(page)
-      await page.getByTitle('Grid view').click()
+      await showAsGrid(page, 'Finished downloads')
       await page.locator('.lib-grid').waitFor()
     },
   },
@@ -328,8 +341,8 @@ const screens = [
     name: 'artist-list-following',
     fake: {simulate: false, following: 'seeded', followingFailed: true},
     setup: async (page) => {
-      await nav(page, 'Library')
-      await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Artists', exact: true}).click()
+      await nav(page, 'Music')
+      await page.getByRole('tab', {name: /^Artists/}).click()
       await page.getByRole('group', {name: 'Show artists'}).getByRole('button', {name: 'Following (5)'}).click()
       await page.getByText('Couldn’t check · will try again').waitFor()
     },
@@ -338,20 +351,27 @@ const screens = [
     name: 'artist-list-all',
     fake: {simulate: false, following: 'seeded'},
     setup: async (page) => {
-      await nav(page, 'Library')
-      await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Artists', exact: true}).click()
+      await nav(page, 'Music')
+      await page.getByRole('tab', {name: /^Artists/}).click()
       await page.getByRole('button', {name: 'Follow Mira Halden'}).click()
       await page.getByRole('button', {name: 'Following Mira Halden. Press to unfollow'}).waitFor()
       await page.getByRole('button', {name: 'Follow The Overcast Choir'}).waitFor()
     },
   },
   {
+    name: 'search-empty',
+    fake: {simulate: false},
+    setup: async (page) => {
+      await page.getByRole('textbox', {name: /Search your library/}).fill('x')
+      await page.getByRole('textbox', {name: /Search your library/}).fill('')
+      await page.getByRole('region', {name: 'Look around'}).waitFor()
+    },
+  },
+  {
     name: 'search-results',
     fake: {simulate: false},
     setup: async (page) => {
-      await nav(page, 'Search')
-      await page.getByRole('textbox').first().fill('harbo')
-      await page.getByRole('region', {name: 'On YouTube'}).waitFor()
+      await search(page, 'harbo')
     },
   },
   {
@@ -384,7 +404,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await space(page, /^Music/)
-      await page.getByRole('button', {name: /^Glass Harbour/}).click()
+      await page.getByRole('button', {name: /^Glass Harbour/}).click(ROW)
       const bar = page.getByRole('region', {name: 'Now playing'})
       await bar.waitFor()
       await bar.getByRole('button', {name: 'Queue and Now playing'}).click()
@@ -396,7 +416,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await space(page, /^Music/)
-      await page.getByRole('button', {name: /^Glass Harbour/}).click()
+      await page.getByRole('button', {name: /^Glass Harbour/}).click(ROW)
       const bar = page.getByRole('region', {name: 'Now playing'})
       await bar.waitFor()
       await bar.getByRole('button', {name: 'Lyrics'}).click()
@@ -455,7 +475,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await space(page, /^Music/)
-      await page.getByRole('button', {name: /^Glass Harbour/}).click()
+      await page.getByRole('button', {name: /^Glass Harbour/}).click(ROW)
       await page.getByRole('button', {name: /Open the player/}).click()
       await page.getByRole('dialog', {name: 'Now playing'}).waitFor()
     },
@@ -466,7 +486,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await space(page, /^Music/)
-      await page.getByRole('button', {name: /^Glass Harbour/}).click()
+      await page.getByRole('button', {name: /^Glass Harbour/}).click(ROW)
       await page.getByRole('region', {name: 'Now playing'}).waitFor()
     },
   },
@@ -509,8 +529,8 @@ const screens = [
     fake: {simulate: false, libraryScenario: 'v2'},
     setup: async (page) => {
       await nav(page, 'Library')
-      await page.getByRole('button', {name: 'Edit Library'}).click()
-      await page.getByRole('list', {name: 'Spaces, in order'}).waitFor()
+      await page.getByRole('button', {name: 'Customize Library'}).click()
+      await page.getByRole('complementary', {name: 'Customize Library'}).waitFor()
     },
   },
   {
@@ -518,15 +538,14 @@ const screens = [
     fake: {simulate: false, libraryScenario: 'v2'},
     setup: async (page) => {
       await nav(page, 'Library')
-      await page.getByRole('region', {name: 'Collections', exact: true}).waitFor()
+      await page.getByRole('region', {name: 'Downloaded collections', exact: true}).waitFor()
     },
   },
   {
     name: 'library-playlists-filter',
     fake: {simulate: false, libraryScenario: 'v2'},
     setup: async (page) => {
-      await nav(page, 'Library')
-      await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Playlists', exact: true}).click()
+      await nav(page, 'Playlists')
       await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).waitFor()
     },
   },
@@ -553,7 +572,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Downloads')
       await page.getByRole('radio', {name: /^Finished/}).click()
-      await page.getByTitle('Grid view').click()
+      await showAsGrid(page, 'Finished downloads')
       await page.locator('.lib-grid .group-card').first().waitFor()
     },
   },
@@ -601,9 +620,7 @@ const screens = [
     name: 'spaces-smart-rules',
     fake: {simulate: false, libraryScenario: 'v2'},
     setup: async (page) => {
-      await nav(page, 'Library')
-      await page.getByRole('button', {name: 'Edit Library'}).click()
-      await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: 'New space'}).click()
+      await page.locator('aside.rail').getByRole('button', {name: 'New space'}).click()
       const dialog = page.getByRole('dialog', {name: 'New space'})
       await dialog.getByLabel('Name').fill('Workout mix')
       await dialog.getByRole('radio', {name: 'Smart'}).click()
@@ -1084,8 +1101,7 @@ const screens = [
     name: 'move-to-space',
     fake: {libraryScenario: 'v2'},
     setup: async (page) => {
-      await nav(page, 'Library')
-      await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Playlists', exact: true}).click()
+      await nav(page, 'Playlists')
       await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
       await page.getByRole('button', {name: /^More actions for /}).first().click()
       await page.getByRole('menuitem', {name: 'Move to space…'}).click()
@@ -1212,6 +1228,61 @@ async function accessibility(page) {
   })
 }
 
+/**
+ * Text under 4.5:1 (3:1 when large) against what is painted behind it. Text over a picture or a gradient is not judged, nor are
+ * disabled controls.
+ */
+async function faintText(page) {
+  return page.evaluate(() => {
+    const pen = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true})
+    const rgba = (css) => {
+      pen.clearRect(0, 0, 1, 1)
+      pen.fillStyle = css
+      pen.fillRect(0, 0, 1, 1)
+      const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data
+      return [r, g, b, a / 255]
+    }
+    const over = (top, under) => [0, 1, 2].map((i) => top[i] * top[3] + under[i] * (1 - top[3]))
+    const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, k, i) => sum + k * ((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))(c[i] / 255), 0)
+    const behind = (element) => {
+      const layers = []
+      for (let node = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        if (style.backgroundImage !== 'none') return null
+        const color = rgba(style.backgroundColor)
+        if (color[3] > 0) layers.push(color)
+        if (color[3] >= 1) break
+      }
+      return layers.reverse().reduce((under, layer) => over(layer, under), [255, 255, 255])
+    }
+    const found = new Map()
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      const element = text.parentElement
+      if (!text.textContent.trim() || element.closest('[disabled], [aria-disabled="true"], [inert], .sr-only, [aria-hidden="true"], option')) continue
+      const box = element.getBoundingClientRect()
+      if (!box.width || !box.height || box.bottom < 0 || box.top > innerHeight || box.right < 0 || box.left > innerWidth) continue
+      const style = getComputedStyle(element)
+      let opacity = 1
+      for (let node = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+      if (style.visibility === 'hidden' || opacity < 0.05) continue
+      // text lying over a picture that is not its own background
+      const at = document.elementsFromPoint(box.left + Math.min(box.width / 2, 8), box.top + box.height / 2)
+      if (at.some((node) => !element.contains(node) && /^(IMG|VIDEO|CANVAS)$/.test(node.tagName))) continue
+      const back = behind(element)
+      if (!back) continue
+      const color = rgba(style.color)
+      const front = over([...color.slice(0, 3), color[3] * opacity], back)
+      const [high, low] = [light(front), light(back)].sort((a, b) => b - a)
+      const ratio = (high + 0.05) / (low + 0.05)
+      const size = parseFloat(style.fontSize)
+      const need = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5
+      if (ratio < need - 0.05) found.set(`${element.tagName.toLowerCase()}.${element.className} "${text.textContent.trim().slice(0, 30)}"`, ratio.toFixed(2))
+    }
+    return [...found].slice(0, 8).map(([what, ratio]) => `${what} ${ratio}:1`)
+  })
+}
+
 const srv = await startServer()
 let browser = await launch()
 const failures = []
@@ -1298,17 +1369,20 @@ await Promise.all(Array.from({length: Math.min(workers, tasks.length)}, async ()
 }))
 // ---- One page structure (dev-docs/plans/PAGE-LAYOUT.md): every page has one app bar, one h1 and the same place for it ----
 const settingsCategories = ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Appearance', 'Notifications', 'Help', 'Support Keepfin', 'About Keepfin']
+const place = (name, ready) => ({name: name.toLowerCase(), setup: async (page) => { await nav(page, name); await ready(page) }})
 const structurePages = [
-  {name: 'home', setup: async (page) => { await nav(page, 'Home'); await page.getByRole('region', {name: 'Continue watching'}).waitFor() }},
-  {name: 'search', setup: async (page) => { await nav(page, 'Search'); await page.getByRole('textbox', {name: /Search your library/}).fill('harbo'); await page.getByRole('region', {name: 'On YouTube'}).waitFor() }},
-  {name: 'library', setup: async (page) => { await nav(page, 'Library'); await page.getByRole('region', {name: 'Collections', exact: true}).waitFor() }},
-  {name: 'library-albums', setup: async (page) => { await nav(page, 'Library'); await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Albums', exact: true}).click(); await page.getByRole('searchbox', {name: 'Filter albums'}).waitFor() }},
+  place('Home', (page) => page.getByRole('region', {name: 'Continue watching'}).waitFor()),
+  {name: 'search', setup: (page) => search(page, 'harbo')},
+  place('Library', (page) => page.getByRole('region', {name: 'Downloaded collections', exact: true}).waitFor()),
+  place('Music', (page) => page.getByRole('list', {name: 'Songs'}).waitFor()),
+  place('Videos', (page) => page.getByRole('list', {name: 'Videos'}).waitFor()),
+  place('Photos', (page) => page.getByRole('list', {name: 'Photos'}).waitFor()),
+  place('Playlists', (page) => page.getByRole('region', {name: 'Library content'}).waitFor()),
   {name: 'space', setup: async (page) => { await nav(page, 'Library'); await space(page, /^Music/); await page.getByRole('list', {name: 'Songs'}).waitFor() }},
-  {name: 'library-spaces', setup: async (page) => { await nav(page, 'Library'); await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Spaces', exact: true}).click(); await page.getByRole('searchbox', {name: 'Filter spaces'}).waitFor() }},
   {name: 'smart-space', setup: async (page) => { await nav(page, 'Library'); await page.getByRole('button', {name: /^All spaces/}).first().click(); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Gym/}).click(); await page.getByRole('button', {name: 'Play all'}).first().waitFor() }},
-  {name: 'album', setup: async (page) => { await nav(page, 'Library'); await space(page, /^Music/); await page.getByRole('tab', {name: /^Albums/}).click(); await page.getByRole('list', {name: 'Albums'}).getByRole('button').first().click(); await page.getByRole('navigation', {name: 'Breadcrumb'}).waitFor() }},
-  {name: 'collection', setup: async (page) => { await nav(page, 'Library'); await space(page, /^Music/); await page.getByRole('tab', {name: /^Collections/}).click(); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click(); await page.getByRole('region', {name: 'Following'}).waitFor() }},
-  {name: 'downloads', setup: async (page) => { await nav(page, 'Downloads') }},
+  {name: 'album', setup: async (page) => { await nav(page, 'Music'); await page.getByRole('tab', {name: /^Albums/}).click(); await page.getByRole('list', {name: 'Albums'}).getByRole('button').first().click(); await page.getByRole('button', {name: 'Shuffle'}).waitFor() }},
+  {name: 'collection', setup: async (page) => { await nav(page, 'Playlists'); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click(); await page.getByRole('region', {name: 'Following'}).waitFor() }},
+  place('Downloads', async () => {}),
   ...settingsCategories.map((label) => ({name: `settings-${label.split(' ')[0].toLowerCase()}`, setup: async (page) => { await nav(page, 'Settings'); await group(page, label); await page.waitForTimeout(200) }})),
 ]
 
@@ -1349,16 +1423,17 @@ async function structureOf(page) {
 const near = (a, b) => Math.abs(a - b) <= 1
 const sameBox = (a, b) => (!a && !b) || (a && b && near(a.top, b.top) && near(a.left, b.left) && near(a.width, b.width) && near(a.height, b.height))
 
-for (const viewport of [{w: 1280, h: 820}, {w: 560, h: 820}]) {
-  if (process.env.VP && process.env.VP !== `${viewport.w}@100`) continue
+const widths = [560, 700, 900, 1100, 1440, 1920, 1280].map((w) => ({w, h: 820, scale: 100}))
+for (const viewport of [...widths, {w: 1280, h: 820, scale: 80}, {w: 1280, h: 820, scale: 140}]) {
+  if (process.env.VP && process.env.VP !== `${viewport.w}@${viewport.scale}`) continue
   if (process.env.ONLY) continue
   const reference = {}
-  const label = (name) => `page structure ${name} ${viewport.w}px`
+  const label = (name) => `page structure ${name} ${viewport.w}px @${viewport.scale}%`
   for (const entry of structurePages) {
     const theme = 'dark'
     let page
     try {
-      page = await openApp(browser, srv.url, {...viewport, width: viewport.w, height: viewport.h, scale: 100, theme, fake: {simulate: false, libraryScenario: 'v2'}})
+      page = await openApp(browser, srv.url, {...viewport, width: viewport.w, height: viewport.h, theme, fake: {simulate: false, libraryScenario: 'v2'}})
       await entry.setup(page)
       await page.waitForTimeout(350)
       const found = await structureOf(page)
@@ -1372,12 +1447,41 @@ for (const viewport of [{w: 1280, h: 820}, {w: 560, h: 820}]) {
       assert.equal(found.fontSize, first.fontSize, `h1 font-size ${found.fontSize} vs ${first.fontSize} on ${first.name}`)
       assert.equal(found.lineHeight, first.lineHeight, `h1 line-height ${found.lineHeight} vs ${first.lineHeight}`)
       assert.equal(found.fontWeight, first.fontWeight, `h1 font-weight ${found.fontWeight} vs ${first.fontWeight}`)
+      const overflow = await noHorizontalOverflow(page)
+      assert.ok(overflow.ok, `horizontal overflow ${JSON.stringify(overflow)}`)
       assert.ok(sameBox(found.bar, first.bar), `app bar ${JSON.stringify(found.bar)} vs ${JSON.stringify(first.bar)}`)
       assert.ok(sameBox(found.search, first.search), `app search ${JSON.stringify(found.search)} vs ${JSON.stringify(first.search)}`)
       checks++
-      if (shots && viewport.w === 1280) await page.screenshot({path: `${shots}/structure-${entry.name}-${theme}-${viewport.w}.png`})
+      if (shots && viewport.w === 1280 && viewport.scale === 100) await page.screenshot({path: `${shots}/structure-${entry.name}-${theme}-${viewport.w}.png`})
     } catch (error) {
       failures.push(`FAIL ${label(entry.name)}: ${String(error.message).split('\n')[0]}`)
+    } finally {
+      if (page) await page.context().close()
+    }
+  }
+}
+// ---- Text stays readable on its real background, in the two default themes and three of the others ----
+const looks = [
+  {name: 'dark', theme: 'dark'},
+  {name: 'light', theme: 'light'},
+  {name: 'pine', theme: 'dark', look: {mode: 'dark', dark: 'pine'}},
+  {name: 'cream', theme: 'light', look: {mode: 'light', light: 'cream'}},
+  {name: 'onyx', theme: 'dark', look: {mode: 'dark', dark: 'onyx'}},
+]
+const contrastPages = ['home', 'search', 'library', 'music', 'videos', 'playlists', 'album', 'downloads', 'settings-appearance']
+for (const entry of structurePages.filter((page) => contrastPages.includes(page.name))) {
+  if (process.env.VP || (process.env.ONLY && process.env.ONLY !== 'contrast')) continue
+  for (const look of looks) {
+    let page
+    try {
+      page = await openApp(browser, srv.url, {theme: look.theme, look: look.look, fake: {simulate: false, libraryScenario: 'v2'}})
+      await entry.setup(page)
+      await page.waitForTimeout(350)
+      const faint = await faintText(page)
+      assert.deepEqual(faint, [], faint.join('; '))
+      checks++
+    } catch (error) {
+      failures.push(`FAIL contrast ${entry.name} ${look.name}: ${String(error.message).split('\n')[0]}`)
     } finally {
       if (page) await page.context().close()
     }

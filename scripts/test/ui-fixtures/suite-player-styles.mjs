@@ -1,5 +1,6 @@
 // The full player's three styles (Stage, Cinema, Afterglow) and the picture in place (dev-docs/plans/FULL-PLAYER.md). Registered by
 // smoke-ui-flows.mjs. The fixtures play real tiny files, so "keeps playing" and "no reload" are checked on the real media element.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerPlayerStylesSuite({test, calls}) {
@@ -456,13 +457,13 @@ export async function registerPlayerStylesSuite({test, calls}) {
       await page.reload()
       await openFull(page, 'Cold Front')
       await page.waitForFunction(() => document.querySelector('.full-panel [aria-label="Play queue"]'))
-      await full(page).getByRole('list', {name: 'Play queue'}).getByRole('button', {name: /^Glass Harbour/}).click()
+      await full(page).getByRole('list', {name: 'Play queue'}).getByRole('button', {name: /^Glass Harbour/}).click(ROW)
       await page.waitForFunction(() => /Glass Harbour/.test(document.querySelector('.full-player')?.textContent || ''))
       await full(page).getByRole('button', {name: 'First line of the fixture lyrics'}).waitFor()
       assert.equal(await selected(page, 'Lyrics'), 'true', 'a song with lyrics gets Lyrics back')
       // the person picks Queue: it holds for the next song with lyrics
       await full(page).getByRole('tab', {name: 'Queue'}).click()
-      await full(page).getByRole('list', {name: 'Play queue'}).getByRole('button', {name: /^Fog Signals/}).click()
+      await full(page).getByRole('list', {name: 'Play queue'}).getByRole('button', {name: /^Fog Signals/}).click(ROW)
       await page.waitForFunction(() => /Fog Signals/.test(document.querySelector('.full-player')?.textContent || ''))
       await page.waitForTimeout(400)
       assert.equal(await selected(page, 'Queue'), 'true', 'Queue stays: the person picked it')
@@ -504,7 +505,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
     await list.locator('li').nth(1).locator('.drag-handle').dragTo(list.locator('li').nth(3))
     assert.equal((await titles())[3], first[1])
     // a row plays that song, and the control goes back to Lyrics
-    await list.getByRole('button', {name: /^Fog Signals/}).click()
+    await list.getByRole('button', {name: /^Fog Signals/}).click(ROW)
     await page.waitForFunction(() => document.querySelector('.afterglow-main h2')?.textContent === 'Fog Signals')
     await view.getByRole('radio', {name: 'Lyrics'}).click()
     await page.locator('.afterglow-lyrics').getByRole('button', {name: 'First line of the fixture lyrics'}).waitFor()

@@ -2,14 +2,14 @@
 // playlists hidden from it and what is pinned to its top. Hidden spaces are the library's own "show" switch, not stored here.
 import {useSyncExternalStore} from 'react'
 import {readPreference, savePreference} from '../prefs'
-import type {Tab} from '../nav'
+import type {NavPlace} from './places'
 
 export type SidebarStyle = 'floating' | 'docked'
-export type NavTab = Exclude<Tab, 'Settings'>
+export type NavTab = NavPlace
 /** `pinned` and `hidden` hold keys such as `space:music`, `playlist:<id>` or `collection:<id>`. */
 export type SidebarPrefs = {style: SidebarStyle; nav: NavTab[]; hiddenNav: NavTab[]; pinned: string[]; hidden: string[]}
 
-export const NAV_TABS: readonly NavTab[] = ['Home', 'Search', 'Library', 'Downloads']
+export const NAV_TABS: readonly NavTab[] = ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists', 'Downloads']
 /** Downloads is the app's core and carries the active count, so it always stays. */
 export const canHideTab = (tab: NavTab) => tab !== 'Downloads'
 export const DEFAULT_PREFS: SidebarPrefs = {style: 'floating', nav: [...NAV_TABS], hiddenNav: [], pinned: [], hidden: []}
@@ -17,14 +17,25 @@ export const DEFAULT_PREFS: SidebarPrefs = {style: 'floating', nav: [...NAV_TABS
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [])
 const unique = <T>(list: T[]) => [...new Set(list)]
 
+/** A place this version added goes right after the one it follows by default. */
+function withMissing(nav: NavTab[]): NavTab[] {
+  const out = [...nav]
+  NAV_TABS.forEach((tab, index) => {
+    if (out.includes(tab)) return
+    const before = NAV_TABS[index - 1]
+    out.splice(before ? out.indexOf(before) + 1 : 0, 0, tab)
+  })
+  return out
+}
+
 /** Whatever was saved, made whole: every page exactly once, known pages only, no duplicates. */
 export function normalizePrefs(raw: unknown): SidebarPrefs {
   const saved = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const known = (list: string[]) => list.filter((tab): tab is NavTab => (NAV_TABS as readonly string[]).includes(tab))
-  const nav = unique(known(strings(saved.nav)))
+  const nav = withMissing(unique(known(strings(saved.nav))))
   return {
     style: saved.style === 'docked' ? 'docked' : 'floating',
-    nav: [...nav, ...NAV_TABS.filter((tab) => !nav.includes(tab))],
+    nav,
     hiddenNav: unique(known(strings(saved.hiddenNav))).filter(canHideTab),
     pinned: unique(strings(saved.pinned)),
     hidden: unique(strings(saved.hidden)),

@@ -35,7 +35,7 @@ export async function launch() {
  * Opens the app. `fake` options go to the synthetic bridge (scenario, simulate, latency, engine);
  * pass fake:false for the honest browser preview with no bridge.
  */
-export async function openApp(browser, url, {fake = {}, width = 1280, height = 820, theme = 'dark', scale = 100, reducedMotion = false, intro = false, deviceScaleFactor = 1, server = false, touch = false} = {}) {
+export async function openApp(browser, url, {fake = {}, width = 1280, height = 820, theme = 'dark', scale = 100, reducedMotion = false, intro = false, look, deviceScaleFactor = 1, server = false, touch = false} = {}) {
   const context = await browser.newContext({
     viewport: {width, height},
     deviceScaleFactor,
@@ -44,14 +44,14 @@ export async function openApp(browser, url, {fake = {}, width = 1280, height = 8
     ...(touch ? {hasTouch: true, isMobile: true} : {}),
   })
   await context.addInitScript(
-    ({theme, scale, intro}) => {
+    ({theme, scale, look}) => {
       try {
         localStorage.setItem('keepfin-theme', theme)
         localStorage.setItem('keepfin-scale', String(scale))
-
+        if (look) localStorage.setItem('keepfin-look', JSON.stringify(look))
       } catch {}
     },
-    {theme, scale, intro},
+    {theme, scale, look},
   )
   if (fake) {
     await context.addInitScript(
@@ -116,3 +116,12 @@ export async function noHorizontalOverflow(page) {
     }
   })
 }
+
+/** Opens a space's own page from the Library's Spaces section (the sidebar has places for all music, videos and photos). */
+export async function openSpace(page, name) {
+  await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
+  await page.getByRole('region', {name: 'Spaces'}).getByRole('button', {name: new RegExp(`^${name}`)}).click()
+}
+
+/** Where a click on a row lands on its title: the middle of a wide row can be a link of its own (the album). */
+export const ROW = {position: {x: 120, y: 16}}

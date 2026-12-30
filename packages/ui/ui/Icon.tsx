@@ -469,6 +469,43 @@ const paths: Record<string, ReactNode> = {
       <path d="M9.9 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M6.3 7.4A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9" />
     </>
   ),
+  arrowRight: <path d="M5 12h14m-5.5-5.5L19 12l-5.5 5.5" />,
+  lockOpen: (
+    <>
+      <rect x="5" y="10.5" width="14" height="9.5" rx="2.2" />
+      <path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" />
+    </>
+  ),
+  undo: <path d="M8.5 5.5 4.5 9.5l4 4M4.5 9.5h9a5 5 0 0 1 0 10H9" />,
+  redo: <path d="m15.5 5.5 4 4-4 4M19.5 9.5h-9a5 5 0 0 0 0 10H15" />,
+  table: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.2" />
+      <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" />
+    </>
+  ),
+  shelf: (
+    <>
+      <rect x="3.5" y="7" width="7" height="10" rx="1.6" />
+      <rect x="13" y="7" width="7" height="10" rx="1.6" />
+      <path d="M22.5 8.5v7" />
+    </>
+  ),
+  rows: <path d="M4 7h16M4 12h16M4 17h16" />,
+  tiles: (
+    <>
+      <rect x="3.5" y="5" width="7.5" height="5.5" rx="1.5" />
+      <rect x="13" y="5" width="7.5" height="5.5" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7.5" height="5.5" rx="1.5" />
+      <rect x="13" y="13.5" width="7.5" height="5.5" rx="1.5" />
+    </>
+  ),
+  panel: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M14.5 4.5v15" />
+    </>
+  ),
 }
 
 export type IconName = keyof typeof paths

@@ -66,7 +66,7 @@ export const OP_RULES: Readonly<Record<string, Rule>> = Object.fromEntries([
     libraryUndo libraryEraseTrashed songOfLink librarySearchLyrics collectionSave collectionDelete collectionExport
     followingState followArtist unfollowArtist followingCheck followingSeen keepRelease playlistSave playlistDelete playlistExport
     updateSettings chooseFolder importCookies clearCookies engineState engineUpdate notificationState notificationConfigure notificationTest notificationSettings
-    openReleaseLink updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases openSupportLink windowScale
+    openReleaseLink updateNotes updateState updateCheck updateDownload updateCancel updateInstall updateReleases openSupportLink windowScale systemAccent
     activityList activityRead activityRemove startOver startOverResult signInState signInOpen signInRemove whereState`),
   // the server's own machine, copies, devices and storage belong to its owners (apps/server/permissions.ts)
   ...group(elsewhere('owner'), `storageState storagePickFolder storageInspectFolder storageCreate storageOpenExisting storageOverview storageOpenFolder storageCheckFiles

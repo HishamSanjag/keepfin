@@ -25,16 +25,6 @@ export function usePreference<T>(key: string, fallback: T, valid?: (value: unkno
   return [value, setValue] as const
 }
 
-export type ThemeChoice = 'dark' | 'light' | 'system'
-export function readTheme(): ThemeChoice {
-  try {
-    // Nothing saved yet (a new install) follows the system; a saved choice, including an explicit Dark, is kept as it is.
-    const value = getUiItem('keepfin-theme')
-    return value === 'light' || value === 'dark' || value === 'system' ? value : 'system'
-  } catch {
-    return 'system'
-  }
-}
 export function readScale(): number {
   try {
     const value = Number(getUiItem('keepfin-scale') || 100)

@@ -3,7 +3,7 @@
 // provider behaviour; real engine behaviour is covered by engine:test and gui:real-test.
 import assert from 'node:assert/strict'
 import {startServer, launch, openApp} from './ui-fixtures/harness.mjs'
-import {registerEditModeSuite} from './ui-fixtures/suite-edit-mode.mjs'
+import {registerCustomizeSuite} from './ui-fixtures/suite-customize.mjs'
 import {registerLibrarySuite} from './ui-fixtures/suite-library.mjs'
 import {registerSpacesV2Suite} from './ui-fixtures/suite-spaces-v2.mjs'
 import {registerGuideSuite} from './ui-fixtures/suite-guide.mjs'
@@ -762,11 +762,11 @@ await test('update channel: Stable by default, Beta is saved, and a beta build o
 }, {fake: {update: 'beta'}})
 
 await test('partly failed collection: visible once nothing is downloading, summary, retry and failures listed first', async (page) => {
-  // All: the settled collection sits under Needs attention, not Transfers.
+  // All: the settled collection sits under Needs attention, not In progress.
   const attention = page.getByRole('region', {name: 'Needs attention'})
   const row = attention.locator('.group-row[data-group="grp-trip"]')
   await row.waitFor()
-  assert.equal(await page.getByRole('region', {name: 'Transfers'}).locator('.group-row[data-group="grp-trip"]').count(), 0)
+  assert.equal(await page.getByRole('region', {name: 'In progress'}).locator('.group-row[data-group="grp-trip"]').count(), 0)
   assert.match((await row.locator('.group-counts').textContent()).trim(), /^3 saved · 1 failed · 1 retrying · 1 cancelled/)
   await row.getByRole('button', {name: 'Retry failed'}).waitFor()
   // A failure keeps it open. Order: Needs attention (failed, cancelled), then in progress (retrying), then saved in playlist order.
@@ -1070,7 +1070,7 @@ await registerSongVideosSuite({test, calls, last, sent, capture})
 await registerPreviewSuite({test, calls, last, sent, field, capture})
 await registerHomeFollowSuite({test, calls, last})
 await registerDeviceMusicSuite({test, calls, last, sent})
-await registerEditModeSuite({test})
+await registerCustomizeSuite({test})
 
 await browser.close()
 await srv.close()

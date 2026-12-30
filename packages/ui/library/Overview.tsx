@@ -1,34 +1,26 @@
-// The Library page: everything you keep, reachable from here. A filter row (All · Spaces · Playlists · Collections ·
-// Albums · Artists · Videos) picks the kind; "All" is the Library home (LibraryHome.tsx): the sections of the saved layout (spaces,
-// playlists, albums, artists, videos, photos, collections). Every entry opens its own page whose breadcrumb ("Library › Albums") returns to the same filter.
-import {useEffect} from 'react'
-import {EditBar, EditPageButton, usePageEdit, type PageEdit} from '../media/PageEdit'
+// What the Library tab shows before something is opened: the Library itself (its sections, LibraryHome.tsx), one of its places (KindPage.tsx)
+// or all spaces.
+import {CustomizeButton} from '../media/PageSections'
 import {useCardSizes} from '../media/useCardSizes'
-import {navigate} from '../nav'
+import {plural} from '../format'
 import {PageHeader} from '../shell/PageHeader'
-import {PageToolbar} from '../shell/PageToolbar'
+import {usePhone} from '../shell/phone'
 import {Button, InlineAlert} from '../ui/controls'
 import {DeviceMusicCard} from './DeviceMusicCard'
-import {KindPage, type Kind} from './KindPage'
+import {KindPage} from './KindPage'
 import {LibraryHome} from './LibraryHome'
-import {libFilters, setLibFilter, setSpacesEditing, useLibFilter, type LibFilter} from './libNav'
+import {libFilters, setLibFilter, useLibFilter} from './libNav'
 import {loadLibrary, useLibrary} from './libStore'
 import {Skeleton} from './Skeleton'
 import {AllSpaces} from './SpacesHub'
 
-/** The kinds to browse; it is the left side of the toolbar on every Library page. */
-function KindChips() {
+/** On the phone's layout, which has no sidebar, the places are chips under the Library's name. */
+function PlaceChips() {
   const filter = useLibFilter()
   return (
     <div className="chips lib-filter-row" role="group" aria-label="Show in Library">
       {libFilters.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          className={`chip chip-lg${filter === entry.id ? ' on' : ''}`}
-          aria-pressed={filter === entry.id}
-          onClick={() => setLibFilter(entry.id)}
-        >
+        <button key={entry.id} type="button" className={`chip${filter === entry.id ? ' on' : ''}`} aria-pressed={filter === entry.id} onClick={() => setLibFilter(entry.id)}>
           {entry.label}
         </button>
       ))}
@@ -36,54 +28,20 @@ function KindChips() {
   )
 }
 
-function LibraryHeader({edit}: {edit?: PageEdit}) {
-  return (
-    <PageHeader
-      title="Library"
-      caption="Your media, close at hand."
-      actions={
-        <>
-          {edit && <EditPageButton edit={edit} name="Library" />}
-          <Button size="sm" variant="ghost" icon="info" onClick={() => navigate('Settings', 'guide')}>
-            How to use Keepfin
-          </Button>
-        </>
-      }
-    />
-  )
-}
-
-const kindPages: Partial<Record<LibFilter, Kind>> = {
-  playlists: 'playlists',
-  collections: 'collections',
-  albums: 'albums',
-  artists: 'artists',
-}
-
 export function Overview() {
   const lib = useLibrary()
   const filter = useLibFilter()
   const cardSizes = useCardSizes()
-  const edit = usePageEdit('library')
-  const {setEditing} = edit
-  // another view of the Library is another page: editing ends
-  useEffect(() => setEditing(false), [filter, setEditing])
-  // one Edit for the whole page: editing the Library also edits the spaces row
-  useEffect(() => {
-    setSpacesEditing(edit.editing)
-    return () => setSpacesEditing(false)
-  }, [edit.editing])
-  if (!lib.loaded)
-    return (
-      <div className="home">
-        <LibraryHeader />
-        <Skeleton rows={7} />
-      </div>
-    )
+  const phone = usePhone()
+  const problems = lib.snapshot.problems.map((problem, index) => (
+    <InlineAlert key={index} tone="warning" title="Couldn’t read a folder">
+      {problem.message}
+    </InlineAlert>
+  ))
   if (lib.error)
     return (
-      <div className="home">
-        <LibraryHeader />
+      <div className="lib-page">
+        <PageHeader title="Library" />
         <InlineAlert
           title="Couldn’t read your library"
           actions={
@@ -96,36 +54,30 @@ export function Overview() {
         </InlineAlert>
       </div>
     )
-  const problems = lib.snapshot.problems.map((problem, index) => (
-    <InlineAlert key={index} tone="warning" title="Couldn’t read a folder">
-      {problem.message}
-    </InlineAlert>
-  ))
-  const kind = kindPages[filter]
-  if (kind)
+  if (filter === 'spaces')
     return (
-      <div className="space-view library-overview">
-        <LibraryHeader />
+      <div className="space-view">
+        {phone && <PlaceChips />}
         {problems}
-        <KindPage key={kind} kind={kind} lead={<KindChips />} />
+        <AllSpaces />
       </div>
     )
-  if (filter === 'spaces' || filter === 'videos')
+  if (filter !== 'all')
     return (
-      <div className="space-view library-overview">
-        <LibraryHeader />
+      <div className="space-view">
+        {phone && <PlaceChips />}
         {problems}
-        <AllSpaces embedded lead={<KindChips />} only={filter === 'videos' ? (space) => space.type !== 'smart' && space.kind !== 'music' : undefined} />
+        <KindPage kind={filter} />
       </div>
     )
+  const count = lib.snapshot.items.length
   return (
-    <div className="home library-overview library-home" ref={cardSizes}>
-      <LibraryHeader edit={edit} />
-      <PageToolbar label="Library toolbar" left={<KindChips />} />
+    <div className="lib-page library-home" ref={cardSizes}>
+      <PageHeader title="Library" caption={count ? `${plural(count, 'item')} in every space` : 'Everything you keep'} actions={count > 0 && <CustomizeButton page="library" name="Library" phone={phone} />} />
+      {phone && <PlaceChips />}
       {problems}
       <DeviceMusicCard />
-      <LibraryHome edit={edit} />
-      <EditBar edit={edit} />
+      {lib.loaded ? <LibraryHome phone={phone} /> : <Skeleton rows={7} />}
     </div>
   )
 }

@@ -5,12 +5,10 @@
 .video-list {
   position: absolute;
   z-index: 7;
-  color: #fff;
+  color: var(--media-text);
   line-height: 1.4;
-  background: rgba(16, 21, 30, var(--vl-alpha, 0.85));
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--media-bg) calc(var(--vl-alpha, 0.85) * 100%), transparent);
+  box-shadow: inset 0 0 0 1px var(--media-line);
 }
 .video-list header {
   display: flex;
@@ -20,10 +18,10 @@
 }
 .video-list header strong {
   flex: 1;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .video-list .icon-btn {
-  color: #fff;
+  color: var(--media-text);
 }
 
 /* A: over the right side of the picture, from under the title to just above the control bar */
@@ -35,7 +33,7 @@
   flex-direction: column;
   min-width: 260px;
   max-width: 560px;
-  border-radius: 10px 0 0 10px;
+  border-radius: var(--r-card) 0 0 var(--r-card);
 }
 .vl-body {
   flex: 1;
@@ -45,8 +43,8 @@
 .vl-empty {
   margin: 12px 10px;
   max-width: 36ch;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.72);
+  font-size: var(--fs-body);
+  color: var(--media-text-2);
 }
 .vl-body h4 {
   margin: 10px 8px 2px;
@@ -54,7 +52,7 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--media-text-2);
 }
 .vl-resize {
   position: absolute;
@@ -89,7 +87,7 @@
   gap: 8px;
   width: 100%;
   padding: 5px 6px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   text-align: left;
   color: inherit;
   background: transparent;
@@ -98,15 +96,15 @@
   font-size: 11px;
   text-align: right;
   font-variant-numeric: tabular-nums;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--media-text-2);
 }
 .vl-thumb {
   position: relative;
   display: block;
   aspect-ratio: 16 / 9;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   overflow: hidden;
-  background: #1b2638;
+  background: var(--media-hover);
 }
 .vl-thumb .art {
   position: absolute;
@@ -129,7 +127,7 @@
   font-style: normal;
   font-size: 10px;
   font-variant-numeric: tabular-nums;
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--media-shade);
 }
 .vl-thumb u {
   position: absolute;
@@ -143,7 +141,7 @@
   min-width: 0;
 }
 .vl-text strong {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -151,30 +149,30 @@
 }
 .vl-text > span {
   font-size: 11.5px;
-  color: rgba(255, 255, 255, 0.62);
+  color: var(--media-text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .vl-state.is-playing,
 .vl-state.is-next {
-  color: var(--accent-text);
+  color: var(--media-accent);
 }
 .vl-row:hover,
 .vl-card:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--media-hover);
 }
 .vl-row.is-now {
-  background: rgba(111, 143, 240, 0.2);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 .vl-row.is-now strong {
-  color: var(--accent-text);
+  color: var(--media-accent);
 }
 .vl-row:focus-visible,
 .vl-card:focus-visible,
 .vl-tabs button:focus-visible {
-  outline: 2px solid var(--focus, #a7c3ff);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 
@@ -184,20 +182,8 @@
   right: 0;
   bottom: var(--video-bar-h, 96px);
   padding: 4px 14px 12px;
-  background: linear-gradient(transparent, rgba(8, 11, 16, var(--vl-alpha, 0.85)) 22%);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--media-bg) calc(var(--vl-alpha, 0.85) * 100%), transparent) 22%);
   box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-.vl-shelf::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  mask-image: linear-gradient(transparent, #000 22%);
-  -webkit-mask-image: linear-gradient(transparent, #000 22%);
 }
 .vl-shelf header {
   padding-left: 0;
@@ -214,13 +200,13 @@
   flex: none;
   padding: 4px 12px;
   border-radius: 99px;
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.1);
+  font-size: var(--fs-caption);
+  color: var(--media-text-2);
+  background: var(--media-hover);
 }
 .vl-tabs button.is-sel {
-  background: #fff;
-  color: #10151e;
+  background: var(--media-text);
+  color: var(--media-bg);
   font-weight: 600;
 }
 .vl-cards {
@@ -239,11 +225,11 @@
   text-align: left;
   color: inherit;
   background: transparent;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   scroll-snap-align: start;
 }
 .vl-card .vl-thumb {
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 .vl-card.is-now .vl-thumb {
   outline: 2px solid var(--accent);
@@ -261,18 +247,18 @@
   align-items: center;
   gap: 2px;
   padding: 4px;
-  border-radius: 10px;
-  background: rgba(12, 17, 24, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  border-radius: var(--r-card);
+  background: var(--media-shade);
+  box-shadow: inset 0 0 0 1px var(--media-line);
 }
 .frame-controls .icon-btn {
-  color: #fff;
+  color: var(--media-text);
 }
 .frame-time {
   padding: 0 10px;
   font: 13px/1 var(--mono, ui-monospace, Consolas, monospace);
   font-variant-numeric: tabular-nums;
-  color: #fff;
+  color: var(--media-text);
 }
 
 /* the Advanced panel reuses the adjust panel's frame; its bottom edge also sits above the bar */
@@ -290,8 +276,8 @@
 }
 .adv-presets button {
   padding: 2px 9px;
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-caption);
   color: var(--text-2);
   background: var(--hover);
 }
@@ -306,7 +292,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px 8px;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .adv-buttons {
   display: inline-flex;
@@ -319,7 +305,7 @@
 }
 .adv-error {
   flex-basis: 100%;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   color: var(--danger);
 }
 
@@ -349,5 +335,5 @@
   align-items: center;
   justify-content: space-between;
   padding: 6px 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }

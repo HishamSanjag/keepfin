@@ -1,12 +1,13 @@
 // Songs of a shared library that are not on this PC (spec 9.4): the row says where they are, playing one plays from the other device
 // ("From <device>"), and a device that cannot be reached is named with when it was last seen. Registered by smoke-ui-flows.mjs.
 // The bridge is synthetic: it proves what the renderer shows and asks for, not that a transfer happens (the node tests cover that).
+import {openSpace} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerAwaySuite({test}) {
   const openMusic = async (page) => {
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
-    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
   }
   const row = (page) => page.getByRole('button', {name: /^Far Song/}).locator('xpath=ancestor::div[contains(@class,"song-row")]')
 

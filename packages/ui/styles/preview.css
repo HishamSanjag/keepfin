@@ -58,7 +58,7 @@
 }
 .preview-facts {
   margin-top: 3px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
@@ -174,7 +174,7 @@
 }
 .size-row-note {
   margin-left: 6px;
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--text-3);
 }
@@ -184,7 +184,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 .size-row-size {
@@ -193,7 +193,7 @@
   white-space: nowrap;
 }
 .size-unknown {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--text-3);
 }
@@ -255,8 +255,8 @@
 .gallery-play {
   bottom: 6px;
   left: 6px;
-  background: rgba(0, 0, 0, 0.6);
-  color: #fff;
+  background: var(--media-shade);
+  color: var(--media-text);
 }
 @media (prefers-reduced-motion: reduce) {
   .gallery-tile .thumb {
@@ -283,7 +283,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .found-video {
@@ -300,7 +300,7 @@
 .found-video-cover {
   width: 72px;
   flex: none;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 
 /* Keep in sync and Quality for all: quiet rows on the main tab. */
@@ -337,7 +337,7 @@
   cursor: pointer;
 }
 .sync-desc {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-3);
 }
 .preview-row {
@@ -419,7 +419,7 @@
 }
 .extra-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   line-height: 1.5;
   color: var(--text-3);
 }
@@ -438,13 +438,13 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  font-size: 13px;
+  font-size: var(--fs-body);
   cursor: pointer;
 }
 .extra-pills .chip {
   height: 30px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .extra .clock-pair {
   width: 100%;

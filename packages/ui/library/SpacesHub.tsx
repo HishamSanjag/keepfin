@@ -1,18 +1,19 @@
 // The spaces hub: pinned spaces as colored cards, an in-place Edit mode (drag or move up/down, pin, new space),
 // "All spaces" with search, and the sidebar list that shows the same pinned spaces in the same order.
 import {deviceCaption} from './deviceText'
-import {useMemo, useRef, useState, type ReactNode} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {homeSpaces, isPinned, spaceColorOf, spaceIconOf, HOME_SPACE_LIMIT, shiftId, type Space} from '../../shared/library'
 import {native} from '../bridge'
 import {plural} from '../format'
 import {PageHeader} from '../shell/PageHeader'
-import {PageToolbar} from '../shell/PageToolbar'
+import {usePage} from '../media/pageStore'
+import {usePhone} from '../shell/phone'
 import {Button, IconButton, Switch} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {openDialog} from './dialogState'
-import {setLibFilter, setLibView, useSpacesEditing} from './libNav'
+import {setLibFilter, setLibView, setSpacesEditing, useSpacesEditing} from './libNav'
 import {libraryAct, useLibrarySettings} from './libStore'
-import {SearchBox} from './Toolbar'
+import {Toolbar} from './Toolbar'
 import {dropId, useSpaceCounts} from './spacesModel'
 
 export function SpaceMark({space, size = 18}: {space: Pick<Space, 'id' | 'color' | 'icon' | 'kind'>; size?: number}) {
@@ -137,7 +138,6 @@ export function SpacesHub() {
   const pinnedCount = settings.spaces.filter(isPinned).length
   return (
     <section className="hub" aria-label="Spaces">
-      {/* Edit Library turns editing on; its own bar then carries the title */}
       {!editing && (
         <header className="shelf-head">
           <h3 className="shelf-title">Spaces</h3>
@@ -188,73 +188,81 @@ export function SpacesHub() {
 // All spaces
 // ---------------------------------------------------------------------------
 
-export function AllSpaces({embedded = false, only, lead}: {embedded?: boolean; only?: (space: Space) => boolean; lead?: ReactNode} = {}) {
+/** Every space: folders and smart spaces, as tiles or rows. "Arrange" sets their order and what shows on Home and in the sidebar. */
+export function AllSpaces() {
   const settings = useLibrarySettings()!
+  const phone = usePhone()
+  const page = usePage('space', phone)
+  const editing = useSpacesEditing()
   const counts = useSpaceCounts(settings.spaces)
   const [query, setQuery] = useState('')
+  useEffect(() => () => setSpacesEditing(false), [])
   const words = query.trim().toLowerCase()
-  const matching = settings.spaces.filter((space) => (!only || only(space)) && (!words || space.name.toLowerCase().includes(words)))
+  const {style, sort, reverse} = page.list
+  const count = (space: Space) => counts.get(space.id) ?? 0
+  const matching = settings.spaces.filter((space) => !words || space.name.toLowerCase().includes(words))
+  if (sort === 'title') matching.sort((a, b) => a.name.localeCompare(b.name))
+  else if (sort === 'count') matching.sort((a, b) => count(b) - count(a))
+  if (reverse) matching.reverse()
   const groups = [
     {title: 'Folders', spaces: matching.filter((space) => space.type !== 'smart')},
     {title: 'Smart spaces', spaces: matching.filter((space) => space.type === 'smart')},
   ]
-  const newSpace = (
-    <Button size="sm" variant={embedded ? 'secondary' : 'primary'} icon="plus" onClick={() => openDialog({type: 'space'})} disabled={!native}>
-      New space
-    </Button>
-  )
   return (
     <div className="space-view">
-      {!embedded && (
-        <PageHeader
-          title="All spaces"
-          caption={`${plural(settings.spaces.length, 'space')}. Folders hold files; smart spaces gather them by rules.`}
-          crumbs={[{label: 'Library', onSelect: () => setLibView({type: 'home'})}]}
-          actions={newSpace}
-        />
-      )}
-      <PageToolbar
-        label="Spaces toolbar"
-        left={lead}
-        right={
+      <PageHeader
+        title="Spaces"
+        caption={`${plural(settings.spaces.length, 'space')}. Folders hold files; smart spaces gather them by rules.`}
+        crumbs={[{label: 'Library', onSelect: () => (setLibFilter('all'), setLibView({type: 'home'}))}]}
+        actions={
           <>
-            <SearchBox value={query} onChange={setQuery} placeholder="Filter spaces" label="Filter spaces" />
-            {embedded && newSpace}
+            <Button icon={editing ? 'check' : 'drag'} aria-pressed={editing} onClick={() => setSpacesEditing(!editing)}>
+              {editing ? 'Done' : 'Arrange'}
+            </Button>
+            <Button icon="plus" onClick={() => openDialog({type: 'space'})} disabled={!native}>
+              New space
+            </Button>
           </>
         }
-      />      <div className="space-body all-spaces">
-        {groups.map(
-          (group) =>
-            group.spaces.length > 0 && (
-              <section key={group.title} aria-label={group.title}>
-                <h3 className="shelf-title">{group.title}</h3>
-                <ul className="space-list-rows" aria-label={group.title}>
-                  {group.spaces.map((space) => (
-                    <li key={space.id} className={`sp-${spaceColorOf(space)}`}>
-                      <button type="button" className="space-row-open" onClick={() => openSpace(space)} aria-label={`${space.name}, ${countWords(space, counts.get(space.id) ?? 0)}`}>
-                        <SpaceMark space={space} />
-                        <span className="space-edit-text">
-                          <strong title={space.name}>{space.name}</strong>
-                          <span className="muted small">{countWords(space, counts.get(space.id) ?? 0)}</span>
-                        </span>
-                      </button>
-                      {!space.deviceOnly && (
-                        <IconButton
-                          icon="pin"
-                          size="sm"
-                          className={isPinned(space) ? 'pinned' : undefined}
-                          label={isPinned(space) ? `Unpin ${space.name} from home` : `Pin ${space.name} to home`}
-                          aria-pressed={isPinned(space)}
-                          onClick={() => void togglePin(space)}
-                        />
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ),
+      />
+      {!editing && <Toolbar name="Spaces" search={{value: query, onChange: setQuery, placeholder: 'Filter spaces'}} page={page} />}
+      <div className="space-body all-spaces">
+        {editing ? (
+          <SpacesHub />
+        ) : (
+          groups.map(
+            (group) =>
+              group.spaces.length > 0 && (
+                <section key={group.title} aria-label={group.title}>
+                  <h3 className="shelf-title">{group.title}</h3>
+                  <ul className="space-list-rows" data-style={style} data-size={page.list.size} aria-label={group.title}>
+                    {group.spaces.map((space) => (
+                      <li key={space.id} className={`sp-${spaceColorOf(space)}`}>
+                        <button type="button" className="space-row-open" onClick={() => openSpace(space)} aria-label={`${space.name}, ${countWords(space, count(space))}`}>
+                          <SpaceMark space={space} />
+                          <span className="space-edit-text">
+                            <strong title={space.name}>{space.name}</strong>
+                            <span className="muted small">{countWords(space, count(space))}</span>
+                          </span>
+                        </button>
+                        {!space.deviceOnly && (
+                          <IconButton
+                            icon="pin"
+                            size="sm"
+                            className={isPinned(space) ? 'pinned' : undefined}
+                            label={isPinned(space) ? `Unpin ${space.name} from home` : `Pin ${space.name} to home`}
+                            aria-pressed={isPinned(space)}
+                            onClick={() => void togglePin(space)}
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ),
+          )
         )}
-        {!matching.length && <p className="muted pane-note">No space matches “{query}”.</p>}
+        {!matching.length && !editing && <p className="muted pane-note">No space matches “{query}”.</p>}
       </div>
     </div>
   )

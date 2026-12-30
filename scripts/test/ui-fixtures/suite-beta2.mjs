@@ -1,5 +1,6 @@
 // 0.5.5-beta.2 desktop fixes: Library page sections and filters, sidebar chips/toggle/footer, "Works with",
 // history grid cards, Now playing panel resize, lyrics icon, Play on finished downloads.
+import {openSpace} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const V2 = {libraryScenario: 'v2'}
@@ -83,7 +84,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
 
   await test('sidebar: the Spaces chip glyphs stay visible on the space colour when selected', async (page) => {
     await goto(page, 'Library')
-    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     const entry = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/})
     const colors = await entry.evaluate((node) => {
       const mark = node.querySelector('.space-mark')
@@ -162,7 +163,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
     await page.keyboard.press('Control+b')
     await settled(false)
     // Choosing a page closes it, and so does a click beside it.
-    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await settled(true)
     await page.keyboard.press('Control+b')
     await settled(false)

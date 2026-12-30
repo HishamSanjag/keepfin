@@ -3,6 +3,7 @@ import {serverMode} from './bridge'
 
 const SYNCED_KEYS = new Set([
   'keepfin-theme',
+  'keepfin-look',
   'keepfin-scale',
   'keepfin-last-tab',
   'keepfin-rail-collapsed',
@@ -20,7 +21,7 @@ const SYNCED_KEYS = new Set([
   'keepfin-player-layout',
   'keepfin-music-video-on',
 ])
-const SYNCED_PREFIXES = ['keepfin-lib-density', 'keepfin-lib-tab', 'keepfin-lib-view', 'keepfin-lib-sort']
+const SYNCED_PREFIXES = ['keepfin-page', 'keepfin-lib-density', 'keepfin-lib-tab', 'keepfin-lib-view', 'keepfin-lib-sort']
 const MAX_VALUE = 4096
 const WRITE_DELAY = 500
 const LOAD_TIMEOUT = 2000

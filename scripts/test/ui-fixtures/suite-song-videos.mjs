@@ -1,6 +1,7 @@
 // Songs and their music videos (dev-docs/plans/MUSIC-VIDEOS.md, "Owner's rules (2026-10-31)"): Song | Video keeps the second, a song's video
 // has a row of its own, a link you have becomes the song's video, and Find lyrics. Registered by smoke-ui-flows.mjs. The synthetic
 // bridge plays tiny real files (a 4 s song, a 6 s video); it never certifies what the real engine does (the unit tests do).
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const OWN_LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
@@ -26,7 +27,7 @@ export async function registerSongVideosSuite({test, calls, last, sent, capture}
   // ---------------------------------------------------------------- Song | Video keeps the second
   await test('Song | Video: a switch goes on from the same second, and stops at the end of the shorter side', async (page) => {
     await openMusic(page)
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     await bar(page).waitFor()
     await page.waitForFunction(() => window.__keepfinTest.audio().active.currentTime > 0.5)
     await bar(page).getByRole('button', {name: 'Pause'}).click()
@@ -75,7 +76,7 @@ export async function registerSongVideosSuite({test, calls, last, sent, capture}
     await page.getByRole('heading', {name: 'Weather Systems', level: 1}).waitFor()
     // clicking a row plays the video alone in the video player from its start: no song queue, no play counted
     await openHome(page)
-    await shelf(page).getByRole('button', {name: /^Cold Front, Music video/}).click()
+    await shelf(page).getByRole('button', {name: /^Cold Front, Music video/}).click(ROW)
     const player = page.getByRole('dialog', {name: 'Playing Cold Front'})
     await player.waitFor()
     await page.waitForFunction(() => /\/video\/a-front$/.test(document.querySelector('.video-view video')?.getAttribute('src') || ''))
@@ -184,7 +185,7 @@ export async function registerSongVideosSuite({test, calls, last, sent, capture}
 
   await test('Find lyrics: the lyrics panel of a song without lyrics has the button, and the lyrics appear when they are found', async (page) => {
     await openMusic(page)
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     await bar(page).waitFor()
     await bar(page).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
@@ -198,7 +199,7 @@ export async function registerSongVideosSuite({test, calls, last, sent, capture}
 
   await test('Find lyrics: in the panel, not found and unreachable read differently', async (page) => {
     await openMusic(page)
-    await song(page, 'Cold Front').click()
+    await song(page, 'Cold Front').click(ROW)
     await bar(page).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
     await full.getByRole('tab', {name: 'Lyrics'}).click()

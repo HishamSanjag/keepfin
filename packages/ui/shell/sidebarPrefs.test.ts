@@ -7,15 +7,15 @@ test('sidebar prefs: nothing saved gives the floating sidebar with every page in
   assert.deepEqual(normalizePrefs('broken'), DEFAULT_PREFS)
 })
 
-test('sidebar prefs: a saved order keeps its pages once each, drops unknown ones and adds missing ones at the end', () => {
+test('sidebar prefs: a saved order keeps its pages once each, drops unknown ones and puts new ones beside their neighbours', () => {
   const prefs = normalizePrefs({nav: ['Downloads', 'Home', 'Downloads', 'Settings', 'Nope'], style: 'docked'})
-  assert.deepEqual(prefs.nav, ['Downloads', 'Home', 'Search', 'Library'])
+  assert.deepEqual(prefs.nav, ['Downloads', 'Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists'])
   assert.equal(prefs.style, 'docked')
 })
 
 test('sidebar prefs: Downloads can never be hidden and lists lose duplicates', () => {
-  const prefs = normalizePrefs({hiddenNav: ['Downloads', 'Search', 'Search'], pinned: ['space:music', 'space:music', 3], hidden: ['playlist:a']})
-  assert.deepEqual(prefs.hiddenNav, ['Search'])
+  const prefs = normalizePrefs({hiddenNav: ['Downloads', 'Photos', 'Photos', 'Search'], pinned: ['space:music', 'space:music', 3], hidden: ['playlist:a']})
+  assert.deepEqual(prefs.hiddenNav, ['Photos'])
   assert.deepEqual(prefs.pinned, ['space:music'])
   assert.deepEqual(prefs.hidden, ['playlist:a'])
 })

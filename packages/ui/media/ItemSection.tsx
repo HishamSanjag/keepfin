@@ -1,9 +1,11 @@
-// A Section of library items: the cards share one selection, context menu and play context.
+// A Section of library items: the items share one selection, context menu and play context.
 import type {LibraryItem} from '../../shared/library'
-import type {CardKind, SectionStyle} from '../../shared/core/layout'
+import type {CardKind} from '../../shared/core/layout'
+import type {ItemSize, SectionStyle} from '../../shared/core/pages'
 import {removeFromContinue} from '../player/play'
-import {CollectionContext, ItemCard, sectionCell} from '../library/cells'
+import {CollectionContext, FileRow, ItemCard, sectionCell, SongRow} from '../library/cells'
 import {useCollectionController} from '../library/controller'
+import {isSong} from '../library/libStore'
 import {SECTION_LIMIT, Section} from './Section'
 
 type Props = {
@@ -14,8 +16,9 @@ type Props = {
   kind: CardKind
   items: LibraryItem[]
   style?: SectionStyle
+  size?: ItemSize
   onSeeAll?: () => void
-  /** The cards are things to pick up again: they show the time left and a ✕ that takes them off the row. */
+  /** The items are things to pick up again: they show the time left and a ✕ that takes them off. */
   resume?: boolean
 }
 
@@ -28,9 +31,11 @@ export function ItemSection({items, resume, ...section}: Props) {
         {...section}
         items={shown}
         itemKey={(item) => item.id}
-        renderItem={(item, index) => (
-          <ItemCard id={item.id} kind={section.kind} state={sectionCell(index)} resume={resume ? {onRemove: () => removeFromContinue(item)} : undefined} />
-        )}
+        renderItem={(item, index, shape) => {
+          const state = sectionCell(index)
+          if (shape === 'row' || shape === 'line') return isSong(item) ? <SongRow id={item.id} state={state} lead={false} line={shape === 'line'} /> : <FileRow id={item.id} state={state} line={shape === 'line'} />
+          return <ItemCard id={item.id} kind={shape === 'tile' ? 'tile' : section.kind} state={state} resume={resume ? {onRemove: () => removeFromContinue(item)} : undefined} />
+        }}
       />
       {controller.menuNode}
     </CollectionContext.Provider>

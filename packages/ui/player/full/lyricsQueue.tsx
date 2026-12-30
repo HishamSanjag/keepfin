@@ -215,12 +215,20 @@ export function LyricsPanel({id}: {id: string}) {
   )
 }
 
+/** A queue can be a whole library; the panel shows a part of it around the song that plays. */
+const QUEUE_BEFORE = 20
+const QUEUE_STEP = 150
+
 export function QueuePanel() {
   const queue = usePlayer((s) => s.queue)
   const index = usePlayer((s) => s.index)
   const playing = usePlayer((s) => s.playing)
   const [from, setFrom] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
+  const [shown, setShown] = useState(QUEUE_STEP)
+  const start = queue.length <= QUEUE_STEP ? 0 : Math.max(0, index - QUEUE_BEFORE)
+  const part = queue.slice(start, start + QUEUE_BEFORE + shown)
+  const left = queue.length - start - part.length
   return (
     <div className="queue-panel">
       <div className="queue-head">
@@ -232,10 +240,18 @@ export function QueuePanel() {
         </Button>
       </div>
       <ol className="queue-items" aria-label="Play queue">
-        {queue.map((id, at) => (
+        {part.map((id, place) => {
+          const at = start + place
+          return (
           <QueueRow key={`${id}:${at}`} id={id} at={at} current={at === index} playing={playing && at === index} dragging={from === at} dropHere={over === at && from !== null && from !== at} onStart={() => setFrom(at)} onOver={() => setOver(at)} onEnd={() => { setFrom(null); setOver(null) }} onDrop={() => { if (from !== null) moveInQueue(from, at); setFrom(null); setOver(null) }} />
-        ))}
+          )
+        })}
       </ol>
+      {left > 0 && (
+        <Button size="sm" variant="ghost" onClick={() => setShown((count) => count + QUEUE_STEP)}>
+          Show more · {left.toLocaleString()} left
+        </Button>
+      )}
     </div>
   )
 }

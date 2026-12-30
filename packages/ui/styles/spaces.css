@@ -78,7 +78,7 @@
   white-space: nowrap;
 }
 .space-card-text span {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   color: var(--text-2);
 }
 
@@ -210,7 +210,7 @@
   gap: 4px;
   padding: 2px 2px 2px 10px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   font-weight: 600;
   color: var(--accent-text);
   background: var(--accent-soft);
@@ -232,9 +232,20 @@
 .rules-count .icon { color: var(--accent-text); }
 
 /* ---------- Tags ---------- */
-.chip-lg { height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; }
+.chip-lg {
+  height: 26px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-caption);
+}
 .chip-count { font-size: 11.5px; font-weight: 500; opacity: 0.85; }
-.tag-filter { display: grid; gap: 8px; flex: none; }
+.tag-filter {
+  display: grid;
+  gap: 6px;
+  flex: none;
+}
 .tag-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tag-add { display: flex; gap: 8px; margin-bottom: 12px; }
 .tag-add .input { flex: 1; min-width: 0; }
@@ -329,3 +340,84 @@
 /* The spring moves the bar every frame; a CSS transition on top would make it lag the reported value. */
 .run-fill { transition: none; transform: scaleX(0); }
 .new-job { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; }
+
+/* Spaces: a light row of links, not tiles. */
+.hub:not(:has(.space-cards-edit)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.hub:not(:has(.space-cards-edit)) .shelf-head .btn {
+  order: 3;
+  margin-left: auto;
+}
+.hub .space-cards:not(.space-cards-edit) {
+  order: 1;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.hub .space-cards:not(.space-cards-edit) .space-card {
+  width: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  gap: 8px;
+  border-radius: var(--r-md);
+  background: none;
+  box-shadow: none;
+}
+.hub .space-cards:not(.space-cards-edit) .space-card:hover {
+  background: var(--hover);
+}
+.hub .space-cards:not(.space-cards-edit) .space-mark {
+  width: 18px;
+  height: 18px;
+  background: none;
+}
+.hub .space-cards:not(.space-cards-edit) .space-mark .icon {
+  color: var(--sp, var(--text-2));
+}
+.hub .space-cards:not(.space-cards-edit) .space-card-text {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: 8px;
+}
+.hub .space-cards:not(.space-cards-edit) .space-card-text strong {
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+.hub .space-cards:not(.space-cards-edit) .space-card-text span {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+}
+.hub .space-card-more .space-card-text span {
+  display: none;
+}
+/* Narrow content: the filters and the spaces stay one row each and scroll sideways instead of wrapping (dev-docs/plans/DESKTOP-WIDTHS.md). */
+@container main (max-width: 640px) {
+  .lib-filter-row,
+  .hub .space-cards:not(.space-cards-edit) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .hub .space-cards:not(.space-cards-edit) .space-card {
+    flex: none;
+  }
+  .lib-filter-row,
+  .hub:not(:has(.space-cards-edit)) {
+    flex-wrap: nowrap;
+    /* a grid item that may be narrower than its row of chips, so the row scrolls instead of widening the page */
+    min-width: 0;
+  }
+}
+.page-header > .follow-card,
+.page-header > .run-strip,
+.page-header > .new-items {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+}

@@ -2,6 +2,7 @@
 // sidebar that holds spaces and playlists, Continue watching cards with progress and the time left, sections that keep one card shape,
 // every size as one list under a Format row, and the Afterglow mini player.
 // Registered by smoke-ui-flows.mjs, so `npm run gui:ui-test` runs them. Fixtures never certify provider or playback behaviour.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
@@ -193,7 +194,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('atelier: the mini player is a raised bar: artwork, a centred outlined play button, the seek bar under it, volume and queue on the right', async (page) => {
     await toLibrary(page)
     await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
     const play = bar.getByRole('button', {name: /^Pause|^Play/})
@@ -237,7 +238,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('atelier: the full player has an artwork wash behind opaque controls; lyrics stay readable', async (page) => {
     await toLibrary(page)
     await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
     await full.waitFor()
@@ -272,7 +273,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('atelier: reduced motion gives the player wash no cross-fade', async (page) => {
     await toLibrary(page)
     await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     await page.getByRole('dialog', {name: 'Now playing'}).waitFor()
     await page.getByRole('dialog', {name: 'Now playing'}).getByRole('button', {name: 'Next song'}).click()
@@ -283,7 +284,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('atelier: the wash cross-fades on a track change (the old one stays underneath until the new one covers it)', async (page) => {
     await toLibrary(page)
     await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
     await full.waitFor()
@@ -297,7 +298,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   const playGlassHarbour = async (page) => {
     await toLibrary(page)
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).first().click()
+    await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     return page.getByRole('region', {name: 'Now playing'})
   }
   const overlap = (a, b) => a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 && a.y < b.y + b.height - 1 && b.y < a.y + a.height - 1

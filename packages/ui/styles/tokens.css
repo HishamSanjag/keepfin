@@ -1,8 +1,10 @@
-/* Cobalt Atelier tokens (dev-docs/plans/MAIN-REDESIGN.md). Dark is the default theme; light is a full peer, not an inversion.
+/* The colours and measures of the interface. The themes live in the shared core (core/…/theme) and are written over these at start
+ * (appearance.ts); the values here are Ink and Porcelain, for the first moment. Light is a full peer, not an inversion.
  * Surfaces separate by tone, not borders; cobalt is for the one primary action, selection and progress. */
 :root,
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --floor: #0a0b0e;
   --canvas: #111318;
   --rail: #14171d;
   --surface: #191d25;
@@ -60,6 +62,7 @@
 }
 :root[data-theme='light'] {
   color-scheme: light;
+  --floor: #e3e6ec;
   --canvas: #f5f6f8;
   --rail: #eceef2;
   --surface: #ffffff;
@@ -132,6 +135,10 @@
   --r-card: 10px;
   --r-lg: 10px;
   --r-xl: 12px;
+  /* Rows, buttons and the gap between cards follow Density (appearance.ts writes them). */
+  --row-h: 44px;
+  --control-h: 32px;
+  --card-gap: 14px;
   --space-1: 6px;
   --space-2: 12px;
   --space-3: 16px;
@@ -140,13 +147,18 @@
   /* Motion: 160-220ms fades and short slides (none with reduced motion, see base.css). */
   --t-fast: 160ms;
   --t: 200ms;
-  --rail-w: var(--rail-open-w, 224px);
-  /* The page structure (dev-docs/plans/PAGE-LAYOUT.md): app bar, page header, toolbar. */
-  --appbar-h: 48px;
-  --page-top: 26px;
+  --rail-w: var(--rail-open-w, 232px);
+  --page-top: 20px;
+  /* What lies on a picture, in every theme: light words, a dark shade under them, a line around small buttons. */
+  --media-text: #ffffff;
+  --media-text-2: rgba(255, 255, 255, 0.76);
+  --media-shade: rgba(8, 10, 14, 0.72);
+  --media-line: rgba(255, 255, 255, 0.2);
+  --media-hover: rgba(255, 255, 255, 0.14);
+  --media-track: rgba(255, 255, 255, 0.3);
   /* Pages fill the window, like Spotify: no cap on width. Gutters grow a little on wide windows. */
   --content-max: none;
-  --gutter: clamp(16px, calc(1.8vw / var(--zoom)), 32px);
+  --gutter: clamp(16px, calc(1.8vw / var(--zoom)), 28px);
   /* Popups grow with the window in three sizes; narrow windows still keep a 16px margin on each side. */
   --dialog-s: clamp(460px, calc(30vw / var(--zoom)), 600px);
   --dialog-m: clamp(560px, calc(38vw / var(--zoom)), 820px);

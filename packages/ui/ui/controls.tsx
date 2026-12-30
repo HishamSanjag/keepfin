@@ -91,6 +91,7 @@ export function Segmented<T extends string>({
   onChange,
   label,
   size = 'md',
+  chips,
   disabled,
 }: {
   value: T
@@ -98,6 +99,8 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void
   label: string
   size?: 'sm' | 'md'
+  /** Drawn as the chips that choose what a page shows. */
+  chips?: boolean
   disabled?: boolean
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([])
@@ -115,7 +118,7 @@ export function Segmented<T extends string>({
     }
   }
   return (
-    <div className={`segmented segmented-${size}`} role="radiogroup" aria-label={label}>
+    <div className={chips ? 'chips' : `segmented segmented-${size}`} role="radiogroup" aria-label={label}>
       {options.map((option, index) => {
         const checked = option.value === value
         return (
@@ -130,7 +133,7 @@ export function Segmented<T extends string>({
             tabIndex={checked ? 0 : -1}
             title={option.title}
             disabled={disabled || option.disabled}
-            className={checked ? 'checked' : undefined}
+            className={chips ? `chip${checked ? ' on' : ''}` : checked ? 'checked' : undefined}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => key(event, index)}
           >

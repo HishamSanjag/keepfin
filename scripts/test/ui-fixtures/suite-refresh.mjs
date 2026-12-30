@@ -1,4 +1,5 @@
 // The 0.5.5 interface refresh: Keepfin mode, one sidebar, Home, Search, one action menu, player panels.
+import {openSpace, ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
@@ -140,18 +141,18 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     const song = (name) => page.getByRole('button', {name: new RegExp('^' + name)}).first()
     // Library: Music space
     await goto(page, 'Library')
-    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/}).click()
-    await song('Cold Front').click({button: 'right'})
+    await openSpace(page, 'Music')
+    await song('Cold Front').click({...ROW, button: 'right'})
     const inLibrary = await menuLabels(page)
     // Search
     await goto(page, 'Search')
     await omni(page).fill('cold front')
-    await song('Cold Front').click({button: 'right'})
+    await song('Cold Front').click({...ROW, button: 'right'})
     const inSearch = await menuLabels(page)
     // Album page
     await omni(page).fill('weather systems')
     await page.getByRole('button', {name: /^Weather Systems/}).first().click()
-    await song('Cold Front').click({button: 'right'})
+    await song('Cold Front').click({...ROW, button: 'right'})
     const inAlbum = await menuLabels(page)
     // Home: the song is in the quick grid once played recently
     await goto(page, 'Home')
@@ -209,8 +210,8 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
 
   await test('player: bar has favourite, format chip, lyrics and queue; Now playing panel and full-width lyrics toggle', async (page) => {
     await goto(page, 'Library')
-    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).click()
+    await openSpace(page, 'Music')
+    await page.getByRole('button', {name: /^Glass Harbour/}).click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
     await bar.getByRole('button', {name: /favorites/}).waitFor()

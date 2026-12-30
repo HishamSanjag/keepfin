@@ -1,0 +1,930 @@
+/* The frame around every page: the bar at the top (also the window's title bar), the sidebar, the page, one optional panel at the right and
+ * the player. They are panels on a darker floor; nothing in the frame changes from page to page. */
+
+.app {
+  --frame-gap: 8px;
+  --bar-h: 52px;
+  --panel-r: var(--r-xl);
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  grid-template-rows: var(--bar-h) minmax(0, 1fr) auto;
+  column-gap: var(--frame-gap);
+  /* root zoom scales every length; dividing keeps the frame exactly as big as the window */
+  height: calc(100dvh / var(--zoom));
+  padding: 0 var(--frame-gap);
+  overflow: hidden;
+  background: var(--floor);
+}
+.app:not(:has(> .now-bar)) {
+  padding-bottom: var(--frame-gap);
+}
+.app[data-side] {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--np-w, 300px);
+}
+/* Panels without gaps, edge to edge. */
+.app[data-frame='flush'] {
+  --frame-gap: 0px;
+  --panel-r: 0px;
+}
+.app > .rail,
+.app > .main,
+.app > .side-panel,
+.app > .lyrics-overlay {
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--panel-r);
+  background: var(--canvas);
+}
+.app[data-frame='flush'] > .rail {
+  border-right: 1px solid var(--line);
+}
+.app[data-frame='flush'] > .side-panel {
+  border-left: 1px solid var(--line);
+}
+:root[data-contrast] .app > :is(.rail, .main, .side-panel, .lyrics-overlay) {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* ---------- The bar ---------- */
+.app-bar {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  container: app-bar / inline-size;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 2px;
+  -webkit-app-region: drag;
+}
+.app-bar :is(button, input, form, a, [role='menu'], .act-panel, .upd-pop) {
+  -webkit-app-region: no-drag;
+}
+/* What covers the bar must take the mouse itself, or that part of the window would only drag. */
+:is(dialog, .menu, .video-view, .image-view, .full-player, .toasts, .rail-scrim, .setup-host) {
+  -webkit-app-region: no-drag;
+}
+/* Room for the system's own window buttons: at the end on Windows, at the start on a Mac. */
+.app-bar[data-window='windows'] {
+  padding-right: calc((100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px))) / var(--zoom) - var(--frame-gap) + 6px);
+}
+.app-bar[data-window='mac'] {
+  padding-left: calc(78px / var(--zoom));
+}
+.app-bar-start {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+/* Back and Forward start where the page starts, whatever the sidebar's width. */
+.app:not([data-rail]) .app-bar:not([data-window='mac']) .app-bar-start {
+  width: calc(var(--rail-w) - 2px);
+}
+.app:not([data-rail]) .app-bar[data-window='mac'] .app-bar-start {
+  min-width: calc(var(--rail-w) - 78px / var(--zoom));
+}
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 8px 0 4px;
+  border-radius: var(--r-md);
+}
+.app-brand:hover {
+  background: var(--hover);
+}
+.brand-emblem {
+  width: auto;
+  height: 34px;
+}
+.wordmark {
+  flex: none;
+  width: 82px;
+  height: auto;
+}
+:root[data-theme='light'] .wordmark-plain,
+:root:not([data-theme='light']) .wordmark-light {
+  display: none;
+}
+.app-history {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.app-history .icon-btn:disabled {
+  opacity: 0.35;
+}
+.app-bar-fill {
+  flex: 1 1 480px;
+}
+.app-search {
+  display: flex;
+  flex: 0 1 480px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: calc(var(--r-md) + 10px);
+  background: var(--surface);
+  color: var(--text-3);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  transition: background-color var(--t-fast) var(--ease);
+}
+.app-search:hover {
+  background: var(--raised);
+}
+.app-search:focus-within {
+  color: var(--text-2);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.app-search .icon {
+  flex: none;
+}
+.app-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-body);
+  text-overflow: ellipsis;
+}
+.app-search-input::placeholder {
+  color: var(--text-3);
+}
+.app-search-clear {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+.app-search-key {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: 600 11px/16px var(--font);
+  color: var(--text-3);
+  background: var(--hover);
+}
+.app-search:focus-within .app-search-key {
+  visibility: hidden;
+}
+.status-slot {
+  margin-left: auto;
+}
+.app-bar-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+@container app-bar (max-width: 860px) {
+  .app-bar .wordmark {
+    display: none;
+  }
+}
+@container app-bar (max-width: 700px) {
+  .app-search-key {
+    display: none;
+  }
+}
+
+/* ---------- The sidebar ---------- */
+.rail {
+  position: relative;
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  overflow: hidden;
+  contain: layout style;
+}
+.rail-nav {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.nav-item,
+.side-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  height: calc(var(--row-h) - 10px);
+  gap: 11px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  text-align: left;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+.nav-item:hover,
+.side-entry:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+/* The place you are in: a raised row, the only one of its kind on the screen. */
+.nav-item.selected,
+.side-entry.selected {
+  color: var(--text);
+  background: var(--raised);
+}
+.nav-item.selected .nav-icon {
+  color: var(--accent-text);
+}
+.nav-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+}
+.nav-label,
+.side-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side-count,
+.nav-speed {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-3);
+}
+.nav-count {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.nav-progress {
+  position: absolute;
+  right: 10px;
+  bottom: 2px;
+  left: 41px;
+  height: 2px;
+  border-radius: 1px;
+  overflow: hidden;
+  background: var(--line);
+}
+.nav-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+.rail-fill {
+  flex: 1;
+}
+.your-lib {
+  flex: 1;
+  min-height: 0;
+  transition: opacity var(--rail-dur) var(--ease);
+}
+.your-nav {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin-right: -6px;
+  padding-right: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.rail:hover .your-nav,
+.your-nav:focus-within {
+  scrollbar-color: var(--line-strong) transparent;
+}
+.your-nav > * {
+  flex: none;
+}
+.your-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.side-label {
+  margin: 14px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.side-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+  margin: 10px 4px 2px 10px;
+}
+.side-entry {
+  font-weight: 500;
+}
+.side-entry .space-mark,
+.side-edit-row .space-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: none;
+}
+:is(.side-entry, .side-entry.selected, .side-edit-row) .space-mark .icon {
+  color: var(--sp, var(--text-2));
+}
+.side-cover {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-inline: -1px;
+  border-radius: calc(var(--r-sm) * 0.7);
+  overflow: hidden;
+  background: var(--raised);
+  color: var(--text-3);
+}
+.side-from {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.side-empty {
+  padding: 4px 10px;
+  color: var(--text-3);
+}
+.rail-foot {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-top: 4px;
+}
+.side-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.side-foot-row .nav-item {
+  flex: 1 0 auto;
+  width: auto;
+}
+.side-version {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.side-version:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.side-edit-toggle[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+.side-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+  font-size: 12px;
+  text-align: left;
+}
+.side-status:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.side-status-text {
+  white-space: nowrap;
+}
+.side-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.side-dot.on {
+  background: var(--success);
+}
+
+/* ---------- The sidebar while it is edited ---------- */
+.side-edit-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding-right: 2px;
+  border-radius: var(--r-md);
+  color: var(--text-2);
+}
+.side-edit-row:hover {
+  background: var(--hover);
+}
+.side-edit-row .side-name {
+  font-weight: 500;
+}
+.side-edit-row.is-hidden > :is(.icon, .space-mark, .side-cover, .side-name) {
+  opacity: 0.45;
+}
+.side-edit-row.drop-before {
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.side-edit-row.drop-after {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+.side-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--text-3);
+  cursor: grab;
+}
+.side-pin.on {
+  color: var(--accent-text);
+}
+.side-hint {
+  margin: 2px 10px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-3);
+}
+.side-editbar {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+}
+.side-editbar-text {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-2);
+}
+.side-editbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.side-editbar-label {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- The sidebar: width, icon rail, drawer ---------- */
+.app {
+  --rail-dur: 200ms;
+}
+.app[data-rail] {
+  --rail-w: 60px;
+}
+.rail-resize {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 2;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.rail-resize::after,
+.np-resize::after {
+  content: '';
+  position: absolute;
+  inset: 12px 0 12px auto;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background-color var(--t-fast) var(--ease);
+}
+:is(.rail-resize, .np-resize):is(:hover, :focus-visible)::after {
+  background: var(--accent);
+}
+:is(.rail-resize, .np-resize):focus-visible {
+  outline: none;
+}
+:root[data-rail-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+/* The icons keep their place, so closing only narrows the panel and fades the words. */
+.app[data-rail='collapsed'] .rail :is(.nav-item, .side-entry, .side-status) {
+  padding-inline: 12px;
+}
+.app[data-rail='collapsed'] .rail :is(.nav-label, .side-name, .side-count, .nav-speed, .side-from, .side-status-text) {
+  opacity: 0;
+}
+.app[data-rail='collapsed'] .rail .nav-count {
+  position: absolute;
+  top: -1px;
+  right: 1px;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 4px;
+  font-size: 10.5px;
+}
+.app[data-rail='collapsed'] .rail .nav-progress {
+  right: 8px;
+  left: 8px;
+}
+.app[data-rail='collapsed'] .rail :is(.side-label, .side-hint, .side-empty, .side-version, .side-edit-toggle, .side-dot) {
+  display: none;
+}
+.app[data-rail='collapsed'] .your-nav {
+  scrollbar-width: none;
+}
+.app[data-rail='collapsed'] .your-nav > .your-list {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.app[data-rail='drawer'] .rail {
+  z-index: 30;
+  width: var(--rail-open-w, 232px);
+  box-shadow: var(--shadow-lg);
+}
+.rail-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  background: var(--scrim);
+  animation: fade-in var(--rail-dur) var(--ease);
+}
+/* The page takes its new width at once; only the sidebar moves, above it. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-rail-anim] .rail {
+    z-index: 25;
+  }
+  :root[data-rail-anim='expand'] .rail {
+    animation: rail-expand var(--rail-dur) var(--ease);
+  }
+  :root[data-rail-anim='collapse'] .rail {
+    animation: rail-collapse var(--rail-dur) var(--ease);
+  }
+}
+@keyframes rail-expand {
+  from {
+    width: 60px;
+  }
+  to {
+    width: var(--rail-open-w, 232px);
+  }
+}
+@keyframes rail-collapse {
+  from {
+    width: var(--rail-open-w, 232px);
+  }
+  to {
+    width: 60px;
+  }
+}
+
+/* ---------- The page ---------- */
+.main {
+  position: relative;
+  grid-column: 2;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  container: main / inline-size;
+  padding: 0 var(--gutter) 28px;
+}
+.main:focus {
+  outline: none;
+}
+.screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-content: start;
+}
+/* A page that is one long list: the page stays, the list scrolls. */
+.main:has(.lib-shell) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding: 0;
+}
+.lib-shell {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+  align-content: stretch;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .main > .screen {
+    animation: page-in 180ms var(--ease);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+/* ---------- The panel at the right: Now playing, or Customize ---------- */
+.side-panel {
+  position: relative;
+  grid-column: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 0;
+  overflow-y: auto;
+}
+.np-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  font-size: var(--fs-subtitle);
+}
+.np-cover {
+  flex: none;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.np-info {
+  display: grid;
+  gap: 2px;
+}
+.np-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.np-artist {
+  color: var(--text-2);
+}
+.np-resize {
+  position: relative;
+  grid-column: 3;
+  grid-row: 2;
+  z-index: 20;
+  justify-self: start;
+  width: 9px;
+  margin-left: -8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.np-resize::after {
+  right: 3px;
+}
+/* Below 960 px the panel opens over the page, so the page keeps its width. */
+@container app (max-width: 959px) {
+  .app[data-side] {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  }
+  .app > .side-panel {
+    grid-column: 2;
+    justify-self: end;
+    z-index: 15;
+    width: min(320px, 100%);
+    box-shadow: var(--shadow-lg);
+  }
+  .np-resize {
+    display: none;
+  }
+}
+.lyrics-overlay {
+  grid-column: 2;
+  z-index: 15;
+}
+
+/* ---------- The player ---------- */
+.now-bar {
+  position: relative;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 560px) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 24px;
+  min-height: 72px;
+  padding: 8px 8px 8px 6px;
+}
+.app[data-frame='flush'] > .now-bar {
+  padding-inline: 14px;
+  border-top: 1px solid var(--line);
+}
+.now-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* Only as wide as the song, so the heart sits right after it. */
+.now-info {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  border-radius: var(--r-md);
+  text-align: left;
+}
+.now-cover {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+.now-art {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.now-chevron {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--media-text);
+  background: var(--media-shade);
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease);
+}
+.now-info:is(:hover, :focus-visible) .now-chevron {
+  opacity: 1;
+}
+.now-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.now-title,
+.now-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.now-title {
+  font-weight: 650;
+}
+.now-artist {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+}
+.now-center {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+.now-bar .play-btn {
+  width: 34px;
+  height: 34px;
+  color: var(--floor);
+  background: var(--text);
+  box-shadow: none;
+}
+.now-bar .play-btn:hover {
+  background: var(--text);
+  transform: scale(1.05);
+}
+.now-bar .icon-btn.on {
+  color: var(--accent-text);
+}
+.now-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.video-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  margin-right: 4px;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--hover);
+}
+.video-pill:hover {
+  background: var(--press);
+}
+/* Narrower windows: the Video pill keeps its icon, then the volume opens above its button, then there are two rows. */
+@container app (max-width: 1099px) {
+  .video-pill-text {
+    display: none;
+  }
+  .video-pill {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+  }
+}
+@container app (max-width: 959px) {
+  .now-bar {
+    grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) auto;
+    column-gap: 16px;
+  }
+  .now-cover {
+    width: 44px;
+    height: 44px;
+  }
+  .now-bar .sleep-chip {
+    display: none;
+  }
+  .now-right .volume {
+    position: relative;
+  }
+  .now-right .volume-track {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    translate: -50% 0;
+    padding: 12px 14px;
+    border-radius: var(--r-md);
+    background: var(--overlay);
+    box-shadow:
+      var(--shadow-md),
+      inset 0 0 0 1px var(--line-strong);
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--t-fast) var(--ease),
+      visibility 0s linear var(--t-fast);
+  }
+  .now-right .volume:is(:hover, :focus-within) .volume-track {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity var(--t-fast) var(--ease);
+  }
+}
+@container app (max-width: 799px) {
+  .now-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .now-center {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-search,
+  .nav-item,
+  .side-entry,
+  .now-chevron {
+    transition: none;
+  }
+}

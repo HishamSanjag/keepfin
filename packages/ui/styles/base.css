@@ -10,8 +10,8 @@ body {
 }
 html {
   font-family: var(--font);
-  font-size: 14px;
-  line-height: 1.45;
+  font-size: var(--fs-body);
+  line-height: 1.4;
   color: var(--text);
   background: var(--canvas);
   -webkit-font-smoothing: antialiased;
@@ -33,6 +33,7 @@ select {
   font: inherit;
   color: inherit;
   letter-spacing: inherit;
+  font-size: inherit;
 }
 button {
   cursor: pointer;
@@ -88,7 +89,7 @@ ul {
   color: var(--text-2);
 }
 .small {
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }
 .error-text {
   color: var(--danger);
@@ -156,4 +157,98 @@ ul {
 :root[data-theme='light'] .logo-plain,
 :root:not([data-theme='light']) .logo-light {
   display: none;
+}
+
+.tabular,
+.job-stats,
+.seek-time,
+.thumb-duration,
+.entry-dur,
+.group-counts {
+  font-variant-numeric: tabular-nums;
+}
+
+:root {
+  /* The corner of the window the system draws its buttons over: the players' own top bars stay out of it. */
+  --window-start: 0px;
+  --window-end: 0px;
+  --window-top: 0px;
+  /* What the pictures and videos need beside the media tokens, made from them so it is the same in every theme. */
+  --media-bg: rgb(from var(--media-shade) r g b / 1);
+  --media-accent: color-mix(in srgb, var(--accent) 45%, var(--media-text));
+}
+:root:has(.app-bar[data-window='windows']) {
+  --window-end: calc(142px / var(--zoom));
+  --window-top: calc(52px / var(--zoom));
+}
+:root:has(.app-bar[data-window='mac']) {
+  --window-start: calc(82px / var(--zoom));
+  --window-top: calc(52px / var(--zoom));
+}
+:root:root:has(:fullscreen) {
+  --window-start: 0px;
+  --window-end: 0px;
+  --window-top: 0px;
+}
+/* The top strip of the pages that replace the whole app (first start, setup): it moves the window and holds nothing. */
+.window-strip {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: calc(52px / var(--zoom));
+  background: var(--canvas);
+  -webkit-app-region: drag;
+}
+
+/* More contrast: everything that floats or stands apart gets an outline. */
+:root[data-contrast] :is(.menu, .dialog, .upd-pop, .act-panel, .toast, .card, .jobs, .up-next, .adjust-panel, .video-sheet, .video-list, .setting-card, .settings-panel .settings-group) {
+  outline: 1px solid var(--line-strong);
+  outline-offset: -1px;
+}
+
+/* Forced colours drop backgrounds and shadows, so what is chosen, filled or playing needs a line of its own. */
+@media (forced-colors: active) {
+  :is([aria-selected='true'], [aria-checked='true']:not(.switch), [aria-pressed='true'], [aria-current='true'], [aria-current='page'], .selected, .is-selected) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :is(.row, .queue-row, .vl-row, .card).is-current,
+  .vl-row.is-now {
+    outline: 1px dashed Highlight;
+    outline-offset: -1px;
+  }
+  :is(.progress, .space-bar-track, .server-keep-bar, .mini-progress, .poster-progress, .nav-progress) {
+    border: 1px solid CanvasText;
+  }
+  :is(.progress-fill, .space-bar-fill, .server-keep-bar span, .mini-progress i, .poster-progress span, .nav-progress span, .eq i) {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .switch {
+    border: 1px solid CanvasText;
+  }
+  .switch-thumb {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .switch[aria-checked='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+  .switch[aria-checked='true'] .switch-thumb {
+    background: HighlightText;
+  }
+  /* The painted track of the seek and volume sliders disappears; the system's own slider shows how far it is. */
+  input[type='range'] {
+    appearance: auto !important;
+    background: none !important;
+  }
+  input.check {
+    forced-color-adjust: auto;
+    appearance: auto;
+  }
+  input.check::after {
+    display: none;
+  }
 }

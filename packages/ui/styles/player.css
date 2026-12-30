@@ -1,17 +1,164 @@
-/* The full player: the frame every style shares, the cover stage (the cover, or the picture in its place), and the three styles
-   (packages/ui/player/full/): Stage, Cinema and Afterglow. Tokens come from tokens.css; colours over a picture are fixed light-on-dark,
-   so controls on a video stay legible in both themes. */
+/* Full player and lyrics: an immersive wash of the artwork. The darkening is fixed here (a brightness filter plus an opaque
+   veil), so even a white artwork ends up dark enough for AA text; the controls sit on an opaque layer. */
+.art-wash {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* The wash is a flat gradient from the artwork tint (tint.ts) down to the canvas: no blur filter, so it costs nothing to paint. */
+.art-wash-layer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(var(--tint)) 0%, var(--canvas) 78%);
+}
+.art-wash-layer.is-entering {
+  animation: wash-in var(--t) var(--ease) both;
+}
+@keyframes wash-in {
+  from {
+    opacity: 0;
+  }
+}
+.art-wash-layer.is-plain {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--sp, var(--accent)) 28%, var(--canvas)), var(--canvas));
+}
+.art-wash-veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--canvas) 55%, transparent);
+}
+:root[data-theme='light'] .art-wash-veil {
+  background: color-mix(in srgb, var(--canvas) 82%, transparent);
+}
+/* The line being sung is the loudest thing on the page: full-contrast text, heavier and a little larger. Every other line is the same
+   text colour at about two thirds (still above 4.5:1 on the wash), so the current one reads at a glance in both themes. */
+.lyric:not(.plain) {
+  opacity: 1;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--text) 64%, transparent);
+  transform: scale(1);
+  transition:
+    color var(--t) var(--ease),
+    transform var(--spring-smooth-ms) var(--spring-smooth);
+}
+.lyric.past {
+  color: color-mix(in srgb, var(--text) 64%, transparent);
+}
+.lyric.active {
+  color: var(--text);
+  font-weight: 800;
+  transform: scale(1.07);
+}
+.lyrics {
+  position: relative;
+  padding-inline-end: 7%;
+}
+.lyric.plain {
+  color: var(--text-2);
+}
+.lyrics-overlay-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 12px var(--gutter) 0;
+  overflow-y: auto;
+}
+/* Library home and shelves */
+.lyric {
+  font-size: 18px;
+}
+.lyrics-overlay .lyric {
+  font-size: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .art-wash-layer.is-entering {
+    animation: none;
+  }
+}
+/* ---------- Lyrics view: the header stays, only the lyrics scroll ---------- */
+.lyrics-overlay-body {
+  overflow: hidden;
+}
+.lyrics-overlay .lyrics {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  scrollbar-gutter: stable;
+}
+.full-panel > .lyrics {
+  height: 100%;
+  overflow-y: auto;
+  align-content: start;
+}
+/* ---------- Equalizer (Speed, sleep timer and output › Equalizer…) ---------- */
+.equalizer-dialog {
+  width: min(460px, calc(100vw - 32px));
+}
+.eq-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+}
+.eq-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-bottom: 4px;
+}
+.eq-head > span {
+  display: grid;
+  gap: 2px;
+}
+.eq-row select {
+  grid-column: 2 / 4;
+}
+.eq-bands {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+.eq-bands[data-off] {
+  opacity: 0.55;
+}
+.eq-band {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 12px;
+}
+.eq-band-hz,
+.eq-band-db {
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+}
+.eq-band-db {
+  text-align: right;
+}
+.eq-band input[type='range'],
+.eq-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
 
 /* ---------- Shared: header, side panel, controls bar ---------- */
 .full-head {
+  -webkit-app-region: drag;
   position: relative;
   z-index: 2;
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 10px 24px;
+  min-height: calc(52px / var(--zoom));
+  padding: 4px max(24px, var(--window-end)) 4px max(24px, var(--window-start));
   touch-action: none;
+}
+.full-head :is(button, a, input, .menu, [role='radiogroup']) {
+  -webkit-app-region: no-drag;
 }
 .full-head .full-close {
   margin-right: 6px;
@@ -20,7 +167,7 @@
   flex: 1;
 }
 .full-kicker {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -46,7 +193,7 @@
 }
 .full-meta p {
   color: var(--text-2);
-  font-size: 14px;
+  font-size: var(--fs-subtitle);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -88,7 +235,7 @@
   align-items: center;
   gap: 12px;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--fs-body);
   color: var(--text-2);
 }
 .fc-end {
@@ -107,7 +254,6 @@
   overflow: hidden;
   border-radius: var(--r-xl);
   background: var(--thumb-bg);
-  box-shadow: var(--shadow-lg);
 }
 .cover-stage .cover-art {
   position: absolute;
@@ -124,26 +270,26 @@
 .cover-media {
   position: absolute;
   inset: 0;
-  background: #000;
+  background: var(--media-bg);
 }
 .cover-media > video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  background: #000;
+  background: var(--media-bg);
 }
 .cover-stage:fullscreen {
   border-radius: 0;
   box-shadow: none;
-  background: #000;
+  background: var(--media-bg);
 }
 .cover-pill,
 .cover-full {
   position: absolute;
   z-index: 3;
-  background: rgba(12, 14, 20, 0.78);
-  color: #eef0f5;
+  background: var(--media-shade);
+  color: var(--media-text);
 }
 .cover-pill {
   right: 12px;
@@ -165,25 +311,25 @@
 .cover-pill .segmented button {
   height: 30px;
   border-radius: 999px;
-  color: #eef0f5;
+  color: var(--media-text);
 }
 .cover-pill .segmented button:hover:not(:disabled):not(.checked) {
-  background: rgba(238, 240, 245, 0.16);
-  color: #fff;
+  background: var(--media-hover);
+  color: var(--media-text);
 }
 .cover-pill .segmented button.checked,
 :root[data-theme='dark'] .cover-pill .segmented button.checked {
-  background: #eef0f5;
-  color: #111318;
+  background: var(--media-text);
+  color: var(--media-bg);
   box-shadow: none;
 }
 .cover-full {
   top: 12px;
   right: 12px;
-  border-radius: 10px;
+  border-radius: var(--r-card);
 }
 .cover-full:hover:not(:disabled) {
-  background: rgba(12, 14, 20, 0.92);
+  background: var(--media-bg);
 }
 /* Cinema paints the line being sung over the lower part of the stage. */
 .cinema-line {
@@ -197,15 +343,15 @@
   gap: 10px;
   min-height: 44px;
   padding: 8px 16px;
-  border-radius: 10px;
-  background: rgba(10, 12, 18, 0.7);
-  color: #eef0f5;
-  font-size: 17px;
+  border-radius: var(--r-card);
+  background: var(--media-shade);
+  color: var(--media-text);
+  font-size: var(--fs-title);
   font-weight: 700;
   line-height: 24px;
 }
 .cinema-note {
-  color: #ffd6aa;
+  color: var(--media-accent);
 }
 /* Full screen: the controls show while the pointer or keys move, then fade. */
 .cover-hud {
@@ -216,15 +362,17 @@
   flex-direction: column;
   justify-content: space-between;
   pointer-events: none;
-  background: linear-gradient(rgba(0, 0, 0, 0.6), transparent 22%, transparent 68%, rgba(0, 0, 0, 0.72));
+  background: linear-gradient(var(--media-shade), transparent 22%, transparent 68%, var(--media-shade));
   transition: opacity var(--t) var(--ease);
-  --text: #eef0f5;
-  --text-2: #c8cdd8;
-  --canvas: #111318;
-  --hover: rgba(238, 240, 245, 0.14);
-  --control: #8d96a8;
-  --line: #4a5266;
-  color: #eef0f5;
+  --text: var(--media-text);
+  --text-2: var(--media-text-2);
+  --canvas: var(--media-bg);
+  --hover: var(--media-hover);
+  --control: var(--media-text-2);
+  --line: var(--media-track);
+  --accent-text: var(--media-accent);
+  --focus: var(--media-text);
+  color: var(--media-text);
 }
 .cover-hud > * {
   pointer-events: auto;
@@ -247,21 +395,21 @@
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 10px;
-  background: rgba(12, 14, 20, 0.78);
-  color: #eef0f5;
-  font-size: 13px;
+  border-radius: var(--r-card);
+  background: var(--media-shade);
+  color: var(--media-text);
+  font-size: var(--fs-body);
   font-weight: 600;
 }
 .cover-back:hover {
-  background: rgba(12, 14, 20, 0.92);
+  background: var(--media-bg);
 }
 .cover-hud-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14px;
+  font-size: var(--fs-subtitle);
   font-weight: 600;
 }
 .cover-hud-bar {
@@ -361,22 +509,26 @@
   gap: 12px;
   min-width: 0;
 }
-.cinema-thumb {
+.cinema-song .cinema-thumb {
   width: 56px;
   height: 56px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 .cinema-song .full-meta {
   flex: 1;
 }
 .cinema-song .full-meta h2 {
-  font-size: 17px;
+  font-size: var(--fs-title);
   line-height: 24px;
 }
+/* The side panel holds the window's top right corner, so the head beside it needs no room for the buttons. */
+.cinema-main > .full-head {
+  padding-right: 24px;
+}
 .cinema-side {
-  padding: 16px 16px 0;
+  padding: max(16px, var(--window-top)) 16px 0;
   background: var(--surface-2);
 }
 .layout-cinema .lyric {
@@ -392,12 +544,15 @@
   pointer-events: none;
 }
 /* The glow is one oversized layer that drifts by transform alone (no repaint); a veil keeps text AA over any cover. */
+.afterglow-glow[style] {
+  --glow-paint: rgba(var(--glow), 0.7);
+}
 .afterglow-glow::before {
   content: '';
   position: absolute;
   inset: -15%;
   background:
-    radial-gradient(48% 56% at 22% 24%, rgba(var(--glow, 111, 143, 240), 0.7), transparent 72%),
+    radial-gradient(48% 56% at 22% 24%, var(--glow-paint, color-mix(in srgb, var(--accent) 70%, transparent)), transparent 72%),
     radial-gradient(40% 48% at 88% 92%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 72%);
   will-change: transform;
 }
@@ -490,12 +645,12 @@
 }
 .afterglow-queue .queue-head {
   padding-bottom: 12px;
-  font-size: 15px;
+  font-size: var(--fs-subtitle);
 }
 .afterglow-queue .queue-row {
   min-height: 72px;
   contain-intrinsic-size: auto 72px;
-  border-radius: 14px;
+  border-radius: var(--r-xl);
 }
 .afterglow-queue .queue-row.is-current {
   background: color-mix(in srgb, var(--text) 10%, transparent);
@@ -507,7 +662,7 @@
 .afterglow-queue .q-art {
   width: 52px;
   height: 52px;
-  border-radius: 10px;
+  border-radius: var(--r-card);
 }
 .afterglow-queue .row-title {
   font-size: 18px;
@@ -515,7 +670,7 @@
 }
 .afterglow-queue .row-sub,
 .afterglow-queue .row-time {
-  font-size: 14px;
+  font-size: var(--fs-subtitle);
   color: var(--text-2);
 }
 /* ---------- Narrow windows ---------- */
@@ -557,6 +712,12 @@
   .cinema-main {
     overflow-y: auto;
   }
+  .cinema-main > .full-head {
+    padding-right: max(24px, var(--window-end));
+  }
+  .cinema-side {
+    padding-top: 16px;
+  }
   .cinema-stage {
     flex: none;
     container-type: normal;
@@ -578,135 +739,12 @@
 /* ---------- The mini bar: a floating island ---------- */
 /* It floats 16 px from the window's sides and bottom (the app grid keeps the page above it, so nothing hides behind it). Left the cover,
    title, artist and heart; middle the transport with the seek bar; right Video, Lyrics, Queue, volume and More. No artwork tint. */
-.now-bar {
-  position: relative;
-  z-index: 20;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 560px) minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 24px;
-  margin: 8px 16px 16px;
-  padding: 10px 14px 10px 12px;
-  border-radius: 20px;
-  background: var(--raised);
-  box-shadow:
-    var(--shadow-bar),
-    inset 0 0 0 1px var(--line);
-}
-.now-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.now-info {
-  /* only as wide as the song: the heart sits right after it */
-  flex: 0 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  border-radius: 14px;
-  text-align: left;
-}
-.now-cover {
-  position: relative;
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border-radius: 14px;
-  overflow: hidden;
-}
-.now-art {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-.now-chevron {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
-  background: rgba(12, 14, 20, 0.62);
-  color: #eef0f5;
-}
-.now-text {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-}
-.now-title {
-  font-size: 14px;
-  font-weight: 650;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.now-artist {
-  font-size: 12.5px;
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.now-center {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-}
 .now-bar .play-btn {
   width: 40px;
   height: 40px;
 }
-.now-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 2px;
-  min-width: 0;
-}
-.video-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  margin-right: 4px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--hover);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-}
-.video-pill:hover {
-  background: var(--press);
-}
 /* Narrower windows: the Video pill keeps only its icon, then the volume slider opens above its button, then two rows. */
-@container app (max-width: 1099px) {
-  .video-pill-text {
-    display: none;
-  }
-  .video-pill {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
-}
 @container app (max-width: 959px) {
-  .now-bar {
-    grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) auto;
-    gap: 4px 16px;
-    padding: 8px 10px;
-  }
-  .now-cover {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-  }
   .now-bar .sleep-chip {
     display: none;
   }
@@ -719,7 +757,7 @@
     left: 50%;
     translate: -50% 0;
     padding: 12px 14px;
-    border-radius: 8px;
+    border-radius: var(--r-md);
     background: var(--overlay);
     box-shadow: var(--shadow-md), inset 0 0 0 1px var(--line-strong);
     opacity: 0;
@@ -735,12 +773,38 @@
     transition: opacity var(--t-fast) var(--ease);
   }
 }
-@container app (max-width: 799px) {
-  .now-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .now-center {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
+
+/* ---------- The Now playing panel: Up next and Lyrics ---------- */
+.np-panel .tabs {
+  flex: none;
+}
+.np-side {
+  flex: none;
+}
+.np-side.np-lyrics {
+  display: flex;
+  flex: 1 0 300px;
+  flex-direction: column;
+  min-height: 300px;
+}
+.np-lyrics > .lyrics {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+}
+.np-lyrics .lyric {
+  font-size: var(--fs-title);
+}
+
+/* ---------- The wash behind the full player and the lyrics view ---------- */
+.has-wash {
+  isolation: isolate;
+  /* Over the wash the dimmest text is the secondary text colour (4.5:1 or better), never the faint tertiary one. */
+  --text-3: var(--text-2);
+}
+/* The wash fills this box, not the window. */
+.app > .lyrics-overlay {
+  position: relative;
+  overflow: hidden;
 }

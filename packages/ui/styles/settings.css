@@ -1,11 +1,14 @@
-.settings {
-  grid-template-columns: 232px minmax(0, 1fr);
-  gap: 32px;
+/* With .screen, so the frame's one-column rule does not win. */
+.screen.settings {
+  grid-template-columns: 200px minmax(0, 860px);
+  gap: 24px;
   align-items: start;
+  padding-top: 12px;
 }
-.settings-rail {
+/* Two classes: a later sheet sets an offset for the old app bar. */
+.settings > .settings-rail {
   position: sticky;
-  top: 0;
+  top: 8px;
   display: grid;
   gap: 12px;
   z-index: 2;
@@ -18,8 +21,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 36px;
-  padding: 0 10px;
+  min-height: var(--control-h);
+  padding: 4px 10px;
   border-radius: var(--r-md);
   color: var(--text-2);
   font-weight: 600;
@@ -53,7 +56,7 @@
 .settings-search-input {
   width: 100%;
   border: 0;
-  height: 36px;
+  height: var(--control-h);
   padding: 0 32px 0 32px;
   border-radius: var(--r-md);
   background: var(--surface);
@@ -124,10 +127,8 @@
 .settings-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 20px;
   min-width: 0;
-  /* Cards stretch like Windows Settings, up to a width where label and control still read as one row. */
-  max-width: 1200px;
 }
 .settings-title {
   font-family: var(--font-display);
@@ -152,10 +153,9 @@
 }
 .settings-rows {
   display: grid;
-  padding: 2px 18px;
-  border-radius: var(--r-lg);
+  padding: 2px 16px;
+  border-radius: var(--r-card);
   background: var(--surface);
-  border: 1px solid var(--line);
 }
 .settings-cards {
   display: grid;
@@ -212,10 +212,20 @@
   display: grid;
   gap: 10px;
   min-width: 0;
-  padding: 12px 16px;
-  border-radius: var(--r-lg);
+  padding: 10px 14px;
+  border-radius: var(--r-card);
   background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* Cards that follow each other read as one, with a line between the rows. */
+.settings-cards > .setting-card + .setting-card {
+  margin-top: -8px;
+  border-top: 1px solid var(--line);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.settings-cards > .setting-card:has(+ .setting-card) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .setting-card-main {
   display: flex;
@@ -227,8 +237,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: var(--control-h);
+  height: var(--control-h);
   border-radius: var(--r-md);
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -394,9 +404,8 @@
   align-content: start;
   gap: 6px;
   padding: 14px;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   background: var(--surface-2);
-  border: 1px solid var(--line);
 }
 .tool-head {
   display: flex;
@@ -435,9 +444,8 @@
   align-items: center;
   gap: 18px;
   padding: 18px;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   background: var(--surface);
-  border: 1px solid var(--line);
 }
 .about-card h3 {
   font-family: var(--font-display);
@@ -498,11 +506,11 @@
   background: var(--raised);
 }
 @container main (max-width: 720px) {
-  .settings {
+  .screen.settings {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .settings-rail {
+  .settings > .settings-rail {
     position: static;
   }
   .settings-search-results {
@@ -539,7 +547,7 @@
     flex-wrap: wrap;
   }
   .setting-card-icon + .setting-card-text + .setting-card-control {
-    padding-left: 50px;
+    padding-left: calc(var(--control-h) + 14px);
   }
   .setting-expander-body {
     margin-left: 8px;
@@ -579,9 +587,8 @@
   gap: 6px;
   padding: 32px 28px 28px;
   text-align: center;
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   background: var(--surface);
-  border: 1px solid var(--line);
 }
 .support-avatar {
   width: 96px;
@@ -591,7 +598,7 @@
   border: 3px solid var(--surface);
   box-shadow:
     0 0 0 2px var(--accent),
-    0 8px 24px rgba(0, 0, 0, 0.25);
+    var(--shadow-md);
   margin-bottom: 10px;
 }
 .support-card h3 {
@@ -632,9 +639,9 @@
   min-height: 64px;
   text-align: left;
   color: var(--text);
-  border-radius: var(--r-lg);
+  border-radius: var(--r-card);
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   transition:
     background-color var(--t-fast) var(--ease),
     border-color var(--t-fast) var(--ease),

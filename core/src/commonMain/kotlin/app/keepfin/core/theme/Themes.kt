@@ -1,0 +1,171 @@
+package app.keepfin.core.theme
+
+// The themes of both apps: twelve hand-tuned sets of neutrals, each with an accent of its own, and the rule that makes any other
+// accent readable on them. A person only ever picks a set and a hue, so no choice can give unreadable text.
+
+/** How light a set is; the accent's lightness follows it. */
+enum class Family(val dark: Boolean, internal val fill: Double, internal val ink: Double, internal val washLight: Double, internal val washChroma: Double) {
+    Dark(true, 0.67, 0.78, 0.29, 0.07),
+    Dim(true, 0.74, 0.83, 0.36, 0.06),
+    Black(true, 0.69, 0.79, 0.24, 0.07),
+    Light(false, 0.50, 0.48, 0.93, 0.04),
+}
+
+/** One set. [neutrals]: canvas, rail, surface, raised, line, line-strong, field-border, text, text-2, text-3. [accents]: accent, on-accent, accent-text, selected. */
+class Preset internal constructor(val id: String, val name: String, val family: Family, neutrals: String, accents: String, val contrast: Boolean = false) {
+    internal val neutral = neutrals.split(' ').map { Rgb.of(it)!! }
+    internal val accent = accents.split(' ').map { Rgb.of(it)!! }
+    val dark: Boolean get() = family.dark
+}
+
+/** A ready-made accent. */
+class Accent internal constructor(val id: String, val name: String, val hue: Double, val chroma: Double = Themes.MAX_CHROMA)
+
+object Themes {
+    internal const val MAX_CHROMA = 0.15
+    const val DEFAULT_DARK = "ink"
+    const val DEFAULT_LIGHT = "porcelain"
+
+    val presets: List<Preset> = listOf(
+        Preset("ink", "Ink", Family.Dark, "#111318 #14171d #191d25 #1f2430 #2a3040 #363d50 #5c6680 #eef0f5 #a5adbd #8d96a8", "#6f8ff0 #0b1222 #9fb8ff #1c2748"),
+        Preset("onyx", "Onyx", Family.Black, "#08090c #08090c #0f1117 #161922 #212530 #2e3442 #5b6377 #e6e8ec #a5abb8 #9298a6", "#7495f8 #0e1321 #9eb8fe #252d43"),
+        Preset("slate", "Slate", Family.Dim, "#23272c #1f2228 #2a2f37 #323842 #3e4552 #4b5464 #758196 #eceff3 #b9c1cf #a9b2c1", "#7faafa #0c1421 #aac8ff #384356"),
+        Preset("cobalt-night", "Cobalt Night", Family.Dark, "#0d1320 #101626 #131c31 #172341 #1e2e57 #283b6b #4b66a8 #ebf0fc #9aacd6 #869bc9", "#6193f1 #0c1421 #91b7fe #202f4f"),
+        Preset("cream-on-ink", "Cream on Ink", Family.Dark, "#111319 #14171e #191d26 #1f2431 #293041 #353d52 #5d6885 #f2f0eb #a5adbf #939baf", "#eaddbd #191304 #e8ddc4 #393b3f"),
+        Preset("cinema", "Cinema", Family.Dark, "#131315 #171619 #1d1c1f #252428 #312f35 #3e3c43 #696670 #f0f0f1 #adabb2 #9c9aa1", "#eb635e #200e0d #ff958e #3e292a"),
+        Preset("dusk", "Dusk", Family.Dark, "#15111a #19141f #201a28 #292033 #362a44 #443655 #73608b #f2eef6 #b3a7c2 #a294b3", "#a87fd5 #17101f #c7a6ed #362a43"),
+        Preset("pine", "Pine", Family.Dark, "#0d1513 #0f1a16 #12201c #142924 #1a372f #23453c #437165 #ebf2f0 #98b4ab #85a39a", "#36ab91 #041813 #77cab4 #1a362f"),
+        Preset("ember", "Ember", Family.Dark, "#17120e #1c1511 #241b15 #2e2119 #3e2c21 #4d392b #7f624f #f3efeb #bba99d #ab9789", "#cd8134 #1d1106 #e7a870 #3f2c1c"),
+        Preset("porcelain", "Porcelain", Family.Light, "#f5f6f8 #eceef2 #ffffff #eef0f4 #e1e4ea #cfd4dd #8a93a6 #151821 #4a5263 #5a6377", "#2855ce #ffffff #2855ce #e4ebfb"),
+        Preset("cream", "Cream", Family.Light, "#f6f2ea #efeadf #fffcf6 #f1ece2 #e3ddd1 #d6cfc0 #948b7b #141925 #4b5265 #596176", "#2c57cd #ffffff #2750c7 #e6eaf4"),
+        Preset("mist", "Mist", Family.Light, "#eef3f6 #e3ecf2 #ffffff #e5eef4 #d9e6ef #c6d7e2 #6791aa #061b26 #2f586f #396882", "#006d91 #ffffff #006789 #e6eef3"),
+        // "More contrast" shows these instead of the chosen set
+        Preset("contrast-dark", "High contrast", Family.Black, "#000000 #000000 #0d0f13 #1a1d24 #7a8296 #aeb6c8 #aeb6c8 #ffffff #e3e7f0 #c9cfdc", "#9fb8ff #000000 #b9cbff #1c2b5c", contrast = true),
+        Preset("contrast-light", "High contrast", Family.Light, "#ffffff #ffffff #ffffff #f0f2f6 #5a6377 #3a4152 #3a4152 #000000 #1c2230 #333b4d", "#1a3c9e #ffffff #1a3c9e #d8e2fb", contrast = true),
+    )
+
+    val accents: List<Accent> = listOf(
+        Accent("cobalt", "Cobalt", 264.0),
+        Accent("violet", "Violet", 300.0),
+        Accent("rose", "Rose", 355.0),
+        Accent("red", "Red", 25.0),
+        Accent("orange", "Orange", 55.0),
+        Accent("gold", "Gold", 85.0, 0.13),
+        Accent("green", "Green", 150.0, 0.14),
+        Accent("teal", "Teal", 190.0, 0.11),
+    )
+
+    fun preset(id: String?): Preset? = presets.firstOrNull { it.id == id }
+
+    /** What is really shown: a known set of the wanted lightness, and the high-contrast one when more contrast is asked for. */
+    fun resolve(id: String?, dark: Boolean, moreContrast: Boolean = false): Preset {
+        if (moreContrast) return preset(if (dark) "contrast-dark" else "contrast-light")!!
+        return preset(id)?.takeIf { it.dark == dark && !it.contrast } ?: preset(if (dark) DEFAULT_DARK else DEFAULT_LIGHT)!!
+    }
+
+    /** An accent's hue and strength: a ready-made one by its id, or any `#rrggbb`. Null (the set's own accent) for anything else. */
+    private fun accentOf(text: String?): Pair<Double, Double>? {
+        accents.firstOrNull { it.id == text }?.let { return it.hue to it.chroma }
+        val picked = Oklch.of(Rgb.of(text) ?: return null)
+        return picked.h to minOf(picked.c, MAX_CHROMA)
+    }
+
+    /** Moves the lightness away from [grounds] until the colour is readable on all of them. */
+    private fun readable(start: Oklch, grounds: List<Rgb>, least: Double, lighter: Boolean): Rgb {
+        var color = start
+        // a colour that is fine already comes back exactly as it was
+        repeat(60) {
+            val rgb = color.toRgb()
+            if (grounds.all { contrast(rgb, it) >= least }) return rgb
+            color = color.copy(l = (color.l + if (lighter) 0.01 else -0.01).coerceIn(0.0, 1.0))
+        }
+        return color.toRgb()
+    }
+
+    /** Every colour of the interface, by its token name (the CSS variables of the desktop, the roles of the phone). */
+    fun tokens(preset: Preset, accent: String? = null): Map<String, String> {
+        val dark = preset.dark
+        val (canvas, rail, surface, raised, line) = preset.neutral
+        val (lineStrong, fieldEdge, text, text2, text3) = preset.neutral.subList(5, 10)
+        val black = Rgb(0, 0, 0)
+        // the ground the panels lie on: a step under the canvas
+        val floor = if (preset.contrast) rail else if (preset.family == Family.Black) black else if (dark) mix(canvas, black, 0.42) else mix(rail, lineStrong, 0.3)
+        val grounds = listOf(canvas, rail, surface, raised, floor)
+        val field = readable(Oklch.of(fieldEdge), grounds, 3.0, lighter = dark)
+        val picked = if (preset.contrast) null else accentOf(accent)
+        // the quietest text still reads on a selected row
+        fun rowOf(share: Double, color: Rgb): Rgb = generateSequence(share) { it - 0.02 }.map { mix(surface, color, it) }.first { row -> contrast(text3, row) >= 4.5 || row == surface }
+        val fill: Rgb
+        val onFill: Rgb
+        val ink: Rgb
+        val selected: Rgb
+        if (picked == null) {
+            fill = preset.accent[0]; onFill = preset.accent[1]; ink = preset.accent[2]
+            selected = preset.accent[3].takeIf { contrast(text3, it) >= 4.5 } ?: rowOf(0.16, fill)
+        } else {
+            val (hue, chroma) = picked
+            // the fill is also drawn as a thin mark on the canvas, and carries words of its own
+            fill = readable(Oklch(preset.family.fill, chroma, hue), listOf(canvas, surface), 4.5, lighter = dark)
+            onFill = if (dark) readable(Oklch(0.19, 0.03, hue), listOf(fill), 4.5, lighter = false) else Rgb(255, 255, 255)
+            ink = readable(Oklch(preset.family.ink, chroma, hue), grounds, 4.5, lighter = dark)
+            selected = rowOf(if (dark) 0.17 else 0.10, fill)
+        }
+        val shade = Oklch.of(fill)
+        val step = if (dark) 0.045 else -0.045
+        val status = if (dark) STATUS_DARK else STATUS_LIGHT
+        return buildMap {
+            put("floor", floor.hex)
+            put("canvas", canvas.hex)
+            put("rail", rail.hex)
+            put("surface", surface.hex)
+            put("surface-2", mix(canvas, surface, 0.5).hex)
+            put("raised", raised.hex)
+            put("overlay", if (dark) raised.hex else surface.hex)
+            put("hover", text.alpha(if (dark) 0.055 else 0.045))
+            put("press", text.alpha(if (dark) 0.09 else 0.08))
+            put("line", line.hex)
+            put("line-strong", lineStrong.hex)
+            put("control", mix(field, text3, 0.2).hex)
+            put("field-border", field.hex)
+            put("text", text.hex)
+            put("text-2", text2.hex)
+            put("text-3", text3.hex)
+            put("accent", fill.hex)
+            put("accent-hover", shade.copy(l = shade.l + step).toRgb().hex)
+            put("accent-press", shade.copy(l = shade.l - 0.05).toRgb().hex)
+            put("on-accent", onFill.hex)
+            put("accent-text", ink.hex)
+            put("accent-soft", fill.alpha(if (dark) 0.16 else 0.09))
+            put("selected", selected.hex)
+            put("selected-line", mix(surface, fill, if (dark) 0.42 else 0.36).hex)
+            put("focus", ink.hex)
+            put("skeleton", raised.hex)
+            put("skeleton-hi", (if (dark) line else surface).hex)
+            put("thumb-bg", (if (dark) raised else line).hex)
+            put("scrim", (if (dark) mix(canvas, black, 0.6) else text).alpha(if (dark) 0.62 else 0.35))
+            putAll(status)
+        }
+    }
+
+    private val STATUS_DARK = mapOf("success" to "#6fd3a6", "warning" to "#f2c063", "danger" to "#ff9e9a", "danger-solid" to "#e5484d", "on-danger" to "#ffffff")
+    private val STATUS_LIGHT = mapOf("success" to "#1d6b49", "warning" to "#8a5800", "danger" to "#b3261e", "danger-solid" to "#c4302a", "on-danger" to "#ffffff")
+
+    /**
+     * The colour the top of a page takes from its artwork: only the hue is used, at a lightness and strength that keep every text
+     * readable whatever the cover looks like. A grey cover gives a neutral wash.
+     */
+    fun wash(preset: Preset, artwork: Rgb): Rgb {
+        val art = Oklch.of(artwork)
+        val family = preset.family
+        val chroma = minOf(art.c, family.washChroma)
+        val light = if (family.dark) family.washLight else maxOf(family.washLight, 0.93)
+        val grounds = listOf(preset.neutral[7], preset.neutral[8])
+        var color = Oklch(light, chroma, art.h)
+        repeat(40) {
+            val rgb = color.toRgb()
+            if (grounds.all { contrast(it, rgb) >= 4.5 }) return rgb
+            color = color.copy(l = (color.l + if (family.dark) -0.01 else 0.01).coerceIn(0.0, 1.0))
+        }
+        return color.toRgb()
+    }
+}

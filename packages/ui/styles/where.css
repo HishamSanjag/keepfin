@@ -65,7 +65,7 @@
   overflow-wrap: anywhere;
 }
 .where-tag {
-  font-size: 12px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--text-2);
 }

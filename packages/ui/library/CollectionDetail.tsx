@@ -10,12 +10,13 @@ import {useCollectionRun, useJob, type CollectionRun} from '../store'
 import {Button, EmptyState} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {checkCollection, reviewCollection} from './collectionActions'
-import type {Density} from './density'
 import {openDialog} from './dialogState'
 import {Hero} from './Hero'
 import {isSong, libraryAct, useLibrary} from './libStore'
-import {durationWords, totalDuration} from './model'
+import {coversOf, durationWords, totalDuration} from './model'
 import {SongList} from './SongList'
+import {usePage} from '../media/pageStore'
+import {usePhone} from '../shell/phone'
 
 /** Aggregate progress of the downloads a check started. The bar follows reported values on the critically damped truth spring, so it never gets ahead of them. */
 function RunStrip({run}: {run: CollectionRun}) {
@@ -54,10 +55,11 @@ function RunItem({id}: {id: string}) {
   )
 }
 
-type SelectProps = {selecting: boolean; onSelectingChange: (on: boolean) => void; density: Density}
+type SelectProps = {selecting: boolean; onSelectingChange: (on: boolean) => void}
 
 export function CollectionDetail({id, ...select}: {id: string} & SelectProps) {
   const lib = useLibrary()
+  const page = usePage('playlist', usePhone())
   const collection = lib.snapshot.collections.find((entry) => entry.id === id)
   const [checking, setChecking] = useState(false)
   const [reviewing, setReviewing] = useState(false)
@@ -81,7 +83,7 @@ export function CollectionDetail({id, ...select}: {id: string} & SelectProps) {
   const follow = collection.follow
   const followable = collection.kind !== 'own' && !!collection.source
   const newItems = items.filter((item) => fresh.has(item.id))
-  const cover = collection.coverItemId && lib.byId.get(collection.coverItemId)?.hasArt ? [collection.coverItemId] : items.filter((item) => item.hasArt).slice(0, 4).map((item) => item.id)
+  const cover = collection.coverItemId && lib.byId.get(collection.coverItemId)?.hasArt ? [collection.coverItemId] : coversOf(items)
   const kindWord = collection.kind === 'own' ? 'Playlist · Yours' : `Downloaded collection · ${collectionKindWords(collection.kind)}`
   const noun = items.some((item) => !isSong(item)) ? 'item' : 'song'
   const gone = collection.removedItemIds?.length ?? 0
@@ -163,6 +165,7 @@ export function CollectionDetail({id, ...select}: {id: string} & SelectProps) {
   return (
     <SongList
       {...select}
+      page={page}
       items={items}
       label={collection.name}
       menu={[
@@ -180,7 +183,6 @@ export function CollectionDetail({id, ...select}: {id: string} & SelectProps) {
             ]
           : undefined
       }
-      showAlbum={false}
       removedIds={removed}
       hero={
         <Hero art={cover} title={collection.name} kicker={kindWord} meta={meta}>

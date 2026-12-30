@@ -6,24 +6,24 @@
   max-width: calc(100vw - 32px);
   aspect-ratio: 16 / 9;
   overflow: hidden;
-  background: #000;
-  color: #fff;
+  background: var(--media-bg);
+  color: var(--media-text);
   font-family: var(--font);
   line-height: 1.45;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-card);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-md);
   touch-action: none;
   user-select: none;
-  --focus: #a7c3ff;
+  --focus: var(--media-accent);
   --mini-gap: 16px;
 }
 .video-mini[data-corner='tl'] {
-  top: calc(var(--mini-gap) + var(--appbar-h, 48px));
+  top: calc(var(--mini-gap) + var(--bar-h, 52px));
   left: var(--mini-gap);
 }
 .video-mini[data-corner='tr'] {
-  top: calc(var(--mini-gap) + var(--appbar-h, 48px));
+  top: calc(var(--mini-gap) + var(--bar-h, 52px));
   right: var(--mini-gap);
 }
 .video-mini[data-corner='bl'] {
@@ -52,7 +52,7 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
 }
 .video-mini[data-dragging] {
   cursor: grabbing;
-  box-shadow: var(--shadow-lg), 0 0 0 1px var(--accent);
+  box-shadow: var(--shadow-md), 0 0 0 1px var(--accent);
 }
 .video-mini .video-controller {
   position: absolute;
@@ -76,7 +76,7 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.82);
+  background: var(--media-shade);
   text-align: center;
   pointer-events: none;
 }
@@ -94,14 +94,14 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   left: 0;
   right: 0;
   padding: 8px 12px 18px;
-  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent);
+  background: linear-gradient(var(--media-shade), transparent);
   opacity: 0;
   pointer-events: none;
 }
 .mini-top strong {
   display: block;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -114,7 +114,7 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   align-items: center;
   gap: 2px;
   padding: 14px 4px 0;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  background: linear-gradient(transparent, var(--media-shade));
   opacity: 0;
   cursor: default;
 }
@@ -129,13 +129,13 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   background: transparent;
-  color: #fff;
+  color: var(--media-text);
   cursor: pointer;
 }
 .mini-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--media-hover);
 }
 .mini-btn:focus-visible,
 .mini-grip:focus-visible {
@@ -166,7 +166,7 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--media-track);
   pointer-events: none;
 }
 .mini-progress i {
@@ -182,9 +182,9 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   justify-items: center;
   gap: 6px;
   padding: 0 16px 40px;
-  background: #0c1118;
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 12.5px;
+  background: var(--media-bg);
+  color: var(--media-text-2);
+  font-size: var(--fs-caption);
   text-align: center;
   pointer-events: none;
 }
@@ -206,7 +206,7 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   top: 5px;
   width: 9px;
   height: 9px;
-  border: 0 solid rgba(255, 255, 255, 0.85);
+  border: 0 solid var(--media-text);
   opacity: 0;
 }
 .video-mini:hover .mini-grip::after,
@@ -232,7 +232,8 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
 .mini-grip[data-corner='tl']::after {
   right: 5px;
   border-width: 2px 2px 0 0;
-}.mini-broken {
+}
+.mini-broken {
   position: absolute;
   inset: 0;
   z-index: 5;
@@ -241,5 +242,5 @@ body:has(.now-bar) :root[data-phone] .video-mini[data-corner^='b'] {
   justify-content: space-between;
   gap: 8px;
   padding: 0 8px 0 14px;
-  font-size: 12.5px;
+  font-size: var(--fs-caption);
 }

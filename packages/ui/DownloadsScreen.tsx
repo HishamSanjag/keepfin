@@ -32,14 +32,15 @@ function Filters({value, onChange, records, any}: {value: DownloadFilter; onChan
       label="Downloads toolbar"
       left={
         <Segmented<DownloadFilter>
+          chips
           label="Show downloads"
           value={value}
           onChange={onChange}
           options={[
             {value: 'all', label: 'All'},
-            {value: 'active', label: <>Active{active > 0 && <span className="seg-count tabular">{active}</span>}</>},
-            {value: 'finished', label: <>Finished{finished > 0 && <span className="seg-count tabular">{finished}</span>}</>},
-            {value: 'failed', label: <>Failed{failed > 0 && <span className="seg-count tabular">{failed}</span>}</>},
+            {value: 'active', label: <>Active{active > 0 && <span className="chip-count tabular">{active}</span>}</>},
+            {value: 'finished', label: <>Finished{finished > 0 && <span className="chip-count tabular">{finished}</span>}</>},
+            {value: 'failed', label: <>Failed{failed > 0 && <span className="chip-count tabular">{failed}</span>}</>},
           ]}
         />
       }
@@ -72,7 +73,6 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
   return (
     <div className="screen downloads" hidden={hidden}>
       <PageHeader title="Downloads" />
-      <Filters value={filter} onChange={setFilter} records={server.records} any={all.records.length > 0} />
       <UpdateBanner />
       {mayDownload ? (
         <CaptureBar capture={c} review={{open: () => setShown(true)}} />
@@ -85,6 +85,7 @@ export function DownloadsScreen({hidden}: {hidden: boolean}) {
         </InlineAlert>
       )}
       <EngineNotice />
+      <Filters value={filter} onChange={setFilter} records={server.records} any={all.records.length > 0} />
       <div className="downloads-list">
         {filter === 'finished' || filter === 'failed' ? <History only={filter} server={server} devices={all.records.length ? {value: devices, onChange: setDevices} : undefined} /> : <QueueList filter={filter} onFilter={setFilter} />}
       </div>

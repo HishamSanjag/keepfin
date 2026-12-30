@@ -4,46 +4,20 @@ import {describeSmartRules, isKeptSpace, type LibraryItem, type Space} from '../
 import {plural} from '../format'
 import {playAll} from '../player/play'
 import {PageHeader} from '../shell/PageHeader'
-import {PageToolbar} from '../shell/PageToolbar'
 import {Button, EmptyState} from '../ui/controls'
 import {Menu} from '../ui/Menu'
-import {CollectionContext, FileRow} from './cells'
-import {useCollectionController} from './controller'
-import {sizes, useDensity} from './density'
+import {usePage} from '../media/pageStore'
+import {usePhone} from '../shell/phone'
+import {ItemList} from './ItemList'
 import {openDialog} from './dialogState'
 import {setLibView} from './libNav'
 import {useLibrary, useLibrarySettings} from './libStore'
-import {matchesQuery, queryWords, sortItems} from './model'
+import {matchesQuery, queryWords} from './model'
 import {NoMatches} from './Empty'
 import {Skeleton} from './Skeleton'
-import {SongList} from './SongList'
 import {useSmartMatches} from './spacesModel'
 import {SpaceMark} from './SpacesHub'
-import {SelectionBar, SearchBox} from './Toolbar'
-import {VirtualCollection} from './VirtualCollection'
-
-function MatchList({space, items, selecting, onSelectingChange}: {space: Space; items: LibraryItem[]; selecting: boolean; onSelectingChange: (on: boolean) => void}) {
-  const [density] = useDensity(space.id)
-  const controller = useCollectionController(items, {selecting, onSelectingChange})
-  const header = <SelectionBar selection={controller.selection} total={items.length} />
-  return (
-    <CollectionContext.Provider value={controller.api}>
-      <VirtualCollection
-        count={items.length}
-        mode="list"
-        rowHeight={sizes[density].fileRow}
-        density={density}
-        label={`${space.name} matches`}
-        header={header}
-        onSelectAll={() => controller.selection.selectAll()}
-        keyOf={(index) => items[index].id}
-        onContextKey={(index, rect) => controller.openMenuFor(index, rect)}
-        renderCell={(state) => <FileRow id={items[state.index].id} state={state} />}
-      />
-      {controller.menuNode}
-    </CollectionContext.Provider>
-  )
-}
+import {Toolbar} from './Toolbar'
 
 export function SmartSpaceView({space}: {space: Space}) {
   const lib = useLibrary()
@@ -60,10 +34,10 @@ export function SmartSpaceView({space}: {space: Space}) {
   const shownKind = kinds.length > 1 && kinds.includes(kind as never) ? kind : 'all'
   const words = useMemo(() => queryWords(query), [query])
   const items = useMemo(
-    () => sortItems(matches.filter((item) => (shownKind === 'all' || item.kind === shownKind) && matchesQuery(item, words)), 'added'),
+    () => matches.filter((item) => (shownKind === 'all' || item.kind === shownKind) && matchesQuery(item, words)),
     [matches, words, shownKind],
   )
-  const audioOnly = items.length > 0 && items.every((item) => item.kind === 'audio')
+  const page = usePage('files', usePhone(), space.id)
   const summary = useMemo(() => {
     if (!space.rules) return 'No rules yet'
     return describeSmartRules(space.rules, (field, value) => {
@@ -89,10 +63,10 @@ export function SmartSpaceView({space}: {space: Space}) {
       }
       actions={
         <>
-          <Button size="sm" variant="primary" icon="play" className="play-all" aria-label="Play all" title="Play all" disabled={!items.length} onClick={() => playAll(items)}>
-            Play all
+          <Button variant="primary" icon="play" aria-label="Play all" disabled={!items.length} onClick={() => playAll(items)}>
+            Play
           </Button>
-          <Button size="sm" icon="shuffle" aria-label="Shuffle" title="Shuffle" disabled={!items.length} onClick={() => playAll(items, true)}>
+          <Button icon="shuffle" disabled={!items.length} onClick={() => playAll(items, true)}>
             Shuffle
           </Button>
           <Menu
@@ -117,8 +91,7 @@ export function SmartSpaceView({space}: {space: Space}) {
   return (
     <div className="space-view">
       {header}
-      <PageToolbar
-        label="Library toolbar"
+      <Toolbar
         left={
           kinds.length > 1 ? (
             <div className="chips" role="group" aria-label="Show">
@@ -130,17 +103,10 @@ export function SmartSpaceView({space}: {space: Space}) {
             </div>
           ) : undefined
         }
-        right={
-          <>
-            <SearchBox value={query} onChange={setQuery} placeholder={`Filter ${space.name}`} label={`Filter ${space.name}`} />
-            <Button size="sm" variant="secondary" icon="check" aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>
-              {selecting ? 'Done' : 'Select'}
-            </Button>
-            <Button size="sm" icon="plus" onClick={() => openDialog({type: 'space', space, section: 'rules'})}>
-              Add
-            </Button>
-          </>
-        }
+        search={{value: query, onChange: setQuery, placeholder: `Filter ${space.name}`}}
+        page={page}
+        name={space.name}
+        selection={{selecting, setSelecting}}
       />
       <div className="space-body">
         {!matches.length ? (
@@ -161,10 +127,8 @@ export function SmartSpaceView({space}: {space: Space}) {
               setKind('all')
             }}
           />
-        ) : audioOnly ? (
-          <SongList items={items} label="Songs" selecting={selecting} onSelectingChange={setSelecting} noActions />
         ) : (
-          <MatchList space={space} items={items} selecting={selecting} onSelectingChange={setSelecting} />
+          <ItemList page={page} items={items} label={`${space.name} matches`} selecting={selecting} onSelectingChange={setSelecting} />
         )}
       </div>
     </div>

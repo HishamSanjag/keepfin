@@ -1,6 +1,7 @@
 // Music on this PC: the Library card, the "This device" space, the item menu for its songs and the Settings section.
 // Registered by smoke-ui-flows.mjs. The synthetic bridge supplies three invented songs; the real scan is covered by the
 // desktop unit tests and the Electron check, never by this suite.
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerDeviceMusicSuite({test, calls, last, sent}) {
@@ -30,7 +31,7 @@ export async function registerDeviceMusicSuite({test, calls, last, sent}) {
     await toLibrary(page)
     await page.getByRole('button', {name: 'Show my music'}).click()
     await side(page).getByRole('button', {name: /^This device/}).click()
-    await song(page, 'Roadside').click({button: 'right'})
+    await song(page, 'Roadside').click({...ROW, button: 'right'})
     for (const name of ['Play', 'Play next', 'Add to queue', 'Add to playlist', 'Add to favorites', 'Remove from Keepfin', 'Delete file…'])
       await page.getByRole('menuitem', {name, exact: true}).waitFor()
     for (const name of ['Move to…', 'Copy to…', 'Edit info…', 'Rename…', 'Tags…'])

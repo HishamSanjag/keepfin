@@ -21,7 +21,7 @@ export async function registerServerDownloadsSuite({test, sent, last}) {
       assert.match(text, /40%/)
       assert.equal(await page.getByRole('region', {name: 'On other devices'}).count(), 0)
       assert.equal(await page.getByRole('region', {name: 'On your server'}).count(), 0, 'no section of its own')
-      assert.equal(await page.getByRole('region', {name: 'Transfers'}).getByRole('listitem', {name: /Server clip s1/}).count(), 1, 'it sits in Transfers')
+      assert.equal(await page.getByRole('region', {name: 'In progress'}).getByRole('listitem', {name: /Server clip s1/}).count(), 1, 'it is in progress')
       assert.equal(await row.locator('.thumb img').count(), 1, 'its picture is shown')
       for (const name of ['Pause', 'Cancel download']) assert.equal(await row.getByRole('button', {name}).count(), 1)
       await row.getByRole('button', {name: 'Pause'}).click()
@@ -35,7 +35,7 @@ export async function registerServerDownloadsSuite({test, sent, last}) {
     await downloads(page)
     await rowOf(page).getByRole('button', {name: 'Cancel download'}).click()
     assert.deepEqual((await last(page, 'serverJobAct')).server.job, {requestId: 's1', action: 'cancel'})
-    await rowOf(page).waitFor({state: 'detached'}) // a cancelled download leaves Transfers like a local one
+    await rowOf(page).waitFor({state: 'detached'}) // a cancelled download leaves In progress like a local one
   }, {fake: fake({})})
 
   await test('server downloads: with the server gone the row says so and offers "Download on this PC instead"', async (page) => {

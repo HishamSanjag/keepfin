@@ -13,7 +13,7 @@
   min-height: 56px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 .trash-row:hover,
 .trash-row.is-selected {
@@ -25,7 +25,7 @@
   width: 32px;
   height: 32px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--text-2);
   background: var(--hover);
 }
@@ -79,6 +79,6 @@
 }
 .trash-count {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--fs-body);
   margin-right: 4px;
 }

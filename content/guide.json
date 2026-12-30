@@ -82,13 +82,21 @@
           "id": "follow-artists",
           "title": "Follow artists and keep their new releases",
           "summary": "Follow an artist and Keepfin looks about every 12 hours for new releases on YouTube Music. When there are new ones, a small card on Home offers Review. Nothing downloads until you tap Keep it, which saves the release with your usual settings.",
-          "steps": ["In Library, open Artists and tap + Follow on an artist, or open a song's menu and choose the Follow entry.", "On Home, tap Review on the new releases card, then Keep it beside a release to save it. The x hides the card until newer releases arrive; Don't show on Home turns it off (Settings, Library, Show new releases on Home).", "In Library, Artists, choose Following to see who you follow, unfollow, or check now."]
+          "steps": ["Open Music, then Artists, and tap + Follow on an artist, or open a song's menu and choose the Follow entry.", "On Home, tap Review on the new releases card, then Keep it beside a release to save it. The x hides the card until newer releases arrive; Don't show on Home turns it off (Settings, Library, Show new releases on Home).", "In Music, Artists, choose Following to see who you follow, unfollow, or check now."]
         },
         {
           "id": "spaces",
           "title": "Spaces",
-          "summary": "Spaces keep your media apart: Music, Videos and Downloads to start, plus any you create. Each has its own folder, color and icon.",
-          "steps": ["Open Library.", "Tap a space to open it.", "Tap Edit to create, color, pin or reorder spaces."],
+          "summary": "Spaces keep your media in folders of their own: Music, Videos, Photos and Downloads to start, plus any you create. Each has its own color and icon.",
+          "steps": ["Open Library.", "Tap a space to open it.", "To see them all, open Spaces."],
+          "try": "library"
+        },
+        {
+          "id": "places",
+          "title": "Music, Videos, Photos and Playlists",
+          "summary": "Each of these places gathers everything of its kind, whichever space it is in. Music has your songs, albums and artists; Photos are sorted by month.",
+          "steps": ["Pick a place in the sidebar, or on the phone a chip at the top of Library.", "Type in the filter to narrow the list.", "In a long list, use the letters or months at the right edge to jump."],
+          "notes": {"desktop": "Back and Forward at the top of the window take you through the pages you visited."},
           "try": "library"
         },
         {
@@ -102,47 +110,58 @@
         {
           "id": "edit-spaces",
           "title": "Reorder and pin spaces",
-          "summary": "Edit keeps the same grid you see on Library home. Pinned spaces show on home, and the rest are under All spaces.",
-          "steps": ["Library › Edit.", "Drag a card to move it. Built-in spaces move too.", "Tap the pin to show or hide a space on home. Tap + New space to add one.", "Tap Done."],
-          "notes": {"desktop": "On Windows, Edit Library at the top of Library edits the spaces and the page's sections together."},
+          "summary": "Choose the order of your spaces and which ones show in Library.",
+          "steps": ["Open Library, then Spaces, and tap Arrange.", "Drag a space to move it. Built-in spaces move too.", "The switch or the pin decides whether a space shows in Library.", "Tap Done. New space adds one."],
           "try": "library-edit"
         },
         {
           "id": "arrange-pages",
-          "title": "Arrange Home and Library",
-          "summary": "Choose which sections Home and Library show, in which order, and whether each is one sideways row or a grid.",
-          "steps": ["Open Home or Library and tap the pencil (Edit Home or Edit Library).", "Tap the eye on a section to hide or show it, and Row or Grid to change how it shows.", "Move a section to change the order.", "Tap Done. Reset puts the page back as it came."],
-          "notes": {"desktop": "Drag a section's handle, or focus it and press the up and down arrow keys. Esc also ends editing.", "android": "Use the section's ⋮ menu: Move up or Move down."},
+          "title": "Arrange a page",
+          "summary": "Choose what Home, Library, an artist and the search results show, in which order and in which shape. A page is locked until you customize it, so nothing moves by accident.",
+          "steps": ["Tap Customize (the pencil on the phone).", "Move a section, or tap the eye to hide it.", "Tap a section's name to choose its shape (shelf, grid, list, compact or tiles) and size.", "Tap Add a section for one of your own playlists or spaces.", "Tap Done to lock the page again."],
+          "notes": {"desktop": "Drag a section's handle, or focus it and press the up and down arrow keys. Undo and Redo are at the top of the panel. Esc also ends it.", "android": "Hold a section's handle and drag, or use Move up and Move down."},
           "try": "library"
+        },
+        {
+          "id": "list-view",
+          "title": "Choose how a list shows",
+          "summary": "Every list can be a grid, a list or compact lines, small, medium or large, in the order you want. On a computer it can also be a table with the columns you pick.",
+          "steps": ["Tap View above the list.", "Sort by works right away.", "Tap Unlock to change the shape, the size and the columns.", "Tap Lock when you are done. Reset this page puts it back."],
+          "try": "library"
+        },
+        {
+          "id": "look",
+          "title": "Themes, colors and looks",
+          "summary": "Twelve themes, any accent color, rounder or sharper corners, closer or roomier rows, and four ready looks that arrange every page at once. The text stays readable whatever you choose.",
+          "steps": ["Open Settings › Appearance.", "Pick a look, a theme for dark and one for light, and an accent.", "Under Pages, see every page and lock or unlock it.", "Share your look copies everything as one line of text to use on another device."]
         },
         {
           "id": "card-size",
           "title": "Card size and text",
           "summary": "Make every card smaller or larger (80% to 125%) and choose the text under them: title and info, title only, or none. A wider window shows more cards; they grow only a little.",
-          "steps": ["Tap Edit Home or Edit Library.", "Use Card size and Text in the bar at the bottom.", "Tap Done."],
-          "notes": {"desktop": "Also in Settings › Appearance › Cards, and with Ctrl + and Ctrl − (Ctrl 0 resets) or Ctrl and the mouse wheel."},
-          "try": "library"
+          "steps": ["Open Settings › Appearance › Cards.", "Set the size and the text.", "Or tap Customize on Home or Library: the same two are at the bottom."],
+          "notes": {"desktop": "Also anywhere with Ctrl + and Ctrl − (Ctrl 0 resets) or Ctrl and the mouse wheel."}
         },
         {
           "id": "sidebar",
           "title": "Customize the sidebar",
-          "summary": "Reorder or hide Home, Search and Library, pin spaces and playlists to the top, choose floating or docked, and set the width.",
-          "steps": ["Press the pencil at the bottom of the sidebar (Edit sidebar).", "Drag the handles to reorder, press the eye to hide a row and the pin to keep it on top.", "Turn Floating on or off, then press Done.", "Drag the sidebar's right edge to change its width; double-click it to go back."],
-          "notes": {"desktop": "Right-click any row for Pin to top or Hide. Floating or docked is also in Settings › Appearance › Sidebar. Ctrl+B collapses the sidebar."},
+          "summary": "Reorder or hide the places in the sidebar, pin spaces and playlists to the top, and set the width.",
+          "steps": ["Press the pencil at the bottom of the sidebar (Edit sidebar).", "Drag the handles to reorder, press the eye to hide a row and the pin to keep it on top.", "Press Done.", "Drag the sidebar's right edge to change its width; double-click it to go back."],
+          "notes": {"desktop": "Right-click any row for Pin to top or Hide. Ctrl+B closes the sidebar to icons. Settings › Appearance › Panels chooses between panels with a gap around them and edge to edge."},
           "platforms": ["desktop"]
         },
         {
           "id": "smart-spaces",
           "title": "Smart spaces",
           "summary": "A smart space gathers items from all your spaces by rules (tags, collections, source, artist, kind or date added) without moving any files.",
-          "steps": ["Library › Edit › + New space.", "Choose Smart, then pick a name and color.", "Add rules and watch the live count, then tap Save."],
+          "steps": ["Press + beside Spaces in the sidebar, or open Library › Spaces and tap New space.", "Choose Smart, then pick a name and color.", "Add rules and watch the live count, then tap Save."],
           "try": "library-edit"
         },
         {
           "id": "collections",
-          "title": "Collections",
-          "summary": "Every playlist, album or channel you download stays together as a collection, in its original order. Your own playlists are collections too, marked Yours.",
-          "steps": ["Open a space, then the Collections tab. Or open Library › Collections › See all for every collection.", "Tap + to make your own playlist.", "Tap ▶ to play one collection, or Play all to play the whole space."],
+          "title": "Playlists and collections",
+          "summary": "Your own playlists, smart ones that fill themselves, and every playlist, album or channel you downloaded, kept together in its original order.",
+          "steps": ["Open Playlists. The chips show one kind: Yours, Smart or Downloaded.", "Tap New playlist to make your own.", "Tap ▶ to play one."],
           "try": "library"
         },
         {

@@ -16,7 +16,7 @@ function WashLayer({layer, entering}: {layer: Layer; entering: boolean}) {
   return <div className={`art-wash-layer sp-${layer.color}${tint ? '' : ' is-plain'}${entering ? ' is-entering' : ''}`} style={tint ? ({['--tint' as string]: tint} as CSSProperties) : undefined} />
 }
 
-const FADE_MS = 900
+const FADE_MS = 200
 
 export function ArtWash({id, hasArt, space}: {id: string; hasArt: boolean; space: string}) {
   const color = spaceColorOf(spaceById(space) ?? {id: space, color: undefined})
