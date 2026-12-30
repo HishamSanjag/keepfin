@@ -31,7 +31,7 @@ class ThemesTest {
 
     @Test
     fun any_colour_a_person_picks_stays_readable() {
-        for (preset in Themes.presets.filter { !it.contrast })
+        for (preset in Themes.presets)
             for (hue in 0 until 360 step 10)
                 for (light in listOf(0.2, 0.6, 0.95)) check(preset, Oklch(light, 0.2, hue.toDouble()).toRgb().hex)
         for (grey in listOf("#000000", "#808080", "#ffffff")) for (preset in Themes.presets) check(preset, grey)
@@ -54,10 +54,25 @@ class ThemesTest {
         assertEquals("porcelain", Themes.resolve("nonsense", dark = false).id)
         assertEquals("dusk", Themes.resolve("dusk", dark = true).id)
         assertEquals("porcelain", Themes.resolve("dusk", dark = false).id)
-        assertEquals("contrast-dark", Themes.resolve("dusk", dark = true, moreContrast = true).id)
-        assertEquals("ink", Themes.resolve("contrast-dark", dark = true).id)
         // an accent nobody knows leaves the set's own
         assertEquals(Themes.tokens(Themes.preset("ink")!!), Themes.tokens(Themes.preset("ink")!!, "nonsense"))
+    }
+
+    /** Android's or Windows' own contrast setting may be on without the person knowing: the theme they pick must still show. */
+    @Test
+    fun more_contrast_keeps_the_theme_and_the_accent() {
+        for (preset in Themes.presets) {
+            val stronger = Themes.resolve(preset.id, preset.dark, moreContrast = true)
+            assertEquals(preset.id, stronger.id)
+            val usual = Themes.tokens(preset, "rose")
+            val t = Themes.tokens(stronger, "rose")
+            for (same in listOf("canvas", "surface", "raised", "accent")) assertEquals(usual[same], t[same], "${preset.id}, $same")
+            for (ground in listOf("floor", "canvas", "rail", "surface", "raised"))
+                for (text in listOf("text", "text-2", "text-3", "accent-text")) atLeast(7.0, t.rgb(text), t.rgb(ground), "${preset.id}, $text on $ground")
+            for (ground in listOf("canvas", "surface")) atLeast(3.0, t.rgb("line"), t.rgb(ground), "${preset.id}, a line on $ground")
+            check(stronger, null)
+            for (accent in Themes.accents) check(stronger, accent.id)
+        }
     }
 
     @Test

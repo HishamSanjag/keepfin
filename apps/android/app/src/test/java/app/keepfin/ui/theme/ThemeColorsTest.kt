@@ -40,7 +40,7 @@ class ThemeColorsTest {
     @Test fun everyThemeAndAccentKeepsItsPairsReadable() {
         val accents = listOf("") + Themes.accents.map { it.id } + listOf("#ff00ff", "#ffff00", "#000000", "#ffffff")
         val failed = mutableListOf<String>()
-        for (preset in Themes.presets) for (accent in accents) {
+        for (preset in Themes.presets + Themes.presets.map { it.stronger }) for (accent in accents) {
             val (scheme, studio) = keepfinColors(preset, accent)
             for ((name, on, ground) in pairs(scheme, studio)) {
                 val ratio = contrast(on.rgb(), ground.rgb())
@@ -48,6 +48,14 @@ class ThemeColorsTest {
             }
         }
         assertTrue(failed.joinToString("\n"), failed.isEmpty())
+    }
+
+    @Test fun aPhoneSetToMoreContrastStillShowsTheChosenThemeAndAccent() {
+        fun shown(look: ThemePrefs) = keepfinColors(look.preset(systemDark = false, moreContrast = true), look.accent).first
+        val pine = shown(ThemePrefs(Mode.Dark, dark = "pine"))
+        val dusk = shown(ThemePrefs(Mode.Dark, dark = "dusk"))
+        assertTrue(pine.background != dusk.background && pine.primary != dusk.primary)
+        assertTrue(shown(ThemePrefs(Mode.Dark, dark = "pine", accent = "rose")).primary != pine.primary)
     }
 
     @Test fun onyxLiesOnTrueBlack() {

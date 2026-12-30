@@ -23,7 +23,8 @@ export type ThemePrefs = {
 export type ThemeTokens = Record<string, string>
 export type ThemePreset = {id: string; name: string; dark: boolean; tokens: ThemeTokens}
 export type ThemeAccent = {id: string; name: string; color: string}
-export type ShownTheme = {id: string; dark: boolean; tokens: ThemeTokens}
+/** `contrast`: the stronger version of the set. */
+export type ShownTheme = {id: string; dark: boolean; contrast: boolean; tokens: ThemeTokens}
 export type ThemeMeasures = {
   corners: Record<Corners, {label: string; control: number; card: number; panel: number}>
   density: Record<Density, {label: string; row: number; control: number; gap: number}>

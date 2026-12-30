@@ -29,7 +29,7 @@ function apply() {
   const {look, scale, shown} = state
   root.dataset.theme = shown.dark ? 'dark' : 'light'
   root.dataset.preset = shown.id
-  root.toggleAttribute('data-contrast', shown.id.startsWith('contrast-'))
+  root.toggleAttribute('data-contrast', shown.contrast)
   root.dataset.corners = look.corners
   root.dataset.density = look.density
   root.dataset.typeface = look.typeface

@@ -98,7 +98,8 @@ class PagesTest {
         assertEquals(ThemePrefs(), ThemePrefs.read("{\"mode\":\"neon\",\"dark\":\"cream\",\"light\":\"ink\",\"accent\":\"javascript:1\",\"corners\":7}"))
         val chosen = ThemePrefs(Mode.Light, "pine", "mist", "teal", true)
         assertEquals(chosen, ThemePrefs.read(ThemePrefs.write(chosen)))
-        assertEquals("contrast-light", chosen.preset(systemDark = true).id)
+        assertEquals("mist", chosen.preset(systemDark = true).id)
+        assertTrue(chosen.preset(systemDark = true).contrast)
         assertEquals("pine", chosen.copy(mode = Mode.System, contrast = false).preset(systemDark = true).id)
     }
 }

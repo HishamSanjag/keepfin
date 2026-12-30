@@ -8,7 +8,15 @@ test('theme adapter: nothing saved follows the system, in Ink and Porcelain', ()
   const prefs = readThemePrefs(undefined)
   assert.equal(shownTheme(prefs, system).id, 'ink')
   assert.equal(shownTheme(prefs, {...system, dark: false}).id, 'porcelain')
-  assert.equal(shownTheme(prefs, {...system, moreContrast: true}).id, 'contrast-dark')
+})
+
+test('theme adapter: more contrast keeps the theme and the accent, with stronger words', () => {
+  const prefs = readThemePrefs({mode: 'dark', dark: 'pine', accent: 'rose'})
+  const usual = shownTheme(prefs, system)
+  const more = shownTheme(prefs, {...system, moreContrast: true})
+  assert.deepEqual([usual.contrast, more.contrast, more.id], [false, true, 'pine'])
+  assert.deepEqual([more.tokens.canvas, more.tokens.accent], [usual.tokens.canvas, usual.tokens.accent])
+  assert.notEqual(more.tokens['text-3'], usual.tokens['text-3'])
 })
 
 test('theme adapter: sets, accents and the system’s accent', () => {

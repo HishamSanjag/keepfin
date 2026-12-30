@@ -137,7 +137,7 @@ private fun ThemeChooser(look: ThemePrefs, choose: (ThemePrefs) -> Unit) {
         }
         for ((label, isDark) in listOf("Dark" to true, "Light" to false)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp).semantics { heading() })
-            val presets = remember(isDark) { Themes.presets.filter { it.dark == isDark && !it.contrast } }
+            val presets = remember(isDark) { Themes.presets.filter { it.dark == isDark } }
             val chosen = if (isDark) look.dark else look.light
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.chunked(3).forEach { row ->

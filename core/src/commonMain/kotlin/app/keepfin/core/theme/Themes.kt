@@ -11,11 +11,14 @@ enum class Family(val dark: Boolean, internal val fill: Double, internal val ink
     Light(false, 0.50, 0.48, 0.93, 0.04),
 }
 
-/** One set. [neutrals]: canvas, rail, surface, raised, line, line-strong, field-border, text, text-2, text-3. [accents]: accent, on-accent, accent-text, selected. */
+/** One set. [contrast]: the stronger version of a set, see [stronger]. [neutrals]: canvas, rail, surface, raised, line, line-strong, field-border, text, text-2, text-3. [accents]: accent, on-accent, accent-text, selected. */
 class Preset internal constructor(val id: String, val name: String, val family: Family, neutrals: String, accents: String, val contrast: Boolean = false) {
     internal val neutral = neutrals.split(' ').map { Rgb.of(it)!! }
     internal val accent = accents.split(' ').map { Rgb.of(it)!! }
     val dark: Boolean get() = family.dark
+
+    /** The same set with stronger text and lines, for "More contrast". */
+    val stronger: Preset by lazy { if (contrast) this else Themes.strengthen(this) }
 }
 
 /** A ready-made accent. */
@@ -23,6 +26,8 @@ class Accent internal constructor(val id: String, val name: String, val hue: Dou
 
 object Themes {
     internal const val MAX_CHROMA = 0.15
+    private const val READABLE = 4.5
+    private const val READABLE_MORE = 7.0
     const val DEFAULT_DARK = "ink"
     const val DEFAULT_LIGHT = "porcelain"
 
@@ -39,9 +44,6 @@ object Themes {
         Preset("porcelain", "Porcelain", Family.Light, "#f5f6f8 #eceef2 #ffffff #eef0f4 #e1e4ea #cfd4dd #8a93a6 #151821 #4a5263 #5a6377", "#2855ce #ffffff #2855ce #e4ebfb"),
         Preset("cream", "Cream", Family.Light, "#f6f2ea #efeadf #fffcf6 #f1ece2 #e3ddd1 #d6cfc0 #948b7b #141925 #4b5265 #596176", "#2c57cd #ffffff #2750c7 #e6eaf4"),
         Preset("mist", "Mist", Family.Light, "#eef3f6 #e3ecf2 #ffffff #e5eef4 #d9e6ef #c6d7e2 #6791aa #061b26 #2f586f #396882", "#006d91 #ffffff #006789 #e6eef3"),
-        // "More contrast" shows these instead of the chosen set
-        Preset("contrast-dark", "High contrast", Family.Black, "#000000 #000000 #0d0f13 #1a1d24 #7a8296 #aeb6c8 #aeb6c8 #ffffff #e3e7f0 #c9cfdc", "#9fb8ff #000000 #b9cbff #1c2b5c", contrast = true),
-        Preset("contrast-light", "High contrast", Family.Light, "#ffffff #ffffff #ffffff #f0f2f6 #5a6377 #3a4152 #3a4152 #000000 #1c2230 #333b4d", "#1a3c9e #ffffff #1a3c9e #d8e2fb", contrast = true),
     )
 
     val accents: List<Accent> = listOf(
@@ -57,10 +59,19 @@ object Themes {
 
     fun preset(id: String?): Preset? = presets.firstOrNull { it.id == id }
 
-    /** What is really shown: a known set of the wanted lightness, and the high-contrast one when more contrast is asked for. */
+    /** What is really shown: a known set of the wanted lightness, in its stronger version when more contrast is asked for. */
     fun resolve(id: String?, dark: Boolean, moreContrast: Boolean = false): Preset {
-        if (moreContrast) return preset(if (dark) "contrast-dark" else "contrast-light")!!
-        return preset(id)?.takeIf { it.dark == dark && !it.contrast } ?: preset(if (dark) DEFAULT_DARK else DEFAULT_LIGHT)!!
+        val chosen = preset(id)?.takeIf { it.dark == dark } ?: preset(if (dark) DEFAULT_DARK else DEFAULT_LIGHT)!!
+        return if (moreContrast) chosen.stronger else chosen
+    }
+
+    internal fun strengthen(preset: Preset): Preset {
+        val grounds = preset.neutral.take(4)
+        fun at(least: Double, color: Rgb) = readable(Oklch.of(color), grounds, least, lighter = preset.dark)
+        val (line, lineStrong, fieldEdge) = preset.neutral.subList(4, 7)
+        val text = if (preset.dark) Rgb(255, 255, 255) else Rgb(0, 0, 0)
+        val neutrals = grounds + listOf(at(3.0, line), at(4.5, lineStrong), at(4.5, fieldEdge), text, at(9.0, preset.neutral[8]), at(READABLE_MORE, preset.neutral[9]))
+        return Preset(preset.id, preset.name, preset.family, neutrals.joinToString(" ") { it.hex }, preset.accent.joinToString(" ") { it.hex }, contrast = true)
     }
 
     /** An accent's hue and strength: a ready-made one by its id, or any `#rrggbb`. Null (the set's own accent) for anything else. */
@@ -89,10 +100,11 @@ object Themes {
         val (lineStrong, fieldEdge, text, text2, text3) = preset.neutral.subList(5, 10)
         val black = Rgb(0, 0, 0)
         // the ground the panels lie on: a step under the canvas
-        val floor = if (preset.contrast) rail else if (preset.family == Family.Black) black else if (dark) mix(canvas, black, 0.42) else mix(rail, lineStrong, 0.3)
+        val floor = if (preset.family == Family.Black) black else if (preset.contrast) rail else if (dark) mix(canvas, black, 0.42) else mix(rail, lineStrong, 0.3)
         val grounds = listOf(canvas, rail, surface, raised, floor)
         val field = readable(Oklch.of(fieldEdge), grounds, 3.0, lighter = dark)
-        val picked = if (preset.contrast) null else accentOf(accent)
+        val least = if (preset.contrast) READABLE_MORE else READABLE
+        val picked = accentOf(accent)
         // the quietest text still reads on a selected row
         fun rowOf(share: Double, color: Rgb): Rgb = generateSequence(share) { it - 0.02 }.map { mix(surface, color, it) }.first { row -> contrast(text3, row) >= 4.5 || row == surface }
         val fill: Rgb
@@ -100,14 +112,14 @@ object Themes {
         val ink: Rgb
         val selected: Rgb
         if (picked == null) {
-            fill = preset.accent[0]; onFill = preset.accent[1]; ink = preset.accent[2]
+            fill = preset.accent[0]; onFill = preset.accent[1]; ink = readable(Oklch.of(preset.accent[2]), grounds, least, lighter = dark)
             selected = preset.accent[3].takeIf { contrast(text3, it) >= 4.5 } ?: rowOf(0.16, fill)
         } else {
             val (hue, chroma) = picked
             // the fill is also drawn as a thin mark on the canvas, and carries words of its own
             fill = readable(Oklch(preset.family.fill, chroma, hue), listOf(canvas, surface), 4.5, lighter = dark)
             onFill = if (dark) readable(Oklch(0.19, 0.03, hue), listOf(fill), 4.5, lighter = false) else Rgb(255, 255, 255)
-            ink = readable(Oklch(preset.family.ink, chroma, hue), grounds, 4.5, lighter = dark)
+            ink = readable(Oklch(preset.family.ink, chroma, hue), grounds, least, lighter = dark)
             selected = rowOf(if (dark) 0.17 else 0.10, fill)
         }
         val shade = Oklch.of(fill)

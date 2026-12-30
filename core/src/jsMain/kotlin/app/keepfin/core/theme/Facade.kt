@@ -10,7 +10,7 @@ private fun Map<String, String>.json() = entries.joinToString(",", "{", "}") { "
 
 /** [{id, name, dark, tokens}] of every set a person can choose. */
 @JsExport
-fun themePresetsJson(): String = Themes.presets.filter { !it.contrast }.joinToString(",", "[", "]") {
+fun themePresetsJson(): String = Themes.presets.joinToString(",", "[", "]") {
     "{\"id\":${jsonQuote(it.id)},\"name\":${jsonQuote(it.name)},\"dark\":${it.dark},\"tokens\":${Themes.tokens(it).json()}}"
 }
 
@@ -27,7 +27,7 @@ fun themeShownJson(prefsJson: String, systemDark: Boolean, moreContrast: Boolean
     val prefs = ThemePrefs.read(prefsJson)
     val preset = prefs.preset(systemDark, moreContrast)
     val accent = if (prefs.accent == ThemePrefs.SYSTEM_ACCENT) systemAccent else prefs.accent
-    return "{\"id\":${jsonQuote(preset.id)},\"dark\":${preset.dark},\"tokens\":${Themes.tokens(preset, accent).json()}}"
+    return "{\"id\":${jsonQuote(preset.id)},\"dark\":${preset.dark},\"contrast\":${preset.contrast},\"tokens\":${Themes.tokens(preset, accent).json()}}"
 }
 
 @JsExport
