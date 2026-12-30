@@ -101,7 +101,8 @@ test('Leave the server makes this PC its own library with exactly the items it h
   // one item goes back to being only on the server (its file leaves this PC by Remove from this PC)
   const items = () => pc.store.views().items
   const only = items().find((i) => i.fields.title === 'Leave server only')!
-  await pc.mode.handle('serverItemRemove', {items: [only.id]})
+  // the file is on the disk a moment before the library records it; only then can it be removed
+  await until(async () => ((await pc.mode.handle('serverItemRemove', {items: [only.id]})) as {files: number}).files === 1, 'the file to be recorded and removed')
   assert.equal(fs.existsSync(music('Leave server only')), false)
   const held = items().find((i) => i.fields.title === 'Leave held one')!
   await pc.store.apply([

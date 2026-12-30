@@ -45,7 +45,8 @@ test('revoking a kept share removes the snapshot and the kept files within secon
   await until(() => pc.mode.state().shared?.spaces.some((space) => space.id === 'music') === true, 'the share to appear by notice', 10_000)
   await pc.mode.handle('serverSharedKeep', {shared: {spaceId: 'music', on: true}})
   const kept = path.join(pc.deviceDir, 'server-shared', 'files')
-  await until(() => fs.existsSync(kept) && fs.readdirSync(kept).length === 1, 'the kept file', 10_000)
+  // the server may not have the file ready at first: the PC asks again after 2, 4 and 8 s
+  await until(() => fs.existsSync(kept) && fs.readdirSync(kept).length === 1, 'the kept file', 25_000)
 
   await stack.host.handle({op: 'spaceAccess', id: 'music', access: {}}, owner())
   await until(() => !pc.mode.state().shared?.spaces.some((space) => space.id === 'music') && fs.readdirSync(kept).length === 0, 'the snapshot and kept files to go', 6_000)
