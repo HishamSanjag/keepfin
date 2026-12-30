@@ -136,12 +136,16 @@ Downloads run on your own devices, or on your own Keepfin Server if you set one 
 
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/formats-light.png"><img src="docs/readme/formats-dark.png" alt="Choosing a video quality, with sizes"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/audio-light.png"><img src="docs/readme/audio-dark.png" alt="Choosing an audio format"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/home-light.png"><img src="docs/readme/home-dark.png" alt="Home, with the songs, videos and mixes you may want next"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/looks-light.png"><img src="docs/readme/looks-dark.png" alt="Settings, Appearance: ready looks, themes and accent colours"></picture></td>
 </tr>
 <tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/customize-light.png"><img src="docs/readme/customize-dark.png" alt="Arranging Home: every section can be moved, hidden or given another shape"></picture></td>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.png"><img src="docs/readme/library-dark.png" alt="The music library as a table, with a song playing"></picture></td>
+</tr>
+<tr>
+<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/formats-light.png"><img src="docs/readme/formats-dark.png" alt="Choosing a video quality, with sizes"></picture></td>
 <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/collections-light.png"><img src="docs/readme/collections-dark.png" alt="Downloads, with a playlist kept together"></picture></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/library-light.png"><img src="docs/readme/library-dark.png" alt="The music library with a song playing"></picture></td>
 </tr>
 <tr>
 <td width="50%"><picture><source media="(prefers-color-scheme: light)" srcset="docs/readme/player-light.png"><img src="docs/readme/player-dark.png" alt="The video player with its list open"></picture></td>

@@ -55,6 +55,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import app.keepfin.server.RemoveOutcome
 import androidx.compose.ui.test.assertTextEquals
@@ -131,6 +132,9 @@ internal class FakeServerApi(initial: ServerModeState = ServerModeState()) : Ser
 @RunWith(AndroidJUnit4::class)
 class ServerScreensUiTest {
     @get:Rule val rule = createComposeRule()
+
+    /** A page another test asked for and never opened would open here. */
+    @Before fun nothingAsked() { ConnectRequest.take() }
 
     private val names = KeepNames(
         nameOf = { kind, id -> mapOf("s1" to "Podcasts", "p1" to "Gym", "i1" to "Midnight Drive")[id].takeIf { kind != KeepKind.Item || id == "i1" } },

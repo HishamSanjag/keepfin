@@ -1,31 +1,45 @@
-// The sign-in and first-run pages. Plain HTML with one external script (the page security policy forbids inline scripts).
+// The sign-in and first-run pages, in the app's own themes. Plain HTML with one external script (the page security policy forbids
+// inline scripts).
+import {readThemePrefs, shownTheme} from '../../packages/shared/core/theme.js'
 import {MIN_PASSWORD} from './accounts.js'
 
+const themeOf = (dark: boolean) => shownTheme(readThemePrefs(undefined), {dark, moreContrast: false, accent: ''}).tokens
+const colours = (dark: boolean) => Object.entries(themeOf(dark)).map(([name, value]) => `--${name}:${value}`).join(';')
+
 const STYLE = `
-:root{color-scheme:dark;--ink:#10151e;--panel:#171e2a;--line:#2a3445;--text:#e8edf5;--dim:#9aa6b8;--cobalt:#3d7bff;--bad:#ff7a7a}
+:root{color-scheme:dark;${colours(true)}}
+@media (prefers-color-scheme:light){:root{color-scheme:light;${colours(false)}}.logo .white{display:none}}
+@media not (prefers-color-scheme:light){.logo .ink{display:none}}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--ink);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{width:min(360px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
-h1{margin:0 0 6px;font-size:18px;font-weight:650}
-p{margin:0 0 16px;color:var(--dim)}
-label{display:block;margin:12px 0 4px;font-size:12px;color:var(--dim)}
-input{width:100%;padding:9px 10px;border-radius:6px;border:1px solid var(--line);background:var(--ink);color:var(--text);font:inherit}
-input:focus{outline:2px solid var(--cobalt);outline-offset:1px}
-button{margin-top:18px;width:100%;padding:10px;border:0;border-radius:6px;background:var(--cobalt);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:20px;padding:24px 16px;background:var(--floor);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.logo{display:flex;align-items:center;gap:8px}
+.logo img{display:block;height:34px;width:auto}
+.logo .word{height:28px}
+main{width:min(380px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px}
+h1{margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 16px;color:var(--text-2)}
+label{display:block;margin:14px 0 6px;font-size:13px;font-weight:600;color:var(--text)}
+input{width:100%;min-height:44px;padding:9px 12px;border-radius:8px;border:1px solid var(--field-border);background:var(--canvas);color:var(--text);font:inherit;font-size:16px}
+:is(input,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{margin-top:18px;width:100%;min-height:44px;padding:10px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;cursor:pointer}
 button:disabled{opacity:.6;cursor:default}
-.error{min-height:20px;margin-top:12px;color:var(--bad)}
-.keep{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:13px;color:var(--text)}
-.keep input{width:auto;margin:0}
+.error{min-height:20px;margin-top:12px;color:var(--danger)}
+.hint{margin:6px 0 0;font-size:12.5px}
+.keep{display:flex;align-items:center;gap:8px;margin:16px 0 0;font-weight:500}
+.keep input{width:18px;min-height:18px;margin:0;accent-color:var(--accent)}
 .recent{margin:0 0 6px}
-.recent small{display:block;margin-bottom:6px;font-size:12px;color:var(--dim)}
-.recent div{display:flex;flex-wrap:wrap;gap:6px}
-.recent span{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.recent button{margin:0;width:auto;padding:5px 10px;border-radius:0;background:var(--ink);color:var(--text);font-weight:500}
-.recent button+button{padding:5px 8px;color:var(--dim);border-left:1px solid var(--line)}
+.recent small{display:block;margin-bottom:8px;font-size:12.5px;color:var(--text-2)}
+.recent div{display:flex;flex-wrap:wrap;gap:8px}
+.recent span{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}
+.recent button{margin:0;width:auto;min-height:36px;padding:5px 12px;border-radius:0;background:var(--raised);color:var(--text)}
+.recent button+button{padding:5px 10px;color:var(--text-2);border-left:1px solid var(--line-strong)}
 `
 
+const LOGO = `<div class="logo"><img src="/brand/emblem.png" alt=""><img class="word white" src="/brand/wordmark.png" alt="Keepfin"><img class="word ink" src="/brand/wordmark-light.png" alt="Keepfin"></div>`
+const themeColour = (dark: boolean) => `<meta name="theme-color" media="(prefers-color-scheme: ${dark ? 'dark' : 'light'})" content="${themeOf(dark).floor}">`
+
 const page = (title: string, body: string) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10151e"><title>${title}</title><style>${STYLE}</style></head><body><main>${body}<script src="/auth.js"></script></main></body></html>`
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${themeColour(true)}${themeColour(false)}<link rel="icon" href="/favicon.ico" sizes="32x32"><title>${title}</title><style>${STYLE}</style></head><body>${LOGO}<main>${body}<script src="/auth.js"></script></main></body></html>`
 
 export const signinPage = () =>
   page(
@@ -48,7 +62,7 @@ export const setupPage = () =>
 <label for="name">Name</label><input id="name" name="name" autocomplete="username" required autofocus>
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="new-password" minlength="${MIN_PASSWORD}" required>
 <label for="code">Setup code</label><input id="code" name="code" autocomplete="off" autocapitalize="none" required>
-<p style="margin:4px 0 0;font-size:12px">It is in the server's startup screen: run docker compose logs</p>
+<p class="hint">It is in the server's startup screen: run docker compose logs</p>
 <div class="error" id="error" role="alert"></div>
 <button type="submit">Create owner</button></form>`,
   )

@@ -1,6 +1,6 @@
 // Composes README artwork from real app screenshots in docs/screenshots:
 //   node scripts/capture/readme-images.mjs            → docs/readme/*.png
-// Inputs: capture-site.mjs (desktop) and the AtelierScreenshotTest on the emulator (Android).
+// Inputs: capture-site.mjs (the computer) and capture-android.mjs (the phone, on an emulator).
 import {chromium} from '@playwright/test'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -55,14 +55,14 @@ async function render(name, html, width, height) {
 const withAndroid = !process.env.NO_ANDROID
 for (const theme of ['dark', 'light']) {
   const desktop = await dataUrl(`desktop-home-${theme}.png`)
-  const phone = withAndroid ? await dataUrl(`android-library-home-${theme}.png`) : ''
+  const phone = withAndroid ? await dataUrl(`android-home-${theme}.png`) : ''
   // Hero banner: brand + promise on the left, real desktop window with the phone overlapping it.
   await render(
     `banner-${theme}.png`,
     page(
       theme,
       `<div class="brand" style="left:64px;top:84px"><img src="${icon}"><b>Keepfin</b></div>
-       <p class="tag" style="left:64px;top:178px"><strong>Keep your media.</strong> Video, music, playlists and posts from YouTube, TikTok, Instagram, SoundCloud and 1,000+ more sites, in any quality, on Windows, Android and your own server.</p>
+       <p class="tag" style="left:64px;top:178px"><strong>Keep your media.</strong> Video, music, playlists and posts from YouTube, TikTok, Instagram, SoundCloud and 1,000+ more sites, in any quality, on Windows, Mac, Android and your own server.</p>
        <div class="window" style="left:520px;top:78px;width:900px"><img src="${desktop}"></div>
        ${withAndroid ? `<div class="phone" style="left:1290px;top:150px;width:250px"><div><img src="${phone}"></div></div>` : ''}`,
       1600,
@@ -74,7 +74,7 @@ for (const theme of ['dark', 'light']) {
   if (!withAndroid) continue
   // Phone trio for the Android section.
   const trio = await Promise.all(
-    ['android-review', 'android-lyrics', 'android-library-home'].map((name) => dataUrl(`${name}-${theme}.png`)),
+    ['android-review', 'android-home', 'android-lyrics'].map((name) => dataUrl(`${name}-${theme}.png`)),
   )
   await render(
     `android-${theme}.png`,
@@ -97,7 +97,6 @@ for (const [name, file] of [
   ['looks', 'appearance'],
   ['customize', 'customize'],
   ['formats', 'review-video'],
-  ['audio', 'review-audio'],
   ['collections', 'downloads'],
   ['library', 'music'],
   ['server', 'server-people'],

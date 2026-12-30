@@ -1,6 +1,6 @@
 // Writes the desktop pictures of the README and the website (keepfin-website `npm run images`): the main pages, the player, the same
 // Home in four looks, the server's page. Test data only, with drawn covers and a quiet track of full length.
-// Usage: SITE_OUT=<dir> node scripts/capture/capture-site.mjs   (default docs/screenshots)
+// Usage: SITE_OUT=<dir> node scripts/capture/capture-site.mjs [scene...]   (default docs/screenshots; SITE_DPR=2 for twice the detail)
 import fs from 'node:fs'
 import path from 'node:path'
 import {spawnSync} from 'node:child_process'
@@ -82,7 +82,7 @@ const people = [
 ]
 
 async function open(theme, fake, {server = false, look, ...size} = {}) {
-  const page = await openApp(browser, srv.url, {width: 1440, height: 900, ...size, scale: 90, theme, fake, server})
+  const page = await openApp(browser, srv.url, {width: 1440, height: 900, ...size, scale: 90, theme, fake, server, deviceScaleFactor: Number(process.env.SITE_DPR || 1)})
   if (server) {
     await page.context().route('**/api/v1/me', (route) => route.fulfill({json: {person: people[0]}}))
     await page.context().route('**/api/v1/people', (route) => route.fulfill({json: {people}}))
@@ -114,11 +114,19 @@ const playAt = async (page, title, seconds) => {
   return audio(page)
 }
 
+/** The settings page from its title on, without the note that the test library waits for a decision. */
+const fromTheTop = (page) =>
+  page.evaluate(() => {
+    document.querySelector('.settings-attention')?.remove()
+    document.querySelector('.main').scrollTop = 0
+  })
+const toTop = (page) => page.evaluate(() => document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0 }))
 const scenes = {
   // Every song in a table, one of them playing.
   async 'desktop-music'(page) {
     await nav(page, 'Music')
     await playAt(page, 'Glass Harbour', 71)
+    await toTop(page)
   },
   // Home, with what was played last and the mixes.
   async 'desktop-home'(page) {
@@ -153,6 +161,7 @@ const scenes = {
   async 'desktop-appearance'(page) {
     await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
     await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Appearance'}).click()
+    await fromTheTop(page)
   },
   // A list's View menu, unlocked, over the songs.
   async 'desktop-view'(page) {
@@ -206,7 +215,7 @@ Object.assign(scenes, {
     if (await show.count()) await show.first().click() // a running playlist is already open
     await page.waitForTimeout(500)
     // Expanding scrolls the group into view; start from the top so the link box and filters show too.
-    await page.evaluate(() => document.querySelectorAll('*').forEach((el) => { if (el.scrollTop > 0) el.scrollTop = 0 }))
+    await toTop(page)
   },
 })
 const openVideo = async (page) => {
@@ -229,12 +238,7 @@ Object.assign(scenes, {
     await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
     await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'People'}).click()
     await page.getByText('Grandma').first().waitFor()
-    // the fixtures' library waits for a decision, which has nothing to do with this picture
-    await page.getByText('3 items need a decision.').evaluate((el) => {
-      let box = el
-      while (!box.querySelector('button')) box = box.parentElement
-      box.remove()
-    })
+    await fromTheTop(page)
   },
   // A song that is only on the server, with what can be done with it.
   async 'desktop-places'(page) {

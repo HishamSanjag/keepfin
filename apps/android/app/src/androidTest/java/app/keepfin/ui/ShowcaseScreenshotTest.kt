@@ -5,10 +5,13 @@ import android.util.Base64
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.keepfin.CollectionKind
+import app.keepfin.InspectResult
 import app.keepfin.ItemQuery
+import app.keepfin.JobStatus
 import app.keepfin.LibraryCollection
 import app.keepfin.LibraryItem
 import app.keepfin.LibraryItemKind
@@ -18,6 +21,7 @@ import app.keepfin.core.layout.Looks
 import app.keepfin.core.layout.Page
 import app.keepfin.core.theme.ThemePrefs
 import app.keepfin.ui.preview.FakeLibrary.FakeSnapshot
+import app.keepfin.ui.preview.Fixtures
 import app.keepfin.ui.library.LibraryRoute
 import app.keepfin.ui.settings.SettingsCategory
 import org.json.JSONObject
@@ -180,6 +184,31 @@ class ShowcaseScreenshotTest {
         h.vm.player.seekTo(16_000)
         rule.mainClock.advanceTimeBy(1_500)
         shot("lyrics-${mode(dark)}")
+    }
+
+    @Test fun downloadsDark() = downloads(true)
+    @Test fun downloadsLight() = downloads(false)
+    private fun downloads(dark: Boolean) {
+        val link = "https://www.youtube.com/watch?v=aurora8k"
+        val h = open(dark, Destination.DOWNLOADS)
+        val videos = h.engine.fakeLibrary.allItems().filter { it.kind == LibraryItemKind.VIDEO }
+        fun cover(title: String) = "file://" + videos.first { it.title.startsWith(title) }.art
+        h.engine.inspectResults[link] = InspectResult.Media(
+            Fixtures.bigBuckBunny(link).copy(title = "Aurora Borealis over Tromsø", uploader = "Northbound Films", duration = 1930.0, thumbnail = cover("Aurora")),
+        )
+        h.engine.setJobs(listOf(
+            Fixtures.job("s1", "Tokyo Night Walk: Shinjuku in the Rain", cover("Tokyo"), JobStatus.DOWNLOADING, label = "2160p · MP4", percent = 64f).copy(uploader = "Lantern Walks"),
+            Fixtures.job("s2", "Faroe Islands from Above", cover("Faroe"), JobStatus.DOWNLOADING, label = "2160p · MP4", percent = 21f).copy(uploader = "Northbound Films"),
+            Fixtures.job("s3", "Sourdough, Explained Simply", cover("Sourdough"), JobStatus.QUEUED, label = "1080p · MP4").copy(uploader = "Kitchen Atlas"),
+            Fixtures.job("s4", "Salt Flats at Sunrise", cover("Salt"), JobStatus.COMPLETED, label = "2160p · MP4", percent = 100f).copy(uploader = "Northbound Films"),
+            Fixtures.job("s5", "Restoring a 1968 Record Player", cover("Restoring"), JobStatus.COMPLETED, label = "1080p · MP4", percent = 100f).copy(uploader = "Second Spin"),
+        ))
+        rule.waitForTag(UiTags.job("s1"))
+        shot("downloads-${mode(dark)}")
+        rule.onNodeWithTag(UiTags.LINK_FIELD).performTextInput(link)
+        rule.waitForTag(UiTags.REVIEW)
+        rule.waitUntil(10_000) { rule.exists(UiTags.DOWNLOAD) }
+        shot("review-${mode(dark)}", 1_800)
     }
 
     /** The same Home as other people could have it. */
