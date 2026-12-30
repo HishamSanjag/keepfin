@@ -6,6 +6,8 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type {StartOverOutcome} from '../shared/contracts.js'
+import {words} from './words.js'
+import {isVolumeRoot} from './fsutil.js'
 
 export const RESULT_FILE = 'keepfin-start-over-result.json'
 export const resultPath = (tmp = os.tmpdir()) => path.join(tmp, RESULT_FILE)
@@ -50,7 +52,7 @@ export async function planStartOver(input: {userData: string; deleteFolder: bool
   const raw = input.profileFolder
   if (!raw || !path.isAbsolute(raw)) throw new Error('Keepfin cannot tell which folder is yours, so it will not delete one.')
   const folder = path.resolve(raw)
-  if (path.parse(folder).root === folder) throw new Error('The Keepfin folder is a whole drive, so Keepfin will not delete it.')
+  if (isVolumeRoot(folder)) throw new Error('The Keepfin folder is a whole drive, so Keepfin will not delete it.')
   const home = input.home ? path.resolve(input.home) : undefined
   if (home && sameOrInside(folder, home)) throw new Error('The Keepfin folder contains your user folder, so Keepfin will not delete it.')
   if (sameOrInside(folder, userData)) throw new Error('The Keepfin folder contains the app’s own data, so Keepfin will not delete it.')
@@ -133,7 +135,7 @@ async function main() {
     if (!plan.folder || outcome.folderDeleted) {
       const problem = await removeTree(fs, plan.userData, plan.attempts, plan.delayMs)
       outcome.dataDeleted = !(await exists(plan.userData))
-      if (!outcome.dataDeleted) outcome.problems.push('Some of what this PC keeps could not be erased' + (problem ? ' (' + problem + ')' : '') + '.')
+      if (!outcome.dataDeleted) outcome.problems.push('Some of what ${words.thisPc} keeps could not be erased' + (problem ? ' (' + problem + ')' : '') + '.')
     }
   }
   await fs.mkdir(path.dirname(plan.resultFile), { recursive: true }).catch(() => {})

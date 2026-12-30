@@ -20,10 +20,11 @@ enum class Channel(val wire: String) {
     }
 }
 
-/** The platform whose section of the release notes is shown. */
-enum class Platform(val wire: String) {
-    WINDOWS("windows"),
-    ANDROID("android"),
+/** The platform whose section of the release notes is shown, and the words its heading may use. */
+enum class Platform(val wire: String, internal val headings: List<String>) {
+    WINDOWS("windows", listOf("windows", "desktop")),
+    MAC("mac", listOf("mac")),
+    ANDROID("android", listOf("android", "phone")),
     ;
 
     companion object {
@@ -163,21 +164,20 @@ object Releases {
         return if (tail.any { isLineTerminator(it) }) null else tail
     }
 
-    private fun mentions(heading: String, vararg words: String): Boolean {
+    private fun mentions(heading: String, words: List<String>): Boolean {
         val lower = asciiLower(heading)
         return words.any { lower.contains(it) }
     }
 
     /**
      * The few bullets worth showing in the "update available" dialog. Release notes carry one section per
-     * platform ("## Windows", "## Android"); only the bullets of the platform asked for are used, or every
+     * platform ("## Windows", "## Mac", "## Android"); only the bullets of the platform asked for are used, or every
      * bullet when the notes have no platform headings. At most [limit] short plain-text lines are returned.
      */
     fun highlights(notes: String?, platform: Platform, limit: Int): List<String> {
         if (notes.isNullOrEmpty()) return emptyList()
-        val windows = platform == Platform.WINDOWS
-        val wanted = if (windows) arrayOf("windows", "desktop") else arrayOf("android", "phone")
-        val other = if (windows) arrayOf("android", "phone") else arrayOf("windows", "desktop")
+        val wanted = platform.headings
+        val other = Platform.entries.filter { it != platform }.flatMap { it.headings }
         var inSection: Boolean? = if (hasHeadings(notes)) null else true
         var platformLevel = 0 // the level of the platform heading in force; deeper headings (### New, ### Fixed) stay inside it
         val own = ArrayList<String>()
@@ -189,7 +189,7 @@ object Releases {
             if (heading != null) {
                 var level = 0
                 while (level < line.length && line[level] == '#') level++
-                val platform: Boolean? = if (mentions(heading, *wanted)) true else if (mentions(heading, *other)) false else null
+                val platform: Boolean? = if (mentions(heading, wanted)) true else if (mentions(heading, other)) false else null
                 if (platform != null) {
                     inSection = platform
                     platformLevel = level

@@ -60,9 +60,10 @@ export const MAX_SHARED_PAGE = 2000
 export function hostShared(deps: HostSharedDeps): HostShared {
   /** Contents and counts are read once per library change (a page of a long list asks many times). */
   let readAt = 0
-  const orders = new Map<string, LibraryEntry[]>()
-  const contents = new Map<string, Promise<Map<string, SharedContent>>>()
-  const stats = new Map<string, Promise<{count: number; bytes: number; digest: string}>>()
+  type Contents = Map<string, SharedContent>
+  const orders = new Map<string, {have: Contents; entries: LibraryEntry[]}>()
+  const contents = new Map<string, Promise<Contents>>()
+  const stats = new Map<string, {have: Contents; read: Promise<{count: number; bytes: number; digest: string}>}>()
   const fresh = () => {
     // what is read is kept a few seconds: a page of a long list asks many times, and a change shows within moments
     if (Date.now() - readAt < 3000) return
@@ -86,22 +87,22 @@ export function hostShared(deps: HostSharedDeps): HostShared {
       return standing && standing !== 'own' ? [{space, level: standing}] : []
     })
 
-  const listed = async (ownerId: string, spaceId: string) => {
-    const have = await contentsOf(ownerId)
+  /** The items of a space in order, for the contents given: the two always come from one moment, also while files arrive. */
+  const listed = (have: Contents, spaceId: string) => {
     let found = orders.get(spaceId)
-    if (!found) orders.set(spaceId, (found = deps.itemsOf(spaceId).filter((entry) => have.has(entry.id)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))))
-    return found
+    if (found?.have !== have) orders.set(spaceId, (found = {have, entries: deps.itemsOf(spaceId).filter((entry) => have.has(entry.id)).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))}))
+    return found.entries
   }
 
   /** What one space holds, read once per library change; who may see it is asked again every time, so revoking shows at once. */
   const statsOf = async (ownerId: string, spaceId: string) => {
+    const have = await contentsOf(ownerId)
     let found = stats.get(spaceId)
-    if (!found) {
-      const have = await contentsOf(ownerId)
-      found = (async () => {
+    if (found?.have !== have) {
+      const read = (async () => {
         let bytes = 0
         const digest = createHash('sha256')
-        const items = await listed(ownerId, spaceId)
+        const items = listed(have, spaceId)
         for (const entry of items) {
           const recorded = have.get(entry.id)!
           bytes += recorded.size
@@ -110,9 +111,9 @@ export function hostShared(deps: HostSharedDeps): HostShared {
         }
         return {count: items.length, bytes, digest: digest.digest('hex')}
       })()
-      stats.set(spaceId, found)
+      stats.set(spaceId, (found = {have, read}))
     }
-    return found
+    return found.read
   }
 
   async function build(caller: SharedCaller) {
@@ -143,7 +144,7 @@ export function hostShared(deps: HostSharedDeps): HostShared {
       if (!hit) return undefined
       const owner = deps.ownerOf(spaceId)
       const have = await contentsOf(owner)
-      const all = await listed(owner, spaceId)
+      const all = listed(have, spaceId)
       let from = 0
       if (after) {
         from = all.findIndex((entry) => entry.id > after)

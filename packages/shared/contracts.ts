@@ -889,11 +889,14 @@ export type LibraryBatchPush = {
 }
 
 /** Push channels from main → renderer (via preload). */
+/** What the Mac's menu bar asks the screens to do. */
+export type MenuCommand = 'settings' | 'help' | 'cardsBigger' | 'cardsSmaller' | 'cardsReset'
 export type PushEvent =
   | {type: 'snapshot'; snapshot: Snapshot}
   | {type: 'progress'; progress: JobProgress[]}
   | {type: 'discovery'; discovery: PlaylistDiscovery}
   | {type: 'reveal'; tab: 'Downloads' | 'Library'; group?: string}
+  | {type: 'menu'; command: MenuCommand}
   | {type: 'library'; library: LibrarySnapshot}
   /** What changed in the library since push `base` (D-T2). A renderer whose current seq is not `base` drops it and asks for libraryResync. */
   | LibraryDeltaPush

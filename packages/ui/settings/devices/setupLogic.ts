@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {formatBytes} from '../../../shared/contracts'
 import type {CopiesState, CopyDeviceChoice, CopyDraft, CopyPlaceView, CopyPreview, CopyRow} from '../../../shared/copies'
 import {plural} from '../../format'
@@ -58,7 +59,7 @@ export function differentLibraries(choice: Pick<CopyDeviceChoice, 'allowed' | 'w
   return !!paired && paired.libraries.length === 0 && !choice?.allowed
 }
 /** How to fix it on the other device, in plain words. */
-export const fixOnOther = (name: string) => `On ${name}, open Devices, open this PC and turn on Keep a copy here.`
+export const fixOnOther = (name: string) => `On ${name}, open Devices, open ${words.thisPc} and turn on Keep a copy here.`
 
 export type ReviewSummary = {
   toDevice: string

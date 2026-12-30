@@ -1,4 +1,5 @@
 // Settings › Library & playback › Music on this PC: the switch, the folders it looks in, and the songs removed from Keepfin.
+import {words} from '../platformWords'
 import {native} from '../bridge'
 import {deviceCaption, findingMusic} from '../library/deviceText'
 import {libraryAct, useDeviceMusic} from '../library/libStore'
@@ -11,13 +12,13 @@ export function DeviceMusicSettings() {
   const disabled = !native || !state
   const on = state?.enabled === true
   return (
-    <Group id="device-music" cards title="Music on this PC" description="See the music already on this PC, where it is. Nothing is copied.">
+    <Group id="device-music" cards title={`Music on ${words.thisPc}`} description={`See the music already on ${words.thisPc}, where it is. Nothing is copied.`}>
       <SettingCard
         anchor="device-music-switch"
         icon="computer"
-        title="Show the music on this PC"
+        title={`Show the music on ${words.thisPc}`}
         description={on ? `${deviceCaption}: it is not saved in your Keepfin folder and does not go to your other devices. ${state.scanning ? findingMusic(state.found) : plural(state.count, 'song')}.` : 'Adds a “This device” space to your library. ' + deviceCaption + '.'}
-        control={<Switch label="Show the music on this PC" checked={on} disabled={disabled} onChange={(enabled) => void libraryAct('deviceMusicEnable', undefined, {enabled})} />}
+        control={<Switch label={`Show the music on ${words.thisPc}`} checked={on} disabled={disabled} onChange={(enabled) => void libraryAct('deviceMusicEnable', undefined, {enabled})} />}
       />
       {on && (
         <SettingCard

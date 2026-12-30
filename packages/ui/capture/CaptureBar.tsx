@@ -1,3 +1,4 @@
+import {commandCap} from '../platformWords'
 import {useEffect, useState} from 'react'
 import {native} from '../bridge'
 import {extractLinks} from '../format'
@@ -69,7 +70,7 @@ export function CaptureBar({capture: c, review}: {capture: CaptureModel; review:
           ) : (
             !c.input && (
               <span className="capture-hint" aria-hidden="true">
-                <Kbd>Ctrl</Kbd>
+                <Kbd>{commandCap()}</Kbd>
                 <Kbd>L</Kbd>
               </span>
             )

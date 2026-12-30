@@ -1,6 +1,7 @@
 import {releaseHighlights} from '../../shared/updates'
 import {native} from '../bridge'
 import {covered, hidePill, runUpdate, useUpdates} from '../updates'
+import {words} from '../platformWords'
 import {Button, IconButton} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 
@@ -13,7 +14,7 @@ export function UpdateBanner() {
   const version = state?.version
   if (!native || !state || !version || state.phase !== 'available' || covered(version, skipped) || covered(version, hidden)) return null
   const installed = state.mode === 'installed'
-  const [first] = releaseHighlights(state.notes, 'windows', 1)
+  const [first] = releaseHighlights(state.notes, words.mac ? 'mac' : 'windows', 1)
   return (
     <section className="update-banner" aria-label="App update">
       <Icon name="download" size={20} />

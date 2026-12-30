@@ -5,7 +5,7 @@ import net from 'node:net'
 import type {FoundServer} from '../../shared/serverMode.js'
 import {eligibleInterfaces, type EligibleInterface} from '../net/discovery.js'
 import {hostsToScan, pool, SCAN_CONCURRENCY, SCAN_CONNECT_MS} from '../net/scan.js'
-import {windowsStatusReader, type StatusReader, type TailscalePeer} from '../net/tailscale.js'
+import {tailscaleStatusReader, type StatusReader, type TailscalePeer} from '../net/tailscale.js'
 
 export const SERVER_PORT = 8420
 const HELLO_MS = 1500
@@ -102,7 +102,7 @@ export async function findServers(options: FindOptions): Promise<FoundServer[]> 
 }
 
 /** The search the app runs: this PC's real adapters and Tailscale's own list of devices. */
-export async function findServersHere(status: StatusReader = windowsStatusReader(), signal?: AbortSignal): Promise<FoundServer[]> {
+export async function findServersHere(status: StatusReader = tailscaleStatusReader(), signal?: AbortSignal): Promise<FoundServer[]> {
   const tailscale = await status().catch(() => undefined)
   const own = tailscale?.address
   const tailscalePeers = tailscale?.running ? tailscale.peers.filter((p) => p.address !== own).slice(0, 64) : []

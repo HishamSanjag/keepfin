@@ -3,6 +3,7 @@
 // server's web page it is the browser's own history, with an address per page (urlRoutes.ts), so Back, reload and bookmarks work.
 // A video, photo or the full music player open over the page is a layer (urlRoutes.ts): Back closes it first, and on the web page it has
 // its own address and history entry (switching videos adds one, like YouTube).
+import {historyStep} from './platformWords'
 import {serverMode} from './bridge'
 import {getLibItem, onLibrary} from './library/libStore'
 import {getLibFilter, getLibView, onLibFilter, onLibView, setLibFilter, setLibView, type LibFilter, type LibView} from './library/libNav'
@@ -297,10 +298,10 @@ export function installHistory() {
     if (event.type === 'mouseup') go(event.button === 3 ? -1 : 1)
   }
   const keys = (event: KeyboardEvent) => {
-    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || editable(event.target)) return
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    const step = historyStep(event)
+    if (!step || editable(event.target)) return
     event.preventDefault()
-    go(event.key === 'ArrowLeft' ? -1 : 1)
+    go(step)
   }
   window.addEventListener('mousedown', mouse)
   window.addEventListener('mouseup', mouse)

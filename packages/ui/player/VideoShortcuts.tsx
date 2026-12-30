@@ -1,5 +1,6 @@
 // The keyboard-shortcuts sheet of the video player (opened with ? or from More). Esc closes it; the player's key
 // handler leaves the keypress to it, so the player itself stays open.
+import {commandCap} from '../platformWords'
 import {Button} from '../ui/controls'
 
 const groups: {title: string; rows: [string, string][]}[] = [
@@ -14,7 +15,7 @@ const groups: {title: string; rows: [string, string][]}[] = [
       [',  .', 'One frame back or forward (pauses first)'],
       ['[  ]', 'Set loop start (A) or end (B)'],
       ['V', 'Video list'],
-      ['Ctrl ←  Ctrl →', 'Previous or next chapter'],
+      [`${commandCap()} ←  ${commandCap()} →`, 'Previous or next chapter'],
       ['N  P', 'Next or previous video'],
       ['Hold the mouse on the video', 'Play at 2× while held'],
     ],

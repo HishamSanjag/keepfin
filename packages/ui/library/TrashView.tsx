@@ -1,6 +1,7 @@
 // The Trash page: what was deleted from the Keepfin folder waits here for 30 days. Restore is a button on each row; Delete for good is in
 // the row's menu and always asks first, as does Empty trash. The list is read from the trash folders by the main process, so it is
 // the same after a restart.
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import type {TrashEntry, TrashResult} from '../../shared/library'
 import {formatBytes, plural} from '../format'
@@ -242,7 +243,7 @@ function ConfirmErase({confirm, count, size, busy, onCancel, onConfirm}: {confir
         {empty
           ? `Erase ${plural(count, 'file')} (${formatBytes(size)}) for good? This can’t be undone.`
           : single
-            ? `“${single.title}” will be erased from this PC (${formatBytes(size)}). This can’t be undone.`
+            ? `“${single.title}” will be erased from ${words.thisPc} (${formatBytes(size)}). This can’t be undone.`
             : `Erase ${plural(count, 'file')} (${formatBytes(size)}) for good? This can’t be undone.`}
       </p>
       {busy && (

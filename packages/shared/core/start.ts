@@ -41,4 +41,4 @@ export type StartWords = {
 export const pages: readonly StartPage[] = Array.from(startPages(false)) as StartPage[]
 export const skipTo = startSkipTo() as StartPage
 export const introduces = (page: StartPage): boolean => startIntroduces(page)
-export const words: StartWords = JSON.parse(startWordsJson(false))
+export const startWords = (mac = false): StartWords => JSON.parse(startWordsJson(false, mac))

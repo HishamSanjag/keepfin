@@ -6,6 +6,7 @@ import {problemGroups} from '../../shared/core/copies.js'
 import type {RunSummary} from '../copies/placeRun.js'
 import {writeJsonAtomic} from '../store/atomic.js'
 import {hideOnWindows, openKeepfinFolder} from '../store/keepfinFolder.js'
+import {foldCase} from '../fsutil.js'
 
 const PREVIEW_DIFFERENCES = 20
 
@@ -20,15 +21,21 @@ const KIND_LINES: [string, string][] = [
   ['DeleteItem', 'Delete from your library (you confirmed)'],
 ]
 
-export const sameFolder = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
+export const sameFolder = (a: string, b: string) => foldCase(a) === foldCase(b)
 export const inside = (child: string, parent: string) => {
-  const c = process.platform === 'win32' ? child.toLowerCase() : child
-  const p = process.platform === 'win32' ? parent.toLowerCase() : parent
+  const c = foldCase(child)
+  const p = foldCase(parent)
   return c === p || c.startsWith(p.endsWith(path.sep) ? p : p + path.sep)
 }
 
-export async function winDrives(): Promise<string[]> {
-  if (process.platform !== 'win32') return []
+/** Where drives and disks show up: Windows' drive letters, or the folders of /Volumes on a Mac. */
+export async function driveRoots(platform: NodeJS.Platform = process.platform, volumes = '/Volumes'): Promise<string[]> {
+  if (platform === 'darwin') {
+    // the system disk is a link here, not a folder, so it is left out
+    const found = await fs.readdir(volumes, {withFileTypes: true}).catch(() => [])
+    return found.filter((entry) => entry.isDirectory()).map((entry) => path.join(volumes, entry.name)).sort()
+  }
+  if (platform !== 'win32') return []
   const out: string[] = []
   await Promise.all(
     'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(async (letter) => {

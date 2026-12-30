@@ -32,6 +32,8 @@ import {
   validateOptions,
   validateProxy,
 } from '../shared/policy.js'
+import {foldCase, isVolumeRoot} from './fsutil.js'
+import {words} from './words.js'
 
 export const MAX_CONCURRENCY = 6
 
@@ -254,7 +256,7 @@ export function validateFolder(value: unknown): string {
   if (typeof value !== 'string' || !path.isAbsolute(value) || value.length > 1000)
     throw new Error('Choose a folder for this space.')
   const normalized = path.normalize(value)
-  if (normalized === path.parse(normalized).root) throw new Error('Choose a folder, not a whole drive.')
+  if (isVolumeRoot(normalized)) throw new Error('Choose a folder, not a whole drive.')
   return normalized.replace(/[\\/]+$/, '')
 }
 
@@ -310,7 +312,7 @@ export function validateSpace(input: unknown): Space {
   const raw = input as Record<string, unknown>
   const id = typeof raw.id === 'string' ? raw.id : ''
   if (!spaceId.test(id)) throw new Error('Invalid space.')
-  if (raw.deviceOnly === true) throw new Error('Music on this PC is shown or hidden in Settings.')
+  if (raw.deviceOnly === true) throw new Error(`Music on ${words.thisPc} is shown or hidden in Settings.`)
   const name = typeof raw.name === 'string' ? raw.name.replace(/\s+/g, ' ').trim() : ''
   if (!name) throw new Error('Give this space a name.')
   if (name.length > 60) throw new Error('Space names can be up to 60 characters.')
@@ -374,7 +376,7 @@ export function validateSpace(input: unknown): Space {
   return space
 }
 
-const sameFolder = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
+const sameFolder = (a: string, b: string) => foldCase(a) === foldCase(b)
 
 const clash = (a: Space, b: Space) => a.type === 'folder' && b.type === 'folder' && sameFolder(a.folder, b.folder)
 

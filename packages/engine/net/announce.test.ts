@@ -4,6 +4,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {PeerClient, PeerHttpError} from './client.js'
 import {World, until} from './testkit.js'
+import {wirePlatform} from '../words.js'
 
 const stranger = (w: World, from: {identity: {keyPem: string; certPem: string}}, to: {port: number}) => new PeerClient({identity: from.identity, host: '127.0.0.1', port: to.port, pin: null, connectTimeoutMs: 3000})
 
@@ -16,7 +17,7 @@ test('a stranger may announce-ask a device: three facts, nothing else', async ()
     const body = await client.json<Record<string, unknown>>('GET', '/v1/announce')
     client.close()
     assert.deepEqual(Object.keys(body).sort(), ['id', 'n', 'p', 'v'])
-    assert.deepEqual(body, {v: 1, id: a.identity.deviceId.slice(0, 16), n: a.identity.name, p: 'windows'})
+    assert.deepEqual(body, {v: 1, id: a.identity.deviceId.slice(0, 16), n: a.identity.name, p: wirePlatform()})
     assert.match(String(body.id), /^[0-9a-f]{16}$/)
   } finally {
     await w.cleanup()

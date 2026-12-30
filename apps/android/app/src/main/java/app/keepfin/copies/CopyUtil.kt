@@ -133,6 +133,6 @@ private val SKIPPED_FILES = setOf("desktop.ini", "thumbs.db", ".ds_store")
 /** Temporary files, partial downloads and system files are not part of a library (spec 3). */
 internal fun skippedFile(name: String): Boolean {
     val lower = name.lowercase()
-    return lower.contains(".kftmp") || lower.endsWith(".part") || name.startsWith("~$") || lower in SKIPPED_FILES ||
+    return lower.contains(".kftmp") || lower.endsWith(".part") || name.startsWith("~$") || name.startsWith("._") || lower in SKIPPED_FILES ||
         lower.startsWith(".trashed-") || lower.startsWith(".keepfin-tmp-") || PROVIDER_TEMP.containsMatchIn(lower)
 }

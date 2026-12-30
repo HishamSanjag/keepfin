@@ -1,3 +1,4 @@
+import {shortcut} from '../platformWords'
 import {lazy, Suspense} from 'react'
 import {serverMode} from '../bridge'
 import {Group, SettingExpander} from '../ui/SettingCard'
@@ -15,7 +16,7 @@ export function HelpSettings() {
   return (
     <Group cards id="guide" title="Help">
       <Guide />
-      <SettingExpander anchor="shortcuts" icon="info" title="Keyboard shortcuts" description="Ctrl+K search · Space play or pause · Esc close">
+      <SettingExpander anchor="shortcuts" icon="info" title="Keyboard shortcuts" description={`${shortcut('K')} search · Space play or pause · Esc close`}>
         <ShortcutList />
       </SettingExpander>
     </Group>

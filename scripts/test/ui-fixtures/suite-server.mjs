@@ -37,6 +37,32 @@ export async function registerServerSuite({test, sent, last, calls}) {
   }
   const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
+  // what only the desktop has on these two pages (issue #82)
+  const openPage = async (page, label) => {
+    await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+    await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: label}).click()
+  }
+  for (const server of [true, false]) {
+    await test(
+      `server: ${server ? 'the web page leaves out' : 'the desktop keeps'} Start over, the Windows group and the music on this computer`,
+      async (page) => {
+        const panel = page.locator('.settings-panel')
+        const desktopOnly = async (expected, ...parts) => {
+          for (const part of parts) assert.equal(await part.count(), expected)
+        }
+        await openPage(page, 'Storage & copies')
+        await page.getByText('Main storage: your Keepfin folder').waitFor()
+        await desktopOnly(server ? 0 : 1, panel.getByRole('button', {name: 'Delete everything'}), panel.getByRole('heading', {name: 'Windows', exact: true}))
+        if (server) assert.doesNotMatch(await panel.innerText(), /this PC/i)
+        await openPage(page, 'Library & playback')
+        await page.getByRole('radiogroup', {name: 'Keepfin mode'}).waitFor()
+        await desktopOnly(server ? 0 : 1, panel.getByRole('switch', {name: 'Show the music on this PC'}))
+        if (server) assert.doesNotMatch(await panel.innerText(), /this PC/i)
+      },
+      {server, fake: {libraryScenario: 'v2'}},
+    )
+  }
+
   for (const mode of ['dark', 'light']) {
     await test(`server (${mode}): Connect opens a window that finds the servers, then signs in to the chosen one and shows who is signed in`, async (page) => {
       await openServer(page)

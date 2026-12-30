@@ -1,6 +1,7 @@
 // What a library item is on this PC (plan FILES-AND-PLACES section 6): the one plain state, its words and the actions, decided by the shared
 // core from facts the engine gathers (where the item is held, what the server knows). Facts are asked once per item (again after a minute,
 // and whenever the places change) and a row hears only about its own item.
+import {words} from '../platformWords'
 import {useEffect, useSyncExternalStore} from 'react'
 import {itemActions, itemPlace, type ItemAction, type ItemPlace, type PlaceFacts} from '../../shared/core/places'
 import {notOnThisPc, type LibraryItem} from '../../shared/library'
@@ -8,7 +9,7 @@ import type {WhereItemView} from '../../shared/where'
 import {native, onPush, serverMode} from '../bridge'
 import {getWhereItem} from '../settings/where/whereApi'
 
-const DEVICE = 'this PC'
+const DEVICE = words.thisPc
 const TTL_MS = 60_000
 const WIDTH = 4
 

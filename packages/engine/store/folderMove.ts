@@ -9,6 +9,8 @@ import type {FolderMove, MoveProgress} from '../../shared/storage.js'
 import {copyVerified} from '../library/files.js'
 import {readJson, writeJsonAtomic} from './atomic.js'
 import {setProfileFolder} from './profiles.js'
+import {words} from '../words.js'
+import {emptyListing} from '../fsutil.js'
 
 const moveFile = (deviceDir: string) => path.join(deviceDir, 'move.json')
 const backupFile = (deviceDir: string) => path.join(deviceDir, 'backup-pending.json')
@@ -27,7 +29,7 @@ export async function moveProblem(from: string, to: string): Promise<string | un
   if (placed) return placed
   const names = await fs.readdir(to).catch((error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? [] : undefined))
   if (!names) return 'Keepfin cannot open this folder. Pick another one.'
-  if (names.length) return 'Choose an empty folder, or a new one.'
+  if (!emptyListing(names)) return 'Choose an empty folder, or a new one.'
 }
 
 export async function requestMove(deviceDir: string, from: string, to: string, keepOld = false): Promise<void> {
@@ -69,6 +71,7 @@ export async function runMove(move: FolderMove, deps: MoveDeps): Promise<void> {
   if (!renamed && !copy) {
     try {
       await fs.mkdir(path.dirname(to), {recursive: true})
+      await fs.rm(path.join(to, '.DS_Store'), {force: true}).catch(() => undefined)
       await fs.rmdir(to).catch(() => undefined) // an empty folder the person picked; a rename needs the name free
       // a virus scanner or the search indexer often holds a folder for a moment: try the rename a few times before copying
       for (let attempt = 0; ; attempt++) {
@@ -125,7 +128,7 @@ export async function finishMove(move: FolderMove, deps: Pick<MoveDeps, 'deviceD
     } else if (left) await deps.trash(move.from)
     await forgetMove(deps.deviceDir)
   } catch {
-    note = `The old folder is still at ${move.from}, because another program (often File Explorer) had it open. Everything is in the new place and was checked. Close that program; Keepfin tries again each time it starts.`
+    note = `The old folder is still at ${move.from}, because another program (often ${words.fileManager}) had it open. Everything is in the new place and was checked. Close that program; Keepfin tries again each time it starts.`
   }
   deps.push({phase: 'done', done: 0, total: 0, bytesDone: 0, bytesTotal: 0, note})
 }

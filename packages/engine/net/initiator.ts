@@ -8,6 +8,7 @@ import type {DeviceIdentity} from './identity.js'
 import {fingerprintOf} from './identity.js'
 import type {PairLibraryRef, PairPeerInfo} from './pairing.js'
 import {PROTOCOL_VERSIONS} from './server.js'
+import {wirePlatform} from '../words.js'
 
 export class AskError extends Error {
   constructor(
@@ -122,7 +123,7 @@ export async function askToPair(options: AskOptions): Promise<PairPeerInfo> {
       const announced = parseAnnouncement(await client.json('GET', '/v1/announce', {timeoutMs: options.connectTimeoutMs ?? 5_000}))
       if (!announced?.code) throw new AskError('That device is not showing a code.', 'nocode')
     }
-    const startBody = {versions: PROTOCOL_VERSIONS, name: identity.name, platform: 'windows', libraries: options.libraries, ...(options.token ? {token: Buffer.from(options.token).toString('base64')} : {}), ...(options.code ? {code: options.code.token} : {})}
+    const startBody = {versions: PROTOCOL_VERSIONS, name: identity.name, platform: wirePlatform(), libraries: options.libraries, ...(options.token ? {token: Buffer.from(options.token).toString('base64')} : {}), ...(options.code ? {code: options.code.token} : {})}
     const started = await startPairing(client, startBody, options.waitForPeer)
     const spkiB = client.peerSpki!
     const peerId = deviceIdOf(spkiB)

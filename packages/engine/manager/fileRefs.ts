@@ -7,6 +7,7 @@ import {locateFile} from '../engine/outputs.js'
 import type {StoredJob} from '../migrate.js'
 import {markHistoryMoved, pendingMoves, rehomeHistory} from '../store/migration/history.js'
 import {sizeOf, type QueueCore} from './core.js'
+import {foldCase} from '../fsutil.js'
 
 export class FileRefs {
   constructor(private readonly core: QueueCore) {}
@@ -25,7 +26,7 @@ export class FileRefs {
   /** The library renamed or moved a file: history follows it. */
   relocateFile(from: string, to: string) {
     const same = (a: string | undefined, b: string) =>
-      !!a && (process.platform === 'win32' ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase() : path.normalize(a) === path.normalize(b))
+      !!a && foldCase(path.normalize(a)) === foldCase(path.normalize(b))
     let changed = false
     for (const job of this.core.jobs()) {
       if (same(job.file, from)) {
@@ -42,9 +43,9 @@ export class FileRefs {
 
   /** The library deleted these files: history keeps the entry but no longer points at them. */
   forgetFiles(paths: string[]) {
-    const gone = new Set(paths.map((file) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))))
+    const gone = new Set(paths.map((file) => foldCase(path.normalize(file))))
     const hit = (file: string | undefined) =>
-      !!file && gone.has(process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+      !!file && gone.has(foldCase(path.normalize(file)))
     let changed = false
     for (const job of this.core.jobs()) {
       if (hit(job.file)) {
@@ -63,7 +64,7 @@ export class FileRefs {
 
   /** What history holds for these files, taken before the library deletes them so Undo can point history at them again. */
   fileRefs(paths: string[]): {jobId: string; file?: string; files?: string[]; fileSize?: number}[] {
-    const key = (file: string) => (process.platform === 'win32' ? path.normalize(file).toLowerCase() : path.normalize(file))
+    const key = (file: string) => foldCase(path.normalize(file))
     const wanted = new Set(paths.map(key))
     const refs: {jobId: string; file?: string; files?: string[]; fileSize?: number}[] = []
     for (const job of this.core.jobs())
@@ -170,7 +171,7 @@ export class FileRefs {
 
   /** Whether a file is the saved file of another job (a match must never take it). */
   ownedByOther(job: StoredJob, file: string): boolean {
-    const key = (value: string) => (process.platform === 'win32' ? path.normalize(value).toLowerCase() : path.normalize(value))
+    const key = (value: string) => foldCase(path.normalize(value))
     const wanted = key(file)
     return this.core.jobs().some((other) => other !== job && ((!!other.file && key(other.file) === wanted) || !!other.files?.some((name) => key(name) === wanted)))
   }

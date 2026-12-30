@@ -1,5 +1,6 @@
 // A static index of every setting for the Settings search: title, a few keywords, category, and the anchor the card carries
 // (`id="setting-<anchor>"`). Choosing a result opens the category, scrolls to the anchor and highlights it. Pure.
+import {words} from '../platformWords'
 import {serverMode} from '../bridge'
 import {categoryLabel, desktopOnlyAnchors, visibleCategories, type SettingsCategory} from './sections'
 
@@ -38,8 +39,8 @@ export const settingsIndex: SettingEntry[] = [
   e('library', 'home-releases', 'Show new releases on Home', 'follow following artists new releases card home dismiss hide', 'Library'),
   e('library', 'routes', 'Where downloads go', 'spaces music videos photos routing everything else route automatic', 'Where downloads go'),
   e('library', 'spaces', 'Spaces', 'folders smart new space edit remove music videos', 'Spaces'),
-  e('library', 'device-music-switch', 'Show the music on this PC', 'music on this pc this device songs already here nothing copied scan', 'Music on this PC'),
-  e('library', 'device-music-folders', 'Folders it looks in', 'music on this pc add a folder remove hidden songs show again', 'Music on this PC'),
+  e('library', 'device-music-switch', `Show the music on ${words.thisPc}`, 'music on this pc mac this device songs already here nothing copied scan', `Music on ${words.thisPc}`),
+  e('library', 'device-music-folders', 'Folders it looks in', 'music on this pc mac add a folder remove hidden songs show again', `Music on ${words.thisPc}`),
   e('library', 'tags', 'Import tags from sources', 'genres categories tag', 'Tags'),
   e('library', 'normalize', 'Volume normalisation', 'loudness quiet loud replaygain volume level', 'Playback'),
   e('library', 'crossfade', 'Crossfade', 'gapless fade songs overlap', 'Playback'),
@@ -61,7 +62,7 @@ export const settingsIndex: SettingEntry[] = [
   // Server
   e('server', 'server', 'Keepfin Server', 'connect sign in address password home library sync offline stop using server combine', 'Keepfin Server'),
   // Devices
-  e('devices', 'status', 'This device, its name and Windows Firewall', 'reachable visible network firewall allow keepfin blocked blocking public turn on off switch rename name device name', 'This device'),
+  e('devices', 'status', words.mac ? 'This device and its name' : 'This device, its name and Windows Firewall', 'reachable visible network firewall allow keepfin blocked blocking public turn on off switch rename name device name', 'This device'),
   e('devices', 'paired', 'Your devices', 'paired permissions remove share library phone laptop connected route', 'Your devices'),
   e('devices', 'nearby', 'Available devices', 'nearby pair connect phone computer found scan looking same wifi network tailscale discover add by address code qr numbers link', 'Available devices'),
   e('devices', 'away', 'Away from home', 'tailscale vpn remote outside anywhere magicdns', 'Away from home'),
@@ -79,7 +80,7 @@ export const settingsIndex: SettingEntry[] = [
   e('notifications', 'notify-completed', 'Completed downloads', 'finished done alert', 'Alerts'),
   e('notifications', 'notify-failed', 'Download failures', 'errors failed alert', 'Alerts'),
   e('notifications', 'notify-sound', 'Notification sounds', 'sound chime quiet', 'Alerts'),
-  e('notifications', 'notify-progress', 'Taskbar progress', 'taskbar progress bar minimized', 'Alerts'),
+  e('notifications', 'notify-progress', words.mac ? 'Dock progress' : 'Taskbar progress', 'taskbar dock progress bar minimized', 'Alerts'),
   // Help & support
   e('help', 'guide', 'Features & how-to', 'help guide tutorial how to learn', 'Help'),
   e('help', 'shortcuts', 'Keyboard shortcuts', 'keys hotkeys ctrl search focus play pause space escape', 'Help'),
@@ -107,7 +108,8 @@ const ownerOnlyAnchors = new Set(['conversions', 'conversion-cache'])
 
 /** The entries the signed-in person can reach: on the server, only their pages (and the server's own), never the desktop-only ones. */
 export function searchableEntries(owner: boolean): SettingEntry[] {
-  if (!serverMode) return settingsIndex
+  // Windows Music is not there on a Mac
+  if (!serverMode) return words.mac ? settingsIndex.filter((entry) => entry.anchor !== 'windows-music') : settingsIndex
   const pages = new Set(visibleCategories(true, owner).map((item) => item.id))
   return [...settingsIndex.filter((entry) => !desktopOnlyAnchors.has(entry.anchor)), ...serverIndex].filter((entry) => pages.has(entry.category) && (owner || !ownerOnlyAnchors.has(entry.anchor)))
 }

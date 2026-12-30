@@ -96,15 +96,18 @@ export type Sidecars = {
 const subtitleSet = new Set<string>(subtitleExtensions)
 
 /** Files that belong to `file`: same stem, optionally with a language tag (`Title.en.vtt`). */
-export function sidecarsFrom(file: string, names: string[]): Sidecars {
+export function sidecarsFrom(file: string, names: string[], platform: NodeJS.Platform = process.platform): Sidecars {
+  // a Mac's other disks hand names back decomposed: compared composed, used as they are
+  const same = (name: string) => (platform === 'darwin' ? name.normalize('NFC') : name)
   const dir = path.dirname(file)
-  const stem = path.basename(file, path.extname(file))
+  const stem = same(path.basename(file, path.extname(file)))
   const lower = stem.toLowerCase()
   const result: Sidecars = {subtitles: []}
   for (const name of [...names].sort()) {
     const ext = extensionOf(name)
-    const base = name.slice(0, name.length - ext.length - 1)
-    if (name === path.basename(file)) continue
+    const spelled = same(name)
+    const base = spelled.slice(0, spelled.length - ext.length - 1)
+    if (spelled === same(path.basename(file))) continue
     if (isVideoCompanion('.video.' + ext)) {
       if (base.toLowerCase() === lower + '.video') result.video = path.join(dir, name)
       continue
@@ -116,7 +119,7 @@ export function sidecarsFrom(file: string, names: string[]): Sidecars {
       const label = language || ext.toUpperCase()
       result.subtitles.push({path: path.join(dir, name), label: result.subtitles.some((item) => item.label === label) ? `${label} (${ext})` : label})
     } else if (ext === 'lrc' && !language) result.lrc = path.join(dir, name)
-    else if (name.toLowerCase() === `${lower}.info.json`) result.info = path.join(dir, name)
+    else if (spelled.toLowerCase() === `${lower}.info.json`) result.info = path.join(dir, name)
   }
   return result
 }

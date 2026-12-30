@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useState} from 'react'
 import '../../styles/devices.css'
 import {useNav} from '../../nav'
@@ -105,7 +106,7 @@ export function DevicesSettings() {
           <span className="device-status-dot" aria-hidden="true" />
           <div className="device-status-text">
             <h3>Devices is off</h3>
-            <p className="small muted">Turning it on lets this PC find your other computers and phones and keep your library in step, directly, without an account.</p>
+            <p className="small muted">Turning it on lets {words.thisPc} find your other computers and phones and keep your library in step, directly, without an account.</p>
           </div>
           <label className="devices-switch">
             <span className="small">Devices off</span>
@@ -113,7 +114,7 @@ export function DevicesSettings() {
           </label>
           <IconButton icon="info" label="How devices work" onClick={() => setGuide('how')} />
         </div>
-        <p className="small muted">Windows may ask whether Keepfin can use the network. Allow it, so your phone and other computers can reach this PC on your home network.</p>
+        <p className="small muted">{words.system} may ask {words.mac ? 'whether Keepfin can find devices on your network' : 'whether Keepfin can use the network'}. Allow it, so your phone and other computers can reach {words.thisPc} on your home network.</p>
         {actionError && <InlineAlert>{actionError}</InlineAlert>}
         {guide && <DevicesGuide tailscale={state.tailscale} part={guide} onClose={() => setGuide(null)} />}
       </section>
@@ -132,7 +133,7 @@ export function DevicesSettings() {
           <div className="device-status-text">
             <h3>Devices</h3>
             <p className="small muted">
-              <strong>{state.thisDevice?.name ?? 'This PC'}</strong>{' '}
+              <strong>{state.thisDevice?.name ?? words.ThisPc}</strong>{' '}
               {name === null && (
                 <button type="button" className="link-btn" data-testid="devices-rename" onClick={() => setName(state.thisDevice?.name ?? '')}>
                   Rename
@@ -167,7 +168,7 @@ export function DevicesSettings() {
               onKeyDown={(event) => {
                 if (event.key === 'Escape') setName(null)
               }}
-              aria-label="Name of this PC"
+              aria-label={`Name of ${words.thisPc}`}
               aria-describedby="devices-rename-hint"
             />
             <Button size="sm" variant="primary" type="submit" disabled={!name.trim() || name.trim() === state.thisDevice?.name}>

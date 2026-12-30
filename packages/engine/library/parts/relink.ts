@@ -15,13 +15,14 @@ export class Relinker {
     const unplaced = /[\\/]\.keepfin[\\/]unplaced[\\/]/i.test(entry.path)
     const job = entry.jobId ? this.core.options.jobs?.().find((item) => item.id === entry.jobId) : undefined
     const template = job?.outputTemplate
-    const stemOf = (file: string) => path.basename(file, path.extname(file))
+    // a library that came from Windows keeps Windows paths in its history: win32 reads both kinds
+    const stemOf = (file: string) => path.win32.basename(file, path.win32.extname(file))
     const stems: string[] = []
     const addStem = (value: string | undefined) => {
       if (value && !stems.includes(value)) stems.push(value)
     }
     if (!unplaced) addStem(stemOf(entry.path))
-    if (template) addStem(path.basename(template).replace(/\.%\(ext\)s$/, ''))
+    if (template) addStem(path.win32.basename(template).replace(/\.%\(ext\)s$/, ''))
     if (job?.file) addStem(stemOf(job.file))
     addStem(entry.title)
     const folders: string[] = []
@@ -35,7 +36,7 @@ export class Relinker {
       // The job's own folder, below the space it was saved into, is where the file lives now (the folder moved, the layout stayed).
       for (const source of [template, job?.file]) {
         if (!source) continue
-        const parts = path.dirname(source).split(/[\\/]+/).filter(Boolean)
+        const parts = path.win32.dirname(source).split(/[\\/]+/).filter(Boolean)
         for (let take = 0; take <= Math.min(3, parts.length); take++) addFolder(path.join(space.folder, ...parts.slice(parts.length - take)))
       }
     }

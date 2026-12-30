@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useState, type FormEvent} from 'react'
 import {messageOf} from '../../bridge'
 import {Field} from '../../library/Field'
@@ -35,7 +36,7 @@ export function ServerAddresses({addresses, using}: {addresses: string[]; using:
   }
 
   return (
-    <Group id="server-addresses" title="Addresses" description="Add your Tailscale address or name to reach the server away from home. This PC uses whichever answers first.">
+    <Group id="server-addresses" title="Addresses" description={`Add your Tailscale address or name to reach the server away from home. ${words.ThisPc} uses whichever answers first.`}>
       <ul className="server-addresses" aria-label="Server addresses">
         {addresses.map((address) => (
           <li key={address}>

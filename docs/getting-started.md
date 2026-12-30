@@ -9,7 +9,26 @@ Get the latest version from the [downloads page](https://github.com/HishamSanjag
 | **Windows** | Keepfin Setup | Installs in a few clicks and updates itself quietly |
 | | Portable EXE | Runs without installing. To update, replace the file with the new one |
 | | MSI | For managed or company installs |
+| **Mac** (beta) | Keepfin Mac **arm64** | For a Mac with an Apple chip (M1 or later). See [On a Mac](#on-a-mac) |
+| | Keepfin Mac **x64** | For a Mac with an Intel processor. Photo posts can't be downloaded on these yet |
 | **Android** | Keepfin APK | Needs Android 8 or later. Your phone will ask you to allow installing from your browser or file app. Updates come from inside the app |
+
+### On a Mac
+
+The Mac version is new and in **beta**: it can still have bugs. Get it from the [beta's page](https://github.com/HishamSanjag/keepfin/releases/tag/v1.3.0-beta.1), and please [tell us](https://github.com/HishamSanjag/keepfin/issues) what doesn't work.
+
+Not sure which one? Choose Apple menu › **About This Mac**. If it says **Chip: Apple**, take **arm64**. If it says **Processor: Intel**, take **x64**.
+
+1. Open the downloaded file and drag Keepfin onto **Applications**.
+2. Open Keepfin. The first time, macOS says it could not check it, because Keepfin is not registered with Apple yet. Choose **Done**.
+3. Open **System Settings › Privacy & Security**, scroll down to **Security** and choose **Open Anyway** next to Keepfin.
+4. Type your Mac's password and choose **Open**. From then on it opens normally.
+
+Only do this with a file from our [releases page](https://github.com/HishamSanjag/keepfin/releases). Apple explains the steps in [Open a Mac app from an unknown developer](https://support.apple.com/guide/mac-help/mh40616/mac).
+
+When Keepfin asks to find devices on your local network, choose **Allow**. It needs that to find your phone, your PC and your Keepfin Server.
+
+To update, Keepfin tells you when there is a new version and opens the page to get it from. Drag the new one onto **Applications** and choose **Replace**. Your library and settings stay.
 
 ## First start
 

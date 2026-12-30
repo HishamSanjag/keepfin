@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useId, useState, type ChangeEvent, type ReactNode} from 'react'
 import {defaultSpaceFolder, HOME_SPACE_LIMIT, isInFolder, isKeptSpace, isPinned, spaceColorOf, spaceColors, spaceIconOf, spaceIcons, type Collection, type FolderLayout, type LibraryDeleteResult, type LibraryImportResult, type LibraryItem, type LibraryMoveResult, type SmartRules, type Space, type SpaceColor, type SpaceIcon, type SpaceKind, type SpaceNaming} from '../../shared/library'
 import {cleanRules, SmartRulesEditor} from './SmartRulesEditor'
@@ -480,7 +481,7 @@ function DeleteFilesDialog({ids}: {ids: string[]}) {
                 const what = done === 1 ? `“${items[0]?.title ?? 'the file'}”` : `${done} files`
                 const where = forGood
                   ? bin === 0 ? ' for good. Undo works until this notice closes.' : undoable === 0 ? ' for good.' : ` for good. Undo works until this notice closes for ${plural(undoable, 'file')} in your Keepfin folder.`
-                  : bin === 0 ? '' : undoable === 0 ? '. It went to the Recycle Bin.' : `. ${plural(bin, 'file')} went to the Recycle Bin and cannot be brought back here.`
+                  : bin === 0 ? '' : undoable === 0 ? `. It went to the ${words.bin}.` : `. ${plural(bin, 'file')} went to the ${words.bin} and cannot be brought back here.`
                 const message = failed.length
                   ? `Deleted ${plural(done, 'file')}. ${plural(failed.length, 'file')} couldn’t be deleted and stayed. ${failed[0].message}${where.replace(/^\./, '')}`
                   : `Deleted ${what}${where}`
@@ -516,14 +517,14 @@ function DeleteFilesDialog({ids}: {ids: string[]}) {
         <>
           <p>
             {forGood
-              ? `${items.length === 1 ? 'The file is' : 'The files are'} erased from this PC: no Keepfin trash and no Recycle Bin. For files in your Keepfin folder, Undo works until its notice closes. Playlists and history keep their entries, without the file.`
-              : `${items.length === 1 ? 'A file' : 'Files'} in your Keepfin folder ${items.length === 1 ? 'goes' : 'go'} to the Keepfin trash for 30 days, and Undo can bring ${items.length === 1 ? 'it' : 'them'} back right after. Any other file goes to the Recycle Bin. Playlists and history keep their entries, without the file.`}
+              ? `${items.length === 1 ? 'The file is' : 'The files are'} erased from ${words.thisPc}: no Keepfin trash and no ${words.bin}. For files in your Keepfin folder, Undo works until its notice closes. Playlists and history keep their entries, without the file.`
+              : `${items.length === 1 ? 'A file' : 'Files'} in your Keepfin folder ${items.length === 1 ? 'goes' : 'go'} to the Keepfin trash for 30 days, and Undo can bring ${items.length === 1 ? 'it' : 'them'} back right after. Any other file goes to the ${words.bin}. Playlists and history keep their entries, without the file.`}
           </p>
           <label className="delete-for-good">
             <input type="checkbox" checked={forGood} onChange={(event) => setForGood(event.target.checked)} />
             <span>
               <strong>Delete for good</strong>
-              <span className="muted small">Don’t keep {items.length === 1 ? 'it' : 'them'} in the Keepfin trash or the Recycle Bin</span>
+              <span className="muted small">Don’t keep {items.length === 1 ? 'it' : 'them'} in the Keepfin trash or the {words.bin}</span>
             </span>
           </label>
         </>

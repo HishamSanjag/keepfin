@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useState} from 'react'
 import type {ServerModeState} from '../../../shared/serverMode'
 import {messageOf} from '../../bridge'
@@ -32,7 +33,7 @@ export function ServerConnected({state}: {state: ServerModeState}) {
 
   return (
     <>
-      <Group id="server" title="Your server" description="This PC keeps a full copy of your library and keeps working when the server is off.">
+      <Group id="server" title="Your server" description={`${words.ThisPc} keeps a full copy of your library and keeps working when the server is off.`}>
         <dl className="server-facts">
           <div>
             <dt>Server address</dt>
@@ -70,8 +71,8 @@ export function ServerConnected({state}: {state: ServerModeState}) {
       <ServerAddresses addresses={conn.addresses} using={conn.url} />
       <ServerKeep keep={state.keep} />
       {state.notOnServer.length > 0 && (
-        <Group id="server-not-there" title={`${plural(state.notOnServer.length, 'item')} ${state.notOnServer.length === 1 ? 'is' : 'are'} only on this PC`}>
-          <ul className="server-only" aria-label="Only on this PC">
+        <Group id="server-not-there" title={`${plural(state.notOnServer.length, 'item')} ${state.notOnServer.length === 1 ? 'is' : 'are'} only on ${words.thisPc}`}>
+          <ul className="server-only" aria-label={`Only on ${words.thisPc}`}>
             {state.notOnServer.map((entry) => (
               <li key={entry.item}>
                 <strong>{entry.item}</strong>

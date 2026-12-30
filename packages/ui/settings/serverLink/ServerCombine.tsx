@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useState} from 'react'
 import {messageOf} from '../../bridge'
 import {SERVER_COMBINE_ID, serverCombineOps} from '../../serverLink'
@@ -61,7 +62,7 @@ export function CombineWithServer() {
 /** Settings › Server while the combine is still to do (the Connect window was closed before it). */
 export function ServerCombine() {
   return (
-    <Group id="server" title="Combine with the server" description="This PC and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.">
+    <Group id="server" title="Combine with the server" description={`${words.ThisPc} and your server each have a library. Combine them into one to start using the server. Your files stay where they are and nothing is deleted.`}>
       <CombineWithServer />
     </Group>
   )

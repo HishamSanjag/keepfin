@@ -22,8 +22,8 @@ fun startSkipTo(): String = Start.skipTo.name
 fun startIntroduces(page: String): Boolean = Start.introduces(StartPage.valueOf(page))
 
 @JsExport
-fun startWordsJson(phone: Boolean): String {
-    val w = Start.words(phone)
+fun startWordsJson(phone: Boolean, mac: Boolean): String {
+    val w = Start.words(phone, mac)
     val texts = mapOf(
         "welcomeEyebrow" to w.welcomeEyebrow, "welcomeTitle" to w.welcomeTitle, "welcomeBody" to w.welcomeBody,
         "sitesTitle" to w.sitesTitle, "sitesMore" to w.sitesMore, "musicLinks" to w.musicLinks,

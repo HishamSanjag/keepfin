@@ -35,7 +35,7 @@ export function parseAnnouncement(body: unknown): Announcement | undefined {
   if (!/^[0-9a-f]{16}$/.test(id)) return undefined
   const name = typeof b.n === 'string' ? b.n.trim().slice(0, 40) : ''
   if (!name) return undefined
-  const platform = b.p === 'windows' || b.p === 'android' ? b.p : ''
+  const platform = b.p === 'windows' || b.p === 'macos' || b.p === 'android' ? b.p : ''
   return {id, name, platform, ...(b.c === 1 ? {code: true} : {})}
 }
 

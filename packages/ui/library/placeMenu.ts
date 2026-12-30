@@ -1,5 +1,6 @@
 // The place actions of the item menu, the same in every state (plan section 6): Keep on this PC, Get it on this PC, Remove from this PC and
 // Where is it?. The core decides which are enabled and why a greyed one is greyed; this only does what the person chose.
+import {words} from '../platformWords'
 import type {LibraryItem} from '../../shared/library'
 import {messageOf} from '../bridge'
 import {getItemOnThisPc, removeFromThisPc, setAlwaysOnThisPc} from '../serverLink'
@@ -44,8 +45,8 @@ export function placeMenu(items: LibraryItem[], stateOf: (item: LibraryItem) => 
   const remove = entry('remove', 'close', (ids) =>
     void attempt(ids, async () => {
       const result = await removeFromThisPc(ids)
-      if (result.files) toast({tone: 'success', message: ids.length > 1 ? 'Removed from this PC. They are still in your library.' : 'Removed from this PC. It is still in your library.'})
-      else toast({tone: 'info', message: result.refused[0]?.reason ?? (ids.length > 1 ? 'They stay on this PC.' : 'It stays on this PC.')})
+      if (result.files) toast({tone: 'success', message: ids.length > 1 ? `Removed from ${words.thisPc}. They are still in your library.` : `Removed from ${words.thisPc}. It is still in your library.`})
+      else toast({tone: 'info', message: result.refused[0]?.reason ?? (ids.length > 1 ? `They stay on ${words.thisPc}.` : `It stays on ${words.thisPc}.`)})
     }),
   )
   const where: MenuItem | undefined = items.length === 1 ? {label: 'Where is it?', icon: 'info', onSelect: () => openDialog({type: 'where', id: items[0].id})} : undefined

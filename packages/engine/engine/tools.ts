@@ -441,6 +441,8 @@ export class ToolManager {
         },
       }
     }
+    // the only Mac build is for Apple silicon, and an engine that cannot start must not look ready
+    if (this.platform === 'darwin' && this.arch !== 'arm64') throw new Error('Photo posts need a Mac with an Apple chip for now. Videos and music work on this Mac.')
     if (channel === 'stable' && this.platform !== 'darwin') {
       // gallery-dl publishes stable standalone builds on Codeberg.
       const release = (await this.json(`${this.endpoints.codebergApi}/repos/mikf/gallery-dl/releases/latest`)) as GiteaRelease

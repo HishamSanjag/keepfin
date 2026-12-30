@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import type {WhereItemView} from '../../shared/where'
 import {messageOf, native} from '../bridge'
@@ -33,7 +34,7 @@ export function WhereItemDialog({id}: {id: string}) {
         <ul className="where-item-places" aria-label="Places that hold this file">
           {places.map((place) => (
             <li key={`${place.server ? 'server' : place.deviceId ?? place.name}`}>
-              <strong>{place.thisDevice ? 'This PC' : place.name}</strong>
+              <strong>{place.thisDevice ? words.ThisPc : place.name}</strong>
               {place.offline && <span className="muted small"> · not reachable now</span>}
             </li>
           ))}

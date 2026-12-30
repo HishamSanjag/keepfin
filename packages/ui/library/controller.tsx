@@ -1,3 +1,4 @@
+import {isCommandKey} from '../platformWords'
 import {useCallback, useEffect, useMemo, useRef, useState, type MouseEvent} from 'react'
 import type {LibraryItem} from '../../shared/library'
 import {readPreference, savePreference} from '../prefs'
@@ -83,7 +84,7 @@ export function useCollectionController(
       selecting,
       selected,
       activate: (id: string, index: number, event: MouseEvent | {shiftKey: boolean; ctrlKey: boolean; metaKey: boolean}) => {
-        const modifier = event.ctrlKey || event.metaKey
+        const modifier = isCommandKey(event)
         if (selectingRef.current || modifier || event.shiftKey) {
           if (!selectingRef.current) setSelectingState(true)
           if (event.shiftKey && anchor.current !== null) {

@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {memo, useEffect, useState} from 'react'
 import type {Job} from '../../shared/contracts'
 import {optionsSummary} from '../preview/extrasModel'
@@ -67,7 +68,7 @@ export function statusText(job: Job) {
 
 function TransferStats({job}: {job: Job}) {
   if (job.serverStage === 'waiting') return <span>Waiting for your server</span>
-  if (job.serverStage === 'coming') return <span className="tabular">Coming to this PC{job.comingPercent !== undefined ? ` · ${Math.round(job.comingPercent)}%` : ''}</span>
+  if (job.serverStage === 'coming') return <span className="tabular">Coming to {words.thisPc}{job.comingPercent !== undefined ? ` · ${Math.round(job.comingPercent)}%` : ''}</span>
   if (job.status === 'queued' && job.retry) return <RetryNote retry={job.retry} />
   if (job.status === 'queued') return <span>Waiting for a free slot</span>
   if (job.status === 'paused')
@@ -271,7 +272,7 @@ export const JobRow = memo(function JobRow({id, canMoveUp = false}: {id: string;
       <div className="job-actions">
         {job.serverStage === 'waiting' && (
           <Button size="sm" icon="download" onClick={() => void serverJobAction(id, 'here').catch((caught) => setServerError(messageOf(caught)))}>
-            Download on this PC instead
+            Download on {words.thisPc} instead
           </Button>
         )}
         {(job.status === 'downloading' || job.status === 'queued') && job.serverStage !== 'waiting' && job.serverStage !== 'coming' && (

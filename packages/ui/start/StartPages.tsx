@@ -1,6 +1,7 @@
+import {words as machine} from '../platformWords'
 import {useState} from 'react'
 import type {FolderChoice, StorageState} from '../../shared/storage'
-import {introduces, pages, skipTo, words, type StartPage} from '../../shared/core/start'
+import {introduces, pages, skipTo, startWords, type StartPage} from '../../shared/core/start'
 import {messageOf} from '../bridge'
 import {rememberStartMode, type KeepfinMode} from '../mode'
 import {DownloaderPicture, LibraryPicture} from '../onboarding/ModePictures'
@@ -10,6 +11,8 @@ import {FolderTreeArt} from '../setup/parts'
 import {createFolder, openExisting} from '../setup/storageApi'
 import {Button, InlineAlert, Spinner} from '../ui/controls'
 import {Icon} from '../ui/Icon'
+
+const words = startWords(machine.mac)
 
 const featureIcons = ['download', 'play', 'refresh', 'layers']
 

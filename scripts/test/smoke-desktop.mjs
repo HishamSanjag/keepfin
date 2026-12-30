@@ -11,6 +11,14 @@ import path from 'node:path'
 
 const userData = await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-desktop-smoke-'))
 const executable = process.argv[2]
+// KEEPFIN_SHOTS=<folder> keeps a picture of the main screens, to look at a system nobody here has.
+const shots = process.env.KEEPFIN_SHOTS
+const shoot = async (page, name) => {
+  if (!shots) return
+  await fs.mkdir(shots, {recursive: true})
+  await page.waitForTimeout(700)
+  await page.screenshot({path: path.join(shots, `${name}.png`)})
+}
 const {version} = JSON.parse(
   await fs.readFile(new URL('../../package.json', import.meta.url), 'utf8'),
 )
@@ -22,7 +30,7 @@ const app = await electron.launch({
   ...(executable
     ? {executablePath: executable, args: [`--user-data-dir=${userData}`]}
     : {args: ['.', `--user-data-dir=${userData}`]}),
-  env: {...env, KEEPFIN_FOLDER: '0'},
+  env: {...env, KEEPFIN_FOLDER: '0', KEEPFIN_USER_FOLDERS: path.join(userData, 'folders')},
   timeout: 60_000,
 })
 try {
@@ -36,8 +44,13 @@ try {
   assert.equal(await page.evaluate(() => typeof window.process), 'undefined')
   assert.deepEqual(
     await page.evaluate(() => Object.keys(window.keepfin).sort()),
-    ['onPush', 'pathForFile', 'request'],
+    ['onPush', 'pathForFile', 'platform', 'request'],
   )
+  assert.equal(await page.evaluate(() => window.keepfin.platform), process.platform)
+  if (process.platform === 'darwin') {
+    const menus = await app.evaluate(({Menu}) => Menu.getApplicationMenu()?.items.map((item) => item.label))
+    assert.deepEqual(menus, ['Keepfin', 'Edit', 'View', 'Window', 'Help'])
+  }
 
   const state = await page.evaluate(() => window.keepfin.request({op: 'state'}))
   assert.equal(state.platform, 'desktop')
@@ -91,13 +104,21 @@ try {
 
   const update = await page.evaluate(() => window.keepfin.request({op: 'updateState'}))
   assert.equal(update.current, version)
-  assert.equal(update.mode, executable ? 'installed' : 'development')
+  assert.equal(update.mode, !executable ? 'development' : process.platform === 'win32' ? 'installed' : 'unsupported')
 
   if (executable) {
     // Packaged builds ship a verified yt-dlp that seeds <userData>/tools without a download.
     const engine = await page.evaluate(() => window.keepfin.request({op: 'engineState'}))
     const ytdlp = engine.tools.find((tool) => tool.name === 'yt-dlp')
     assert.equal(ytdlp?.state, 'ready', `yt-dlp not ready: ${JSON.stringify(ytdlp)}`)
+  }
+  if (process.platform === 'darwin') {
+    // closing a Mac window hides it (music plays on, the Dock shows progress); the Dock brings the same page back
+    const visible = () => app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))
+    await app.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].close())
+    assert.deepEqual(await visible(), [false])
+    await app.evaluate(({app}) => app.emit('activate'))
+    assert.deepEqual(await visible(), [true])
   }
   assert.deepEqual(errors, [])
   console.log(
@@ -117,7 +138,7 @@ try {
   const launch = () =>
     electron.launch({
       ...(executable ? {executablePath: executable, args: [`--user-data-dir=${flagData}`]} : {args: ['.', `--user-data-dir=${flagData}`]}),
-      env: {...env, KEEPFIN_FOLDER: '1'},
+      env: {...env, KEEPFIN_FOLDER: '1', KEEPFIN_USER_FOLDERS: path.join(flagData, 'folders')},
       timeout: 60_000,
     })
   const ask = (page, request) => page.evaluate((r) => window.keepfin.request(r), request)
@@ -129,16 +150,16 @@ try {
     // First start through the real screens (the bridge alone once hid a bug in how the screens send the folder):
     // the system folder picker is replaced in the main process by one that returns the test folder.
     await fs.mkdir(folder, {recursive: true})
-    await flagApp.evaluate(({dialog}, picked) => {
+    await flagApp.evaluate(({app, dialog}, picked) => {
+      app.relaunch = () => {} // the app starts itself again after setup; here the test does, so the two never compete
       dialog.showOpenDialog = async () => ({canceled: false, filePaths: [picked]})
       dialog.showOpenDialogSync = () => [picked]
     }, folder)
+    await shoot(page, '1-welcome')
     await page.getByRole('button', {name: 'Skip intro'}).click()
     await page.getByRole('button', {name: 'Next', exact: true}).click()
     await page.getByRole('button', {name: 'Change…'}).click()
-    // never write a shortcut into the real Music folder
-    const shortcut = page.locator('.setup-host input[type="checkbox"]')
-    if (await shortcut.count()) await shortcut.first().uncheck()
+    await shoot(page, '2-folder')
     await page.getByRole('button', {name: 'Start using Keepfin'}).click()
     const findFolderJson = async (dir, depth = 0) => {
       for (const entry of await fs.readdir(dir, {withFileTypes: true}).catch(() => [])) {
@@ -202,6 +223,14 @@ try {
       else await new Promise((r) => setTimeout(r, 300))
     }
     assert.ok(settled, 'the first sync of the new copy finishes in the built app')
+    if (shots) {
+      await shoot(page, '3-home')
+      await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+      for (const group of ['Downloads', 'Library & playback', 'Storage & copies', 'Devices', 'Server', 'Appearance', 'Notifications', 'Help', 'About Keepfin']) {
+        await page.getByRole('navigation', {name: /settings/i}).getByRole('button', {name: group}).first().click()
+        await shoot(page, `4-settings-${group.toLowerCase().replace(/[^a-z]+/g, '-')}`)
+      }
+    }
     assert.equal(JSON.parse(await fs.readFile(path.join(target, '.keepfin', 'folder.json'), 'utf8')).generation >= 0, true)
     await flagApp.close()
     console.log('PASS: flag on: first start, folder created, reopened ready, library change kept after restart, a backup copy added and synced')

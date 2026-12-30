@@ -9,6 +9,7 @@ import {ExternalSorter, LineWriter} from './lines.js'
 import type {NameMap} from './names.js'
 import {toStat} from './fsops.js'
 import {code, DisconnectedError, rootGone} from './util.js'
+import {isAppleDouble} from '../fsutil.js'
 
 const SKIPPED_ROOT_DIRS = new Set(['.keepfin', 'keepfin exports'])
 const SKIPPED_FILES = new Set(['desktop.ini', 'thumbs.db', '.ds_store'])
@@ -16,7 +17,7 @@ const SKIPPED_FILES = new Set(['desktop.ini', 'thumbs.db', '.ds_store'])
 /** Temporary files, partial downloads and system files are not part of a library (spec 3). */
 export function skippedFile(name: string): boolean {
   const lower = name.toLowerCase()
-  return lower.includes('.kftmp') || lower.endsWith('.part') || name.startsWith('~$') || SKIPPED_FILES.has(lower)
+  return lower.includes('.kftmp') || lower.endsWith('.part') || name.startsWith('~$') || isAppleDouble(name) || SKIPPED_FILES.has(lower)
 }
 
 export interface InventoryResult {

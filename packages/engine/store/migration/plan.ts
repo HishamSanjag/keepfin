@@ -35,7 +35,7 @@ const posixDir = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastInde
 const posixBase = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1)
 
 export async function buildPlan(inventory: Inventory, options: PlanOptions): Promise<Plan> {
-  const caseInsensitive = options.caseInsensitive ?? process.platform === 'win32'
+  const caseInsensitive = options.caseInsensitive ?? (process.platform === 'win32' || process.platform === 'darwin')
   const exist = options.exists ?? exists
   const key = (rel: string) => (caseInsensitive ? rel.toLowerCase() : rel)
   const taken = new Set<string>()

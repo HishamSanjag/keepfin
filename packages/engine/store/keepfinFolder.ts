@@ -1,7 +1,8 @@
 import {execFile} from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import {readJson, writeJsonAtomic, CorruptJsonError} from './atomic.js'
+import {readJson, writeJsonAtomic} from './atomic.js'
+import {foldCase, emptyListing} from '../fsutil.js'
 
 /** The newest folder.json format this build reads. A folder is written as format 1 until a combine makes it format 2 (dev-docs/plans/LIBRARY-MERGE-CONTRACT.md section 1). */
 export const FOLDER_FORMAT = 2
@@ -61,7 +62,15 @@ export function validRecords(value: unknown): value is string {
   return !value.startsWith('/') && !value.includes('\\') && value.split('/').every((s) => s !== '' && s !== '.' && s !== '..')
 }
 
-export type OpenResult = {ok: true; folder: KeepfinFolder} | {ok: false; reason: 'missing' | 'not-a-keepfin-folder' | 'newer-format' | 'corrupt'}
+export type OpenResult = {ok: true; folder: KeepfinFolder} | {ok: false; reason: 'missing' | 'not-a-keepfin-folder' | 'newer-format' | 'corrupt' | 'no-access'}
+
+/** The system refused to open it: nothing is known about the folder, so it is not called damaged. */
+const refused = (error: unknown) => ['EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException | undefined)?.code ?? '')
+
+export const noAccessMessage = (platform: NodeJS.Platform = process.platform) =>
+  platform === 'darwin'
+    ? 'macOS did not let Keepfin open this folder. Allow it in System Settings › Privacy & Security › Files and Folders, then try again.'
+    : 'Keepfin is not allowed to open this folder. Check its permissions, then try again.'
 
 export const dataDir = (root: string) => path.join(root, DATA_DIR)
 export const folderJsonPath = (root: string) => path.join(dataDir(root), 'folder.json')
@@ -100,16 +109,26 @@ export async function createKeepfinFolder(root: string, options: CreateOptions):
   return {root, ...json}
 }
 
-/** [maxFormat] lets a test stand in for an older app (format 1 only reads format 1). */
-export async function openKeepfinFolder(root: string, options: {maxFormat?: number} = {}): Promise<OpenResult> {
-  const stat = await fs.stat(root).catch(() => undefined)
-  if (!stat || !stat.isDirectory()) return {ok: false, reason: 'missing'}
+type OpenOptions = {
+  maxFormat?: number
+  stat?: (target: string) => Promise<{isDirectory(): boolean}>
+  read?: (file: string) => Promise<unknown>
+}
+
+/** [maxFormat] lets a test stand in for an older app (format 1 only reads format 1); [stat] and [read] for a refusing system. */
+export async function openKeepfinFolder(root: string, options: OpenOptions = {}): Promise<OpenResult> {
+  let stat: {isDirectory(): boolean}
+  try {
+    stat = await (options.stat ?? fs.stat)(root)
+  } catch (error) {
+    return {ok: false, reason: refused(error) ? 'no-access' : 'missing'}
+  }
+  if (!stat.isDirectory()) return {ok: false, reason: 'missing'}
   let raw: unknown
   try {
-    raw = await readJson<unknown>(folderJsonPath(root))
+    raw = await (options.read ?? readJson<unknown>)(folderJsonPath(root))
   } catch (error) {
-    if (error instanceof CorruptJsonError) return {ok: false, reason: 'corrupt'}
-    return {ok: false, reason: 'corrupt'}
+    return {ok: false, reason: refused(error) ? 'no-access' : 'corrupt'}
   }
   if (raw === undefined) return {ok: false, reason: 'not-a-keepfin-folder'}
   if (!raw || typeof raw !== 'object') return {ok: false, reason: 'corrupt'}
@@ -185,7 +204,7 @@ export function normalizePath(p: string, platform: NodeJS.Platform = process.pla
   const sep = platform === 'win32' ? '\\' : '/'
   const root = (platform === 'win32' ? path.win32 : path.posix).parse(out).root
   while (out.length > root.length && out.endsWith(sep)) out = out.slice(0, -1)
-  return platform === 'win32' ? out.toLowerCase() : out
+  return foldCase(out, platform)
 }
 
 function isInside(child: string, parent: string, platform: NodeJS.Platform): boolean {
@@ -199,12 +218,14 @@ async function exists(p: string): Promise<boolean> {
   return fs.stat(p).then(() => true, () => false)
 }
 
-async function dropboxRoots(env: Record<string, string | undefined>): Promise<string[]> {
+async function dropboxRoots(env: Record<string, string | undefined>, platform: NodeJS.Platform): Promise<string[]> {
   const roots: string[] = []
-  for (const base of [env.APPDATA, env.LOCALAPPDATA]) {
-    if (!base) continue
+  const files = [env.APPDATA, env.LOCALAPPDATA].map((base) => base && path.join(base, 'Dropbox', 'info.json'))
+  if (platform === 'darwin' && env.HOME) files.push(path.join(env.HOME, '.dropbox', 'info.json'))
+  for (const file of files) {
+    if (!file) continue
     try {
-      const info = JSON.parse(await fs.readFile(path.join(base, 'Dropbox', 'info.json'), 'utf8')) as Record<string, unknown>
+      const info = JSON.parse(await fs.readFile(file, 'utf8')) as Record<string, unknown>
       for (const account of Object.values(info)) {
         const p = (account as {path?: unknown} | null)?.path
         if (typeof p === 'string' && p) roots.push(p)
@@ -223,7 +244,12 @@ export async function detectCloudApp(target: string, options: ChoiceEnv = {}): P
     const root = env[key]
     if (root && isInside(target, root, platform)) return 'onedrive'
   }
-  for (const root of await dropboxRoots(env)) if (isInside(target, root, platform)) return 'dropbox'
+  for (const root of await dropboxRoots(env, platform)) if (isInside(target, root, platform)) return 'dropbox'
+  if (platform === 'darwin') {
+    // macOS keeps the cloud apps' folders in the person's Library
+    const under = /\/library\/(?:cloudstorage\/(onedrive|dropbox|googledrive)|(mobile documents))(?=[-/]|$)/.exec(normalizePath(target, platform))
+    if (under) return under[2] ? 'icloud' : under[1] === 'googledrive' ? 'google-drive' : (under[1] as 'onedrive' | 'dropbox')
+  }
   const segments = normalizePath(target, platform).split(platform === 'win32' ? '\\' : '/')
   if (segments.some((s) => s === 'my drive')) return 'google-drive'
   if (env.LOCALAPPDATA && (await exists(path.join(env.LOCALAPPDATA, 'Google', 'DriveFS')))) {
@@ -250,7 +276,7 @@ export async function inspectFolderChoice(target: string, options: ChoiceEnv = {
   let empty = false
   let isKeepfinFolder = false
   if (isDir) {
-    empty = (await fs.readdir(target).catch(() => ['x'])).length === 0
+    empty = emptyListing(await fs.readdir(target).catch(() => ['x']))
     isKeepfinFolder = await exists(folderJsonPath(target))
   }
   const probe = isDir ? target : await nearestExisting(target)

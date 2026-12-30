@@ -1,3 +1,4 @@
+import {words as machine} from '../../platformWords'
 import {useEffect, useState} from 'react'
 import {formatBytes} from '../../../shared/contracts'
 import type {CopiesState, CopyHolds, CopyPlaceView, CopyVersion} from '../../../shared/copies'
@@ -383,8 +384,8 @@ export function CopyDialog({place, state, onState, onReview, onClose}: {place: C
               <label className="copy-choice">
                 <input type="radio" name="remove-files" checked={withFiles} onChange={() => setWithFiles(true)} />
                 <span>
-                  <strong>Also move its files to the Recycle Bin</strong>
-                  <small>The whole folder {place.path} goes to the Recycle Bin, with everything in it. You can restore it from there.</small>
+                  <strong>Also move its files to the {machine.bin}</strong>
+                  <small>The whole folder {place.path} goes to the {machine.bin}, with everything in it. You can restore it from there.</small>
                 </span>
               </label>
             </fieldset>

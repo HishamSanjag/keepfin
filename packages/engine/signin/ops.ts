@@ -4,6 +4,7 @@ import {allSites, googleBlockedMessage, siteByKey} from '../../shared/core/signi
 import type {Request, SignInOutcome, SignInState} from '../../shared/contracts.js'
 import type {SignInStore} from './store.js'
 import type {SignInResult} from './window.js'
+import {words} from '../words.js'
 
 export type SignInOpsDeps = {
   store: SignInStore
@@ -13,7 +14,7 @@ export type SignInOpsDeps = {
   clear: (siteKey: string) => Promise<void>
 }
 
-const NOT_KEPT = 'This PC cannot keep a sign-in safely (no password store is available), so Keepfin cannot save one.'
+const NOT_KEPT = `${words.ThisPc} cannot keep a sign-in safely (no password store is available), so Keepfin cannot save one.`
 
 function siteKeyOf(request: Request): string {
   const key = request.site

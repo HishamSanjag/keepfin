@@ -10,6 +10,8 @@
  * FORM: Desktop workbench, rail + single working column; container-query responsive (icon rail,
  *   then bottom bar).
  */
+import {onAsked} from './asked'
+import {isCommandKey, macKeys} from './platformWords'
 import {lazy, Suspense, useEffect, useRef, useState} from 'react'
 import {useOverlay} from './player/play'
 import {native, serverMode} from './bridge'
@@ -47,7 +49,7 @@ import {PersonSheet, PhoneTabBar, PhoneTopBar} from './shell/PhoneShell'
 import {usePhone} from './shell/phone'
 import {startActivity} from './activity'
 import {UpdatePrompt} from './shell/UpdatePrompt'
-import {onFollowFound, onReveal, requestGroupFocus, useMeta} from './store'
+import {onFollowFound, requestGroupFocus, useMeta} from './store'
 import {reportCheck} from './library/collectionActions'
 import {serverLinkAvailable, startServerLink} from './serverLink'
 import {ConnectWindow} from './settings/serverLink/ConnectWindow'
@@ -81,24 +83,48 @@ function pressable(target: EventTarget | null) {
 
 const CARD_STEP = 0.05
 
-/** Ctrl + / Ctrl − / Ctrl 0 and Ctrl + wheel over the page change Card size, never while typing. */
+const announceCardSize = () => toast({tone: 'info', key: 'card-size', duration: 1500, message: `Card size ${Math.round(getCardPrefs().scale * 100)}%`})
+
+/** A notification click or the Mac's menu bar; what came while the app was opening is done once its first page shows. */
+function useAsked(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return
+    return onAsked((event) => {
+      if (event.type === 'reveal') {
+        const {tab, group} = event
+        navigate(group ? 'Downloads' : tab)
+        if (group) window.dispatchEvent(new CustomEvent('keepfin-downloads-filter', {detail: 'finished'}))
+        // After the tab switch has rendered, so a row on the screen being hidden cannot claim it.
+        if (group) setTimeout(() => requestGroupFocus(group), 80)
+      } else if (event.command === 'settings') navigate('Settings', 'downloads')
+      else if (event.command === 'help') navigate('Settings', 'help', 'guide')
+      else {
+        if (event.command === 'cardsReset') setCardScale(1)
+        else stepCardScale(event.command === 'cardsBigger' ? CARD_STEP : -CARD_STEP)
+        announceCardSize()
+      }
+    })
+  }, [ready])
+}
+
+/** Ctrl (⌘ on a Mac) with + − 0, or with the wheel, over the page change Card size, never while typing. */
 function useCardSizeKeys() {
   useEffect(() => {
-    const announce = () => toast({tone: 'info', key: 'card-size', duration: 1500, message: `Card size ${Math.round(getCardPrefs().scale * 100)}%`})
     const keydown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || editable(event.target)) return
+      if (!isCommandKey(event) || event.altKey || editable(event.target)) return
       if (event.key === '+' || event.key === '=') stepCardScale(CARD_STEP)
       else if (event.key === '-' || event.key === '_') stepCardScale(-CARD_STEP)
       else if (event.key === '0') setCardScale(1)
       else return
       event.preventDefault()
-      announce()
+      announceCardSize()
     }
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || editable(document.activeElement) || !(event.target as Element).closest('#main')) return
+      // a trackpad pinch arrives as Ctrl + wheel, on a Mac too
+      if (!(event.ctrlKey || (macKeys && event.metaKey)) || editable(document.activeElement) || !(event.target as Element).closest('#main')) return
       event.preventDefault()
       stepCardScale(event.deltaY < 0 ? CARD_STEP : -CARD_STEP)
-      announce()
+      announceCardSize()
     }
     window.addEventListener('keydown', keydown)
     window.addEventListener('wheel', wheel, {passive: false})
@@ -113,7 +139,7 @@ function useGlobalCapture() {
   const [dragging, setDragging] = useState(false)
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      const command = (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
+      const command = isCommandKey(event) && !event.shiftKey && !event.altKey
       if (command && event.key.toLowerCase() === 'b') {
         event.preventDefault()
         toggleRail()
@@ -190,12 +216,6 @@ function useGlobalCapture() {
     window.addEventListener('dragover', over)
     window.addEventListener('dragleave', leave)
     window.addEventListener('drop', drop)
-    const unsubscribe = onReveal((tab, group) => {
-      navigate(group ? 'Downloads' : tab)
-      if (group) window.dispatchEvent(new CustomEvent('keepfin-downloads-filter', {detail: 'finished'}))
-      // After the tab switch has rendered, so a row on the screen being hidden cannot claim it.
-      if (group) setTimeout(() => requestGroupFocus(group), 80)
-    })
     const stopFound = onFollowFound((found) => reportCheck(found.id, found.name, found))
     return () => {
       stopFound()
@@ -208,7 +228,6 @@ function useGlobalCapture() {
       window.removeEventListener('dragover', over)
       window.removeEventListener('dragleave', leave)
       window.removeEventListener('drop', drop)
-      unsubscribe()
     }
   }, [])
   return dragging
@@ -239,6 +258,8 @@ export function App() {
     started.current = true
     openFirstPage(() => applyStartPage(meta.settings.startPage, libraryOn))
   }, [meta.ready, meta.settings.startPage, libraryOn])
+  // after the start page, so what was asked for is not replaced by it
+  useAsked(meta.ready)
   // Downloader-only mode shows no library surfaces: a stale route (or switching mode while on one) lands on Downloads.
   useEffect(() => {
     if (!libraryOn && libraryTabs.includes(tab)) navigate('Downloads')

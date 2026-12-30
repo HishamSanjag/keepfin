@@ -1,6 +1,6 @@
 // Downloads the engine binaries that ship inside the desktop installer (resources/tools):
-// yt-dlp.exe (SHA-256 checked against the release SHA2-256SUMS) and gallery-dl.exe
-// (checked against the release SHA256SUMS). Writes build/tools/tools.json, which the
+// yt-dlp (SHA-256 checked against the release SHA2-256SUMS) and gallery-dl (checked against the
+// release's checksums), for the system this runs on. Writes build/tools/tools.json, which the
 // app reads at first start to seed <userData>/tools. The app updates them afterwards.
 import {createHash} from 'node:crypto'
 import fs from 'node:fs/promises'
@@ -9,6 +9,7 @@ import {fileURLToPath} from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const out = path.join(root, 'build', 'tools')
+const mac = process.platform === 'darwin'
 const agent = {'User-Agent': 'Keepfin-build'}
 const exists = (file) =>
   fs.stat(file).then(
@@ -63,15 +64,23 @@ const sources = {
   'yt-dlp': async () => {
     const tag = await latestTag('yt-dlp/yt-dlp')
     const base = `https://github.com/yt-dlp/yt-dlp/releases/download/${tag}`
-    const sum = checksums(await get(`${base}/SHA2-256SUMS`)).get('yt-dlp.exe')
+    const asset = mac ? 'yt-dlp_macos' : 'yt-dlp.exe'
+    const sum = checksums(await get(`${base}/SHA2-256SUMS`)).get(asset)
     return {
-      file: 'yt-dlp.exe',
+      file: mac ? 'yt-dlp' : 'yt-dlp.exe',
       version: tag,
-      url: `${base}/yt-dlp.exe`,
+      url: `${base}/${asset}`,
       sha256: sum,
     }
   },
   'gallery-dl': async () => {
+    // the Mac builds are published on GitHub, with a digest per file
+    if (mac) {
+      if (process.arch !== 'arm64') return undefined // there is no build for Intel Macs
+      const release = await get('https://api.github.com/repos/gdl-org/builds/releases/latest', 'json')
+      const asset = release.assets?.find((a) => a.name === 'gallery-dl_macos')
+      return {file: 'gallery-dl', version: release.tag_name, url: asset?.browser_download_url, sha256: asset?.digest?.match(/^sha256:([a-f0-9]{64})$/)?.[1]}
+    }
     const release = await get(
       'https://codeberg.org/api/v1/repos/mikf/gallery-dl/releases/latest',
       'json',
@@ -100,6 +109,10 @@ for (const [name, resolve] of Object.entries(sources)) {
   const target = (file) => path.join(out, file)
   try {
     const source = await resolve()
+    if (!source) {
+      console.log(`${name}: no build for this computer`)
+      continue
+    }
     if (!source.sha256)
       throw new Error(`no checksum published for ${source.file}`)
     const cached = manifest[name]
@@ -116,7 +129,7 @@ for (const [name, resolve] of Object.entries(sources)) {
     const actual = createHash('sha256').update(data).digest('hex')
     if (actual !== source.sha256)
       throw new Error(`checksum mismatch for ${source.file}`)
-    await fs.writeFile(target(source.file), data)
+    await fs.writeFile(target(source.file), data, {mode: 0o755})
     manifest[name] = {
       file: source.file,
       version: source.version,

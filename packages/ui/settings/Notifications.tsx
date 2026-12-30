@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import {
   notificationDefaults,
@@ -13,7 +14,7 @@ const options: [keyof NotificationPreferences, string, string, string][] = [
   ['completed', 'Completed downloads', 'Click the notification to show the saved file.', 'check'],
   ['failed', 'Download failures', 'Opens the app to review the error and retry.', 'warning'],
   ['sound', 'Notification sounds', 'Uses the system alert sound. Quiet modes still apply.', 'volume'],
-  ['progress', 'Taskbar progress', 'Shows progress on the taskbar icon while the app is minimized.', 'speed'],
+  ['progress', words.mac ? 'Dock progress' : 'Taskbar progress', `Shows progress on the ${words.mac ? 'Dock' : 'taskbar'} icon while the app is minimized.`, 'speed'],
 ]
 
 export function Notifications() {
@@ -47,7 +48,7 @@ export function Notifications() {
     try {
       const next = await request<NotificationState>({op, notifications: preferences})
       setState(next)
-      if (op === 'notificationTest') setNotice('Test sent. If no banner appears, check Windows notification settings or Do not disturb.')
+      if (op === 'notificationTest') setNotice(`Test sent. If no banner appears, check ${words.mac ? 'Mac' : 'Windows'} notification settings or Do not disturb.`)
     } catch (e) {
       if (op === 'notificationConfigure') setState(previous)
       setError(messageOf(e))
@@ -58,7 +59,7 @@ export function Notifications() {
   const preferences = state?.preferences || notificationDefaults
   return (
     <>
-      <Group cards title="Alerts" description="Alerts are sent while the app is running. Closing the app stops downloads.">
+      <Group cards title="Alerts" description={`Alerts are sent while the app is running. ${words.mac ? 'Quitting' : 'Closing'} the app stops downloads.`}>
         {options.map(([key, title, description, icon]) => {
           const off = !state || pending || (key !== 'enabled' && !preferences.enabled)
           return (
@@ -78,7 +79,7 @@ export function Notifications() {
         <InlineAlert tone="info">System notification controls are available in the installed desktop app.</InlineAlert>
       )}
       {state && !state.supported && (
-        <InlineAlert tone="warning">System notifications are unavailable on this device. Taskbar progress still works.</InlineAlert>
+        <InlineAlert tone="warning">System notifications are unavailable on this device. {words.mac ? 'Dock' : 'Taskbar'} progress still works.</InlineAlert>
       )}
       {(error || state?.lastError) && <InlineAlert>{error || state?.lastError}</InlineAlert>}
       {notice && <InlineAlert tone="info">{notice}</InlineAlert>}
@@ -88,7 +89,7 @@ export function Notifications() {
             Send test notification
           </Button>
           <Button variant="ghost" icon="external" disabled={pending} onClick={() => void run('notificationSettings')}>
-            Windows notification settings
+            {words.mac ? 'Mac' : 'Windows'} notification settings
           </Button>
         </div>
       )}

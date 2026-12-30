@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useEffect, useId, useRef, useState} from 'react'
 import '../../styles/copies.css'
 import {messageOf} from '../../bridge'
@@ -115,14 +116,14 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
     body = (
       <>
         {(error || loadError) && <InlineAlert>{error || loadError}</InlineAlert>}
-        {device.server && <p>Combine this PC’s library with your library on the server.</p>}
+        {device.server && <p>Combine {words.thisPc}’s library with your library on the server.</p>}
         <p>{combineQuestion(preview, name)}</p>
         <fieldset className="copy-holds devices-setup-direction devices-combine-keep">
           <legend>Keep the name, spaces and settings of</legend>
           {(
             [
               ['theirs', `${name}’s library`, `The library on ${name}.`],
-              ['mine', 'This PC’s library', 'The library on this PC.'],
+              ['mine', `${words.ThisPc}’s library`, `The library on ${words.thisPc}.`],
             ] as const
           ).map(([value, title, line]) => (
             <label key={value} className="copy-choice">
@@ -156,7 +157,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
         </p>
         <div className="combine-flow" aria-label="Before and after">
           <div className="combine-lib">
-            <span>This PC</span>
+            <span>{words.ThisPc}</span>
             <strong className="tabular">{preview.items.toLocaleString()}</strong>
             <small>{preview.items === 1 ? 'item' : 'items'}</small>
           </div>
@@ -176,7 +177,7 @@ export function CombineStep({device, onClose}: {device: Target; onClose: () => v
           </div>
         </div>
         {picture.tiles.length > 0 && (
-          <ul className="combine-tiles" aria-label="What happens to this PC’s items">
+          <ul className="combine-tiles" aria-label={`What happens to ${words.thisPc}’s items`}>
             {picture.tiles.map((tile) => (
               <li key={tile.key} className={`combine-tile combine-tile-${tile.key}`} title={tile.sentence}>
                 <Icon name={tile.icon} size={16} />
@@ -333,7 +334,7 @@ export function SeparateDialog({device, onClose}: {device: Target; onClose: () =
               </fieldset>
             )}
             <p className="muted">Changes you made since combining are not brought back.</p>
-            <p className="muted">Nothing is deleted from this PC’s folder.</p>
+            <p className="muted">Nothing is deleted from {words.thisPc}’s folder.</p>
           </>
         )}
       </div>

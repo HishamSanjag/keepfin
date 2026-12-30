@@ -4,6 +4,7 @@
 // as `art`; it sits at the right so the title keeps its place.
 import type {CSSProperties, ReactNode} from 'react'
 import {canGoBack, goBack} from '../history'
+import {macKeys} from '../platformWords'
 import {Icon} from '../ui/Icon'
 import {PhoneBarTitle} from './phoneBar'
 
@@ -28,7 +29,7 @@ export function PageCrumbs({items, onBack}: {items: Crumb[]; onBack?: () => void
         type="button"
         className="crumb-back"
         aria-label="Back"
-        title="Back (Alt+Left)"
+        title={macKeys ? 'Back (⌘[)' : 'Back (Alt+Left)'}
         onClick={() => stepBack(items, onBack)}
       >
         <Icon name="arrowLeft" size={15} />

@@ -37,7 +37,7 @@ export function visibleCategories(server: boolean, owner: boolean): {id: Setting
 }
 
 /** Settings that exist only on the desktop: their search results are left out on the server. */
-export const desktopOnlyAnchors: ReadonlySet<string> = new Set(['open-with', 'windows-music', 'start-over', 'start-over-storage', 'whats-new'])
+export const desktopOnlyAnchors: ReadonlySet<string> = new Set(['open-with', 'device-music-switch', 'device-music-folders', 'windows-music', 'start-over', 'start-over-storage', 'whats-new'])
 
 export type SettingsTarget = {category: SettingsCategory; /** The setting or group to scroll to and highlight. */ anchor?: string}
 

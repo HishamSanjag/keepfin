@@ -16,6 +16,20 @@ One sentence explaining the main change for users.
 
 - A problem from the last release that is gone.
 
+## Mac
+
+### New
+
+- A new thing you can do, in one short line.
+
+### Better
+
+- Something that already existed and now works better.
+
+### Fixed
+
+- A problem from the last release that is gone.
+
 ## Android
 
 ### New

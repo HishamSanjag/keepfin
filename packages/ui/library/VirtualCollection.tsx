@@ -1,3 +1,4 @@
+import {isCommandKey} from '../platformWords'
 import {useVirtualizer} from '@tanstack/react-virtual'
 import {useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode} from 'react'
 import {cardSize, type CardKind} from '../../shared/core/layout'
@@ -131,7 +132,7 @@ export function VirtualCollection({
 
   function onKeyDown(event: KeyboardEvent) {
     if ((event.target as HTMLElement).closest('input, textarea, select')) return
-    if (onSelectAll && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'a') {
+    if (onSelectAll && isCommandKey(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'a') {
       event.preventDefault()
       onSelectAll()
       return

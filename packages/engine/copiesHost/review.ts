@@ -10,6 +10,7 @@ import {readJson, writeJsonAtomic} from '../store/atomic.js'
 import {reassignReplica} from '../store/keepfinFolder.js'
 import type {HostCore, Runtime} from './core.js'
 import {nameOf} from './helpers.js'
+import {words} from '../words.js'
 
 export class CopiesReview {
   constructor(private readonly core: HostCore) {}
@@ -84,7 +85,7 @@ export class CopiesReview {
         make('missingEverywhere', r.path, `${name} is missing everywhere`, 'The file is gone from your library and from the copy. If another copy has it, restore it from there.', ['dismiss'], r.itemId)
         break
       case 'NameCollision':
-        make('nameCollision', r.path, `Two files share the name ${name}`, 'The copy has two entries that Windows treats as one name. Keepfin left both alone.', ['dismiss'], r.itemId)
+        make('nameCollision', r.path, `Two files share the name ${name}`, `The copy has two entries that ${words.system} treats as one name. Keepfin left both alone.`, ['dismiss'], r.itemId)
         break
       case 'UnknownFile':
         make('unknownFile', r.path, `${name} is not in your library`, 'It is on the copy, but your library does not list it, so Keepfin does not copy, change or delete it.', ['dismiss'], r.itemId)

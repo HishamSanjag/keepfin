@@ -77,7 +77,7 @@ export function deviceStatus(device: Pick<PairedDevice, 'online' | 'lastSync' | 
   return device.lastSync ? 'Up to date' : 'Syncing…'
 }
 
-export const platformName = (platform: string) => (platform === 'android' ? 'Android phone' : platform === 'windows' ? 'Windows PC' : 'Device')
+export const platformName = (platform: string) => (platform === 'android' ? 'Android phone' : platform === 'windows' ? 'Windows PC' : platform === 'macos' ? 'Mac' : 'Device')
 
 /** How long Keepfin looks for devices once the page is open (or Search again is pressed). */
 export const SEARCH_MS = 60_000

@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useEffect, useState} from 'react'
 import {musicVideoWords, type MusicVideoFound} from '../../shared/library'
 import {formatDuration} from '../format'
@@ -127,7 +128,7 @@ export function RemoveMusicVideoDialog({id}: {id: string}) {
               const result = await libraryAct('libraryRemoveMusicVideo', id)
               setBusy(false)
               if (result.ok) {
-                toast({tone: 'success', message: `Removed the music video for “${item.title}”. It went to the Recycle Bin.`})
+                toast({tone: 'success', message: `Removed the music video for “${item.title}”. It went to the ${words.bin}.`})
                 closeDialog()
               }
             }}
@@ -137,7 +138,7 @@ export function RemoveMusicVideoDialog({id}: {id: string}) {
         </>
       }
     >
-      <p>The video file goes to the Recycle Bin. The song stays in your library.</p>
+      <p>The video file goes to the {words.bin}. The song stays in your library.</p>
     </Dialog>
   )
 }

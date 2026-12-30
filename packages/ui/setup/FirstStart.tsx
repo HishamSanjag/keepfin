@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import {useState} from 'react'
 import type {FolderChoice, StorageState} from '../../shared/storage'
 import {messageOf} from '../bridge'
@@ -123,7 +124,7 @@ export function FirstStart({state, onDone, onBack}: {state: StorageState; onDone
           <section className="setup-step" aria-busy={busy || undefined}>
             <StepHeading>New to Keepfin, or bringing a Keepfin folder?</StepHeading>
             <SetupHero>
-              Everything you keep (music, videos, photos, playlists and history) lives in one Keepfin folder on this PC.
+              Everything you keep (music, videos, photos, playlists and history) lives in one Keepfin folder on {words.thisPc}.
             </SetupHero>
             <div className="setup-choices">
               <ChoiceCard icon="sparkle" title="I am new here" text="Start fresh. Next you choose where Keepfin keeps its folder.">

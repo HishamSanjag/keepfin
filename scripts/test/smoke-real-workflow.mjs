@@ -9,7 +9,9 @@ import ffmpeg from 'ffmpeg-static'
 
 // Exercise the actual renderer -> trusted IPC -> DownloadManager -> yt-dlp/ffmpeg.
 // All source media, profile, output files and screenshots live in an isolated temp directory.
-const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-real-ui-'))
+const dir = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'keepfin-real-ui-')))
+const env = {...process.env, KEEPFIN_FOLDER: '0', KEEPFIN_USER_FOLDERS: path.join(dir, 'folders')}
+delete env.ELECTRON_RUN_AS_NODE
 const profile = path.join(dir, 'profile'),
   output = path.join(dir, 'downloads')
 await fs.mkdir(profile)
@@ -49,13 +51,16 @@ const server = createServer((req, res) => {
 })
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const url = `http://127.0.0.1:${server.address().port}/fixture.mp4`
+// The built app when its path is given, else the development build.
+const built = process.argv[2]
+const target = built ? {executablePath: built, args: [`--user-data-dir=${profile}`]} : {args: ['.', `--user-data-dir=${profile}`]}
 let app
 try {
-  app = await electron.launch({args: ['.', `--user-data-dir=${profile}`], env: {...process.env, KEEPFIN_FOLDER: '0'}, timeout: 60_000})
+  app = await electron.launch({...target, env, timeout: 60_000})
   const page = await app.firstWindow()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
-  page.setDefaultTimeout(120_000)
+  page.setDefaultTimeout(30_000)
   const nav = page.getByRole('navigation', {name: 'Main navigation'})
   await nav.waitFor()
   const request = (req) => page.evaluate((req) => window.keepfin.request(req), req)
@@ -83,7 +88,7 @@ try {
   assert.ok(video, 'a video job exists')
   assert.equal(video.status, 'completed', video.error)
   assert.equal(path.extname(video.file), '.mp4')
-  assert.ok(video.file.startsWith(output))
+  assert.ok(video.file.startsWith(path.join(dir, 'folders', 'videos')), `videos go to the Videos space: ${video.file}`)
   assert.ok((await fs.stat(video.file)).size > 0)
 
   // 2. Audio: same link as MP3 via Audio.
@@ -91,7 +96,7 @@ try {
   await field.fill(url)
   await page.locator('.download-btn').waitFor()
   await page.getByRole('radiogroup', {name: 'What to keep'}).getByRole('radio', {name: 'Audio', exact: true}).click()
-  await page.getByRole('radio', {name: /^High, MP3/}).click()
+  await page.getByRole('radio', {name: /^320 kbps, MP3/}).click()
   await page.locator('.download-btn').click()
   jobs = await finished(2)
   const audio = jobs.find((job) => job.kind === 'audio')
@@ -104,7 +109,7 @@ try {
   const libraryCount = (target) => target.evaluate(async () => (await window.keepfin.request({op: 'libraryState'})).items.length)
   await expect.poll(() => libraryCount(page)).toBe(2)
   await app.close()
-  app = await electron.launch({args: ['.', `--user-data-dir=${profile}`], env: {...process.env, KEEPFIN_FOLDER: '0'}, timeout: 60_000})
+  app = await electron.launch({...target, env, timeout: 60_000})
   const again = await app.firstWindow()
   again.on('pageerror', (error) => errors.push(error.message))
   await again.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Downloads'}).click()

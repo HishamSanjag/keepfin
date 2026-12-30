@@ -36,7 +36,7 @@ export function createHistoryRoutes(deps: HistoryDeps): (ctx: RouteContext) => P
       for (const raw of body.records) {
         const record = cleanRecord(raw)
         // the device is who it was enrolled as, whatever the body says; a device never writes a record for the server
-        if (record) records.push({...record, where: 'device', ranOn: device?.name ?? record.ranOn, ...(device?.platform === 'android' || device?.platform === 'windows' ? {platform: device.platform} : {})})
+        if (record) records.push({...record, where: 'device', ranOn: device?.name ?? record.ranOn, ...(device?.platform === 'android' || device?.platform === 'windows' || device?.platform === 'macos' ? {platform: device.platform} : {})})
       }
       const added = await store.add(records)
       if (added) ctx.log.info('download', `${person.name}'s device "${device?.name ?? 'a device'}" added ${added} ${added === 1 ? 'download' : 'downloads'} to the history`)

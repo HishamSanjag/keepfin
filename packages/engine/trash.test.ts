@@ -88,7 +88,7 @@ test('a delete leaves enough in the trash to list and restore it after a restart
     assert.deepEqual(await fs.readdir(keepfinTrashDir(f.dir)), folders)
     const saved = JSON.parse(await fs.readFile(path.join(keepfinTrashDir(f.dir), folders[0], 'item.json'), 'utf8'))
     assert.equal(saved.id, a.id)
-    assert.equal(saved.relPath, path.join('Music', 'a.mp3'))
+    assert.equal(saved.relPath, 'Music/a.mp3')
     assert.equal(saved.entry.favorite, true)
 
     await f.restart()

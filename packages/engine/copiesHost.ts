@@ -39,18 +39,19 @@ import type {BuildConfig} from './cloud/oauth.js'
 import type {CloudTestRoute} from './cloud/route.js'
 import type {PeerBridge, PeerJobPayload, PeerPlaceSpec} from './net/peerPlace.js'
 import {readJson, writeJsonAtomic} from './store/atomic.js'
-import {inspectFolderChoice, openKeepfinFolder} from './store/keepfinFolder.js'
+import {inspectFolderChoice, noAccessMessage, openKeepfinFolder} from './store/keepfinFolder.js'
 import type {OpDraft} from './store/mapping.js'
 import type {StoreClient} from './store/storeClient.js'
 import {CopiesBackups} from './copiesHost/backups.js'
 import {CopiesCloud} from './copiesHost/cloud.js'
 import type {HostCore, LocalFile, Pending, Runtime} from './copiesHost/core.js'
-import {cloudStopped, emptyPreview, inside, prepareCopyFolder, previewFrom, removeFreshCopyFolder, sameFolder, suggestName, winDrives} from './copiesHost/helpers.js'
+import {cloudStopped, emptyPreview, inside, prepareCopyFolder, previewFrom, removeFreshCopyFolder, sameFolder, suggestName, driveRoots} from './copiesHost/helpers.js'
 import {LibrarySide} from './copiesHost/librarySide.js'
 import {CopiesReview} from './copiesHost/review.js'
 import {CopiesView} from './copiesHost/view.js'
 import {planRetry, runUnfinished} from './copiesHost/retry.js'
 import {RunQueue} from './copiesHost/queue.js'
+import {words} from './words.js'
 
 // prepareCopyFolder stays importable from here
 export {prepareCopyFolder} from './copiesHost/helpers.js'
@@ -80,7 +81,6 @@ export type CopiesHostDeps = {
   watchMs?: number
   /** Debounce of "sync when the library changes". */
   changeDebounceMs?: number
-  /** The drive roots to look at (default: the Windows drive letters). */
   drives?(): Promise<string[]>
   /** Cloud accounts (dev-docs/plans/KEEPFIN-CLOUD-SPEC.md). Absent: the screen offers no cloud path. */
   cloud?: {accounts: CloudAccounts; config: BuildConfig; openExternal(url: string): Promise<void>; test?: CloudTestRoute}
@@ -433,7 +433,7 @@ export class CopiesHost {
       if (known) return {...base, problem: `This is already your copy "${known.name || 'Copy'}".`}
       isCopy = true
     } else if (opened.reason === 'newer-format') return {...base, problem: 'This folder was made by a newer version of Keepfin.'}
-    else if (opened.reason === 'corrupt') return {...base, problem: 'This Keepfin folder is damaged.'}
+    else if (opened.reason === 'corrupt' || opened.reason === 'no-access') return {...base, problem: opened.reason === 'corrupt' ? 'This Keepfin folder is damaged.' : noAccessMessage()}
     if (!choice.writable) return {...base, problem: 'Keepfin cannot write to this folder. Pick another one.'}
     for (const [id, l] of Object.entries(this.local.places)) {
       if (this.snap.places.some((p) => p.id === id && !p.removed) && sameFolder(path.resolve(l.path), path.resolve(target))) return {...base, problem: 'This folder is already one of your copies.'}
@@ -631,17 +631,17 @@ export class CopiesHost {
       this.schedulePush()
     }
     const local = this.local.places[id]
-    step(deleteFiles ? 'Moving its files to the Recycle Bin…' : 'Stopping the copy…')
+    step(deleteFiles ? `Moving its files to the ${words.bin}…` : 'Stopping the copy…')
     try {
       this.pause(id)
       if (deleteFiles) {
         const folder = local && !local.cloud && !local.peer ? local.path : undefined
-        if (!folder || !this.deps.trash) throw new Error('Only a copy in a folder or on a drive can have its files moved to the Recycle Bin.')
+        if (!folder || !this.deps.trash) throw new Error(`Only a copy in a folder or on a drive can have its files moved to the ${words.bin}.`)
         if (isInFolder(folder, this.deps.mainRoot) || isInFolder(this.deps.mainRoot, folder)) throw new Error('This copy is inside or around your Keepfin folder, so its files stay.')
         try {
           if (await fs.stat(folder).catch(() => undefined)) await this.deps.trash(folder)
         } catch {
-          throw new Error(`Keepfin could not move ${folder} to the Recycle Bin. Another program (often File Explorer) may have it open; close it and try again. The copy was not removed.`)
+          throw new Error(`Keepfin could not move ${folder} to the ${words.bin}. Another program (often ${words.fileManager}) may have it open; close it and try again. The copy was not removed.`)
         }
       }
       step('Forgetting the copy…')
@@ -658,7 +658,7 @@ export class CopiesHost {
     }
     this.rt.delete(id)
     await this.refreshSnapshot()
-    const files = deleteFiles ? 'Its files are in the Recycle Bin.' : local && !local.cloud && !local.peer && local.path ? `Its files stay in ${local.path}.` : 'Its files stay where they are.'
+    const files = deleteFiles ? `Its files are in the ${words.bin}.` : local && !local.cloud && !local.peer && local.path ? `Its files stay in ${local.path}.` : 'Its files stay where they are.'
     this.report = {title: `${name} was removed`, detail: files, warn: false, at: this.deps.now()}
     this.schedulePush()
     return this.viewPart.build()
@@ -902,7 +902,7 @@ export class CopiesHost {
 
   private async recognise(): Promise<void> {
     const missing = this.snap.places.filter((p) => !p.removed && this.local.places[p.id] && !this.local.places[p.id].cloud && !this.local.places[p.id].peer && !this.runtime(p.id).connected)
-    const drives = await (this.deps.drives ?? winDrives)()
+    const drives = await (this.deps.drives ?? driveRoots)()
     const key = drives.join(',')
     const changed = key !== this.lastDriveKey
     this.lastDriveKey = key

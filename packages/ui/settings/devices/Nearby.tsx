@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useMemo, useState} from 'react'
 import type {DiscoveredDevice, DevicesState} from '../../../shared/devices'
 import {Button, Segmented, Spinner} from '../../ui/controls'
@@ -136,7 +137,7 @@ function Circle({devices, searching, onConnect, busy, disabled, onShowList}: {de
         {searching && <span className="devices-sweep" aria-hidden="true" />}
         <span className="devices-circle-me">
           <Icon name="sidebar" size={20} />
-          <strong>This PC</strong>
+          <strong>{words.ThisPc}</strong>
         </span>
         {placed.map(({device, slot}) => {
           const {x, y} = slotPosition(slot)
@@ -237,7 +238,9 @@ function Troubleshoot({state, disabled, onClose, onAllowFirewall, onAddByAddress
           )}
         </li>
         <li>
-          {state.firewall.blocked ? (
+          {words.mac ? (
+            'If macOS asked about finding devices on your network, allow Keepfin in System Settings › Privacy & Security › Local Network.'
+          ) : state.firewall.blocked ? (
             <>
               Windows Firewall is blocking other devices.{' '}
               <Button size="sm" variant="primary" onClick={onAllowFirewall}>

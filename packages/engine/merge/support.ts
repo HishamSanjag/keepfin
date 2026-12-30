@@ -18,6 +18,7 @@ import {CombineService} from './service.js'
 import {SeparateEngine} from './separate.js'
 import {clientStore} from './stores.js'
 import type {MergeDeps, MergeFences, MergeNet, MergeStore, ProfileInfo} from './types.js'
+import {words} from '../words.js'
 
 export interface CombineBase {
   deviceDir: string
@@ -93,7 +94,7 @@ export async function combineSupport(base: CombineBase): Promise<CombineSupport>
     deviceDir: base.deviceDir,
     newId: randomUUID,
     now: Date.now,
-    deviceName: os.hostname().slice(0, 40) || 'This PC',
+    deviceName: os.hostname().slice(0, 40) || words.ThisPc,
     profile: () => {
       const p = live?.profile ?? boot
       if (!p) throw new Error('There is no library on this device yet.')

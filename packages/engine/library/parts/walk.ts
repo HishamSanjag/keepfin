@@ -4,6 +4,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import {mediaKindOf, type LibraryItemKind} from '../../../shared/library.js'
 import {musicVideoNames} from '../tags.js'
+import {isAppleDouble} from '../../fsutil.js'
 
 const MAX_WALK = 100_000
 /** Files still being written by a download or an edit. */
@@ -42,7 +43,7 @@ export async function walkMedia(root: string, options: WalkOptions = {}): Promis
         const relative = path.relative(root, full).split(path.sep).join('/').toLowerCase()
         if (ignored.some((item) => relative === item || relative.startsWith(item + '/'))) continue
         pending.push(full)
-      } else if (dirent.isFile() && isWanted(dirent.name, options.kind) && !intermediate.test(dirent.name) && !videos.has(dirent.name.toLowerCase())) found.push(full)
+      } else if (dirent.isFile() && !isAppleDouble(dirent.name) && isWanted(dirent.name, options.kind) && !intermediate.test(dirent.name) && !videos.has(dirent.name.toLowerCase())) found.push(full)
     }
   }
   return found

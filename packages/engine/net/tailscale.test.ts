@@ -1,7 +1,7 @@
 // Tailscale (dev-docs/plans/DEVICES-DISCOVERY.md D3): detection from the adapters, the status JSON, and what the service shows.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {detectTailscaleAddress, isTailscaleAddress, isTailscaleHost, parseTailscaleStatus, tailscaleProgram, windowsStatusReader} from './tailscale.js'
+import {detectTailscaleAddress, isTailscaleAddress, isTailscaleHost, parseTailscaleStatus, tailscaleProgram, tailscaleStatusReader} from './tailscale.js'
 import {until, World} from './testkit.js'
 
 const STATUS = {
@@ -59,9 +59,9 @@ test('a stopped Tailscale is not running; garbage is nothing; hostile names are 
 test('the status reader runs only the Tailscale program in Program Files, without a shell, and only on Windows when it exists', async () => {
   assert.equal(tailscaleProgram({ProgramFiles: 'D:\\Programs'} as never), 'D:\\Programs\\Tailscale\\tailscale.exe')
   assert.equal(tailscaleProgram({} as never), 'C:\\Program Files\\Tailscale\\tailscale.exe')
-  assert.equal(await windowsStatusReader({platform: 'linux', exists: () => true})(), undefined)
-  assert.equal(await windowsStatusReader({platform: 'win32', exists: () => false})(), undefined, 'not installed')
-  assert.equal(await windowsStatusReader({platform: 'win32', exists: () => true, program: 'C:\\no\\such\\tailscale.exe', timeoutMs: 500})(), undefined, 'a program that cannot start')
+  assert.equal(await tailscaleStatusReader({platform: 'linux', exists: () => true})(), undefined)
+  assert.equal(await tailscaleStatusReader({platform: 'win32', exists: () => false})(), undefined, 'not installed')
+  assert.equal(await tailscaleStatusReader({platform: 'win32', exists: () => true, program: 'C:\\no\\such\\tailscale.exe', timeoutMs: 500})(), undefined, 'a program that cannot start')
 })
 
 test('the page state says Tailscale is on (with the name once the status was read) or off', async () => {

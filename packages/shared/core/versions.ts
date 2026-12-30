@@ -30,6 +30,6 @@ export function pickRelease(versions: string[], channel: UpdateChannel, current:
  * The few bullets worth showing in the "update available" dialog: the bullets of the platform's section
  * of the release notes (or every bullet when the notes have no platform headings), as short plain text.
  */
-export function releaseHighlights(notes: string | undefined, platform: 'windows' | 'android' = 'windows', limit = 3): string[] {
+export function releaseHighlights(notes: string | undefined, platform: 'windows' | 'mac' | 'android' = 'windows', limit = 3): string[] {
   return Array.from(releasesHighlights(notes ?? null, platform, limit))
 }

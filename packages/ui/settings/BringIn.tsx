@@ -1,6 +1,7 @@
 // Bring spaces into the Keepfin folder (dev-docs/plans/KEEPFIN-FOLDER-MOVE.md, D3/D5): Storage's "outside your Keepfin folder" notice
 // and Edit space › Use the default folder. Each space is pointed at its default folder, then its files move (or copy) there with
 // Move to space, which keeps every item, its playlists, favourite and plays.
+import {words as machine} from '../platformWords'
 import {useState} from 'react'
 import {defaultSpaceFolder, isInFolder, type Space} from '../../shared/library'
 import {plural} from '../format'
@@ -94,7 +95,7 @@ export function BringInDialog({spaces, root, onClose}: {spaces: Space[]; root: s
           )
         })}
       </ul>
-      <p className="muted small">Move in checks each copy before the original goes to the Recycle Bin. Copy in keeps the originals. Leave keeps them where they are.</p>
+      <p className="muted small">Move in checks each copy before the original goes to the {machine.bin}. Copy in keeps the originals. Leave keeps them where they are.</p>
       {error && <InlineAlert tone="error">{error}</InlineAlert>}
     </Dialog>
   )

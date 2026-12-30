@@ -4,6 +4,7 @@ import {native} from '../bridge'
 import {Button, InlineAlert, ProgressBar} from '../ui/controls'
 import {Dialog} from '../ui/Dialog'
 import {Icon} from '../ui/Icon'
+import {words} from '../platformWords'
 import {covered, loadNotes, runUpdate, skipVersion, useUpdates} from '../updates'
 
 /**
@@ -36,7 +37,7 @@ export function UpdatePrompt() {
   if (!candidate || !settled || !state || !version) return null
 
   const installed = state.mode === 'installed'
-  const bullets = releaseHighlights(state.notes, 'windows')
+  const bullets = releaseHighlights(state.notes, words.mac ? 'mac' : 'windows')
   const close = () => {
     setLater(version)
     setEngaged(undefined)
@@ -96,7 +97,7 @@ export function UpdatePrompt() {
                 }
               }}
             >
-              {installed ? 'Update now' : 'View releases'}
+              {installed ? 'Update now' : words.mac ? 'Open the download page' : 'View releases'}
             </Button>
           </>
         )
@@ -127,7 +128,13 @@ export function UpdatePrompt() {
         )}
         {phase === 'available' && <p className="muted small">Your downloads and library stay.</p>}
         {!installed && phase === 'available' && (
-          <p className="muted small">This copy is portable, so replace the program file with the new download.</p>
+          <p className="muted small">
+            {words.mac
+              ? 'Open the new download and drag Keepfin onto Applications, in place of this one.'
+              : state.mode === 'msi'
+                ? 'Install the new MSI over this copy.'
+                : 'This copy is portable, so replace the program file with the new download.'}
+          </p>
         )}
         {error && <InlineAlert>{error}</InlineAlert>}
       </div>

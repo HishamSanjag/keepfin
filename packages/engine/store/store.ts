@@ -47,6 +47,7 @@ import {
 import {readJson, writeJsonAtomic} from './atomic.js'
 import {recordsPath} from './keepfinFolder.js'
 import type {OpDraft} from './mapping.js'
+import {wirePlatform} from '../words.js'
 
 export {keyString, listingLast, peekSegmentSigner, segmentBytes, segmentFilesSync, segmentOps, signedSegmentBytes, type OpRef} from './segmentFiles.js'
 
@@ -438,7 +439,7 @@ export class KeepfinStore {
   }
 
   private async writeActorNote() {
-    const note = {name: this.options.deviceName ?? 'Windows', platform: 'windows', appVersion: this.options.appVersion ?? '', lastSeenAt: new Date(this.options.now()).toISOString()}
+    const note = {name: this.options.deviceName ?? (wirePlatform() === 'macos' ? 'Mac' : 'Windows'), platform: wirePlatform(), appVersion: this.options.appVersion ?? '', lastSeenAt: new Date(this.options.now()).toISOString()}
     await writeJsonAtomic(path.join(this.recordsRoot, 'actors', `${this.actor}.json`), note)
   }
 

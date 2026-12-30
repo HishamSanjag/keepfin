@@ -1,3 +1,4 @@
+import {words} from '../../platformWords'
 import {useState} from 'react'
 import '../../styles/server.css'
 import {messageOf} from '../../bridge'
@@ -10,7 +11,7 @@ import {ServerCombine} from './ServerCombine'
 import {ServerConnected} from './ServerConnected'
 import {LeaveDialog} from './ConnectionDialogs'
 
-const intro = 'Use a Keepfin Server as the main home of your library. This PC keeps a full copy and keeps working when the server is off.'
+const intro = `Use a Keepfin Server as the main home of your library. ${words.ThisPc} keeps a full copy and keeps working when the server is off.`
 
 /** Forget a server this PC was removed from: its library is this PC's own and nothing is deleted. */
 function Removed() {
@@ -27,11 +28,11 @@ function Removed() {
   }
   return (
     <Group id="server" title="Removed from the server">
-      <p>{removedDialog('this PC').message}</p>
+      <p>{removedDialog(words.thisPc).message}</p>
       {error && <InlineAlert>{error}</InlineAlert>}
       <div className="server-actions">
         <Button loading={busy} onClick={() => void forget()}>
-          {removedDialog('this PC').primary}
+          {removedDialog(words.thisPc).primary}
         </Button>
       </div>
     </Group>
@@ -53,7 +54,7 @@ function Paused() {
     }
   }
   return (
-    <Group id="server" title="Paused" description="Paused. This PC works on its own until you start using the server again.">
+    <Group id="server" title="Paused" description={`Paused. ${words.ThisPc} works on its own until you start using the server again.`}>
       {error && <InlineAlert>{error}</InlineAlert>}
       <div className="server-actions">
         <Button variant="primary" loading={busy} onClick={() => void resume()}>
@@ -84,7 +85,7 @@ export function ServerSettings() {
   if (conn && status === 'removed') return <Removed />
   if (conn && status === 'signedOut')
     return (
-      <Group id="server" title="Sign in again" description={`This PC was signed out of ${conn.url}. Sign in again to keep your library in step.`}>
+      <Group id="server" title="Sign in again" description={`${words.ThisPc} was signed out of ${conn.url}. Sign in again to keep your library in step.`}>
         <div className="server-actions">
           <Button variant="primary" onClick={() => openConnect({url: conn.url, person: conn.personName, again: true})}>
             Sign in again

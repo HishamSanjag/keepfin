@@ -1,4 +1,5 @@
 // Features & how-to. The text comes from content/guide.json (shared with Android); this file only lays it out.
+import {guideText} from '../platformWords'
 import {useMemo, useState} from 'react'
 import guide from '../../../content/guide.json'
 import {setLibView} from '../library/libNav'
@@ -19,15 +20,21 @@ type Feature = {
 }
 type Section = {id: string; title: string; features: Feature[]}
 
-/** The shared text is written for touch; on Windows "tap" reads as "click". */
-const forDesktop = (text: string) => text.replace(/Tap/g, 'Click').replace(/tap/g, 'click')
+/** The shared text is written for touch and Windows; here "tap" reads as "click", and a Mac gets its own words and keys. */
+const forDesktop = (text: string) => guideText(text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click'))
 
 const sections: Section[] = (guide.sections as Section[])
   .map((section) => ({
     ...section,
     features: section.features
       .filter((feature) => !feature.platforms || feature.platforms.includes('desktop'))
-      .map((feature) => ({...feature, summary: forDesktop(feature.summary), steps: (feature.desktopSteps || feature.steps)?.map(forDesktop)})),
+      .map((feature) => ({
+        ...feature,
+        title: guideText(feature.title),
+        summary: forDesktop(feature.summary),
+        steps: (feature.desktopSteps || feature.steps)?.map(forDesktop),
+        notes: {desktop: feature.notes?.desktop && guideText(feature.notes.desktop)},
+      })),
   }))
   .filter((section) => section.features.length)
 

@@ -1,3 +1,4 @@
+import {words} from '../platformWords'
 import type {ReactNode} from 'react'
 import {focusCapture} from '../capture/useCapture'
 import {useCan} from '../server'
@@ -27,7 +28,7 @@ export function EmptySpace({space}: {space: Space}) {
   if (space.deviceOnly)
     return (
       <EmptyState icon="music" title="No music found yet">
-        Keepfin looks in the folders listed in <strong>Settings › Library & playback › Music on this PC</strong>. Add a folder there, or put songs in one of them.
+        Keepfin looks in the folders listed in <strong>Settings › Library & playback › Music on {words.thisPc}</strong>. Add a folder there, or put songs in one of them.
       </EmptyState>
     )
   const custom = !(builtinSpaceIds as readonly string[]).includes(space.id)

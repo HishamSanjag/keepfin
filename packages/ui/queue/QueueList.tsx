@@ -1,3 +1,4 @@
+import {commandCap} from '../platformWords'
 import {memo, useMemo, type ReactNode} from 'react'
 import type {JobStatus} from '../../shared/contracts'
 import {plural, speedLabel} from '../format'
@@ -139,7 +140,7 @@ export const QueueList = memo(function QueueList({filter = 'all', onFilter}: {fi
               'This browser preview shows the interface only. Install Keepfin for Windows to inspect links and save media locally.'
             ) : (
               <>
-                Paste a link above, drop links onto the window, or press <span className="nowrap"><Kbd>Ctrl</Kbd> <Kbd>V</Kbd></span> anywhere. Transfers
+                Paste a link above, drop links onto the window, or press <span className="nowrap"><Kbd>{commandCap()}</Kbd> <Kbd>V</Kbd></span> anywhere. Transfers
                 appear here with live speed and progress.
               </>
             )}
