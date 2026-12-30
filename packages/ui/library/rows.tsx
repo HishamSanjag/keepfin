@@ -10,12 +10,11 @@ import {request, serverMode} from '../bridge'
 import {navigate} from '../nav'
 import {qualityChip} from '../player/panels'
 import {usePlayer} from '../player/playerStore'
-import {isUnavailable} from '../sharedspaces/registry'
 import {IconButton} from '../ui/controls'
 import {Icon} from '../ui/Icon'
 import {Menu} from '../ui/Menu'
 import {Art, Mosaic, ProgressTick} from './Art'
-import {CollectionContext} from './collectionContext'
+import {CollectionContext, removedLine} from './collectionContext'
 import {itemMenu} from './itemMenu'
 import {setLibView} from './libNav'
 import {isVideoSong, toggleFavorite, useLibItem} from './libStore'
@@ -190,7 +189,7 @@ function ItemRow({id, state, number, lead = true, line, columns, plain, wide}: I
   if (!item) return <div className={`row ${kind} is-gone`} />
   const selected = api.selected.has(id)
   const artist = item.artist || item.albumArtist
-  const gone = api.removed?.has(id) ? (isUnavailable(id) ? 'Needs the server' : 'Removed from the playlist · kept here') : undefined
+  const gone = removedLine(api, id)
   const note = item.missing ? (away ?? 'File missing') : (gone ?? soloLine(place))
   // a column that says it already leaves the second line to the rest
   const facts = [!columns?.some((column) => column === 'artist' || column === 'channel') && artist, wide && !columns && item.kind === 'video' && item.height ? `${item.height}p` : ''].filter(Boolean).join(' · ')

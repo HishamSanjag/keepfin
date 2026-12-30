@@ -209,7 +209,7 @@ await run('detail pages have one title', {width: 390, height: 844}, async (page)
   assert.deepEqual(await visibleHeadings(page), ['Account'])
 })
 
-// The space's tools: icon buttons in the top bar and a sheet with Sort, View, Density, Select.
+// The space's tools: icon buttons in the top bar and a sheet with the View choices and Select.
 await run('space tools sheet', {width: 390, height: 844}, async (page) => {
   await tab(page, 'Library')
   await page.getByRole('button', {name: /^Music/}).first().click()
@@ -220,7 +220,11 @@ await run('space tools sheet', {width: 390, height: 844}, async (page) => {
   await page.locator('.phone-top').getByRole('button', {name: 'Sort, view and more'}).click()
   const sheet = page.getByRole('dialog', {name: 'Sort, view and more'})
   await sheet.waitFor()
-  for (const group of ['Sort', 'Density']) assert.equal(await sheet.getByRole('group', {name: group}).count(), 1, `${group} in the sheet`)
+  // the View choices of the page: its order (works while locked), shapes and size behind Unlock
+  assert.equal(await sheet.getByRole('combobox', {name: 'Sort'}).count(), 1, 'Sort in the sheet')
+  assert.equal(await sheet.getByRole('group', {name: 'Show as'}).count(), 1, 'shapes in the sheet')
+  assert.equal(await sheet.getByRole('radiogroup', {name: 'Size'}).count(), 1, 'Size in the sheet')
+  assert.equal(await sheet.getByRole('button', {name: 'Unlock'}).count(), 1)
   assert.equal(await sheet.getByRole('button', {name: 'Select'}).count(), 1)
   await page.waitForTimeout(500) // the sheet's opening animation
   const small = await smallTargets(page)

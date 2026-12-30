@@ -1537,7 +1537,7 @@
       {id: 'act-failed', kind: 'failed', at: activityAt(65 * min), title: '1 item from Road Trip Mix 2026 failed', detail: 'Sign in required: this video is private.', read: false, target: {groupId: 'grp-road', jobIds: failedJob ? [failedJob.id] : []}, count: 1},
       {id: 'act-signin', kind: 'sign-in', at: activityAt(2 * hour), title: 'Sign in to YouTube again', detail: 'Private or members-only downloads need it', read: false, target: {provider: 'YouTube'}},
       ...(options.appVersion ? [] : [{id: 'act-ready', kind: 'update-ready', at: activityAt(5 * hour), title: 'Keepfin 0.4.1 is ready to install', read: true, target: {version: '0.4.1'}}]),
-      {id: 'act-batch', kind: 'batch-done', at: activityAt(30 * hour), title: 'Northbound Films: Season One finished', detail: '4 of 4 items saved to Downloads', read: true, target: {groupId: 'grp-season'}, count: 4},
+      {id: 'act-batch', kind: 'batch-done', at: new Date().setHours(12, 0, 0, 0) - 24 * hour, title: 'Northbound Films: Season One finished', detail: '4 of 4 items saved to Downloads', read: true, target: {groupId: 'grp-season'}, count: 4},
       {id: 'act-gone', kind: 'sync-found', at: activityAt(3 * day), title: 'Evening Radio got 2 new songs', detail: 'All 2 saved', read: true, target: {collectionId: 'col-removed'}, count: 2},
       {id: 'act-updated', kind: 'app-updated', at: activityAt(9 * day), title: `Keepfin updated to ${options.appVersion || '0.4.0'}`, detail: 'See what changed in this version', read: true, target: {version: options.appVersion || '0.4.0'}},
     ]

@@ -15,7 +15,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
   /** Plays a song and opens the full player on it. */
   const openFull = async (page, title) => {
     await openMusic(page)
-    await song(page, title).first().click()
+    await song(page, title).first().click(ROW)
     await bar(page).waitFor()
     await page.waitForFunction(() => window.__keepfinTest.audio().active.currentTime > 0.2)
     await bar(page).getByRole('button', {name: /Open the player/}).click()
@@ -383,7 +383,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
     await full(page).getByRole('button', {name: 'Collapse player'}).click()
     await full(page).waitFor({state: 'detached'})
     // a song without a picture: no pill, no picture
-    await song(page, 'Glass Harbour').first().click()
+    await song(page, 'Glass Harbour').first().click(ROW)
     await bar(page).getByRole('button', {name: /Open the player/}).click()
     await full(page).waitFor()
     assert.equal(await pill(page, 'Glass Harbour').count(), 0)
@@ -391,7 +391,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
     await full(page).getByRole('button', {name: 'Collapse player'}).click()
     await full(page).waitFor({state: 'detached'})
     // the next song that has a picture starts with it
-    await song(page, 'Cold Front').first().click()
+    await song(page, 'Cold Front').first().click(ROW)
     await bar(page).getByRole('button', {name: /Open the player/}).click()
     await full(page).waitFor()
     await page.locator('.full-player .cover-stage.is-picture').waitFor()
@@ -400,10 +400,10 @@ export async function registerPlayerStylesSuite({test, calls}) {
   })
   await test('picture in place: the mini bar has Show video (no Song | Video pill) and it opens the player with the picture', async (page) => {
     await openMusic(page)
-    await song(page, 'Glass Harbour').first().click()
+    await song(page, 'Glass Harbour').first().click(ROW)
     await bar(page).waitFor()
     assert.equal(await bar(page).getByRole('button', {name: 'Show video'}).count(), 0, 'a song without a picture has no video button')
-    await song(page, 'Night Swim').first().click()
+    await song(page, 'Night Swim').first().click(ROW)
     await page.waitForFunction(() => /Night Swim/.test(document.querySelector('[aria-label="Now playing"]')?.textContent || ''))
     assert.equal(await bar(page).getByRole('radiogroup', {name: /Song or video for/}).count(), 0, 'the pill left the mini bar')
     await bar(page).getByRole('button', {name: 'Show video'}).click()
@@ -414,7 +414,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
     // the row menu's Watch video does the same for a video kept as a song that is not playing
     await full(page).getByRole('button', {name: 'Collapse player'}).click()
     await full(page).waitFor({state: 'detached'})
-    await song(page, 'Glass Harbour').first().click()
+    await song(page, 'Glass Harbour').first().click(ROW)
     await page.waitForFunction(() => /Glass Harbour/.test(document.querySelector('[aria-label="Now playing"]')?.textContent || ''))
     await page.locator('.song-row', {has: song(page, 'Night Swim')}).click({button: 'right'})
     await page.getByRole('menuitem', {name: 'Watch video'}).click()
@@ -500,10 +500,7 @@ export async function registerPlayerStylesSuite({test, calls}) {
     const before = await list.locator('li').count()
     await full(page).getByRole('button', {name: /Remove .* from the queue/}).last().click()
     assert.equal(await list.locator('li').count(), before - 1)
-    const titles = () => list.locator('.row-title').allTextContents()
-    const first = await titles()
-    await list.locator('li').nth(1).locator('.drag-handle').dragTo(list.locator('li').nth(3))
-    assert.equal((await titles())[3], first[1])
+    // reordering has tests of its own (suite-library: by the handle and by the keyboard)
     // a row plays that song, and the control goes back to Lyrics
     await list.getByRole('button', {name: /^Fog Signals/}).click(ROW)
     await page.waitForFunction(() => document.querySelector('.afterglow-main h2')?.textContent === 'Fog Signals')
@@ -523,22 +520,20 @@ export async function registerPlayerStylesSuite({test, calls}) {
     })
   const apart = (a, b) => a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1
 
-  await test('mini bar: a floating island; cover, title and heart left, transport and seek in the middle, only Video, Lyrics, Queue, volume, More and Close right', async (page) => {
+  await test('mini bar: on the floor of the window; cover, title and heart left, transport and seek in the middle, only Video, Lyrics, Queue, volume, More and Close right', async (page) => {
     await openMusic(page)
-    await song(page, 'Night Swim').first().click()
+    await song(page, 'Night Swim').first().click(ROW)
     await bar(page).waitFor()
     const g = await boxes(page)
     // beside the floating sidebar with its 8 px gutters
-    assert.ok(Math.abs(g.bar.x - g.rail.right - 8) < 1.5 && Math.abs(g.vw - g.bar.right - 8) < 1.5, `8px from the sidebar and the window (${g.bar.x - g.rail.right}, ${g.vw - g.bar.right})`)
-    assert.ok(Math.abs(g.vh - g.bar.bottom - 8) < 1.5, `8px from the bottom (${g.vh - g.bar.bottom})`)
+    assert.ok(Math.abs(g.bar.x - 8) < 1.5 && Math.abs(g.vw - g.bar.right - 8) < 1.5 && Math.abs(g.vh - g.bar.bottom) < 1.5, `across the foot of the window (${g.bar.x}, ${g.vw - g.bar.right}, ${g.vh - g.bar.bottom})`)
+    assert.ok(g.rail.bottom <= g.bar.y + 1, 'the sidebar ends above the bar')
     assert.ok(g.main.bottom <= g.bar.y + 1, 'the page is not hidden behind the bar')
     const look = await page.locator('.now-bar').evaluate((el) => {
       const s = getComputedStyle(el)
-      return {radius: s.borderTopLeftRadius, bg: s.backgroundColor, image: s.backgroundImage, shadow: s.boxShadow, raised: getComputedStyle(document.documentElement).getPropertyValue('--raised').trim()}
+      return {bg: s.backgroundColor, image: s.backgroundImage}
     })
-    assert.equal(look.radius, '20px')
     assert.equal(look.image, 'none', 'no artwork tint')
-    assert.match(look.shadow, /inset/, 'a hairline edge')
     assert.equal(await page.locator('.now-bar.has-tint').count(), 0)
     // left
     const left = bar(page).locator('.now-left')
@@ -554,14 +549,14 @@ export async function registerPlayerStylesSuite({test, calls}) {
     assert.deepEqual(names, ['Show video', 'Lyrics', 'Queue and Now playing', 'Mute', 'More actions for Night Swim', 'Close player'])
     assert.equal(await bar(page).locator('.video-pill').textContent().then((text) => text.trim()), 'Video', 'a labelled Video pill')
     // a song without a picture has no pill
-    await song(page, 'Glass Harbour').first().click()
+    await song(page, 'Glass Harbour').first().click(ROW)
     await page.waitForFunction(() => /Glass Harbour/.test(document.querySelector('[aria-label="Now playing"]')?.textContent || ''))
     assert.equal(await bar(page).locator('.video-pill').count(), 0)
   }, {fake: {videoSong: true}, width: 1440, height: 900})
 
   await test('mini bar: More holds the equalizer, playback speed, sleep timer, the file format and Expand; Close is a button on the bar', async (page) => {
     await openMusic(page)
-    await song(page, 'Night Swim').first().click()
+    await song(page, 'Night Swim').first().click(ROW)
     await bar(page).waitFor()
     await more(page).click()
     const menu = page.getByRole('menu', {name: /^More actions for/})
@@ -592,13 +587,13 @@ export async function registerPlayerStylesSuite({test, calls}) {
   }, {fake: {videoSong: true}})
 
   for (const width of [1000, 860, 700, 560]) {
-    await test(`mini bar: at ${width} px the groups never overlap, the bar stays 8 px inside the window beside the sidebar${width <= 1099 ? ' and the Video pill keeps only its icon' : ''}`, async (page) => {
+    await test(`mini bar: at ${width} px the groups never overlap, the bar stays inside the window under the sidebar${width <= 1099 ? ' and the Video pill keeps only its icon' : ''}`, async (page) => {
       await openMusic(page)
-      await song(page, 'Night Swim').first().click()
+      await song(page, 'Night Swim').first().click(ROW)
       await bar(page).waitFor()
       await page.waitForTimeout(200)
       const g = await boxes(page)
-      assert.ok(g.bar.x >= g.rail.right + 7 && g.vw - g.bar.right >= 7 && g.vh - g.bar.bottom >= 7, 'inside the window, beside the sidebar')
+      assert.ok(g.bar.x >= 0 && g.rail.bottom <= g.bar.y + 1 && g.main.bottom <= g.bar.y + 1, `inside the window, under the sidebar and the page: ${JSON.stringify([g.bar, g.rail])}`)
       assert.ok(g.bar.right <= g.vw && g.bar.bottom <= g.vh)
       for (const [a, b] of [['left', 'center'], ['left', 'right'], ['center', 'right']]) assert.ok(apart(g[a], g[b]), `${a} and ${b} overlap: ${JSON.stringify([g[a], g[b]])}`)
       for (const key of ['left', 'center', 'right']) assert.ok(g[key].x >= g.bar.x - 1 && g[key].right <= g.bar.right + 1, `${key} stays inside the bar`)
@@ -608,16 +603,16 @@ export async function registerPlayerStylesSuite({test, calls}) {
     }, {fake: {videoSong: true}, width, height: 700})
   }
 
-  await test('mini bar: the light theme uses the raised light surface and dark text', async (page) => {
+  await test('mini bar: in the light theme it lies on the light floor with dark text', async (page) => {
     await openMusic(page)
-    await song(page, 'Glass Harbour').first().click()
+    await song(page, 'Glass Harbour').first().click(ROW)
     await bar(page).waitFor()
     const look = await page.evaluate(() => {
       const bar = document.querySelector('.now-bar')
       const parse = (value) => value.match(/[\d.]+/g).map(Number)
-      return {bg: parse(getComputedStyle(bar).backgroundColor), text: parse(getComputedStyle(bar.querySelector('.now-title')).color)}
+      return {bg: parse(getComputedStyle(document.querySelector('.app')).backgroundColor), text: parse(getComputedStyle(bar.querySelector('.now-title')).color)}
     })
-    assert.ok(look.bg[0] > 220 && look.bg[1] > 220 && look.bg[2] > 220, `a light surface, got ${look.bg}`)
+    assert.ok(look.bg[0] > 220 && look.bg[1] > 220 && look.bg[2] > 220, `a light floor, got ${look.bg}`)
     assert.ok(look.text[0] < 60 && look.text[1] < 60, `dark text, got ${look.text}`)
   }, {theme: 'light'})
 }

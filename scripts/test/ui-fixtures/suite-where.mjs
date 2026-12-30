@@ -3,7 +3,7 @@
 // Registered by smoke-ui-flows.mjs (run it alone with ONLY=where). Data comes from the fake bridge (synthetic): it proves what the
 // renderer shows and asks for; the counting itself is tested in packages/engine/store/where.test.ts.
 // WHERE_SHOTS=<folder> saves screenshots of the view, light and dark.
-import {openSpace} from './harness.mjs'
+import {openSpace, ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -197,7 +197,7 @@ export async function registerWhereSuite({test, sent}) {
     await test(`where (${mode}): Details… on a file says where it is: this PC, a phone that is away, a drive`, async (page) => {
       await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
       await openSpace(page, 'Music')
-      await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+      await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
       await page.getByRole('menuitem', {name: 'Details…'}).click()
       const dialog = page.getByRole('dialog', {name: 'Details'})
       await sent(page, 'whereItem')
@@ -221,7 +221,7 @@ export async function registerWhereSuite({test, sent}) {
     for (const word of ['Container', 'MP4', 'Resolution', 'Video codec', 'H.264', 'Audio codec', 'AAC', 'Bitrate', '4.1 Mbit/s']) assert.ok(text.includes(word), `"${word}" in ${text}`)
     await page.keyboard.press('Escape')
     await openSpace(page, 'Music')
-    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Details…'}).click()
     const song = page.getByRole('dialog', {name: 'Details'})
     await song.getByText('320 kbit/s', {exact: true}).waitFor()
@@ -231,7 +231,7 @@ export async function registerWhereSuite({test, sent}) {
   await test('where: a file only this computer has says "Only on this PC"', async (page) => {
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
     await openSpace(page, 'Music')
-    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Details…'}).click()
     await page.getByRole('dialog', {name: 'Details'}).getByText('Only on this PC', {exact: true}).waitFor()
   }, {fake: {where: 'one'}})

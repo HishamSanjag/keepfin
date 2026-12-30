@@ -1,5 +1,5 @@
 // The 0.5.5 interface refresh: Keepfin mode, one sidebar, Home, Search, one action menu, player panels.
-import {openSpace, ROW} from './harness.mjs'
+import {openSpace, ROW, openSearch} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
@@ -25,7 +25,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     await startButton.click()
     await page.waitForFunction(() => window.__calls.some((c) => c.op === 'updateSettings' && c.settings?.library?.enabled === false))
     await mainNav(page).getByRole('button', {name: 'Downloads'}).waitFor()
-    for (const name of ['Home', 'Search', 'Library']) assert.equal(await mainNav(page).getByRole('button', {name}).count(), 0, `${name} is hidden`)
+    for (const name of ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists']) assert.equal(await mainNav(page).getByRole('button', {name}).count(), 0, `${name} is hidden`)
     assert.equal(await page.getByRole('region', {name: 'Now playing'}).count(), 0)
   }, {fake: {storagePhase: 'firstStart', scenario: 'empty', simulate: false}})
 
@@ -43,27 +43,27 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     await mode.getByRole('radio', {name: 'Keepfin Complete'}).click()
     assert.equal((await last(page, 'updateSettings')).settings.library.enabled, true)
     await mainNav(page).getByRole('button', {name: 'Home'}).waitFor()
-    await mainNav(page).getByRole('button', {name: 'Search'}).waitFor()
+    await mainNav(page).getByRole('button', {name: 'Music'}).waitFor()
   })
 
   await test('sidebar: Downloads shows a live count; one list holds the spaces and playlists; albums and artists open from the Library page', async (page) => {
     await mainNav(page).getByRole('button', {name: /^Downloads, \d+ active/}).waitFor()
     const library = page.getByRole('navigation', {name: 'Your library'})
-    await library.getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).waitFor()
+    await library.getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Downloads/}).waitFor()
     await library.getByRole('list', {name: 'Playlists'}).waitFor()
-    await goto(page, 'Library')
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Albums', exact: true}).click()
+    await goto(page, 'Music')
+    await page.getByRole('tab', {name: /^Albums/}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Weather Systems/}).click()
     await page.getByRole('heading', {name: 'Weather Systems'}).waitFor()
-    await goto(page, 'Library')
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Artists', exact: true}).click()
+    await goto(page, 'Music')
+    await page.getByRole('tab', {name: /^Artists/}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Mira Halden/}).click()
     await page.getByRole('heading', {name: 'Mira Halden'}).waitFor()
   })
 
   await test('sidebar: collapses to icons at 1000 px and keeps every destination reachable', async (page) => {
-    for (const name of ['Home', 'Search', 'Library', 'Downloads']) await mainNav(page).getByRole('button', {name}).waitFor()
-    assert.equal(await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Music'}).getAttribute('title'), 'Music', 'spaces stay as marks')
+    for (const name of ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists', 'Downloads']) await mainNav(page).getByRole('button', {name}).waitFor()
+    assert.equal(await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Downloads'}).getAttribute('title'), 'Downloads', 'spaces stay as marks')
     assert.ok((await page.locator('.rail').boundingBox()).width < 90)
   }, {width: 1000})
 
@@ -80,7 +80,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     await goto(page, 'Home')
     await omni(page).fill('glass')
     await omni(page).press('Enter')
-    await page.getByRole('heading', {name: 'Search', level: 1}).waitFor()
+    await page.getByRole('heading', {name: 'Results for “glass”', level: 1}).waitFor()
     assert.equal(await omni(page).inputValue(), 'glass')
     await page.getByRole('region', {name: 'Songs'}).waitFor()
     assert.equal((await calls(page, 'inspect')).length, 0)
@@ -121,16 +121,19 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
   }, {fake: {libraryScenario: 'empty'}})
 
   await test('search: library results by kind with a filter row; YouTube search opens the picker with a search link', async (page) => {
-    await goto(page, 'Search')
+    await openSearch(page)
     await omni(page).fill('harbo')
-    await page.getByRole('region', {name: 'In your library'}).waitFor()
+    await page.getByRole('region', {name: 'Top result'}).waitFor()
     await page.getByRole('region', {name: 'On YouTube'}).waitFor()
     await page.getByRole('region', {name: 'Songs'}).waitFor()
     const filters = page.getByRole('group', {name: 'Filter results'})
-    for (const name of ['All', 'Videos', 'Songs', 'Albums', 'Artists', 'Playlists']) await filters.getByRole('button', {name, exact: true}).waitFor()
+    for (const name of ['All', 'Songs', 'Artists', 'Albums', 'Videos', 'Playlists', 'Photos']) await filters.getByRole('button', {name, exact: true}).waitFor()
     await filters.getByRole('button', {name: 'Albums', exact: true}).click()
     assert.equal(await page.getByRole('region', {name: 'Songs'}).count(), 0)
     await omni(page).fill('zzzz-nothing')
+    // a kind on its own says so for that kind; All says it for everything
+    await page.getByText('No albums match').waitFor()
+    await filters.getByRole('button', {name: 'All', exact: true}).click()
     await page.getByText(/Nothing in your library matches/).waitFor()
     await omni(page).fill('lofi beats')
     await page.getByRole('button', {name: 'Search YouTube for lofi beats'}).click()
@@ -145,9 +148,9 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     await song('Cold Front').click({...ROW, button: 'right'})
     const inLibrary = await menuLabels(page)
     // Search
-    await goto(page, 'Search')
+    await openSearch(page)
     await omni(page).fill('cold front')
-    await song('Cold Front').click({...ROW, button: 'right'})
+    await page.getByRole('region', {name: 'Songs'}).getByRole('button', {name: /^Cold Front/}).first().click({...ROW, button: 'right'})
     const inSearch = await menuLabels(page)
     // Album page
     await omni(page).fill('weather systems')
@@ -156,7 +159,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
     const inAlbum = await menuLabels(page)
     // Home: the song is in the quick grid once played recently
     await goto(page, 'Home')
-    await page.getByRole('list', {name: 'Jump back in'}).getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+    await page.getByRole('list', {name: 'Jump back in'}).getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
     const inHome = await menuLabels(page)
     for (const word of ['Play', 'Play next', 'Add to queue', 'Add to playlist', 'Go to album', 'Go to artist', 'Edit info…', 'Move to…', 'Show in folder', 'Delete file…']) assert.ok(inLibrary.includes(word), `menu has ${word}`)
     assert.deepEqual(inSearch, inLibrary)
@@ -165,7 +168,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
   })
 
   await test('action menu: actions that do not apply are disabled with a reason, not hidden', async (page) => {
-    await goto(page, 'Search')
+    await openSearch(page)
     await omni(page).fill('salt flats')
     await page.getByRole('region', {name: 'Videos'}).getByRole('button', {name: /^Salt Flats/}).first().click({button: 'right'})
     const menu = page.getByRole('menu', {name: 'Item actions'})
@@ -179,7 +182,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
   })
 
   await test('video as a song: Play as audio starts the music bar with its title; it can go in a playlist and be deleted for good', async (page) => {
-    await goto(page, 'Search')
+    await openSearch(page)
     await omni(page).fill('salt flats')
     const row = page.getByRole('region', {name: 'Videos'}).getByRole('button', {name: /^Salt Flats/}).first()
     await row.click({button: 'right'})
@@ -233,8 +236,8 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
   })
 
   await test('collection page: header has Play, Shuffle and a menu with Keep in sync', async (page) => {
-    await goto(page, 'Library')
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Collections', exact: true}).click()
+    await goto(page, 'Playlists')
+    await page.getByRole('group', {name: 'Show'}).getByRole('button', {name: 'Downloaded'}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click()
     const header = page.getByRole('region', {name: /^Road Trip Mix/}).first()
     await header.waitFor()
@@ -246,7 +249,7 @@ export async function registerRefreshSuite({test, calls, last, sent}) {
   }, {fake: {libraryScenario: 'v2'}})
 
   await test('artist page: header, albums and a Follow button that follows', async (page) => {
-    await goto(page, 'Search')
+    await openSearch(page)
     await omni(page).fill('mira')
     await page.getByRole('region', {name: 'Artists'}).getByRole('button', {name: /^Mira Halden/}).click()
     await page.getByRole('heading', {name: 'Mira Halden'}).waitFor()

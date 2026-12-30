@@ -1,5 +1,6 @@
 // The screens as a Mac shows them, and the same walk on Windows. Registered by smoke-ui-flows.mjs, so `npm run gui:ui-test` runs it.
 // MAC_SHOTS=<folder> saves a screenshot of each place walked.
+import {openSpace} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -36,7 +37,7 @@ async function walk(page) {
     if (shots) await page.screenshot({path: path.join(shots, `${seen.length}-${place.replace(/\W+/g, '-')}.png`)})
   }
   const main = page.getByRole('navigation', {name: 'Main navigation'})
-  for (const name of ['Home', 'Downloads', 'Search']) {
+  for (const name of ['Home', 'Downloads', 'Library', 'Music', 'Videos', 'Photos', 'Playlists']) {
     const link = main.getByRole('button', {name, exact: true})
     if (await link.count()) {
       await link.first().click()
@@ -44,7 +45,7 @@ async function walk(page) {
     }
   }
   const spaces = page.getByRole('navigation', {name: 'Your library'})
-  await spaces.getByRole('button', {name: /^Music/}).first().click()
+  await openSpace(page, 'Music')
   await note('Music')
   await page.locator('.song-row').first().click({button: 'right'})
   await page.getByRole('menu').first().waitFor()

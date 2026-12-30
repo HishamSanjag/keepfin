@@ -1,6 +1,6 @@
 // 0.5.5-beta.2 desktop fixes: Library page sections and filters, sidebar chips/toggle/footer, "Works with",
 // history grid cards, Now playing panel resize, lyrics icon, Play on finished downloads.
-import {openSpace} from './harness.mjs'
+import {openSpace, ROW, showAs, openSearch} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const V2 = {libraryScenario: 'v2'}
@@ -8,7 +8,7 @@ const V2 = {libraryScenario: 'v2'}
 export async function registerBeta2Suite({test, calls, last, sent}) {
   const mainNav = (page) => page.getByRole('navigation', {name: 'Main navigation'})
   const goto = (page, name) => mainNav(page).getByRole('button', {name}).click()
-  const filters = (page) => page.getByRole('group', {name: 'Show in Library'})
+  const filters = (page) => page.getByRole('group', {name: 'Show', exact: true})
   const chip = (page, name) => filters(page).getByRole('button', {name, exact: true})
   const rail = (page) => page.locator('aside.rail')
   const width = async (locator) => (await locator.boundingBox()).width
@@ -20,43 +20,39 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
   const openPanel = async (page) => {
     await goto(page, 'Library')
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.locator('button.row-main', {hasText: 'Glass Harbour'}).click()
+    await page.locator('.song-row', {hasText: 'Glass Harbour'}).click(ROW)
     const panel = page.getByRole('complementary', {name: 'Now playing panel'})
     if (!(await panel.isVisible())) await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: 'Queue and Now playing'}).click()
     await panel.waitFor()
   }
 
   // ---------------------------------------------------------------- Library page
-  await test('library page: spaces, playlists and collections on one page, filters, and a way back from a collection', async (page) => {
+  await test('library page: spaces, playlists and downloaded collections on one page, its places, and Back from a collection', async (page) => {
+    const title = (name) => page.getByRole('heading', {name, level: 1}).waitFor()
+    const content = page.getByRole('region', {name: 'Library content'})
+    const back = page.getByRole('button', {name: 'Back', exact: true})
     await goto(page, 'Library')
-    await page.getByRole('region', {name: 'Spaces', exact: true}).waitFor()
-    await page.getByRole('region', {name: 'Playlists', exact: true}).waitFor()
-    await page.getByRole('region', {name: 'Collections', exact: true}).waitFor()
-    for (const name of ['All', 'Spaces', 'Playlists', 'Collections', 'Albums', 'Artists', 'Videos']) await chip(page, name).waitFor()
-    assert.equal(await chip(page, 'All').getAttribute('aria-pressed'), 'true')
-    // "See all" on the Collections section is the Collections filter.
-    await page.getByRole('button', {name: 'See all Collections'}).click()
-    assert.equal(await chip(page, 'Collections').getAttribute('aria-pressed'), 'true')
-    await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click()
+    for (const name of ['Spaces', 'Playlists', 'Downloaded collections']) await page.locator('#main').getByRole('region', {name, exact: true}).first().waitFor()
+    // "See all" on the collections section is Playlists showing the downloaded ones.
+    await page.getByRole('button', {name: 'See all Downloaded collections'}).click()
+    await title('Playlists')
+    assert.equal(await chip(page, 'Downloaded').getAttribute('aria-pressed'), 'true')
+    await content.getByRole('button', {name: /^Road Trip Mix/}).click()
     await page.getByRole('button', {name: 'Shuffle'}).waitFor()
-    // The breadcrumb returns to the same filter, and the filter row is still there.
-    await page.getByRole('navigation', {name: 'Breadcrumb'}).getByRole('button', {name: 'Collections'}).click()
-    await chip(page, 'Collections').waitFor()
-    assert.equal(await chip(page, 'Collections').getAttribute('aria-pressed'), 'true')
-    await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).waitFor()
-    await chip(page, 'Playlists').click()
-    await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
-    await page.getByRole('navigation', {name: 'Breadcrumb'}).getByRole('button', {name: 'Playlists'}).click()
-    await chip(page, 'Playlists').waitFor()
-    await chip(page, 'Albums').click()
+    await back.click()
+    assert.equal(await chip(page, 'Downloaded').getAttribute('aria-pressed'), 'true')
+    await content.getByRole('button', {name: /^Road Trip Mix/}).waitFor()
+    await chip(page, 'Yours').click()
+    await content.getByRole('button', {name: /^Night drive/}).click()
+    await title('Night drive')
+    await back.click()
+    await title('Playlists')
+    await goto(page, 'Music')
+    await page.getByRole('tab', {name: /^Albums/}).click()
     await page.getByRole('list', {name: 'Albums'}).waitFor()
-    await chip(page, 'Spaces').click()
-    await page.getByRole('button', {name: /^Music/}).first().waitFor()
-    await chip(page, 'All').click()
-    assert.equal(await page.getByRole('button', {name: /Back to collections/}).count(), 0, 'no separate Collections mode')
-    // The sidebar's Library item always returns to the root of the page.
-    await page.getByRole('button', {name: 'See all Playlists'}).click()
+    // The sidebar's Library row always returns to the root of the page.
     await goto(page, 'Library')
+    await title('Library')
   }, {fake: V2})
 
   await test('sidebar: a single sidebar holds the spaces and the playlists, with nothing to scroll sideways', async (page) => {
@@ -64,7 +60,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
     const library = page.getByRole('navigation', {name: 'Your library'})
     const spaces = library.getByRole('list', {name: 'Spaces'})
     const playlists = library.getByRole('list', {name: 'Playlists'})
-    await spaces.getByRole('button', {name: /^Music/}).waitFor()
+    await spaces.getByRole('button', {name: /^Downloads/}).waitFor()
     await playlists.getByRole('button', {name: /^Night drive/}).waitFor()
     // One sidebar: the second Library sidebar (Home, Spaces, Collections) is gone, its content lives in this one.
     assert.equal(await page.locator('aside.rail').count(), 1)
@@ -78,14 +74,14 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
       return [...node.querySelectorAll('button')].every((button) => button.getBoundingClientRect().right <= outer.right + 1)
     })
     assert.ok(inside, 'every entry fits inside the sidebar')
-    await spaces.getByRole('button', {name: /^Music/}).click()
-    assert.equal(await spaces.getByRole('button', {name: /^Music/}).getAttribute('aria-current'), 'page')
+    await spaces.getByRole('button', {name: /^Downloads/}).click()
+    assert.equal(await spaces.getByRole('button', {name: /^Downloads/}).getAttribute('aria-current'), 'page')
   })
 
   await test('sidebar: the Spaces chip glyphs stay visible on the space colour when selected', async (page) => {
     await goto(page, 'Library')
-    await openSpace(page, 'Music')
-    const entry = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Music/})
+    await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Downloads/}).click()
+    const entry = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: /^Downloads/})
     const colors = await entry.evaluate((node) => {
       const mark = node.querySelector('.space-mark')
       const icon = mark.querySelector('svg')
@@ -111,7 +107,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
   await test('logo: goes Home in full mode', async (page) => {
     await goto(page, 'Library')
     await page.getByRole('button', {name: 'Keepfin, go to Home'}).click()
-    await page.getByRole('heading', {name: 'Home', level: 1}).waitFor()
+    await page.getByRole('region', {name: 'Home', exact: true}).waitFor()
     assert.equal(await mainNav(page).getByRole('button', {name: 'Home'}).getAttribute('aria-current'), 'page')
   })
   await test('logo: goes to Downloads in downloader-only mode', async (page) => {
@@ -131,8 +127,8 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
     await settled(true)
     assert.ok((await width(rail(page))) < 90, 'icons only')
     // spaces and playlists stay as their marks, named on hover
-    const space = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Music'})
-    assert.equal(await space.getAttribute('title'), 'Music')
+    const space = page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: 'Downloads'})
+    assert.equal(await space.getAttribute('title'), 'Downloads')
     await page.locator('.rail .nav-count').waitFor()
     assert.ok(await page.locator('.rail .nav-count').isVisible(), 'the Downloads badge stays visible')
     await page.reload()
@@ -191,7 +187,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
   // ---------------------------------------------------------------- history grid
   await test('downloads collection: history cards keep their geometry and open a popup', async (page) => {
     await finishedTab(page)
-    await page.getByTitle('Grid view').click()
+    await showAs(page, 'Finished downloads', 'Grid')
     await page.locator('.lib-grid').waitFor()
     assert.equal(await page.locator('.lib-grid .group-row').count(), 0, 'no list rows inside the grid')
     const cards = page.locator('.lib-grid .group-card')
@@ -234,7 +230,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
   await test('lyrics button uses the lyrics icon, not the microphone', async (page) => {
     await goto(page, 'Library')
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.locator('button.row-main', {hasText: 'Glass Harbour'}).click()
+    await page.locator('.song-row', {hasText: 'Glass Harbour'}).click(ROW)
     const button = page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: 'Lyrics'})
     const path = await button.locator('svg path').first().getAttribute('d')
     assert.ok(path.startsWith('M5.5 4h13'), 'speech bubble outline')
@@ -247,40 +243,40 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
     const panel = page.getByRole('complementary', {name: 'Now playing panel'})
     const handle = page.getByRole('separator', {name: 'Resize Now playing panel'})
     assert.equal(await handle.getAttribute('aria-orientation'), 'vertical')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 320)
-    assert.ok(Math.abs((await width(panel)) - 320) <= 1)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 300)
+    assert.ok(Math.abs((await width(panel)) - 300) <= 1)
     await handle.focus()
     await page.keyboard.press('ArrowLeft')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 336)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 316)
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 304)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 284)
     await page.keyboard.press('Home')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 280)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 260)
     await page.keyboard.press('ArrowRight')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 280, 'not narrower than the minimum')
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 260, 'not narrower than the minimum')
     await page.keyboard.press('End')
     const max = Number(await handle.getAttribute('aria-valuenow'))
-    assert.ok(max <= 520 && max > 400)
+    assert.ok(max <= 520 && max > 380)
     await page.keyboard.press('ArrowLeft')
     assert.equal(Number(await handle.getAttribute('aria-valuenow')), max, 'not wider than the maximum')
     // Drag: moving the edge left by 80 px widens the panel by 80.
     await handle.press('Enter')
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 320)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 300)
     const box = await handle.boundingBox()
     const y = box.y + box.height / 2
     await page.mouse.move(box.x + box.width / 2, y)
     await page.mouse.down()
     await page.mouse.move(box.x + box.width / 2 - 80, y, {steps: 6})
     await page.mouse.up()
-    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 400)
-    assert.ok(Math.abs((await width(panel)) - 400) <= 1)
+    assert.equal(Number(await handle.getAttribute('aria-valuenow')), 380)
+    assert.ok(Math.abs((await width(panel)) - 380) <= 1)
     // Remembered, and a double-click resets it.
     await page.reload()
     await openPanel(page)
-    assert.equal(Number(await page.getByRole('separator', {name: 'Resize Now playing panel'}).getAttribute('aria-valuenow')), 400)
+    assert.equal(Number(await page.getByRole('separator', {name: 'Resize Now playing panel'}).getAttribute('aria-valuenow')), 380)
     await page.getByRole('separator', {name: 'Resize Now playing panel'}).dblclick()
-    assert.equal(Number(await page.getByRole('separator', {name: 'Resize Now playing panel'}).getAttribute('aria-valuenow')), 320)
+    assert.equal(Number(await page.getByRole('separator', {name: 'Resize Now playing panel'}).getAttribute('aria-valuenow')), 300)
   })
 
   // ---------------------------------------------------------------- Play on finished downloads
@@ -322,7 +318,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
 
   await test('finished downloads in grid view: card click plays, group cards play the collection', async (page) => {
     await finishedTab(page)
-    await page.getByTitle('Grid view').click()
+    await showAs(page, 'Finished downloads', 'Grid')
     await page.locator('.lib-grid').waitFor()
     await page.getByRole('button', {name: /^Play Crispy rice salad/}).first().waitFor()
   })
@@ -338,7 +334,7 @@ export async function registerBeta2Suite({test, calls, last, sent}) {
   const popup = (page) => page.locator('dialog.collection-window[open]')
   const grid = async (page) => {
     await finishedTab(page)
-    await page.getByTitle('Grid view').click()
+    await showAs(page, 'Finished downloads', 'Grid')
     await page.locator('.group-card[data-group="grp-album"]').waitFor()
   }
   const card = (page) => page.locator('.group-card[data-group="grp-album"]')

@@ -52,6 +52,11 @@ export function Popover({
     if (!place) return
     if (!panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>('button:not(:disabled), input, select')?.focus()
   }, [!!place])
+  // a button that disables itself when pressed (Reset) would take the keyboard out of the panel with it
+  useEffect(() => {
+    const active = document.activeElement
+    if (place && (active === document.body || (panel.current?.contains(active) && active?.matches(':disabled')))) panel.current?.focus({preventScroll: true})
+  })
   useEffect(() => {
     if (!open) return
     const outside = (event: MouseEvent) => {
@@ -73,6 +78,7 @@ export function Popover({
             ref={panel}
             className="popover"
             role="dialog"
+            tabIndex={-1}
             aria-label={label}
             style={{width, ...place, visibility: place ? 'visible' : 'hidden'}}
             onKeyDown={(event) => {

@@ -15,7 +15,7 @@ import type {LibraryItem} from '../../shared/library'
 import type {Album, Artist, FolderCard as FolderModel} from './model'
 import type {CellState} from './VirtualCollection'
 import type {TileSelect} from './controller'
-import {useCollectionApi} from './collectionContext'
+import {removedLine, useCollectionApi} from './collectionContext'
 import {CheckBox, dragOut, Heart} from './rows'
 
 export {CollectionContext, useCollectionApi, type CollectionApi} from './collectionContext'
@@ -43,10 +43,11 @@ export const ItemCard = memo(function ItemCard({id, state, kind, resume}: {id: s
   const selected = api.selected.has(id)
   const shape = kind ?? (item.kind === 'video' ? 'video' : 'square')
   const details = [item.artist, item.kind === 'video' && shape === 'video' ? relativeTime(item.addedAt).replace(/^(Today|Yesterday) .*$/, '$1') : item.kind === 'image' && item.width ? `${item.width}×${item.height}` : item.album].filter(Boolean).join(' · ')
-  const sub = item.missing ? away ?? 'File missing' : soloLine(place) ?? resume ? timeLeftLabel(item) : details || (shape === 'tile' ? kindWord[item.kind] : '')
+  const gone = removedLine(api, id)
+  const sub = item.missing ? away ?? 'File missing' : gone ? gone : soloLine(place) ?? resume ? timeLeftLabel(item) : details || (shape === 'tile' ? kindWord[item.kind] : '')
   return (
     <div
-      className={`card${selected ? ' is-selected' : ''}${playing ? ' is-current' : ''}`}
+      className={`card${selected ? ' is-selected' : ''}${playing ? ' is-current' : ''}${(item.missing && !away) || gone ? ' is-out' : ''}`}
       data-kind={shape}
       style={shape === 'photo' && item.width && item.height ? ({'--ratio': item.width / item.height} as CSSProperties) : undefined}
       onContextMenu={(event) => {
@@ -59,7 +60,7 @@ export const ItemCard = memo(function ItemCard({id, state, kind, resume}: {id: s
         className="card-main"
         data-focus
         tabIndex={state.tabIndex}
-        aria-label={resume ? `${item.title}, ${sub}` : item.title}
+        aria-label={resume || gone ? `${item.title}, ${sub}` : item.title}
         aria-pressed={api.selecting ? selected : undefined}
         draggable
         onDragStart={(event) => dragOut(event, api.dragIds(id))}

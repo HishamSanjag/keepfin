@@ -393,6 +393,7 @@
 /* ---------- Sections ---------- */
 .media-section {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   min-width: 0;
 }
@@ -782,6 +783,9 @@
     var(--shadow-lg),
     inset 0 0 0 1px var(--line-strong);
   -webkit-app-region: no-drag;
+}
+.popover:focus {
+  outline: none;
 }
 .popover fieldset,
 .view-options fieldset {

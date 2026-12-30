@@ -1,7 +1,7 @@
 // Songs of a shared library that are not on this PC (spec 9.4): the row says where they are, playing one plays from the other device
 // ("From <device>"), and a device that cannot be reached is named with when it was last seen. Registered by smoke-ui-flows.mjs.
 // The bridge is synthetic: it proves what the renderer shows and asks for, not that a transfer happens (the node tests cover that).
-import {openSpace} from './harness.mjs'
+import {openSpace, ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerAwaySuite({test}) {
@@ -35,7 +35,7 @@ export async function registerAwaySuite({test}) {
 
   await test('away: playing it asks the engine, plays, and the player says "From Laptop"', async (page) => {
     await openMusic(page)
-    await page.getByRole('button', {name: /^Far Song/}).click()
+    await page.getByRole('button', {name: /^Far Song/}).click(ROW)
     // the next song in the queue is prepared too, so this one is not always the last call
     await page.waitForFunction(() => window.__calls.some((c) => c.op === 'libraryPrepare' && c.id === 'a-far'))
     const bar = page.getByRole('region', {name: 'Now playing'})
@@ -44,7 +44,7 @@ export async function registerAwaySuite({test}) {
 
   await test('away: when the device is not reachable the player says who and when it was last seen', async (page) => {
     await openMusic(page)
-    await page.getByRole('button', {name: /^Far Song/}).click()
+    await page.getByRole('button', {name: /^Far Song/}).click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.getByText(/^Laptop is not reachable\. It was last seen /).waitFor()
     assert.equal(await bar.getByText(/From Laptop/).count(), 0)
@@ -52,13 +52,13 @@ export async function registerAwaySuite({test}) {
 
   await test('away: with no device that lets this one play files, the answer is plain', async (page) => {
     await openMusic(page)
-    await page.getByRole('button', {name: /^Far Song/}).click()
+    await page.getByRole('button', {name: /^Far Song/}).click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.getByText(/This is not on this PC/).waitFor()
   }, {fake: {awayItem: true, awayDevice: 'none'}})
 
   const menuLabels = async (page, name) => {
-    await page.getByRole('button', {name}).click({button: 'right'})
+    await page.getByRole('button', {name}).first().click({button: 'right', ...ROW})
     const items = page.getByRole('menu', {name: 'Item actions'}).getByRole('menuitem')
     return {items, labels: (await items.allTextContents()).map((text) => text.trim())}
   }
@@ -92,7 +92,7 @@ export async function registerAwaySuite({test}) {
     await openMusic(page)
     for (const name of ['Far Song', 'Farther Song']) await page.getByRole('button', {name: new RegExp(`^${name}`)}).locator('xpath=ancestor::div[contains(@class,"song-row")]').getByText('On your server', {exact: true}).waitFor()
     await page.getByRole('button', {name: 'Select', exact: true}).click()
-    await page.getByRole('button', {name: /^Far Song/}).click()
+    await page.getByRole('button', {name: /^Far Song/}).click(ROW)
     await page.getByRole('button', {name: /^Farther Song/}).click()
     const open = () => page.getByRole('button', {name: /^Far Song/}).click({button: 'right'})
     const asked = (op) => page.evaluate((op) => window.__calls.filter((c) => c.op === op), op)

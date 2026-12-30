@@ -220,9 +220,9 @@ export async function registerSettingsSuite({test, sent}) {
     await entry.waitFor()
     assert.match(await entry.textContent(), /^0\.4\.0$/)
     assert.match(await entry.getAttribute('aria-label'), /About Keepfin, version 0\.4\.0/)
-    // one row: the version, then the two buttons
+    // one row: Settings, the version, then Edit sidebar
     const [a, s] = [await entry.boundingBox(), await page.locator('.rail-foot').getByRole('button', {name: 'Settings', exact: true}).boundingBox()]
-    assert.ok(Math.abs(a.y + a.height / 2 - (s.y + s.height / 2)) < 2 && s.x > a.x, 'the version and Settings share one row')
+    assert.ok(Math.abs(a.y + a.height / 2 - (s.y + s.height / 2)) < 2 && s.x < a.x, 'Settings comes first and the version shares its row')
     await entry.click()
     assert.equal(await title(page).textContent(), 'About Keepfin')
     assert.equal(await entry.getAttribute('aria-current'), 'page')

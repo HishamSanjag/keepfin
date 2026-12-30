@@ -125,3 +125,21 @@ export async function openSpace(page, name) {
 
 /** Where a click on a row lands on its title: the middle of a wide row can be a link of its own (the album). */
 export const ROW = {position: {x: 120, y: 16}}
+
+/** Opens the Search page with nothing typed: it has no sidebar row, typing in the top bar opens it. */
+export async function openSearch(page) {
+  const field = page.getByRole('textbox', {name: 'Search your library, or paste a link'})
+  await field.fill('x')
+  await field.fill('')
+}
+
+/** A list's shape is chosen in its View menu; a locked page keeps it off until Unlock. */
+export async function showAs(page, list, shape) {
+  await page.getByRole('button', {name: `View of ${list}`}).click()
+  const view = page.getByRole('dialog', {name: `View of ${list}`})
+  const unlock = view.getByRole('button', {name: 'Unlock'})
+  if (await unlock.count()) await unlock.click()
+  await view.getByRole('button', {name: shape, exact: true}).click()
+  await page.keyboard.press('Escape')
+  await view.waitFor({state: 'detached'})
+}

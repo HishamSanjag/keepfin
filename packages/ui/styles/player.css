@@ -210,6 +210,11 @@
   min-height: 0;
   overflow-y: auto;
 }
+/* Room at both edges for the drag handles, which wait beside the covers. */
+.full-panel:has(.queue-row) {
+  margin-inline: -16px;
+  padding-inline: 16px;
+}
 /* The controls sit on an opaque layer, so they stay legible whatever the artwork wash behind them looks like. */
 .full-controls {
   flex: none;

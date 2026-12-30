@@ -1,7 +1,7 @@
 // Songs and their music videos (dev-docs/plans/MUSIC-VIDEOS.md, "Owner's rules (2026-10-31)"): Song | Video keeps the second, a song's video
 // has a row of its own, a link you have becomes the song's video, and Find lyrics. Registered by smoke-ui-flows.mjs. The synthetic
 // bridge plays tiny real files (a 4 s song, a 6 s video); it never certifies what the real engine does (the unit tests do).
-import {ROW} from './harness.mjs'
+import {ROW, openSearch} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const OWN_LINK = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
@@ -104,7 +104,7 @@ export async function registerSongVideosSuite({test, calls, last, sent, capture}
   })
 
   await test('Music videos: Search lists them with the videos, and Home has them under All and Videos, not Music', async (page) => {
-    await mainNav(page).getByRole('button', {name: 'Search'}).click()
+    await openSearch(page)
     await page.getByRole('searchbox').or(page.getByRole('textbox', {name: /Search your library, or paste a link/})).first().fill('cold front')
     const videos = page.getByRole('region', {name: 'Videos'})
     await videos.getByText('Cold Front').first().waitFor()

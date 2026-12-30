@@ -26,7 +26,7 @@ export function SharedSpacePage({id}: {id: string}) {
   const [failed, setFailed] = useState(false)
   const [selecting, setSelecting] = useState(false)
   const online = shared?.online ?? false
-  const page = usePage('files', usePhone(), id)
+  const page = usePage(space?.kind === 'music' ? 'songs' : 'files', usePhone(), id)
   const stamp = `${space?.count}:${space?.keptBytes}:${online}:${shared?.updatedAt}`
 
   // the list is read again whenever the copy changes (a pass, the switch, the server coming or going)

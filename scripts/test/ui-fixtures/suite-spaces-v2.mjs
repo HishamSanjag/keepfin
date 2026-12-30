@@ -11,8 +11,10 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
   const toLibrary = (page) => mainNav(page).getByRole('button', {name: 'Library'}).click()
   const libMain = (page) => page.getByRole('region', {name: 'Library content'})
   const hub = (page) => page.getByRole('region', {name: 'Spaces', exact: true})
+  // all music, videos and photos have places of their own, so those spaces are opened from the Library's Spaces section
   const openSpace = async (page, name) => {
     await toLibrary(page)
+    if (/^(Music|Videos)$/.test(name)) return hub(page).getByRole('button', {name: new RegExp('^' + name)}).click()
     await side(page).getByRole('button', {name: new RegExp('^' + name)}).click()
   }
   const rows = (page, label) => page.getByRole('list', {name: label}).locator('[role=listitem]').count()
@@ -20,10 +22,10 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
   await test('sidebar: hiding a space in Edit sidebar is the same switch as Home, and New space beside Spaces opens the dialog', async (page) => {
     await mainNav(page).getByRole('button', {name: 'Downloads'}).click()
     await page.locator('aside.rail').getByRole('button', {name: 'Edit sidebar'}).click()
-    await side(page).getByRole('button', {name: 'Hide Videos'}).click()
+    await side(page).getByRole('button', {name: 'Hide Downloads'}).click()
     await sent(page, 'spaceSave')
     const saved = await last(page, 'spaceSave')
-    assert.equal(saved.spaceDef.id, 'videos')
+    assert.equal(saved.spaceDef.id, 'downloads')
     assert.equal(saved.spaceDef.pinned, false)
     await page.locator('aside.rail').getByRole('button', {name: 'Done', exact: true}).click()
     await side(page).getByRole('button', {name: 'New space'}).click()
@@ -36,7 +38,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     const cards = hub(page).getByRole('list', {name: 'Pinned spaces'})
     const names = (await cards.getByRole('button').allInnerTexts()).map((text) => text.split('\n')[0].trim())
     assert.deepEqual(names.slice(0, 4), ['Downloads', 'Music', 'Videos', 'Favorites'])
-    assert.deepEqual((await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button').allInnerTexts()).map((text) => text.split('\n')[0].trim()).slice(0, 4), ['Downloads', 'Music', 'Videos', 'Favorites'])
+    assert.deepEqual((await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button').allInnerTexts()).map((text) => text.split('\n')[0].trim()).slice(0, 2), ['Downloads', 'Favorites'], 'Music and Videos are places, not sidebar spaces')
     if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/windows-library-spaces-favorites.png`})
     await side(page).getByRole('button', {name: /^Favorites/}).click()
     if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/windows-favorites-space.png`})
@@ -45,7 +47,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     assert.equal(await page.getByRole('menuitem', {name: 'Remove space…'}).count(), 0, 'a kept space cannot be removed')
     await page.keyboard.press('Escape')
     // the same for Music (a folder built-in)
-    await side(page).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: 'Music options'}).click()
     assert.equal(await page.getByRole('menuitem', {name: 'Remove space…'}).count(), 0)
   })
@@ -58,14 +60,15 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     if (process.env.SHOT_DIR) await page.screenshot({path: `${process.env.SHOT_DIR}/windows-favorites-empty.png`})
   }, {fake: {libraryScenario: 'empty'}})
 
-  await test('hub: pinned spaces in order, All spaces · N more, New space only in edit mode, reorder and pin', async (page) => {
+  await test('hub: pinned spaces in order, All spaces · N more; Arrange reorders and pins, New space on its header', async (page) => {
     await toLibrary(page)
     const cards = hub(page).getByRole('list', {name: 'Pinned spaces'})
     for (const name of ['Downloads', 'Music', 'Videos']) await cards.getByRole('button', {name: new RegExp('^' + name)}).waitFor()
     await cards.getByRole('button', {name: 'All spaces · 3 more'}).waitFor()
-    assert.equal(await page.locator('main.main').getByRole('button', {name: /New space/}).count(), 0, 'no New space outside edit mode')
-    await page.getByRole('button', {name: 'Edit Library'}).click()
-    await hub(page).getByRole('button', {name: 'New space'}).waitFor()
+    assert.equal(await page.locator('main.main').getByRole('button', {name: /New space/}).count(), 0, 'no New space on the Library page')
+    await cards.getByRole('button', {name: 'All spaces · 3 more'}).click()
+    assert.equal(await page.locator('main.main').getByRole('button', {name: /New space/}).count(), 1, 'All spaces offers New space on its header')
+    await page.getByRole('button', {name: 'Arrange'}).click()
     // Keyboard-accessible reorder.
     await hub(page).getByRole('button', {name: 'Move Videos up'}).click()
     await sent(page, 'spaceReorder')
@@ -79,12 +82,11 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     // Built-ins can be moved like any other space; pinning shows a space on home.
     await hub(page).getByRole('switch', {name: 'Show Kids on home'}).click()
     await page.waitForFunction(() => window.__calls.some((c) => c.op === 'spaceSave' && c.spaceDef.id === 'kids' && c.spaceDef.pinned === true))
-    await page.getByRole('group', {name: 'Edit page layout'}).getByRole('button', {name: 'Done'}).click()
+    await page.getByRole('button', {name: 'Done', exact: true}).click()
+    await toLibrary(page)
     await cards.getByRole('button', {name: /^Kids/}).waitFor()
     await cards.getByRole('button', {name: 'All spaces · 2 more'}).click()
-    await page.getByRole('searchbox', {name: 'Filter spaces'}).waitFor()
-    assert.equal(await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Spaces', exact: true}).getAttribute('aria-pressed'), 'true')
-    assert.equal(await page.locator('main.main').getByRole('button', {name: /New space/}).count(), 1, 'All spaces offers New space on its header')
+    await page.getByRole('heading', {name: 'Spaces', level: 1}).waitFor()
     await page.getByRole('searchbox', {name: 'Filter spaces'}).fill('gym')
     await page.getByRole('region', {name: 'Smart spaces'}).getByRole('button', {name: /^Gym/}).waitFor()
     assert.equal(await page.getByRole('region', {name: 'Folders'}).count(), 0)
@@ -92,8 +94,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
 
   await test('smart space: create with rules and a live count, then open and play it as a whole', async (page) => {
     await toLibrary(page)
-    await page.getByRole('button', {name: 'Edit Library'}).click()
-    await hub(page).getByRole('button', {name: 'New space'}).click()
+    await side(page).getByRole('button', {name: 'New space'}).click()
     const dialog = page.getByRole('dialog', {name: 'New space'})
     await dialog.getByLabel('Name').fill('Workout mix')
     await dialog.getByRole('radio', {name: 'Smart'}).click()
@@ -119,13 +120,13 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     assert.equal(def.color, 'teal')
     assert.equal(def.icon, 'dumbbell')
     assert.deepEqual(def.rules.rules, [{field: 'tag', values: ['workout']}])
-    await page.getByRole('group', {name: 'Edit page layout'}).getByRole('button', {name: 'Done'}).click()
     await side(page).getByRole('button', {name: /^Workout mix/}).click()
     await page.getByText(/Smart · 2 matches/).waitFor()
     await page.getByRole('button', {name: 'Play all'}).first().click()
     await page.getByRole('region', {name: 'Now playing'}).waitFor()
-    // Add on a smart space opens its rules.
-    await page.getByRole('button', {name: 'Add', exact: true}).click()
+    // A smart space's menu opens its rules.
+    await page.getByRole('button', {name: 'Workout mix options'}).click()
+    await page.getByRole('menuitem', {name: 'Edit rules…'}).click()
     const rules = page.getByRole('dialog', {name: 'Edit Workout mix'})
     await rules.getByRole('region', {name: 'Rules'}).waitFor()
     assert.match(await rules.getByText(/cannot be changed/).textContent(), /type/i)
@@ -155,7 +156,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     assert.deepEqual(rules.rules, [{field: 'tag', values: ['ambient']}, {field: 'tag', values: ['indie']}, {field: 'space', values: ['music']}])
     await page.getByRole('button', {name: 'Clear tags'}).click()
     // A user tag from the item menu.
-    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Tags…'}).click()
     const tagDialog = page.getByRole('dialog', {name: 'Tags'})
     await tagDialog.getByRole('button', {name: 'Remove tag workout'}).waitFor()
@@ -180,7 +181,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
     for (const name of ['Collections', 'Songs', 'Videos']) await dialog.getByRole('tab', {name}).waitFor()
     assert.equal(await dialog.getByRole('radio', {name: 'Move'}).getAttribute('aria-checked'), 'true', 'Move is the default')
     await dialog.getByRole('searchbox', {name: 'Search the library'}).fill('cold')
-    await dialog.getByRole('checkbox', {name: /^Cold Front/}).click()
+    await dialog.getByRole('checkbox', {name: /^Cold Front/}).click(ROW)
     await dialog.getByRole('button', {name: /^Move 1 selection/}).click()
     await sent(page, 'libraryAddFrom')
     const move = await last(page, 'libraryAddFrom')
@@ -501,7 +502,7 @@ export async function registerSpacesV2Suite({test, last, calls, sent}) {
   }, {fake: V2})
 
   await test('start page: Home opens straight into the library', async (page) => {
-    await page.getByRole('heading', {name: 'Home', level: 1}).waitFor()
+    await page.getByRole('region', {name: 'Home', exact: true}).waitFor()
     await side(page).waitFor()
   }, {fake: {...V2, startPage: 'library'}})
 

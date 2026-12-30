@@ -180,7 +180,7 @@ export async function registerServerSuite({test, sent, last, calls}) {
   const pillSays = (page, words) => page.waitForFunction((w) => document.querySelector('.status-pill .status-words')?.textContent?.trim() === w, words)
   const menuOf = (page) => page.getByRole('menu')
   const setServer = (page, patch) => page.evaluate((p) => window.__fake.serverSet(p), patch)
-  await test('server: the picture says where the library is; the pill in the middle shows only what is not normal; the bar never shifts', async (page) => {
+  await test('server: the picture says where the library is; the pill shows only what is not normal; the picture and the search stay put', async (page) => {
     await linkSays(page, 'Home server')
     assert.equal(await pill(page).count(), 0, 'all is well: no pill')
     const at = async () => ({pic: await linkButton(page).boundingBox(), search: await page.locator('.app-search').boundingBox()})
@@ -197,10 +197,11 @@ export async function registerServerSuite({test, sent, last, calls}) {
     await setServer(page, {status: {state: 'offline', lastSyncAt: Date.now() - 60000}})
     await pillSays(page, 'Server off · working on this PC')
     await linkSays(page, 'Server off · working on this PC')
-    assert.deepEqual(await at(), before, 'the picture and the search stay where they were')
-    const bar = await page.locator('.app-bar').boundingBox()
+    const after = await at()
+    assert.deepEqual(after.pic, before.pic, 'the picture stays where it was')
+    assert.deepEqual([after.search.x, after.search.y, after.search.height], [before.search.x, before.search.y, before.search.height], 'the search stays where it was (it may give up width)')
     const box = await pill(page).boundingBox()
-    assert.ok(Math.abs(box.x + box.width / 2 - (bar.x + bar.width / 2)) < 2, 'the pill is in the middle of the bar')
+    assert.ok(after.search.x + after.search.width <= box.x + 0.5 && box.x + box.width <= after.pic.x, 'the pill sits between the search and the buttons')
     await shoot(page, 'link-offline')
     await setServer(page, {status: {state: 'signedOut'}})
     await pillSays(page, 'Sign in again')
@@ -243,7 +244,7 @@ export async function registerServerSuite({test, sent, last, calls}) {
   }, {fake: {server: 'offline'}})
 
   // the narrowest windows show the dot alone, a middle width the first words, a wide one the whole line
-  for (const [scale, width, shows] of [[100, 560, 'dot'], [140, 784, 'dot'], [140, 1000, 'Server off'], [140, 1100, 'Server off'], [100, 900, 'Server off · working on this PC'], [100, 1280, 'Server off · working on this PC']]) {
+  for (const [scale, width, shows] of [[100, 560, 'dot'], [140, 784, 'dot'], [140, 1000, 'Server off'], [140, 1100, 'Server off'], [100, 900, 'Server off'], [100, 1280, 'Server off · working on this PC']]) {
     await test(`server: in a ${width} px window at ${scale}% the pill, the search and the buttons never overlap`, async (page) => {
       await pill(page).waitFor()
       await shoot(page, `link-offline-${width}-${scale}`)
@@ -418,6 +419,7 @@ export async function registerServerSuite({test, sent, last, calls}) {
   // a whole space or playlist is kept from its own menu, as on the phone; without a server nothing leaves this PC, so it is not offered
   const openLibrarySpace = async (page, name) => {
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
+    if (name === 'Music') return page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
     await page.getByRole('navigation', {name: 'Your library'}).getByRole('button', {name: new RegExp(`^${name}`)}).click()
   }
   await test('server: a space and a playlist offer Keep on this PC from their menus, then Stop keeping', async (page) => {
@@ -542,8 +544,8 @@ export async function registerServerSuite({test, sent, last, calls}) {
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     await page.waitForURL(/\/playing$/)
     // the player covers the sidebar: the click goes to the button itself (the view changes first, then the tab)
-    await page.locator('aside.rail').getByRole('list', {name: 'Spaces'}).locator('button', {hasText: 'Videos'}).first().dispatchEvent('click')
-    await stays(page, /^\/library\/space\/videos/)
+    await page.locator('aside.rail').getByRole('list', {name: 'Spaces'}).locator('button', {hasText: 'Downloads'}).first().dispatchEvent('click')
+    await stays(page, /^\/library\/space\/downloads/)
   }, {server: true})
 
   // The web page Keepfin Server serves: Backups is a group of Settings › Storage, answered here by a stand-in for the server's routes.

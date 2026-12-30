@@ -135,7 +135,8 @@ export async function registerActivitySuite({test, calls, last, sent}) {
     await panel(page).waitFor({state: 'detached'})
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains('act-bell')), true)
     await open(page)
-    await page.locator('.page-header h1:visible').click()
+    // beside the panel, which lies over the right half of the page
+    await page.locator('#main h1:visible').click({position: {x: 20, y: 16}})
     await panel(page).waitFor({state: 'detached'})
   }, {fake: SEED})
 

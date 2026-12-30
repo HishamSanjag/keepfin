@@ -1,5 +1,6 @@
 // What the items of one list share: the selection, what plays when one is clicked, and the menu.
 import {createContext, useContext, type MouseEvent} from 'react'
+import {isUnavailable} from '../sharedspaces/registry'
 
 export type CollectionApi = {
   selecting: boolean
@@ -14,3 +15,6 @@ export type CollectionApi = {
 }
 export const CollectionContext = createContext<CollectionApi | null>(null)
 export const useCollectionApi = () => useContext(CollectionContext)!
+
+/** Why an item is still shown although its list no longer has it, or cannot play it now. */
+export const removedLine = (api: CollectionApi, id: string) => (api.removed?.has(id) ? (isUnavailable(id) ? 'Needs the server' : 'Removed from the playlist · kept here') : undefined)

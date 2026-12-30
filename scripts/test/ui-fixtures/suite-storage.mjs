@@ -356,7 +356,8 @@ export async function registerStorageSuite({test, sent}) {
 
   await test('space editor: a new space lives in the Keepfin folder; Use the default folder brings a linked one back', async (page) => {
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
-    await page.getByRole('button', {name: 'Edit Library'}).click()
+    await page.getByRole('button', {name: /^All spaces/}).click()
+    await page.getByRole('button', {name: 'Arrange'}).click()
     await page.getByRole('button', {name: 'Edit Kids'}).click()
     const edit = page.getByRole('dialog', {name: 'Edit Kids'})
     await edit.getByRole('button', {name: 'Use the default folder'}).click()

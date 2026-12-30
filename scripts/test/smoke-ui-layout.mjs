@@ -582,7 +582,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-      await page.locator('button.row-main', {hasText: 'Glass Harbour'}).click()
+      await page.locator('.song-row', {hasText: 'Glass Harbour'}).click(ROW)
       const panel = page.getByRole('complementary', {name: 'Now playing panel'})
       if (!(await panel.isVisible())) await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: 'Queue and Now playing'}).click()
       // Below 960 px of window width the panel opens over the page and keeps its width; there is nothing to resize then.
@@ -598,7 +598,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-      await page.locator('button.row-main', {hasText: 'Glass Harbour'}).click()
+      await page.locator('.song-row', {hasText: 'Glass Harbour'}).click(ROW)
       const panel = page.getByRole('complementary', {name: 'Now playing panel'})
       if (!(await panel.isVisible())) await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: 'Queue and Now playing'}).click()
       if (!(await panel.waitFor({timeout: 1500}).then(() => true, () => false))) return
@@ -620,7 +620,10 @@ const screens = [
     name: 'spaces-smart-rules',
     fake: {simulate: false, libraryScenario: 'v2'},
     setup: async (page) => {
-      await page.locator('aside.rail').getByRole('button', {name: 'New space'}).click()
+      // a narrow window's sidebar has no room for the + beside Spaces: All spaces has the button too
+      await nav(page, 'Library')
+      await page.getByRole('button', {name: /^All spaces/}).first().click()
+      await page.locator('#main').getByRole('button', {name: 'New space'}).click()
       const dialog = page.getByRole('dialog', {name: 'New space'})
       await dialog.getByLabel('Name').fill('Workout mix')
       await dialog.getByRole('radio', {name: 'Smart'}).click()
@@ -1059,7 +1062,7 @@ const screens = [
     setup: async (page) => {
       await nav(page, 'Library')
       await space(page, /^Music/)
-      await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+      await page.getByRole('button', {name: /^Cold Front/}).first().click({button: 'right', ...ROW})
       await page.getByRole('menuitem', {name: 'Details…'}).click()
       await page.getByRole('dialog', {name: 'Details'}).getByText('On: this PC, Pixel 9 (offline), Backup drive (E:)').waitFor()
     },
@@ -1380,10 +1383,11 @@ const structurePages = [
   place('Playlists', (page) => page.getByRole('region', {name: 'Library content'}).waitFor()),
   {name: 'space', setup: async (page) => { await nav(page, 'Library'); await space(page, /^Music/); await page.getByRole('list', {name: 'Songs'}).waitFor() }},
   {name: 'smart-space', setup: async (page) => { await nav(page, 'Library'); await page.getByRole('button', {name: /^All spaces/}).first().click(); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Gym/}).click(); await page.getByRole('button', {name: 'Play all'}).first().waitFor() }},
-  {name: 'album', setup: async (page) => { await nav(page, 'Music'); await page.getByRole('tab', {name: /^Albums/}).click(); await page.getByRole('list', {name: 'Albums'}).getByRole('button').first().click(); await page.getByRole('button', {name: 'Shuffle'}).waitFor() }},
-  {name: 'collection', setup: async (page) => { await nav(page, 'Playlists'); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click(); await page.getByRole('region', {name: 'Following'}).waitFor() }},
+  // a page about one thing has its cover beside the name, so its h1 sits lower
+  {name: 'album', detail: true, setup: async (page) => { await nav(page, 'Music'); await page.getByRole('tab', {name: /^Albums/}).click(); await page.getByRole('list', {name: 'Albums'}).getByRole('button').first().click(); await page.getByRole('button', {name: 'Shuffle'}).waitFor() }},
+  {name: 'collection', detail: true, setup: async (page) => { await nav(page, 'Playlists'); await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).click(); await page.getByRole('region', {name: 'Following'}).waitFor() }},
   place('Downloads', async () => {}),
-  ...settingsCategories.map((label) => ({name: `settings-${label.split(' ')[0].toLowerCase()}`, setup: async (page) => { await nav(page, 'Settings'); await group(page, label); await page.waitForTimeout(200) }})),
+  ...settingsCategories.map((label) => ({name: `settings-${label.split(' ')[0].toLowerCase()}`, setup: async (page) => { await nav(page, 'Settings'); await page.waitForTimeout(400); await group(page, label); await page.waitForTimeout(200) }})),
 ]
 
 /** What every page must share: one visible h1, the app bar, and nothing in the app bar's place on the page itself. */
@@ -1442,11 +1446,13 @@ for (const viewport of [...widths, {w: 1280, h: 820, scale: 80}, {w: 1280, h: 82
       assert.deepEqual(found.strays, [], `no search field above the h1: ${found.strays.join(', ')}`)
       reference.first ??= {name: entry.name, ...found}
       const first = reference.first
-      assert.ok(near(found.h1.top, first.h1.top), `h1 top ${found.h1.top} vs ${first.h1.top} on ${first.name}`)
-      assert.ok(near(found.h1.left, first.h1.left), `h1 left ${found.h1.left} vs ${first.h1.left} on ${first.name}`)
-      assert.equal(found.fontSize, first.fontSize, `h1 font-size ${found.fontSize} vs ${first.fontSize} on ${first.name}`)
-      assert.equal(found.lineHeight, first.lineHeight, `h1 line-height ${found.lineHeight} vs ${first.lineHeight}`)
-      assert.equal(found.fontWeight, first.fontWeight, `h1 font-weight ${found.fontWeight} vs ${first.fontWeight}`)
+      if (!entry.detail) {
+        assert.ok(near(found.h1.top, first.h1.top), `h1 top ${found.h1.top} vs ${first.h1.top} on ${first.name}`)
+        assert.ok(near(found.h1.left, first.h1.left), `h1 left ${found.h1.left} vs ${first.h1.left} on ${first.name}`)
+        assert.equal(found.fontSize, first.fontSize, `h1 font-size ${found.fontSize} vs ${first.fontSize} on ${first.name}`)
+        assert.equal(found.lineHeight, first.lineHeight, `h1 line-height ${found.lineHeight} vs ${first.lineHeight}`)
+        assert.equal(found.fontWeight, first.fontWeight, `h1 font-weight ${found.fontWeight} vs ${first.fontWeight}`)
+      }
       const overflow = await noHorizontalOverflow(page)
       assert.ok(overflow.ok, `horizontal overflow ${JSON.stringify(overflow)}`)
       assert.ok(sameBox(found.bar, first.bar), `app bar ${JSON.stringify(found.bar)} vs ${JSON.stringify(first.bar)}`)

@@ -1,6 +1,6 @@
 // Spaces other people share, on the Windows app (server mode): the sidebar group, the read-only page, Keep on this PC, and offline.
 // The engine's answers come from the fake bridge (SYNTHETIC); these prove what the UI sends and shows, not a real server. DEVICES_SHOTS=<folder> saves screenshots.
-import {ROW} from './harness.mjs'
+import {showAs} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -27,8 +27,9 @@ export async function registerSharedSuite({test, sent, last, calls}) {
       assert.match(await group.textContent(), /Family videos.*from Ana/)
       await open(page, 'Road trip')
       assert.match(await page.locator('.shared-space .page-header').textContent(), /From Sam · 3 items · .*You can listen and watch/)
-      await page.locator('.song-row').nth(2).waitFor()
-      assert.equal(await page.locator('.song-row').count(), 3)
+      const list = page.getByRole('list', {name: 'Road trip'})
+      await list.getByRole('listitem').nth(2).waitFor()
+      assert.equal(await list.getByRole('listitem').count(), 3)
       assert.equal(await page.getByRole('switch', {name: 'Keep on this PC'}).isChecked(), true)
       assert.match(await page.locator('.shared-keep').textContent(), /plays without the server/)
       assert.equal(await page.locator('.shared-note').count(), 0, 'online: no note')
@@ -51,7 +52,7 @@ export async function registerSharedSuite({test, sent, last, calls}) {
     assert.deepEqual((await last(page, 'serverSharedKeep')).server.shared, {spaceId: 'sh-films', on: true})
     await page.waitForFunction(() => document.querySelector('.shared-keep')?.textContent?.includes('plays without the server'))
     const loadTried = page.waitForEvent('console', {predicate: (m) => m.text().includes('keepfin-media://shared/'), timeout: 4000}).catch(() => {})
-    await page.locator('.song-row .row-main').first().click(ROW)
+    await page.getByRole('list', {name: 'Family videos'}).getByRole('listitem').first().getByRole('button').first().click()
     assert.equal((await calls(page, 'libraryPrepare')).length, 0)
     assert.equal((await calls(page, 'libraryPlayback')).length, 0)
     // this browser cannot open the server's shared address, so the player's load fails here by design; only that failure is dropped
@@ -62,7 +63,7 @@ export async function registerSharedSuite({test, sent, last, calls}) {
 
   await test('shared: the song menu offers play, queue and favourites, and a favourite goes through the server', async (page) => {
     await open(page, 'Road trip')
-    await page.locator('.song-row').first().click({button: 'right'})
+    await page.getByRole('list', {name: 'Road trip'}).getByRole('listitem').filter({hasText: 'Harbour Lights'}).click({button: 'right'})
     const menu = page.getByRole('menu')
     assert.equal(await menu.getByRole('menuitem', {name: 'Delete file…'}).count(), 0, 'the shared space is never changed')
     assert.equal(await menu.getByRole('menuitem', {name: 'Move to…'}).count(), 0)
@@ -78,10 +79,19 @@ export async function registerSharedSuite({test, sent, last, calls}) {
     await shoot(page, 'shared-offline-kept')
     await page.getByRole('list', {name: 'Shared with you'}).getByRole('button', {name: /Family videos/}).click()
     await page.getByRole('heading', {name: 'Family videos', level: 1}).waitFor()
+    // as a list; the grid the page starts in has a test of its own below
+    await showAs(page, 'Family videos', 'List')
     await page.locator('.song-row.is-removed').first().waitFor()
     assert.equal(await page.locator('.song-row.is-removed').count(), 2)
     assert.match(await page.locator('.song-row.is-removed').first().textContent(), /Needs the server/)
     await shoot(page, 'shared-offline-dimmed')
     assert.equal(await overflow(page), 0)
+  }, {fake: {server: 'offline', serverShared: 'offline'}})
+
+  await test('shared: offline, the grid the page starts in also says which files need the server', async (page) => {
+    await open(page, 'Family videos')
+    const cells = page.getByRole('list', {name: 'Family videos'}).getByRole('listitem')
+    await cells.first().waitFor()
+    assert.match((await cells.allTextContents()).join(' '), /Needs the server/)
   }, {fake: {server: 'offline', serverShared: 'offline'}})
 }

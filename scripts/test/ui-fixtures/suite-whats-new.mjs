@@ -173,8 +173,8 @@ export async function registerWhatsNewSuite({test}) {
 
   await test('whats new shot: arrange', async (page) => {
     await nav(page, 'Home').click()
-    await page.getByRole('button', {name: 'Edit Home'}).click()
-    await page.getByRole('group', {name: 'Edit page layout'}).waitFor()
+    await page.getByRole('button', {name: 'Customize Home'}).click()
+    await page.getByRole('complementary', {name: 'Customize Home'}).waitFor()
     await settle(page)
     const watching = await page.getByRole('region', {name: 'Continue watching'}).boundingBox()
     const next = await page.getByRole('heading', {name: 'Made from your listening'}).boundingBox()

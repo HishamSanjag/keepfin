@@ -549,6 +549,9 @@
   user-select: none;
 }
 /* The icons keep their place, so closing only narrows the panel and fades the words. */
+.rail :is(.nav-label, .side-name, .side-count, .nav-speed, .side-from, .side-status-text) {
+  transition: opacity var(--t-fast) var(--ease);
+}
 .app[data-rail='collapsed'] .rail :is(.nav-item, .side-entry, .side-status) {
   padding-inline: 12px;
 }

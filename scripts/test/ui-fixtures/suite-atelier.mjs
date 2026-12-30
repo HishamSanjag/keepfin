@@ -2,7 +2,7 @@
 // sidebar that holds spaces and playlists, Continue watching cards with progress and the time left, sections that keep one card shape,
 // every size as one list under a Format row, and the Afterglow mini player.
 // Registered by smoke-ui-flows.mjs, so `npm run gui:ui-test` runs them. Fixtures never certify provider or playback behaviour.
-import {ROW} from './harness.mjs'
+import {ROW, openSpace} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 const YT = 'https://www.youtube.com/watch?v=lofoten8k'
@@ -30,11 +30,11 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('atelier: one sidebar with the destinations, then spaces and playlists as a quiet list', async (page) => {
     await toLibrary(page)
     assert.equal(await page.locator('aside.rail').count(), 1, 'a single sidebar')
-    for (const name of ['Home', 'Search', 'Library', 'Downloads']) await mainNav(page).getByRole('button', {name, exact: false}).first().waitFor()
+    for (const name of ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists', 'Downloads']) await mainNav(page).getByRole('button', {name, exact: false}).first().waitFor()
     await page.locator('.rail-foot').getByRole('button', {name: 'Settings', exact: true}).waitFor()
     const spaces = side(page).getByRole('list', {name: 'Spaces'})
     const playlists = side(page).getByRole('list', {name: 'Playlists'})
-    await spaces.getByRole('button', {name: /^Music/}).waitFor()
+    await spaces.getByRole('button', {name: /^Downloads/}).waitFor()
     await playlists.getByRole('button', {name: /^Night drive/}).waitFor()
     // Order inside the one sidebar: main navigation, then spaces, then playlists, then the footer.
     const order = await page.evaluate(() => {
@@ -50,25 +50,25 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
   await test('sidebar: edit mode hides, reorders and pins; it can dock, and its right edge resizes it', async (page) => {
     await toLibrary(page)
     const rail = page.locator('aside.rail')
-    assert.equal(await rail.getAttribute('data-style'), 'floating', 'floating by default')
+    assert.equal(await page.locator('.app').getAttribute('data-frame'), null, 'floating by default')
     await rail.getByRole('button', {name: 'Edit sidebar'}).click()
     const pages = mainNav(page).getByRole('list', {name: 'Pages'})
     assert.equal(await pages.getByRole('button', {name: 'Hide Downloads'}).count(), 0, 'Downloads always stays')
-    await pages.getByRole('button', {name: 'Hide Search'}).click()
+    await pages.getByRole('button', {name: 'Hide Videos'}).click()
     // the handle moves a row with the arrow keys
     await pages.getByRole('button', {name: 'Move Downloads'}).press('ArrowUp')
     await side(page).getByRole('button', {name: 'Pin Night drive to top'}).click()
     await side(page).getByRole('list', {name: 'Pinned'}).getByText('Night drive').waitFor()
-    await rail.getByRole('switch', {name: 'Floating sidebar'}).click()
-    assert.equal(await rail.getAttribute('data-style'), 'docked')
+    await rail.getByRole('switch', {name: 'Floating panels'}).click()
+    assert.equal(await page.locator('.app').getAttribute('data-frame'), 'flush')
     await rail.getByRole('button', {name: 'Done', exact: true}).click()
-    // after Done: Search is gone, Downloads moved before Library, Night drive sits under Pinned and not under Playlists
-    const tabs = await mainNav(page).getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.title))
-    assert.deepEqual(tabs, ['Home', 'Downloads', 'Library'])
+    // after Done: Videos is gone, Downloads moved before Playlists, Night drive sits under Pinned and not under Playlists
+    const tabs = await mainNav(page).getByRole('button').evaluateAll((buttons) => buttons.map((button) => button.getAttribute('aria-label').split(',')[0]))
+    assert.deepEqual(tabs, ['Home', 'Library', 'Music', 'Photos', 'Downloads', 'Playlists'])
     await side(page).getByRole('list', {name: 'Pinned'}).getByRole('button', {name: /^Night drive/}).waitFor()
     assert.equal(await side(page).getByRole('list', {name: 'Playlists'}).getByRole('button', {name: /^Night drive/}).count(), 0)
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('keepfin-sidebar')))
-    assert.deepEqual([saved.style, saved.hiddenNav, saved.nav], ['docked', ['Search'], ['Home', 'Search', 'Downloads', 'Library']], 'the choices are remembered, hidden pages keep their place')
+    assert.deepEqual([saved.style, saved.hiddenNav, saved.nav], ['docked', ['Videos'], ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Downloads', 'Playlists']], 'the choices are remembered, hidden pages keep their place')
     // right-click a pinned row to unpin it
     await side(page).getByRole('list', {name: 'Pinned'}).getByRole('button', {name: /^Night drive/}).click({button: 'right'})
     await page.getByRole('menuitem', {name: 'Unpin from top'}).click()
@@ -78,17 +78,17 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
     const before = (await rail.boundingBox()).width
     await edge.focus()
     await page.keyboard.press('Shift+ArrowRight')
-    assert.equal(await edge.getAttribute('aria-valuenow'), '256')
+    assert.equal(await edge.getAttribute('aria-valuenow'), '264')
     await page.waitForFunction((w) => document.querySelector('aside.rail').getBoundingClientRect().width > w + 20, before)
     await page.keyboard.press('Enter')
-    assert.equal(await edge.getAttribute('aria-valuenow'), '224')
+    assert.equal(await edge.getAttribute('aria-valuenow'), '232')
   })
 
   await test('atelier: Library home order is spaces, playlists, albums, artists, then videos', async (page) => {
     await toLibrary(page)
     const home = page.locator('.library-home')
     assert.equal((await page.locator('.page-header h1:visible').textContent()).trim(), 'Library')
-    await page.getByText('Your media, close at hand.').waitFor()
+    await page.getByText(/items? in every space/).waitFor()
     const tops = await home.evaluate((node) => {
       const top = (label) => node.querySelector(`[aria-label="${label}"]`)?.getBoundingClientRect().top ?? -1
       return ['Spaces', 'Playlists', 'Albums', 'Artists', 'Videos'].map(top)
@@ -135,13 +135,14 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
     assert.ok(seen.has('video') && seen.has('square'), 'both shapes exist, in separate shelves')
   })
 
-  await test('atelier: a space page has a count, a sort menu and a list/grid switch', async (page) => {
+  await test('atelier: a space page has a count and a View button with its order and shapes', async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Videos/}).click()
+    await openSpace(page, 'Videos')
     await page.getByText(/\d+ items? ·/).first().waitFor()
-    const toolbar = page.getByRole('toolbar', {name: 'Library toolbar'})
-    await toolbar.getByLabel('Sort').waitFor()
-    await toolbar.getByRole('radio', {name: /List view|Grid view/}).first().waitFor()
+    await page.getByRole('toolbar', {name: 'Library toolbar'}).getByRole('button', {name: /^View of /}).click()
+    const view = page.getByRole('dialog', {name: /^View of /})
+    await view.getByRole('combobox', {name: 'Sort'}).waitFor()
+    for (const name of ['Grid', 'List']) await view.getByRole('button', {name, exact: true}).waitFor()
   })
 
   await test('atelier: Downloads shows every size once as one list with real sizes, best first, no fold', async (page) => {
@@ -191,9 +192,9 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
     assert.match(font, /tabular-nums/)
   })
 
-  await test('atelier: the mini player is a raised bar: artwork, a centred outlined play button, the seek bar under it, volume and queue on the right', async (page) => {
+  await test('atelier: the mini player: artwork, a centred filled play button, the seek bar under it, volume and queue on the right', async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
@@ -213,21 +214,19 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
       const style = getComputedStyle(document.querySelector('.now-bar .play-btn'))
       return {
         barLeft: bar.left, barRight: bar.right, art: [art.width, art.height],
-        play: {x: playBox.left + playBox.width / 2, y: playBox.top + playBox.height / 2, w: playBox.width, h: playBox.height, radius: style.borderRadius, shadow: style.boxShadow},
+        play: {x: playBox.left + playBox.width / 2, y: playBox.top + playBox.height / 2, w: playBox.width, h: playBox.height, radius: style.borderRadius, fill: style.backgroundColor},
         seek: {left: seekBox.left, right: seekBox.right, y: seekBox.top + seekBox.height / 2},
         volumeLeft: volumeBox.left,
-        shadow: getComputedStyle(document.querySelector('.now-bar')).boxShadow,
       }
     })
     assert.ok(geo.art[0] >= 40 && geo.art[0] === geo.art[1], `compact square artwork, got ${geo.art}`)
     assert.ok(Math.abs(geo.play.w - geo.play.h) < 1 && /50%|999|22px/.test(geo.play.radius), 'the play button is a circle')
-    assert.ok(/inset/.test(geo.play.shadow) && !/rgba\(0, 0, 0, 0\)/.test(geo.play.shadow), 'it is outlined')
+    assert.notEqual(geo.play.fill, 'rgba(0, 0, 0, 0)', 'it is filled')
     const mid = (geo.barLeft + geo.barRight) / 2
     assert.ok(Math.abs(geo.play.x - mid) < 90, `the play button sits in the middle of the bar (${geo.play.x} vs ${mid})`)
     assert.ok(geo.seek.y > geo.play.y + geo.play.h / 2 - 2, 'the seek bar runs under the transport')
     assert.ok(geo.seek.left < geo.play.x && geo.seek.right > geo.play.x, 'across the middle')
     assert.ok(geo.volumeLeft > geo.seek.right, 'volume sits right of the seek bar')
-    assert.notEqual(geo.shadow, 'none', 'a soft shadow lifts the bar: the one place with real elevation')
     // The times beside the bar use tabular figures.
     const times = await bar.locator('.seek-time').evaluateAll((nodes) => nodes.map((node) => getComputedStyle(node).fontVariantNumeric))
     assert.equal(times.length, 2)
@@ -237,7 +236,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
 
   await test('atelier: the full player has an artwork wash behind opaque controls; lyrics stay readable', async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})
@@ -272,7 +271,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
 
   await test('atelier: reduced motion gives the player wash no cross-fade', async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     await page.getByRole('dialog', {name: 'Now playing'}).waitFor()
@@ -283,7 +282,7 @@ export async function registerAtelierSuite({test, calls, last, sent}) {
 
   await test('atelier: the wash cross-fades on a track change (the old one stays underneath until the new one covers it)', async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
     const full = page.getByRole('dialog', {name: 'Now playing'})

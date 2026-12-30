@@ -172,8 +172,13 @@
 .row.is-current .row-title {
   color: var(--accent-text);
 }
-.row:is(.is-missing, .is-removed) .row-what {
-  opacity: 0.6;
+/* An item that cannot be played now: its picture fades, its words stay readable. */
+.row:is(.is-missing, .is-removed) :is(.row-art, .file-thumb),
+.card.is-out .card-art > :first-child {
+  opacity: 0.45;
+}
+:is(.row:is(.is-missing, .is-removed), .card.is-out) :is(.row-title, .card-title) {
+  color: var(--text-2);
 }
 .row-lead {
   display: grid;
@@ -250,7 +255,17 @@
   color: var(--text-2);
 }
 .row-note {
-  color: var(--text-3);
+  color: var(--text-2);
+}
+.row-note::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+  vertical-align: 1px;
 }
 .row-sub .row-note {
   margin-left: 6px;

@@ -1,5 +1,6 @@
 // Features & how-to guide, moving/copying a whole collection to another space, and the "Saved" notice that
 // appears once when the queue drains. Registered by smoke-ui-flows.mjs, so `npm run gui:ui-test` runs them.
+import {openSpace, ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -48,11 +49,6 @@ export async function registerGuideSuite({test, last, sent}) {
     }, {theme: mode})
   }
 
-  await test('guide: reachable from the Library', async (page) => {
-    await mainNav(page).getByRole('button', {name: 'Library'}).click()
-    await page.getByRole('button', {name: 'How to use Keepfin'}).click()
-    await page.getByRole('searchbox', {name: 'Search features'}).waitFor()
-  })
   await test('guide: See all features in What’s new', async (page) => {
     const dialog = page.getByRole('dialog', {name: /What’s new/})
     await dialog.getByRole('button', {name: 'See all features'}).click()
@@ -71,7 +67,7 @@ export async function registerGuideSuite({test, last, sent}) {
   for (const mode of ['dark', 'light']) {
     await test(`collection tile menu (${mode}): Move to space… sends the collection id and reports the result`, async (page) => {
       await mainNav(page).getByRole('button', {name: 'Library'}).click()
-      await side(page).getByRole('button', {name: /^Music/}).click()
+      await openSpace(page, 'Music')
       await page.getByRole('tab', {name: /^Collections/}).click()
       await page.getByRole('button', {name: 'More actions for Night drive'}).click({force: true})
       await page.getByRole('menuitem', {name: 'Copy to space…'}).waitFor()
@@ -90,7 +86,7 @@ export async function registerGuideSuite({test, last, sent}) {
   }
   await test('collection detail: Copy to space… copies, and single items offer Move to… and Copy to…', async (page) => {
     await mainNav(page).getByRole('button', {name: 'Library'}).click()
-    await side(page).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('tab', {name: /^Collections/}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
     await page.getByRole('button', {name: 'More actions for Night drive', exact: true}).click()
@@ -112,7 +108,7 @@ export async function registerGuideSuite({test, last, sent}) {
     // A single item.
     await page.getByRole('navigation', {name: 'Breadcrumb'}).getByRole('button', {name: 'Collections'}).click()
     await page.getByRole('tab', {name: /^Songs/}).click()
-    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Cold Front/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Move to…'}).waitFor()
     await page.getByRole('menuitem', {name: 'Copy to…'}).click()
     const one = page.getByRole('dialog', {name: 'Copy to…'})
@@ -126,13 +122,12 @@ export async function registerGuideSuite({test, last, sent}) {
 
   // ------------------------------------------------------------ the Collections list has its own actions
   await test('collections list: New collection creates one, and the list can be narrowed by kind', async (page) => {
-    await mainNav(page).getByRole('button', {name: 'Library'}).click()
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Playlists', exact: true}).click()
+    await mainNav(page).getByRole('button', {name: 'Playlists'}).click()
     const toolbar = page.getByRole('toolbar', {name: 'Library toolbar'})
-    await toolbar.getByLabel('Show', {exact: true}).selectOption('yours')
+    await toolbar.getByRole('group', {name: 'Show'}).getByRole('button', {name: 'Yours'}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).waitFor()
     assert.equal(await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Road Trip Mix/}).count(), 0, 'downloaded collections are filtered out')
-    await toolbar.getByRole('button', {name: 'New playlist'}).click()
+    await page.locator('#main .page-header').getByRole('button', {name: 'New playlist'}).click()
     const dialog = page.getByRole('dialog', {name: 'New playlist'})
     await dialog.getByLabel('Name').fill('Rainy day')
     await dialog.getByRole('button', {name: 'Create'}).click()

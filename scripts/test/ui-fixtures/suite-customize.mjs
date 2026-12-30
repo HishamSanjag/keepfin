@@ -48,12 +48,12 @@ export async function registerCustomizeSuite({test}) {
     await page.waitForFunction(() => document.querySelector('.cz-row')?.dataset.section === 'added-videos')
     assert.equal((await ids(page))[0], 'added-videos')
 
-    // drag a section of the page itself by its bar
+    // drag a section of the page itself by its bar (the second one, so that both ends are on screen)
     const slots = page.locator('.edit-slot')
-    const first = await slots.first().getAttribute('data-slot')
-    await page.locator(`.edit-slot[data-slot="added-music"] .edit-slot-bar`).dragTo(slots.first(), {targetPosition: {x: 100, y: 3}})
-    await page.waitForFunction((was) => document.querySelector('.edit-slot')?.getAttribute('data-slot') !== was, first)
-    assert.equal((await ids(page))[0], 'added-music')
+    const second = await slots.nth(1).getAttribute('data-slot')
+    await slots.nth(1).locator('.edit-slot-bar').dragTo(slots.first(), {targetPosition: {x: 100, y: 3}})
+    await page.waitForFunction((want) => document.querySelector('.edit-slot')?.getAttribute('data-slot') === want, second)
+    assert.equal((await ids(page))[0], second)
 
     // hide with the eye; the page shows it at once
     await panel(page).getByRole('button', {name: 'Hide Made from your listening'}).click()
@@ -181,9 +181,21 @@ export async function registerCustomizeSuite({test}) {
     await page.locator('.list-host[data-style="list"]').waitFor()
     await view.getByRole('button', {name: 'Reset this page'}).click()
     await page.locator('.list-host[data-style="table"]').waitFor()
+    await view.getByRole('button', {name: 'Lock', exact: true}).focus()
     await page.keyboard.press('Escape')
     await view.waitFor({state: 'detached'})
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'View of Songs')
+  })
+
+  await test('View: Escape still closes the menu after Reset this page', async (page) => {
+    await goTo(page, 'Music')
+    const view = await openView(page, 'Songs')
+    await view.getByRole('button', {name: 'Unlock'}).click()
+    await view.getByRole('button', {name: 'List', exact: true}).click()
+    await view.getByRole('button', {name: 'Reset this page'}).click()
+    await page.locator('.list-host[data-style="table"]').waitFor()
+    await page.keyboard.press('Escape')
+    await view.waitFor({state: 'detached', timeout: 2000})
   })
 
   await test('View: choices are kept after a reload, and read once from the old keys', async (page) => {
@@ -231,7 +243,7 @@ export async function registerCustomizeSuite({test}) {
   await test('Back and Forward: greyed at the ends, walk the pages visited, and put the scroll back', async (page) => {
     const back = page.getByRole('group', {name: 'Pages you visited'}).getByRole('button', {name: 'Back'})
     const forward = page.getByRole('group', {name: 'Pages you visited'}).getByRole('button', {name: 'Forward'})
-    const h1 = () => page.locator('#main h1').first().textContent()
+    const h1 = () => page.locator('#main h1:visible').first().textContent()
     assert.equal(await back.isDisabled(), true)
     assert.equal(await forward.isDisabled(), true)
     await goTo(page, 'Music')
@@ -283,7 +295,10 @@ export async function registerCustomizeSuite({test}) {
       const el = document.querySelector('.list-host .vc-scroll')
       return el.scrollTop > (el.scrollHeight - el.clientHeight) * 0.7
     })
-    assert.ok(Number(await strip.getAttribute('aria-valuenow')) > Number(await strip.getAttribute('aria-valuemax')) / 2)
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[role=slider][aria-label="Jump in the list"]')
+      return Number(el.getAttribute('aria-valuenow')) > Number(el.getAttribute('aria-valuemax')) / 2
+    })
     await page.mouse.click(box.x + box.width / 2, box.y + 3)
     await page.waitForFunction(() => document.querySelector('.list-host .vc-scroll').scrollTop < 200)
     assert.ok(await list.isVisible())

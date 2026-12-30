@@ -2,7 +2,8 @@
 // Verifies what the UI SENDS (FormatRequest/options/ops) and what it shows. Fixtures never certify
 // provider behaviour; real engine behaviour is covered by engine:test and gui:real-test.
 import assert from 'node:assert/strict'
-import {startServer, launch, openApp} from './ui-fixtures/harness.mjs'
+import {readFileSync} from 'node:fs'
+import {startServer, launch, openApp, showAs, openSearch} from './ui-fixtures/harness.mjs'
 import {registerCustomizeSuite} from './ui-fixtures/suite-customize.mjs'
 import {registerLibrarySuite} from './ui-fixtures/suite-library.mjs'
 import {registerSpacesV2Suite} from './ui-fixtures/suite-spaces-v2.mjs'
@@ -42,6 +43,8 @@ const BAD = 'https://example.com/not-media'
 const VIMEO = 'https://vimeo.com/824512'
 
 const only = process.env.ONLY
+// ONLY_FILE=<file>: just the tests named in it, one per line (the failures of an earlier run)
+const chosen = process.env.ONLY_FILE && new Set(readFileSync(process.env.ONLY_FILE, 'utf8').split(/\r?\n/))
 // SHARD=2/4 runs every fourth test from the second: every test has its own page, so the parts can run side by side
 const [shard, shards] = (process.env.SHARD ?? '1/1').split('/').map(Number)
 let counted = 0
@@ -53,6 +56,7 @@ const results = []
 // Failed assertions and page errors never retry.
 async function test(name, fn, opts = {}) {
   if (only && !name.includes(only)) return
+  if (chosen && !chosen.has(name)) return
   if (counted++ % shards !== shard - 1) return
   for (let attempt = 1; attempt <= 2; attempt++) {
     const page = await openApp(browser, srv.url, opts)
@@ -427,9 +431,9 @@ await test('library: views, search, filters, sort, clear with confirmation', asy
   const count = () => page.locator('[aria-label="Download history"] > li').count()
   const all = await count()
   assert.ok(all > 5)
-  await page.getByTitle('Grid view').click()
+  await showAs(page, 'Finished downloads', 'Grid')
   await page.locator('.lib-grid').waitFor()
-  await page.getByTitle('List view').click()
+  await showAs(page, 'Finished downloads', 'List')
   await page.getByLabel('Search downloads').fill('ramen')
   assert.ok((await count()) < all)
   await page.getByLabel('Search downloads').fill('')
@@ -437,7 +441,9 @@ await test('library: views, search, filters, sort, clear with confirmation', asy
   const audio = await count()
   assert.ok(audio > 0 && audio < all)
   await page.getByRole('radiogroup', {name: 'Media type'}).getByRole('radio', {name: 'All'}).click()
-  await page.getByLabel('Sort').selectOption('title')
+  await page.getByRole('button', {name: 'View of Finished downloads'}).click()
+  await page.getByRole('combobox', {name: 'Sort'}).selectOption('title')
+  await page.keyboard.press('Escape')
   const titles = (await page.locator('.lib-title').allTextContents()).slice(0, 6)
   assert.deepEqual(titles, [...titles].sort((a, b) => a.localeCompare(b)))
   await page.getByRole('button', {name: 'Clear history'}).click()
@@ -828,7 +834,7 @@ await test('queue set members: Remove on failed, cancelled and retry-waiting ite
 
 await test('queue and library group sets render in the grid view too', async (page) => {
   await finished(page)
-  await page.getByTitle('Grid view').click()
+  await showAs(page, 'Finished downloads', 'Grid')
   await page.locator('.lib-grid .group-card[data-group="grp-album"]').waitFor()
 }, {fake: {scenario: 'groups'}})
 

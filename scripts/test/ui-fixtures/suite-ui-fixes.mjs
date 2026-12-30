@@ -3,7 +3,7 @@
 // opens the player and has the row menu, scrolling down collapses the full player without fighting its lists, the card heart and
 // menu are chips on the artwork corner, and the collapsed sidebar opens from its logo with an animated width and fading labels.
 // Registered by smoke-ui-flows.mjs. Set UI_FIXES_SHOTS to a folder to also save screenshots. Fixtures never certify playback.
-import {ROW} from './harness.mjs'
+import {ROW, openSpace} from './harness.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -26,7 +26,7 @@ export async function registerUiFixesSuite({test, sent}) {
   }
   const playGlassHarbour = async (page) => {
     await toLibrary(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+    await openSpace(page, 'Music')
     await page.getByRole('button', {name: /^Glass Harbour/}).first().click(ROW)
     await bar(page).waitFor()
   }
@@ -178,8 +178,8 @@ export async function registerUiFixesSuite({test, sent}) {
     await mainNav(page).getByRole('button', {name: 'Downloads'}).click()
     await page.locator('.lyrics-overlay').waitFor({state: 'detached'})
     await page.getByRole('heading', {name: 'Downloads', level: 1}).waitFor()
-    // Home, Search, Settings, each from the lyrics view.
-    for (const name of ['Home', 'Search', 'Library']) {
+    // Home, Music, Library, each from the lyrics view.
+    for (const name of ['Home', 'Music', 'Library']) {
       await openLyrics(page)
       await mainNav(page).getByRole('button', {name}).click()
       await page.locator('.lyrics-overlay').waitFor({state: 'detached'})
@@ -188,7 +188,7 @@ export async function registerUiFixesSuite({test, sent}) {
     // A space chosen in the sidebar while the Library is already open is a navigation too.
     await toLibrary(page)
     await openLyrics(page)
-    await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Videos/}).click()
+    await side(page).getByRole('button', {name: /^Downloads/}).click()
     await page.locator('.lyrics-overlay').waitFor({state: 'detached'})
     // The expanded player.
     await bar(page).getByRole('button', {name: /Open the player/}).click()
@@ -372,14 +372,17 @@ export async function registerUiFixesSuite({test, sent}) {
       await toLibrary(page)
       // its item cards (heart and menu) are in Videos; playlists, albums and artists open instead
       await cardChecks(page, 'library home', page.locator('[data-section="videos"]'))
-      await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Videos/}).click()
+      await openSpace(page, 'Videos')
       await page.getByText(/\d+ items? ·/).first().waitFor()
-      const toolbar = page.getByRole('toolbar', {name: 'Library toolbar'})
-      const grid = toolbar.getByRole('radio', {name: 'Grid view'})
-      if (await grid.count()) await grid.click()
+      await page.getByRole('button', {name: /^View of /}).click()
+      const view = page.getByRole('dialog', {name: /^View of /})
+      const unlock = view.getByRole('button', {name: 'Unlock'})
+      if (await unlock.count()) await unlock.click()
+      await view.getByRole('button', {name: 'Grid', exact: true}).click()
+      await page.keyboard.press('Escape')
       await page.locator('.card').first().waitFor()
       await cardChecks(page, 'video grid')
-      await side(page).getByRole('list', {name: 'Spaces'}).getByRole('button', {name: /^Music/}).click()
+      await openSpace(page, 'Music')
       await page.locator('.card, .song-row').first().waitFor()
       if (await page.locator('.card').count()) await cardChecks(page, 'music grid')
       await shot(page, `library-card-hover-${theme}`)
@@ -387,13 +390,15 @@ export async function registerUiFixesSuite({test, sent}) {
   }
 
   await test('ui fixes: albums, artists and playlists (the open cards) have the same chips', async (page) => {
-    await toLibrary(page)
-    const group = page.getByRole('group', {name: 'Show in Library'})
+    const goto = (name) => mainNav(page).getByRole('button', {name}).click()
+    const places = {
+      Playlists: () => goto('Playlists'),
+      Albums: async () => (await goto('Music'), page.getByRole('tab', {name: /^Albums/}).click()),
+      Artists: async () => (await goto('Music'), page.getByRole('tab', {name: /^Artists/}).click()),
+    }
     let seen = 0
-    for (const name of ['Playlists', 'Albums', 'Artists', 'Collections']) {
-      const filter = group.getByRole('button', {name, exact: true})
-      if (!(await filter.count())) continue
-      await filter.click()
+    for (const [name, open] of Object.entries(places)) {
+      await open()
       await page.waitForTimeout(250)
       if (!(await page.locator('.card .card-actions .icon-btn').count())) continue
       await cardChecks(page, name)
@@ -405,39 +410,44 @@ export async function registerUiFixesSuite({test, sent}) {
   // ---------------------------------------------------------------- sidebar
   const railWidth = (page) => page.locator('aside.rail').evaluate((node) => node.getBoundingClientRect().width)
 
-  await test('ui fixes: collapsed, the logo is the expand button (hover and focus swap the icon); keyboard works', async (page) => {
+  await test('ui fixes: collapsed, the button in the top bar opens the sidebar again and the logo still goes Home; keyboard works', async (page) => {
     await page.getByRole('button', {name: 'Collapse sidebar'}).click()
     await page.waitForFunction(() => document.querySelector('aside.rail').getBoundingClientRect().width < 80)
-    const brand = page.getByRole('button', {name: 'Expand sidebar'})
-    assert.equal(await brand.count(), 1, 'one expand button: the logo')
-    assert.equal(await brand.getAttribute('title'), 'Expand sidebar (Ctrl+B)')
-    assert.equal(await page.locator('.rail-toggle').count(), 0, 'no separate toggle under the logo')
-    await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.brand-expand')).opacity) < 0.01)
-    await page.mouse.move(600, 500)
-    await brand.hover()
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.brand-expand')).opacity === '1')
-    assert.equal(await page.locator('.rail-brand .mark').evaluate((node) => getComputedStyle(node).opacity), '0', 'the mark gives way to the icon')
-    await shot(page, 'sidebar-collapsed-logo-hover')
-    await page.mouse.move(600, 500)
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.brand-expand')).opacity === '0')
-    // Keyboard: focus shows the same icon, Enter expands.
-    await page.keyboard.press('Tab')
-    await page.evaluate(() => document.querySelector('.rail-brand').focus())
-    await page.keyboard.press('Shift+Tab')
-    await page.keyboard.press('Tab')
-    assert.equal(await page.evaluate(() => document.activeElement?.className.includes('rail-brand')), true)
-    await page.waitForFunction(() => getComputedStyle(document.querySelector('.brand-expand')).opacity === '1')
+    const expand = page.getByRole('button', {name: 'Expand sidebar'})
+    assert.equal(await expand.count(), 1, 'one expand button')
+    assert.equal(await expand.getAttribute('title'), 'Expand sidebar (Ctrl+B)')
+    assert.equal(await expand.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.getByRole('button', {name: 'Keepfin, go to Home'}).count(), 1, 'the logo stays a way Home')
+    await shot(page, 'sidebar-collapsed')
+    await expand.focus()
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('aside.rail').getBoundingClientRect().width > 150)
     await page.getByRole('button', {name: 'Collapse sidebar'}).waitFor()
-    assert.equal(await page.getByRole('button', {name: /^Keepfin, go to Home/}).count(), 1, 'expanded, the logo goes Home again')
   })
 
-  await test('ui fixes: the sidebar width eases over 200 ms and labels fade instead of wrapping', async (page) => {
+  await test('ui fixes: collapsing the sidebar fades its labels out', async (page) => {
+    const opacities = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const seen = []
+          const start = performance.now()
+          const tick = () => {
+            seen.push(Number(getComputedStyle(document.querySelector('.rail .nav-label')).opacity))
+            if (performance.now() - start < 420) requestAnimationFrame(tick)
+            else resolve(seen)
+          }
+          document.querySelector('.rail-toggle').click()
+          requestAnimationFrame(tick)
+        }),
+    )
+    assert.ok(opacities.some((value) => value > 0.05 && value < 0.95), `the labels fade through in-between values, got ${[...new Set(opacities)]}`)
+  })
+
+  await test('ui fixes: the sidebar width eases over 200 ms and labels never wrap', async (page) => {
     // At rest nothing animates, and the shell never transitions its columns: the page lays out once when the sidebar is toggled, only the sidebar eases.
     assert.equal(await page.locator('aside.rail').evaluate((node) => getComputedStyle(node).animationName), 'none')
     assert.ok(parseFloat(await page.locator('.app').evaluate((node) => getComputedStyle(node).transitionDuration)) < 0.01)
-    assert.equal(await railWidth(page), 216, 'the floating panel: 224 px less its 8 px margin')
+    assert.equal(await railWidth(page), 232, 'the floating panel at its default width')
     const sample = (selector) =>
       page.evaluate(
         (selector) =>
@@ -466,16 +476,15 @@ export async function registerUiFixesSuite({test, sent}) {
     assert.ok(widths.some((value) => value > 80 && value < 200), `the width passes through in-between values, got ${widths.filter((_, i) => i % 3 === 0)}`)
     assert.equal(Math.round(widths.at(-1)), 60, 'the 68 px rail less the floating margins')
     assert.ok(widths.every((value, index) => index === 0 || value <= widths[index - 1] + 0.5), 'it only narrows')
-    assert.ok(collapse.some((s) => s.labelOpacity > 0.05 && s.labelOpacity < 0.95), 'the labels fade through in-between values')
     assert.equal(new Set(collapse.map((s) => Math.round(s.labelHeight))).size, 1, 'a label never wraps to two lines')
     assert.equal(new Set(collapse.map((s) => Math.round(s.itemHeight))).size, 1, 'rows keep their height')
     assert.equal(new Set(collapse.map((s) => Math.round(s.mainLeft))).size, 1, 'the page settles once (one layout) instead of following the rail frame by frame')
-    const expand = await sample('.rail-brand')
+    const expand = await sample('.rail-toggle')
     assert.equal(expand[0].name, 'rail-expand')
     assert.equal(new Set(expand.map((s) => Math.round(s.mainLeft))).size, 1, 'and again when the sidebar opens')
     const grow = expand.map((s) => s.width)
     assert.ok(grow.some((value) => value > 80 && value < 200), 'it widens through in-between values too')
-    assert.equal(Math.round(grow.at(-1)), 216)
+    assert.equal(Math.round(grow.at(-1)), 232)
     assert.equal(new Set(expand.map((s) => Math.round(s.labelHeight))).size, 1, 'labels do not wrap while opening either')
     assert.ok(expand.some((s) => s.labelOpacity > 0.05 && s.labelOpacity < 0.95), 'and fade in')
   })
@@ -501,13 +510,12 @@ export async function registerUiFixesSuite({test, sent}) {
         rail: rail.width,
         icons: [...document.querySelectorAll('.rail .nav-icon')].map(centre),
         foot: [...document.querySelectorAll('.rail .foot-item .icon')].map(centre),
-        mark: centre(document.querySelector('.rail-brand .mark')),
         labels: [...document.querySelectorAll('.rail .nav-label, .rail .foot-label, .rail .wordmark, .rail .side-entry .side-name')].map((node) => Number(getComputedStyle(node).opacity)),
         marks: [...document.querySelectorAll('.rail .side-entry :is(.space-mark, .side-cover)')].map(centre),
       }
     })
     assert.ok(geo.marks.length >= 2, 'spaces and playlists are still there')
-    for (const value of [...geo.icons, ...geo.foot, geo.mark, ...geo.marks]) assert.ok(Math.abs(value - geo.rail / 2) < 4, `icons are centred in the collapsed rail, ${value} vs ${geo.rail / 2}`)
+    for (const value of [...geo.icons, ...geo.foot, ...geo.marks]) assert.ok(Math.abs(value - geo.rail / 2) < 4, `icons are centred in the collapsed rail, ${value} vs ${geo.rail / 2}`)
     assert.ok(geo.labels.every((value) => value === 0), 'labels are invisible')
     await shot(page, 'sidebar-collapsed')
   })
@@ -538,7 +546,7 @@ export async function registerUiFixesSuite({test, sent}) {
     const appBar = page.locator('.app-bar')
     await appBar.getByRole('textbox', {name: 'Search your library, or paste a link'}).waitFor()
     await appBar.getByRole('button', {name: /^Activity/}).waitFor()
-    for (const name of ['Home', 'Search', 'Library', 'Downloads', 'Settings']) {
+    for (const name of ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists', 'Downloads', 'Settings']) {
       const nav = name === 'Settings' ? page.locator('.rail-foot') : mainNav(page)
       await nav.getByRole('button', {name: new RegExp('^' + name)}).first().click()
       assert.equal(await page.locator('.app-bar').count(), 1, `one app bar on ${name}`)

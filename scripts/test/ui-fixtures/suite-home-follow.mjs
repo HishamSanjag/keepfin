@@ -2,6 +2,7 @@
 // row, the Following filter of the artist list and the Follow actions on an artist page and a song menu. Registered by smoke-ui-flows.mjs.
 // The synthetic bridge supplies invented artists and releases; it never certifies what the real follow check finds (the unit tests of the
 // artist follow engine and the core fixtures do).
+import {ROW} from './harness.mjs'
 import assert from 'node:assert/strict'
 
 export async function registerHomeFollowSuite({test, calls, last}) {
@@ -11,8 +12,8 @@ export async function registerHomeFollowSuite({test, calls, last}) {
   const mixes = (page) => page.getByRole('region', {name: 'Made from your listening'})
   const review = (page) => page.getByRole('dialog', {name: 'New releases'})
   const artistList = async (page) => {
-    await nav(page).getByRole('button', {name: 'Library'}).click()
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Artists', exact: true}).click()
+    await nav(page).getByRole('button', {name: 'Music'}).click()
+    await page.getByRole('tab', {name: /^Artists/}).click()
     return page.getByRole('region', {name: 'Library content'})
   }
   const seeded = {fake: {following: 'seeded'}}
@@ -29,18 +30,18 @@ export async function registerHomeFollowSuite({test, calls, last}) {
 
   await test('Home: a mix opens as a song list and See all lists every mix', async (page) => {
     await home(page)
-    const crumbs = page.getByRole('navigation', {name: 'Breadcrumb'})
+    const back = page.getByRole('button', {name: 'Back', exact: true})
     await mixes(page).getByRole('button', {name: /^Recently added music/}).click()
     await page.getByRole('heading', {name: 'Recently added music'}).first().waitFor()
     const first = page.getByRole('list', {name: 'Recently added music'}).getByRole('listitem').first()
     await first.waitFor()
     const box = await first.boundingBox()
     assert.ok(box && box.height > 20 && box.y < (page.viewportSize()?.height ?? 800), `the first song is visible: ${JSON.stringify(box)}`)
-    await crumbs.getByRole('button', {name: 'Back'}).click()
+    await back.click()
     await mixes(page).getByRole('button', {name: 'See all mixes made from your listening'}).click()
     await page.getByRole('heading', {name: 'Made from your listening'}).first().waitFor()
     await page.getByRole('region', {name: 'Recently added music'}).waitFor()
-    await crumbs.getByRole('button', {name: 'Home'}).click()
+    await back.click()
     await mixes(page).waitFor()
   })
 
@@ -178,8 +179,6 @@ export async function registerHomeFollowSuite({test, calls, last}) {
     assert.equal(await note.count(), 1, 'only the artist that failed')
     const row = content.locator('.card, .open-row', {hasText: 'The Quiet Tides'})
     await row.getByText('Couldn’t check · will try again').waitFor()
-    const dot = await note.evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
-    assert.notEqual(dot, 'rgba(0, 0, 0, 0)', 'a small coloured dot')
     const body = await content.innerText()
     assert.doesNotMatch(body, /YouTube|yt-dlp|could not reach/i)
     // the note is only in the Following view
@@ -187,18 +186,25 @@ export async function registerHomeFollowSuite({test, calls, last}) {
     assert.equal(await content.getByText('Couldn’t check').count(), 0)
   }, {fake: {following: 'seeded', followingFailed: true}})
 
+  await test('artist list: the failed-check line keeps its small warning dot', async (page) => {
+    const content = await artistList(page)
+    await page.getByRole('group', {name: 'Show artists'}).getByRole('button', {name: 'Following (5)'}).click()
+    const dot = await content.getByText('Couldn’t check · will try again').evaluate((el) => getComputedStyle(el, '::before').backgroundColor)
+    assert.notEqual(dot, 'rgba(0, 0, 0, 0)', 'a small coloured dot')
+  }, {fake: {following: 'seeded', followingFailed: true}})
+
   await test('Follow: a song menu and the artist page offer Follow, then Unfollow', async (page) => {
     await nav(page).getByRole('button', {name: 'Library'}).click()
     await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music/}).click()
-    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Follow The Overcast Choir'}).click()
     await page.waitForFunction(() => window.__calls.some((c) => c.op === 'followArtist'))
     assert.equal((await last(page, 'followArtist')).text, 'The Overcast Choir')
-    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Unfollow The Overcast Choir'}).waitFor()
     await page.keyboard.press('Escape')
     // the artist page has the visible button, in the same state
-    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right'})
+    await page.getByRole('button', {name: /^Glass Harbour/}).click({button: 'right', ...ROW})
     await page.getByRole('menuitem', {name: 'Go to artist'}).click()
     await page.getByRole('button', {name: 'Following The Overcast Choir. Press to unfollow'}).click()
     await page.getByRole('button', {name: 'Follow The Overcast Choir'}).waitFor()

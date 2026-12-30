@@ -12,8 +12,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
   const toLibrary = (page) => page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Library'}).click()
   const libMain = (page) => page.getByRole('region', {name: 'Library content'})
   const toCollections = async (page) => {
-    await toLibrary(page)
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Playlists', exact: true}).click()
+    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Playlists'}).click()
   }
   const audio = (page) => page.evaluate(() => {
     const el = window.__keepfinTest.audio?.().active
@@ -23,7 +22,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
   const rowCount = (page, label) => page.getByRole('list', {name: label}).locator('[role=listitem]').count()
 
   // ---------------------------------------------------------------- navigation and information architecture
-  await test('IA: Downloads has All/Active/Finished/Failed; Library has spaces, playlists and New space', async (page) => {
+  await test('IA: Downloads has All/Active/Finished/Failed; the sidebar has one row per place, then spaces and playlists with New space', async (page) => {
     const filters = page.getByRole('radiogroup', {name: 'Show downloads'})
     for (const name of ['All', 'Active', 'Finished', 'Failed']) await filters.getByRole('radio', {name: new RegExp('^' + name)}).waitFor()
     await filters.getByRole('radio', {name: /^Finished/}).click()
@@ -33,10 +32,14 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(await page.getByRole('list', {name: 'Songs'}).count(), 0, 'Downloads never holds playable gallery views')
     await toLibrary(page)
     const nav = side(page)
-    for (const name of ['Music', 'Videos', 'Downloads']) await nav.getByRole('button', {name: new RegExp('^' + name)}).waitFor()
-    for (const name of ['Home', 'Search', 'Library', 'Downloads']) await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name}).waitFor()
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Collections', exact: true}).waitFor()
-    assert.match(await nav.getByRole('button', {name: /^Music/}).textContent(), /13/)
+    const mainNav = page.getByRole('navigation', {name: 'Main navigation'})
+    assert.deepEqual(await mainNav.getByRole('button').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label').split(',')[0])), ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists', 'Downloads'])
+    // the spaces a place already shows in full are not listed twice
+    for (const name of ['Downloads', 'Favorites']) await nav.getByRole('button', {name: new RegExp('^' + name)}).waitFor()
+    for (const name of ['Music', 'Videos']) assert.equal(await nav.getByRole('list', {name: 'Spaces'}).getByRole('button', {name: new RegExp('^' + name)}).count(), 0, name)
+    for (const name of ['New space', 'New playlist']) await nav.getByRole('button', {name}).waitFor()
+    for (const name of ['Spaces', 'Playlists', 'Albums']) await page.locator('#main').getByRole('region', {name, exact: true}).first().waitFor()
+    assert.match(await mainNav.getByRole('button', {name: 'Music'}).textContent(), /14/)
     assert.equal(await page.getByRole('list', {name: 'Download history'}).count(), 0, 'Library holds no download history')
     await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Home'}).click()
     await page.getByRole('region', {name: 'Continue watching'}).first().waitFor()
@@ -44,8 +47,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('Library: a new space gets a teaching empty state with Add files', async (page) => {
     await toLibrary(page)
-    await page.getByRole('button', {name: 'Edit Library'}).click()
-    await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^New space/}).click()
+    await side(page).getByRole('button', {name: 'New space'}).click()
     const dialog = page.getByRole('dialog', {name: 'New space'})
     await dialog.getByLabel('Name').fill('Watch later')
     await dialog.getByRole('textbox', {name: 'Folder'}).fill('D:\\Watch later')
@@ -93,7 +95,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(await rowCount(page, 'Favorites'), 2)
   })
 
-  await test('back (Alt+Left and the arrow by the breadcrumb) returns to where the list was scrolled', async (page) => {
+  await test('back (Alt+Left and the arrow in the top bar) returns to where the list was scrolled', async (page) => {
     await openSpace(page, 'Music')
     await page.getByRole('tab', {name: /^Albums/}).click()
     const albums = libMain(page).getByRole('button', {name: /^Weather Systems/})
@@ -112,8 +114,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
       assert.ok(before > 40, `the page is scrolled (${before})`)
       await albums.click()
       await page.getByText('Disc 1').waitFor()
-      // the album has the back arrow beside its breadcrumb
-      const arrow = page.getByRole('navigation', {name: 'Breadcrumb'}).getByRole('button', {name: 'Back'})
+      // the back arrow is in the top bar, the same on every page
+      const arrow = page.getByRole('button', {name: 'Back', exact: true})
       await arrow.waitFor()
       if (back === 'key') await page.keyboard.press('Alt+ArrowLeft')
       else await arrow.click()
@@ -137,7 +139,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     const row = song(page, 'Night Swim')
     await row.waitFor()
     await page.locator('.song-row', {has: row}).locator('.row-tag', {hasText: 'Video'}).waitFor()
-    await row.click()
+    await row.click(ROW)
     const bar = page.getByRole('region', {name: 'Now playing'})
     await bar.waitFor()
     await page.waitForFunction(() => /Night Swim/.test(document.querySelector('[aria-label="Now playing"]')?.textContent || ''))
@@ -171,8 +173,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(await page.getByRole('menuitem', {name: 'Play as audio'}).count(), 0)
     await page.keyboard.press('Escape')
     // Search lists it once, under Songs
-    await page.getByRole('navigation', {name: 'Main navigation'}).getByRole('button', {name: 'Search'}).click()
-    await page.getByRole('searchbox').or(page.getByRole('textbox', {name: /Search your library, or paste a link/})).first().fill('night swim')
+    await page.getByRole('textbox', {name: 'Search your library, or paste a link'}).fill('night swim')
     await page.getByRole('region', {name: 'Songs'}).getByText('Night Swim').first().waitFor()
     assert.equal(await page.getByRole('region', {name: 'Videos'}).count(), 0, 'not under Videos as well')
   }, {fake: {videoSong: true}})
@@ -249,6 +250,41 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     assert.equal(await bar.getByRole('button', {name: 'Show video'}).count(), 0)
   })
 
+  // Dragging a song by its handle reorders the queue; it is not a dropped link (no overlay, no capture).
+  await test('queue: in the full player, a song is dragged by its handle to a new place', async (page) => {
+    await openSpace(page, 'Music')
+    await song(page, 'Glass Harbour').click(ROW)
+    await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
+    const full = page.getByRole('dialog', {name: 'Now playing'})
+    await full.getByRole('tab', {name: 'Queue'}).click()
+    const queueList = full.getByRole('list', {name: 'Play queue'})
+    const titles = () => queueList.locator('.row-title').allTextContents()
+    const before = await titles()
+    await queueList.locator('li').nth(1).hover()
+    await queueList.locator('li').nth(1).locator('.drag-handle').dragTo(queueList.locator('li').nth(3), {timeout: 3000})
+    const after = await titles()
+    assert.equal(after[3], before[1], `queue after drag: ${after.slice(0, 5).join(' | ')}`)
+    assert.equal(await page.locator('.drop-overlay').count(), 0)
+    await full.waitFor()
+  })
+
+  await test('queue: in the full player, Alt+arrows move a song step by step and the focus goes with it', async (page) => {
+    await openSpace(page, 'Music')
+    await song(page, 'Glass Harbour').click(ROW)
+    await page.getByRole('region', {name: 'Now playing'}).getByRole('button', {name: /Open the player/}).click()
+    const full = page.getByRole('dialog', {name: 'Now playing'})
+    await full.getByRole('tab', {name: 'Queue'}).click()
+    const list = full.getByRole('list', {name: 'Play queue'})
+    const titles = () => list.locator('.row-title').allTextContents()
+    const before = await titles()
+    await list.locator('li').nth(1).locator('.q-main').focus()
+    for (const at of [2, 3]) {
+      await page.keyboard.press('Alt+ArrowDown')
+      await page.waitForTimeout(300)
+      assert.equal((await titles())[at], before[1], `moved to place ${at + 1}`)
+    }
+  })
+
   await test('music: playing shows the bar on every tab; queue, shuffle, repeat, lyrics and sleep timer', async (page) => {
     await openSpace(page, 'Music')
     await song(page, 'Glass Harbour').click(ROW)
@@ -274,14 +310,6 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await full.getByRole('tab', {name: 'Queue'}).click()
     const queueList = full.getByRole('list', {name: 'Play queue'})
     assert.ok((await queueList.locator('li').count()) >= 12)
-    // Dragging a song by its handle reorders the queue; it is not a dropped link (no overlay, no capture).
-    const titles = () => queueList.locator('.row-title').allTextContents()
-    const before = await titles()
-    await queueList.locator('li').nth(1).locator('.drag-handle').dragTo(queueList.locator('li').nth(3))
-    const after = await titles()
-    assert.equal(after[3], before[1], `queue after drag: ${after.slice(0, 5).join(' | ')}`)
-    assert.equal(await page.locator('.drop-overlay').count(), 0)
-    await full.waitFor()
     await full.getByRole('button', {name: /Remove .* from the queue/}).last().click()
     await full.getByRole('button', {name: 'Clear upcoming'}).click()
     assert.equal(await full.getByRole('list', {name: 'Play queue'}).locator('li').count(), 1)
@@ -386,7 +414,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await page.getByRole('tab', {name: /^Collections/}).click()
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
     const remove = async (title) => {
-      await song(page, title).click({...ROW, button: 'right'})
+      await song(page, title).first().click({...ROW, button: 'right'})
       await page.getByRole('menuitem', {name: 'Remove from playlist'}).click()
     }
     const rows = async (n) => {
@@ -526,7 +554,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await card.getByText(/^4 files · /).waitFor()
     await card.getByRole('button', {name: 'Open trash'}).click()
     await page.getByRole('heading', {name: 'Trash', level: 1}).waitFor()
-    await page.getByRole('button', {name: 'Storage & copies'}).click()
+    await page.getByRole('button', {name: 'Back', exact: true}).click()
     await page.locator('.settings-title').getByText('Storage & copies').waitFor()
   }, {fake: {trash: 'seeded'}})
 
@@ -1239,7 +1267,7 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await toast.waitFor()
     await toast.getByRole('button', {name: 'Play'}).waitFor()
     await toast.getByRole('button', {name: 'Show in Library'}).click()
-    await side(page).getByRole('button', {name: /^Music/}).waitFor()
+    await page.getByRole('heading', {name: 'Music', level: 1}).waitFor()
   }, {fake: {scenario: 'empty', simulate: false}})
 
   // ---------------------------------------------------------------- settings, library off, onboarding
@@ -1279,7 +1307,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
 
   await test('downloader only: no Home, Search or Library, no player bar, no Save to', async (page) => {
     const mainNav = page.getByRole('navigation', {name: 'Main navigation'})
-    for (const name of ['Home', 'Search', 'Library']) assert.equal(await mainNav.getByRole('button', {name}).count(), 0, name + ' is hidden in downloader-only mode')
+    for (const name of ['Home', 'Library', 'Music', 'Videos', 'Photos', 'Playlists']) assert.equal(await mainNav.getByRole('button', {name}).count(), 0, name + ' is hidden in downloader-only mode')
+    assert.equal(await page.getByRole('search').count(), 0, 'no search without a library')
     assert.equal(await side(page).count(), 0)
     assert.equal(await page.getByRole('region', {name: 'Now playing'}).count(), 0)
     await mainNav.getByRole('button', {name: 'Downloads'}).click()
@@ -1386,7 +1415,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await openSpace(page, 'Music')
     await page.getByRole('list', {name: 'Songs'}).waitFor()
     await page.getByRole('tab', {name: /^Songs/}).waitFor()
-    const total = await page.getByRole('list', {name: 'Songs'}).getAttribute('aria-rowcount')
+    // every row says how long the whole list is, though only the visible ones exist
+    const total = await page.getByRole('list', {name: 'Songs'}).getByRole('listitem').first().getAttribute('aria-setsize')
     assert.equal(Number(total), 10013)
     const rendered = await rowCount(page, 'Songs')
     assert.ok(rendered > 5 && rendered < 80, `only visible rows are in the DOM (${rendered})`)
@@ -1463,7 +1493,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     // The empty space teaches the next step, the player let go of deleted songs and the playlist lost them.
     await page.getByText('No music yet').waitFor()
     assert.equal(await page.getByRole('region', {name: 'Now playing'}).count(), 0)
-    assert.match((await side(page).getByRole('button', {name: /^Music/}).textContent()).trim(), /0$/)
+    await toLibrary(page)
+    await page.getByRole('region', {name: 'Spaces', exact: true}).getByRole('button', {name: /^Music, 0 /}).waitFor()
     await toCollections(page)
     await page.getByRole('region', {name: 'Library content'}).getByRole('button', {name: /^Night drive/}).click()
     await page.getByText(/This playlist is empty/).waitFor()
@@ -1476,7 +1507,8 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await page.getByText('No music yet').waitFor()
     assert.equal(await page.getByRole('region', {name: 'Now playing'}).count(), 0)
     await toCollections(page)
-    await page.getByRole('group', {name: 'Show in Library'}).getByRole('button', {name: 'Collections', exact: true}).waitFor()
+    await page.getByRole('group', {name: 'Show'}).getByRole('button', {name: 'Downloaded'}).click()
+    await page.getByText('No downloaded playlists yet').waitFor()
     await toLibrary(page)
   }, {fake: {libraryScenario: 'empty'}})
 
@@ -1530,29 +1562,29 @@ export async function registerLibrarySuite({test, calls, last, sent, field}) {
     await openSpace(page, 'Videos')
     const list = page.getByRole('list', {name: /Videos items/})
     await list.waitFor()
-    const shown = await list.locator('[role=listitem]').count()
+    // the folders stand above the list and are selected with it
+    const folders = await page.locator('#main').getByRole('button', {name: /^Folder /}).count()
+    assert.ok(folders > 0, 'the fixture space has folders')
+    const shown = (await list.locator('[role=listitem]').count()) + folders
     await page.getByRole('button', {name: 'Select', exact: true}).click()
     await page.getByRole('region', {name: 'Selection'}).getByRole('button', {name: 'Select all'}).click()
     await status(page).filter({hasText: new RegExp(`^${shown} selected`)}).waitFor()
   })
 
-  await test('density: Compact is the default, Comfortable is remembered per space', async (page) => {
+  await test('density: Standard is the default; the one choice in Settings changes every list and survives a reload', async (page) => {
     const rowHeight = (label) => page.getByRole('list', {name: label}).locator('.vc-row').first().evaluate((el) => el.getBoundingClientRect().height)
     await openSpace(page, 'Music')
     await page.getByRole('list', {name: 'Songs'}).waitFor()
     assert.equal(Math.round(await rowHeight('Songs')), 44)
-    assert.equal(await page.locator('.row-art').first().evaluate((el) => el.getBoundingClientRect().width), 36)
-    await page.getByRole('button', {name: 'Density'}).click()
-    await page.getByRole('menuitemradio', {name: 'Comfortable'}).click()
-    await page.waitForFunction(() => document.querySelector('[aria-label=Songs] .vc-row')?.getBoundingClientRect().height === 56)
-    // Another space keeps its own choice.
-    await openSpace(page, 'Videos')
-    await page.getByRole('button', {name: 'Density'}).waitFor()
-    assert.match(await page.getByRole('button', {name: 'Density'}).textContent(), /Compact/)
+    await page.locator('aside.rail').getByRole('button', {name: 'Settings', exact: true}).click()
+    await page.getByRole('navigation', {name: 'Settings sections'}).getByRole('button', {name: 'Appearance'}).click()
+    await page.getByRole('radiogroup', {name: 'Density'}).getByRole('radio', {name: 'Roomy'}).click()
+    await openSpace(page, 'Music')
+    await page.waitForFunction(() => document.querySelector('[aria-label=Songs] .vc-row')?.getBoundingClientRect().height === 52)
     await page.reload()
     await openSpace(page, 'Music')
     await page.getByRole('list', {name: 'Songs'}).waitFor()
-    assert.equal(Math.round(await rowHeight('Songs')), 56)
+    assert.equal(Math.round(await rowHeight('Songs')), 52)
   })
 
   await test('grids: tiles keep one width and follow Card size', async (page) => {

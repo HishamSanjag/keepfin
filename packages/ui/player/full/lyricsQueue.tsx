@@ -279,8 +279,11 @@ function QueueRow({id, at, current, playing, dragging, dropHere, onStart, onOver
       onKeyDown={(event) => {
         if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
           event.preventDefault()
-          moveInQueue(at, at + (event.key === 'ArrowUp' ? -1 : 1))
-          requestAnimationFrame(() => (event.currentTarget.parentElement?.children[Math.max(0, at + (event.key === 'ArrowUp' ? -1 : 1))]?.querySelector('.q-main') as HTMLElement | null)?.focus())
+          const list = event.currentTarget.parentElement
+          const step = event.key === 'ArrowUp' ? -1 : 1
+          const place = [...(list?.children ?? [])].indexOf(event.currentTarget) + step
+          moveInQueue(at, at + step)
+          requestAnimationFrame(() => list?.children[Math.max(0, place)]?.querySelector<HTMLElement>('.q-main')?.focus())
         }
       }}
     >

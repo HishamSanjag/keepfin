@@ -675,11 +675,20 @@ input[type='range'].range:disabled {
   .queue-row > :is(.drag-handle, .icon-btn) {
     opacity: 0;
   }
-  /* the handle waits in the panel's edge, so covers line up with the words above them */
+  /* the row reaches into the panel's edge, where its handle waits, so covers line up with the words above them */
+  .queue-items {
+    margin-inline: -14px;
+  }
+  .queue-row {
+    padding-inline: 14px;
+  }
+  .queue-row > .icon-btn {
+    right: 14px;
+  }
   .queue-row > .drag-handle {
     position: absolute;
-    left: -16px;
-    width: 16px;
+    left: 0;
+    width: 14px;
     margin: 0;
   }
   .queue-row:is(:hover, :focus-within) > :is(.drag-handle, .icon-btn) {
