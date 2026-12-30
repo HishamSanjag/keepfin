@@ -32,7 +32,7 @@ Keepfin can show the music that is already on your device, where it is. Nothing 
 
 - **Made from your listening:** Home builds mixes from your own plays and library: On repeat, Forgotten favourites, Recently added music, Never played, Because you play an artist you play a lot, and a Late-night mix (songs you play after 10 pm). They are made on your device and never leave it. A mix appears once it has five songs. Tap a mix to open it, or **See all**.
 - **Follow an artist:** open **Music**, then **Artists**, and press **+ Follow** on any artist, or press **Follow** on the artist's page, or open a song's menu and choose the **Follow** entry with the artist's name.
-- **New releases card:** Keepfin looks about every 12 hours for new releases on YouTube Music. While there are releases you have not seen, Home shows one small card with a few covers and **Review**. Review lists them under **This week** and **Earlier this month**; nothing downloads on its own, press **Keep it** to save a release with your usual settings. The **x** hides the current releases (the card comes back only for newer ones). **Don't show on Home** removes the card for good; turn it back on in Settings, Library, **Show new releases on Home**.
+- **New releases card:** Keepfin looks about every 12 hours for new releases on YouTube Music. While there are releases you have not seen, Home shows one small card with a few covers and **Review**. Review lists them under **This week** and **Earlier this month**; nothing downloads on its own, press **Keep it** to save a release with your usual settings. The **x** hides the current releases (the card comes back only for newer ones). **Don't show on Home** removes the card for good; turn it back on in **Settings › Library & playback › Show new releases on Home**.
 - **Who you follow:** in Music, Artists, choose **Following** to see everyone you follow, when they were last checked, and **Check now**. An artist that could not be checked shows a quiet note and is tried again later.
 
 ## Make it yours
@@ -106,7 +106,7 @@ Music keeps playing in the background, and you can use your lock screen and medi
 
 **Equalizer and bass boost:** open the full player's menu **⋮** and choose **Equalizer**.
 
-**Crossfade (Windows):** Settings › Library & playback › Crossfade.
+**Crossfade (Windows and Mac):** Settings › Library & playback › Crossfade.
 
 ## Video player
 

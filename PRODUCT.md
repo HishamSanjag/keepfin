@@ -8,7 +8,7 @@ adaptive
 
 ## Users
 
-People saving everyday video and audio links on Windows and Android. The user confirmed everyday downloads as the primary workflow; playlists, batches, and detailed formats remain supported.
+People saving everyday video and audio links on Windows, Mac and Android. The user confirmed everyday downloads as the primary workflow; playlists, batches, and detailed formats remain supported.
 
 ## Product Purpose
 
@@ -35,6 +35,7 @@ The user authorizes a complete interface and icon replacement, autonomous design
 3. Every state explains what happens next.
 4. Platform-native behavior takes priority over pixel-identical layouts.
 5. Never fabricate provider capability or successful downloads.
+6. Every page is finished as it comes and can be made a person's own: what it shows, how its lists look, the theme. It stays locked until they unlock it.
 
 ## Accessibility & Inclusion
 

@@ -513,6 +513,20 @@
 .section-compact .row {
   height: calc((var(--row-h) - 12px) * var(--size));
 }
+/* Narrow columns: the row's buttons take the place of the length while the mouse is on it, so names keep their room. */
+@media (hover: hover) {
+  :is(.section-list, .section-compact) .row-actions:not(:has(.heart.on)),
+  :is(.section-list, .section-compact) .row-actions:has(.heart.on) > :not(.heart) {
+    position: absolute;
+    right: 8px;
+  }
+  :is(.section-list, .section-compact) .row-actions:has(.heart.on) {
+    position: static;
+  }
+  :is(.section-list, .section-compact) .row:is(:hover, :focus-within, :has([aria-expanded='true'])) :is(.row-time, .row-detail) {
+    opacity: 0;
+  }
+}
 .section-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(216px * var(--size))), 1fr));

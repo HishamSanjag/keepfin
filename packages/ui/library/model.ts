@@ -43,7 +43,8 @@ export function sortItems(items: LibraryItem[], sort: SortKey): LibraryItem[] {
     added: (a, b) => b.addedAt - a.addedAt || compareText(a.title, b.title),
     title: (a, b) => compareText(a.title, b.title),
     artist: (a, b) => compareText(a.artist || a.albumArtist, b.artist || b.albumArtist) || compareText(a.album, b.album) || trackOrder(a, b),
-    album: (a, b) => compareText(a.album, b.album) || trackOrder(a, b),
+    // two albums may share a name; the album artist keeps them apart, as in the list of albums
+    album: (a, b) => compareText(a.album, b.album) || compareText(a.albumArtist, b.albumArtist) || trackOrder(a, b),
     duration: (a, b) => (b.duration || 0) - (a.duration || 0),
     size: (a, b) => b.size - a.size,
     plays: (a, b) => (b.plays || 0) - (a.plays || 0) || compareText(a.title, b.title),

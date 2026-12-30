@@ -82,7 +82,7 @@
           "id": "follow-artists",
           "title": "Follow artists and keep their new releases",
           "summary": "Follow an artist and Keepfin looks about every 12 hours for new releases on YouTube Music. When there are new ones, a small card on Home offers Review. Nothing downloads until you tap Keep it, which saves the release with your usual settings.",
-          "steps": ["Open Music, then Artists, and tap + Follow on an artist, or open a song's menu and choose the Follow entry.", "On Home, tap Review on the new releases card, then Keep it beside a release to save it. The x hides the card until newer releases arrive; Don't show on Home turns it off (Settings, Library, Show new releases on Home).", "In Music, Artists, choose Following to see who you follow, unfollow, or check now."]
+          "steps": ["Open Music, then Artists, and tap + Follow on an artist, or open a song's menu and choose the Follow entry.", "On Home, tap Review on the new releases card, then Keep it beside a release to save it. The x hides the card until newer releases arrive; Don't show on Home turns it off (Settings › Library & playback › Show new releases on Home).", "In Music, Artists, choose Following to see who you follow, unfollow, or check now."]
         },
         {
           "id": "spaces",

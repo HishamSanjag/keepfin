@@ -53,11 +53,10 @@ export function searchFor(pool: SearchPool, query: string): Found | undefined {
 
 /** An artist wins over an album, an album over a playlist and those over one item, when their names are as close. */
 export function topOf(found: Found, query: string): Top | undefined {
-  const item = found.songs[0] ?? found.videos[0]
   const candidates: {near: number; top: Top}[] = []
   if (found.artists[0]) candidates.push({near: closeness(found.artists[0].name, query), top: {type: 'artist', artist: found.artists[0]}})
   if (found.albums[0]) candidates.push({near: closeness(found.albums[0].title, query), top: {type: 'album', album: found.albums[0]}})
   if (found.playlists[0]) candidates.push({near: closeness(found.playlists[0].name, query), top: {type: 'playlist', playlist: found.playlists[0]}})
-  if (item) candidates.push({near: closeness(item.title, query), top: {type: 'item', item}})
+  for (const item of [found.songs[0], found.videos[0]]) if (item) candidates.push({near: closeness(item.title, query), top: {type: 'item', item}})
   return candidates.reduce<(typeof candidates)[number] | undefined>((best, next) => (!best || next.near > best.near ? next : best), undefined)?.top
 }

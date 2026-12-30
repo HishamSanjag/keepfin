@@ -1,6 +1,5 @@
-// Writes the desktop screenshots used by the product website (keepfin-website `npm run images`): the library with
-// music playing, the full player with timed lyrics, Activity and Keep in sync. Fixture data only; library artwork
-// and song lengths are replaced with generated covers and a full-length quiet track so the pictures read well.
+// Writes the desktop pictures of the README and the website (keepfin-website `npm run images`): the main pages, the player, the same
+// Home in four looks, the server's page. Test data only, with drawn covers and a quiet track of full length.
 // Usage: SITE_OUT=<dir> node scripts/capture/capture-site.mjs   (default docs/screenshots)
 import fs from 'node:fs'
 import path from 'node:path'
@@ -82,7 +81,7 @@ const people = [
   {id: 'p4', name: 'Grandma', role: 'person', permissions: {download: false, upload: true}, created: 0, items: 96, bytes: 7 * GB},
 ]
 
-async function open(theme, fake, {server = false, ...size} = {}) {
+async function open(theme, fake, {server = false, look, ...size} = {}) {
   const page = await openApp(browser, srv.url, {width: 1440, height: 900, ...size, scale: 90, theme, fake, server})
   if (server) {
     await page.context().route('**/api/v1/me', (route) => route.fulfill({json: {person: people[0]}}))
@@ -94,6 +93,9 @@ async function open(theme, fake, {server = false, ...size} = {}) {
   })
   await page.context().route(/\/__media\/item\/a-/, (route) => ranged(route, trackBytes, 'audio/mpeg'))
   await page.context().route(/\/__media\/item\/v-/, async (route) => ranged(route, await film(decodeURIComponent(route.request().url().split('/__media/item/')[1].split(/[/?]/)[0])), 'video/mp4'))
+  if (look) await page.evaluate((value) => localStorage.setItem('keepfin-look', value), JSON.stringify({...look, mode: theme}))
+  // Home greets by the hour; the pictures are of an evening
+  await page.addInitScript(() => (Date.prototype.getHours = () => 19))
   // Routes apply to requests made from now on; reload so artwork already requested is replaced too.
   await page.reload()
   await page.getByRole('navigation', {name: 'Main navigation'}).waitFor({timeout: 30_000})
@@ -259,9 +261,36 @@ Object.assign(scenes, {
     await page.getByRole('region', {name: 'Continue watching'}).first().waitFor()
   },
 })
+/** Home as four people could have it: a theme, an accent, the shape of things and one of the ready looks. */
+const looks = {
+  'desktop-look-plum': {arrange: 'Music first', look: {dark: 'dusk', light: 'cream', accent: 'violet', corners: 'round'}},
+  'desktop-look-forest': {arrange: 'Standard', look: {dark: 'pine', light: 'mist', accent: 'teal'}},
+  'desktop-look-cinema': {arrange: 'Video first', look: {dark: 'onyx', light: 'porcelain', accent: 'red', corners: 'sharp'}},
+  'desktop-look-ember': {arrange: 'Compact', look: {dark: 'ember', light: 'cream', accent: 'orange', density: 'compact'}},
+}
+for (const [name, {arrange}] of Object.entries(looks))
+  scenes[name] = async (page) => {
+    await scenes['desktop-appearance'](page)
+    await page.getByRole('radiogroup', {name: 'Look'}).getByRole('radio', {name: new RegExp(`^${arrange}`)}).click()
+    await scenes['desktop-home'](page)
+    // the notice about the look has nothing to do with this picture
+    await page.locator('.toast').first().waitFor({state: 'detached', timeout: 15_000}).catch(() => {})
+  }
+/** The window's own buttons, which Windows draws over the top bar of the real app. */
+const windowButtons = (page) =>
+  page.evaluate(() => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--text-2')
+    const zoom = Number(document.documentElement.style.zoom || 1)
+    const line = (d) => `<svg width="46" height="${52 * zoom}" viewBox="0 0 46 ${52 * zoom}" fill="none" stroke="${color}"><path transform="translate(18 ${26 * zoom - 5})" d="${d}"/></svg>`
+    const box = document.createElement('div')
+    box.style.cssText = `position:fixed;top:0;right:0;display:flex;z-index:99999;zoom:${1 / zoom}`
+    box.innerHTML = line('M0 5.5h10') + line('M.5.5h9v9h-9z') + line('M0 0l10 10M10 0L0 10')
+    document.body.append(box)
+  })
 const served = new Set(['desktop-server', 'desktop-server-people'])
 const fakeFor = {
   ...Object.fromEntries(['music', 'home', 'library-home', 'album', 'videos', 'customize', 'appearance', 'view', 'player-lyrics', 'mini-player', 'video-list', 'server'].map((name) => [`desktop-${name}`, SHOW])),
+  ...Object.fromEntries(Object.keys(looks).map((name) => [name, SHOW])),
   'desktop-places': {...V2, awayItem: true, awayServer: 'on', server: 'connected'},
   'desktop-activity': {scenario: 'groups', libraryScenario: 'v2', activity: 'seed', simulate: false, appVersion: APP_VERSION},
   'desktop-review-video': {libraryScenario: 'v2', simulate: true, appVersion: APP_VERSION},
@@ -273,7 +302,7 @@ const only = process.argv.slice(2)
 for (const [name, scene] of Object.entries(scenes)) {
   if (only.length && !only.includes(name)) continue
   for (const theme of ['dark', 'light']) {
-    const page = await open(theme, fakeFor[name] || V2, {server: served.has(name)})
+    const page = await open(theme, fakeFor[name] || V2, {server: served.has(name), look: looks[name]?.look})
     try {
       await scene(page)
     } catch (error) {
@@ -283,6 +312,7 @@ for (const [name, scene] of Object.entries(scenes)) {
       continue
     }
     await page.waitForTimeout(1200)
+    if (!served.has(name)) await windowButtons(page)
     await page.screenshot({path: `${out}/${name}-${theme}.png`})
     await page.context().close()
   }

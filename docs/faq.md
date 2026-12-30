@@ -11,8 +11,19 @@ No. Keepfin works without any account. If you run your own [Keepfin Server](serv
 **Is there an iPhone version?**
 There is no iPhone app. With your own [Keepfin Server](server.md) you can use Keepfin in the browser of any computer or phone.
 
-**Are the two apps the same?**
-Almost. A few things exist on one app only: crossfade is on Windows, and sharing a link straight to Keepfin is on Android.
+**Are the apps the same?**
+Almost. Crossfade, tables with columns and the sidebar are on Windows and Mac. Sharing a link straight to Keepfin is on Android.
+
+## How it looks
+
+**How do I change the colours?**
+Open **Settings › Appearance** and pick a theme, an accent colour or a whole look.
+
+**How do I change what a page shows?**
+Press **Customize** on the page (the pencil on the phone), or **View** above a list. Pages are locked until you press **Unlock**. See [Make it yours](library-and-player.md#make-it-yours).
+
+**I changed a page and want it back.**
+Press **View**, then **Reset this page**; or **Customize**, then **Reset** at the bottom. **Settings › Appearance › Pages** can reset all of them at once.
 
 ## Privacy
 
@@ -48,7 +59,7 @@ Tap **Undo** right away, or restore it from **Settings › Storage & copies › 
 ## Updates
 
 **How do I update?**
-Keepfin Setup on Windows installs updates quietly, and the Android app updates from inside the app. For the Portable EXE or the MSI, download the new version from the [downloads page](https://github.com/HishamSanjag/keepfin/releases/latest).
+Keepfin Setup on Windows installs updates quietly, and the Android app updates from inside the app. The Mac app, the Portable EXE and the MSI tell you about a new version; download it from the [downloads page](https://github.com/HishamSanjag/keepfin/releases/latest).
 
 **How do I get new features sooner?**
 Choose Beta under Updates in **Settings › About Keepfin**.

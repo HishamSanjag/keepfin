@@ -27,3 +27,9 @@ test('arrange: long lists get letters or dates to jump to, short ones none', () 
   assert.ok(jumps.length <= 30 && jumps[0].label === '2026')
   assert.equal(jumpsOf(dated, 'plays'), undefined)
 })
+
+test('arrange: two albums with one name stay two albums', () => {
+  const track = (artist: string, number: number) => item(`${artist} ${number}`, 0, {album: 'Greatest Hits', albumArtist: artist, track: number})
+  const mixed = [track('Mira', 2), track('Ivo', 1), track('Mira', 1), track('Ivo', 2)]
+  assert.deepEqual(arrangeItems(mixed, {sort: 'album', reverse: false}).map((i) => i.title), ['Ivo 1', 'Ivo 2', 'Mira 1', 'Mira 2'])
+})

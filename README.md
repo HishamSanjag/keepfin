@@ -12,7 +12,7 @@ Or run it on **your own server** with Docker: everyone at home uses it from a br
 
 Free and open source. No Keepfin account required.
 
-[**Download for Windows**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Download for Android**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Run it on your server**](#keepfin-server) · [Website](https://keepfin.hishamsanjag.com) · [User guide](docs/README.md)
+[**Download for Windows**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Mac (beta)**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Android**](https://github.com/HishamSanjag/keepfin/releases/latest) · [**Run it on your server**](#keepfin-server) · [Website](https://keepfin.hishamsanjag.com) · [User guide](docs/README.md)
 
 <br>
 
@@ -30,7 +30,7 @@ Free and open source. No Keepfin account required.
 | Your device | What to download | Other options |
 | --- | --- | --- |
 | **Windows** | [Keepfin Setup](https://github.com/HishamSanjag/keepfin/releases/latest), with automatic app updates | Portable EXE to run without installing; MSI for managed installs |
-| **Mac** (beta) | [Keepfin Mac arm64](https://github.com/HishamSanjag/keepfin/releases/tag/v1.3.0-beta.1) for an Apple chip | **x64** for an Intel Mac. macOS asks once before the first start: [how to open it](docs/getting-started.md#on-a-mac) |
+| **Mac** (beta) | [Keepfin Mac arm64](https://github.com/HishamSanjag/keepfin/releases/latest) for an Apple chip | **x64** for an Intel Mac. macOS asks once before the first start: [how to open it](docs/getting-started.md#on-a-mac) |
 | **Android 8+** | [Keepfin APK](https://github.com/HishamSanjag/keepfin/releases/latest), with updates available inside the app | Allow APK installation when your phone asks |
 | **Home server, NAS or Raspberry Pi** (optional) | [Keepfin Server](docs/server.md), with Docker | Use it from any browser, and connect the apps to it |
 
@@ -123,6 +123,7 @@ Available media, quality and sign-in requirements depend on the site and the lin
 | **Choose extras** | Save subtitles, keep chapters or download part of a video. |
 | **Access media that needs sign-in** | Use your own website sign-in for supported private, members-only or age-restricted content your account can access. |
 | **Organize and play your files** | Use the built-in library, playlists, search and players, including lyrics and background playback. Files also open in other apps. |
+| **Make it look like yours** | Twelve themes, any accent colour and four ready looks. Choose what every page shows and how every list looks. Pages stay locked until you unlock them, so nothing moves by accident. |
 | **Watch without losing your place** | Switch videos from a list inside the player, step frame by frame, repeat a part, and keep a video playing in a mini player while you browse. |
 | **Find something to play** | Home makes mixes from what you play, and tells you when an artist you follow releases something. |
 | **Share one library at home** | Run your own [Keepfin Server](docs/server.md): everyone has their own library in the browser and shares the spaces they choose. |
@@ -165,7 +166,7 @@ Downloads run on your own devices, or on your own Keepfin Server if you set one 
 | ---------------------------------------------------------------- | ----------------------------------------------------------- |
 | [Getting started](docs/getting-started.md)                       | Install, first start, your first download                   |
 | [Downloading](docs/downloading.md)                               | Quality and formats, playlists, music links, private videos |
-| [Library and player](docs/library-and-player.md)                 | Spaces, collections, tags, favorites, the players           |
+| [Library and player](docs/library-and-player.md)                 | Finding things, themes and arranging pages, the players     |
 | [Your folder, copies and devices](docs/folder-copies-devices.md) | The Keepfin folder, backups, cloud copies, pairing devices  |
 | [Keepfin Server](docs/server.md)                                 | Install it with Docker, people, sharing, connecting the apps |
 | [Where your files live](docs/files-and-sync.md)                  | This device, your server and your copies                    |
@@ -174,12 +175,12 @@ Downloads run on your own devices, or on your own Keepfin Server if you set one 
 
 ## How it works
 
-Keepfin has a Windows app and a native Android app that share one core. Downloads run on your own device. Keepfin Server is the Windows app's engine and screens in a container, used from a browser.
+Keepfin has an app for Windows and Mac and a native Android app that share one core. Downloads run on your own device. Keepfin Server is the computer app's engine and screens in a container, used from a browser.
 
 ```mermaid
 flowchart TB
     core["<b>Shared core</b> · Kotlin Multiplatform<br/>what a download offers, music matching, lyrics,<br/>spaces, copies and sync rules"]
-    subgraph win["Windows app · Electron"]
+    subgraph win["Windows and Mac app · Electron"]
         web["React window"] <-->|typed IPC| main["Main process<br/>queue, library, updates"]
         main --> wengine["Download engine"]
     end
@@ -204,7 +205,7 @@ Decisions both apps must make the same way are written once in `core/`, and shar
 
 |                     | Built with                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------- |
-| **Windows**         | Electron, React, TypeScript, Vite, electron-builder and electron-updater                      |
+| **Windows and Mac** | Electron, React, TypeScript, Vite, electron-builder and electron-updater                      |
 | **Android**         | Kotlin, Jetpack Compose with Material 3, Media3, WorkManager, Coil                            |
 | **Server**          | Node.js, the same engine and React screens as Windows, Docker                                 |
 | **Shared core**     | Kotlin Multiplatform, compiled to JVM and JavaScript                                          |
@@ -216,10 +217,10 @@ What each technology does here, with versions and links to its docs: **[Tech sta
 
 ```
 apps/       What people install
-  desktop/    Windows app shell (Electron): the window, tray, updates
+  desktop/    Windows and Mac app shell (Electron): the window, tray, updates
   server/     Keepfin Server: the web server, sign-in, people
   android/    Android app (Kotlin, Jetpack Compose)
-packages/   TypeScript the Windows app and the server share
+packages/   TypeScript the computer app and the server share
   engine/     Downloads, the queue, the library, copies, devices
   ui/         The React screens
   shared/     The typed contract and pure logic both sides use

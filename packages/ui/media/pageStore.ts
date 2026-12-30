@@ -122,6 +122,7 @@ export type PageHandle = {
   state: PageState
   /** How the page lists its items; every page that has a list has this. */
   list: ListPrefs
+  /** Nothing to reset: as it came, or a space that follows its kind. */
   isDefault: boolean
   canUndo: boolean
   canRedo: boolean
@@ -153,7 +154,7 @@ export function usePage(page: PageId, phone = false, scope?: string): PageHandle
     scope,
     state,
     list: state.list ?? NO_LIST,
-    isDefault: isDefaultPage(state, phone),
+    isDefault: scope && !entries.has(keyOf(page, phone, scope)) ? true : isDefaultPage(state, phone),
     canUndo: entry.undo.length > 0,
     canRedo: entry.redo.length > 0,
     edit,

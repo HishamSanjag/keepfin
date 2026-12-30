@@ -29,3 +29,10 @@ test('search: the top result is what was most likely meant', () => {
   assert.equal(top('tide songs')?.type, 'playlist')
   assert.equal(top('drift')?.type, 'item')
 })
+
+test('search: a video with the very name comes before a song that only holds the word', () => {
+  const video = {...song('Storm', 'North Films'), kind: 'video', space: 'videos', id: 'storm'} as LibraryItem
+  const found = searchFor(searchPool([song('After the storm', 'Mira Halden'), video], []), 'storm')!
+  const top = topOf(found, 'storm')
+  assert.equal(top?.type === 'item' && top.item.id, 'storm')
+})

@@ -15,7 +15,7 @@ Get the latest version from the [downloads page](https://github.com/HishamSanjag
 
 ### On a Mac
 
-The Mac version is new and in **beta**: it can still have bugs. Get it from the [beta's page](https://github.com/HishamSanjag/keepfin/releases/tag/v1.3.0-beta.1), and please [tell us](https://github.com/HishamSanjag/keepfin/issues) what doesn't work.
+The Mac version is new and in **beta**: it can still have bugs. Get it from the [downloads page](https://github.com/HishamSanjag/keepfin/releases/latest), and please [tell us](https://github.com/HishamSanjag/keepfin/issues) what doesn't work.
 
 Not sure which one? Choose Apple menu › **About This Mac**. If it says **Chip: Apple**, take **arm64**. If it says **Processor: Intel**, take **x64**.
 
@@ -52,6 +52,7 @@ Your file appears under **Saved** on Downloads, and in your Library.
 
 ## More ways to use it
 
+- **Make it look like yours.** Choose a theme, a colour and a ready look in **Settings › Appearance**, and arrange any page: [Make it yours](library-and-player.md#make-it-yours).
 - **Your phone and PC together.** Connect them once and they share one library: [Your devices](folder-copies-devices.md#your-devices).
 - **One library for everyone at home.** On a computer that is always on, a [Keepfin Server](server.md) keeps the files and runs the downloads. Use it from any browser, or connect the apps in **Settings › Server**.
 

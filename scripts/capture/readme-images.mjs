@@ -28,8 +28,6 @@ function page(theme, body, width, height) {
     background:radial-gradient(900px 520px at 72% 38%, ${t.glow}, transparent 70%), ${t.bg};}
   .window{position:absolute;border-radius:14px;overflow:hidden;background:${t.frame};
     box-shadow:0 40px 90px -30px rgba(0,0,0,.55),0 0 0 1px ${t.line};}
-  .bar{height:30px;display:flex;align-items:center;gap:7px;padding:0 13px;background:${t.frame};border-bottom:1px solid ${t.line}}
-  .bar i{width:11px;height:11px;border-radius:50%;background:${t.line}}
   .window img{display:block;width:100%}
   .phone{position:absolute;border-radius:40px;padding:12px;background:#05070b;
     box-shadow:0 40px 90px -25px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.06)}
@@ -56,7 +54,7 @@ async function render(name, html, width, height) {
 // NO_ANDROID=1 renders desktop-only artwork (e.g. while phone screenshots are being retaken).
 const withAndroid = !process.env.NO_ANDROID
 for (const theme of ['dark', 'light']) {
-  const desktop = await dataUrl(`desktop-library-home-${theme}.png`)
+  const desktop = await dataUrl(`desktop-home-${theme}.png`)
   const phone = withAndroid ? await dataUrl(`android-library-home-${theme}.png`) : ''
   // Hero banner: brand + promise on the left, real desktop window with the phone overlapping it.
   await render(
@@ -65,7 +63,7 @@ for (const theme of ['dark', 'light']) {
       theme,
       `<div class="brand" style="left:64px;top:84px"><img src="${icon}"><b>Keepfin</b></div>
        <p class="tag" style="left:64px;top:178px"><strong>Keep your media.</strong> Video, music, playlists and posts from YouTube, TikTok, Instagram, SoundCloud and 1,000+ more sites, in any quality, on Windows, Android and your own server.</p>
-       <div class="window" style="left:520px;top:70px;width:900px"><div class="bar"><i></i><i></i><i></i></div><img src="${desktop}"></div>
+       <div class="window" style="left:520px;top:78px;width:900px"><img src="${desktop}"></div>
        ${withAndroid ? `<div class="phone" style="left:1290px;top:150px;width:250px"><div><img src="${phone}"></div></div>` : ''}`,
       1600,
       720,
@@ -95,6 +93,9 @@ for (const theme of ['dark', 'light']) {
 
 // Framed single desktop screens for the feature sections.
 for (const [name, file] of [
+  ['home', 'home'],
+  ['looks', 'appearance'],
+  ['customize', 'customize'],
   ['formats', 'review-video'],
   ['audio', 'review-audio'],
   ['collections', 'downloads'],
@@ -108,7 +109,7 @@ for (const [name, file] of [
     const src = await dataUrl(`desktop-${file}-${theme}.png`)
     await render(
       `${name}-${theme}.png`,
-      page(theme, `<div class="window" style="left:40px;top:36px;width:1120px"><div class="bar"><i></i><i></i><i></i></div><img src="${src}"></div>`, 1200, 800),
+      page(theme, `<div class="window" style="left:40px;top:50px;width:1120px"><img src="${src}"></div>`, 1200, 800),
       1200,
       800,
     )
