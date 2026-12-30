@@ -35,15 +35,15 @@ object Themes {
         Preset("ink", "Ink", Family.Dark, "#111318 #14171d #191d25 #1f2430 #2a3040 #363d50 #5c6680 #eef0f5 #a5adbd #8d96a8", "#6f8ff0 #0b1222 #9fb8ff #1c2748"),
         Preset("onyx", "Onyx", Family.Black, "#08090c #08090c #0f1117 #161922 #212530 #2e3442 #5b6377 #e6e8ec #a5abb8 #9298a6", "#7495f8 #0e1321 #9eb8fe #252d43"),
         Preset("slate", "Slate", Family.Dim, "#23272c #1f2228 #2a2f37 #323842 #3e4552 #4b5464 #758196 #eceff3 #b9c1cf #a9b2c1", "#7faafa #0c1421 #aac8ff #384356"),
-        Preset("cobalt-night", "Cobalt Night", Family.Dark, "#0d1320 #101626 #131c31 #172341 #1e2e57 #283b6b #4b66a8 #ebf0fc #9aacd6 #869bc9", "#6193f1 #0c1421 #91b7fe #202f4f"),
-        Preset("cream-on-ink", "Cream on Ink", Family.Dark, "#111319 #14171e #191d26 #1f2431 #293041 #353d52 #5d6885 #f2f0eb #a5adbf #939baf", "#eaddbd #191304 #e8ddc4 #393b3f"),
-        Preset("cinema", "Cinema", Family.Dark, "#131315 #171619 #1d1c1f #252428 #312f35 #3e3c43 #696670 #f0f0f1 #adabb2 #9c9aa1", "#eb635e #200e0d #ff958e #3e292a"),
-        Preset("dusk", "Dusk", Family.Dark, "#15111a #19141f #201a28 #292033 #362a44 #443655 #73608b #f2eef6 #b3a7c2 #a294b3", "#a87fd5 #17101f #c7a6ed #362a43"),
-        Preset("pine", "Pine", Family.Dark, "#0d1513 #0f1a16 #12201c #142924 #1a372f #23453c #437165 #ebf2f0 #98b4ab #85a39a", "#36ab91 #041813 #77cab4 #1a362f"),
-        Preset("ember", "Ember", Family.Dark, "#17120e #1c1511 #241b15 #2e2119 #3e2c21 #4d392b #7f624f #f3efeb #bba99d #ab9789", "#cd8134 #1d1106 #e7a870 #3f2c1c"),
+        Preset("cobalt-night", "Cobalt Night", Family.Dark, "#0b1531 #0e1937 #131f3e #1b2849 #253458 #324269 #5570b3 #ebf0fc #9aacd6 #869bc9", "#6193f1 #0c1421 #91b7fe #20325b"),
+        Preset("cream-on-ink", "Cream on Ink", Family.Dark, "#211f19 #25241d #2b2922 #34322b #413e36 #4f4d44 #7e7c73 #f2f0eb #b0ada3 #a09d94", "#eaddbd #191304 #e8ddc4 #38352e"),
+        Preset("cinema", "Cinema", Family.Dark, "#220b0e #270f12 #2e1417 #381c1f #45272a #563537 #766b6b #f0f0f1 #b5a9a9 #a49898", "#eb635e #200e0d #ff958e #542425"),
+        Preset("dusk", "Dusk", Family.Dark, "#1e122a #22162f #281b36 #312341 #3e2f4e #4c3d5f #7d6a96 #f2eef6 #b3a7c2 #a294b3", "#a87fd5 #17101f #c7a6ed #3b294d"),
+        Preset("pine", "Pine", Family.Dark, "#031e14 #062218 #0a281d #123225 #1d3e31 #2b4d3f #507e72 #ebf2f0 #98b4ab #85a39a", "#36ab91 #041813 #77cab4 #103b2e"),
+        Preset("ember", "Ember", Family.Dark, "#281503 #2d1905 #331f09 #3e2711 #4b331b #5b4128 #8d6f5c #f3efeb #bba99d #ab9789", "#cd8134 #1d1106 #e7a870 #482c0e"),
         Preset("porcelain", "Porcelain", Family.Light, "#f5f6f8 #eceef2 #ffffff #eef0f4 #e1e4ea #cfd4dd #8a93a6 #151821 #4a5263 #5a6377", "#2855ce #ffffff #2855ce #e4ebfb"),
-        Preset("cream", "Cream", Family.Light, "#f6f2ea #efeadf #fffcf6 #f1ece2 #e3ddd1 #d6cfc0 #948b7b #141925 #4b5265 #596176", "#2c57cd #ffffff #2750c7 #e6eaf4"),
-        Preset("mist", "Mist", Family.Light, "#eef3f6 #e3ecf2 #ffffff #e5eef4 #d9e6ef #c6d7e2 #6791aa #061b26 #2f586f #396882", "#006d91 #ffffff #006789 #e6eef3"),
+        Preset("cream", "Cream", Family.Light, "#f5ead4 #f3e7cf #fdfaf3 #f5ecd8 #e6dabf #d6c9ae #898171 #141925 #4b5265 #596176", "#2c57cd #ffffff #2750c7 #e4e6ee"),
+        Preset("mist", "Mist", Family.Light, "#dbeef7 #d6ecf5 #f6fbfe #deeff6 #c7dfe9 #b6ced9 #5d869f #061b26 #2f586f #396882", "#006d91 #ffffff #006789 #d8eaf1"),
     )
 
     val accents: List<Accent> = listOf(

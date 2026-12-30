@@ -42,14 +42,15 @@ Nothing in the frame changes from page to page.
 
 ## Colour
 
-Every colour comes from a token. The themes live in the shared core (`core/…/theme/Themes.kt`): twelve sets (nine dark, three light) and two of high contrast, each with its own accent, plus eight ready accents, the system's accent or any colour a person picks. The core moves an accent's lightness until it is readable, so no choice can give unreadable text; tests check every pair: text 4.5:1, edges of fields and marks 3:1. `appearance.ts` writes the tokens; `tokens.css` holds Ink and Porcelain for the first moment.
+Every colour comes from a token. The themes live in the shared core (`core/…/theme/Themes.kt`): twelve sets (nine dark, three light), each with its own accent, plus eight ready accents, the system's accent or any colour a person picks. The core moves an accent's lightness until it is readable, so no choice can give unreadable text; tests check every pair: text 4.5:1, edges of fields and marks 3:1. `appearance.ts` writes the tokens; `tokens.css` holds Ink and Porcelain for the first moment.
 
 - Surfaces separate by tone: floor, canvas, surface, raised. Hairlines only where rows need them.
 - The accent marks the one primary action, what is selected or playing, and progress. Artwork supplies the rest.
 - Green, amber and red only for states.
 - On top of pictures and video: the `--media-*` tokens, the same in every theme.
 - `npm run check:colours` fails on a raw colour in a sheet or a component.
-- "More contrast" (or the system's setting) shows the high-contrast sets; forced colours keep selection and progress visible.
+- Every background can be told from the others (a test holds them at least 0.035 apart in OKLab): picking a theme has to be seen.
+- "More contrast" (or the system's setting) keeps the chosen set and accent and makes their text and lines stronger; forced colours keep selection and progress visible.
 
 ## Type, shape, density
 

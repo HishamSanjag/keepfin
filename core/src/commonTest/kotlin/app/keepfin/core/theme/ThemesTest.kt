@@ -1,5 +1,9 @@
 package app.keepfin.core.theme
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -72,6 +76,19 @@ class ThemesTest {
             for (ground in listOf("canvas", "surface")) atLeast(3.0, t.rgb("line"), t.rgb(ground), "${preset.id}, a line on $ground")
             check(stronger, null)
             for (accent in Themes.accents) check(stronger, accent.id)
+        }
+    }
+
+    /** Picking a theme has to be seen: 0.02 is the smallest step an eye notices. */
+    @Test
+    fun every_background_can_be_told_from_the_others() {
+        fun far(a: Oklch, b: Oklch): Double {
+            val turn = (a.h - b.h) * PI / 180
+            return sqrt((a.l - b.l).pow(2) + a.c.pow(2) + b.c.pow(2) - 2 * a.c * b.c * cos(turn))
+        }
+        for (a in Themes.presets) for (b in Themes.presets) if (a.id < b.id && a.dark == b.dark) {
+            val step = far(Oklch.of(a.neutral[0]), Oklch.of(b.neutral[0]))
+            assertTrue(step >= 0.035, "${a.id} and ${b.id} are $step apart")
         }
     }
 
