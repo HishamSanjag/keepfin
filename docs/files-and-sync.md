@@ -18,7 +18,7 @@ So a phone can show your whole library while keeping only part of the files. The
 | **Your other devices** | What each of them chooses. |
 | **A drive, a folder or a cloud account** | What you chose when you made the copy. |
 
-See every place, how much each holds and whether it is up to date in **Where your files are** (Settings › Storage & copies, and Settings › Devices, on both apps). Your server is listed first after this device.
+See every place, how much each holds and whether it is up to date in **Where your files are** (Settings › Devices, and on the phone also Settings › Storage & copies). Your server is listed first after this device. On a computer, Settings › Storage & copies shows your main storage and its copies under **Your library**.
 
 ## What this device keeps
 

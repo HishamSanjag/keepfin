@@ -38,7 +38,7 @@
           "id": "save-to",
           "title": "Choose where it is saved",
           "summary": "Songs go to Music, videos to Videos, photos to Photos and anything else to Downloads, unless you choose another space.",
-          "steps": ["Next to Download, tap Save to.", "Pick a space. This choice applies to this download only.", "To change the defaults: Library › Edit › Where downloads go."]
+          "steps": ["Next to Download, tap Save to.", "Pick a space. This choice applies to this download only.", "To change the defaults: Settings › Library & playback › Where downloads go."]
         },
         {
           "id": "skip-existing",
@@ -111,14 +111,14 @@
           "id": "edit-spaces",
           "title": "Reorder and pin spaces",
           "summary": "Choose the order of your spaces and which ones show in Library.",
-          "steps": ["Open Library, then Spaces, and tap Arrange.", "Drag a space to move it. Built-in spaces move too.", "The switch or the pin decides whether a space shows in Library.", "Tap Done. New space adds one."],
+          "steps": ["Open Library, then Spaces, and tap Arrange. On the phone, tap Edit beside Spaces in Library.", "Drag a space to move it. Built-in spaces move too.", "The switch or the pin decides whether a space shows in Library.", "Tap Done. New space adds one."],
           "try": "library-edit"
         },
         {
           "id": "arrange-pages",
           "title": "Arrange a page",
           "summary": "Choose what Home, Library, an artist and the search results show, in which order and in which shape. A page is locked until you customize it, so nothing moves by accident.",
-          "steps": ["Tap Customize (the pencil on the phone).", "Move a section, or tap the eye to hide it.", "Tap a section's name to choose its shape (shelf, grid, list, compact or tiles) and size.", "Tap Add a section for one of your own playlists or spaces.", "Tap Done to lock the page again."],
+          "steps": ["Tap Customize (the pencil on the phone). For artist pages on a computer, choose Customize artist pages in an artist's ⋯ menu.", "Move a section, or tap the eye to hide it.", "Tap a section's name to choose its shape (shelf, grid, list, compact or tiles) and size.", "On Home and Library, tap Add a section for one of your own playlists or spaces.", "Tap Done to lock the page again."],
           "notes": {"desktop": "Drag a section's handle, or focus it and press the up and down arrow keys. Undo and Redo are at the top of the panel. Esc also ends it.", "android": "Hold a section's handle and drag, or use Move up and Move down."},
           "try": "library"
         },
@@ -267,8 +267,8 @@
           "id": "equalizer",
           "title": "Equalizer and bass boost",
           "summary": "Shape the sound with five bands and ten presets (Rock, Pop, Jazz and more), plus bass boost. Each device remembers its own settings.",
-          "steps": ["Open the full player.", "Open its menu ⋮ and choose Equalizer.", "Pick a preset or move the bands, then turn up Bass boost if you like."],
-          "desktopSteps": ["Open the music player.", "Open the player's options and choose Equalizer….", "Pick a preset or move the bands, then turn up Bass boost if you like."]
+          "steps": ["Open the full player.", "Tap the Equalizer button.", "Pick a preset or move the bands, then turn up Bass boost if you like."],
+          "desktopSteps": ["Open the music player.", "Press the Equalizer button in the full player, or choose Equalizer in the player bar's More menu.", "Pick a preset or move the bands, then turn up Bass boost if you like."]
         },
         {
           "id": "crossfade",
@@ -388,7 +388,7 @@
           "id": "back",
           "title": "Back to where you were",
           "summary": "Go back to the page you came from, scrolled to where you left it. An album, artist or playlist you opened inside a space counts as a page of its own.",
-          "steps": ["Press the back button on your mouse, or Alt+Left. Alt+Right goes forward again.", "Or click the back arrow next to a page's title."],
+          "steps": ["Press the back button on your mouse, or Alt+Left. Alt+Right goes forward again.", "Or click Back at the top of the window."],
           "platforms": ["desktop"]
         },
         {

@@ -14,7 +14,7 @@ The library keeps everything you've saved organized and ready to play. If you'd 
 
 A **space** is a folder for one kind of thing, such as Music or Videos. Open **Library** and pick a space to open it.
 
-- **Create, color, pin or reorder:** open **Library**, then **Spaces**, and press **Arrange**. Drag a space to move it; the switch decides whether it shows in Library and the sidebar. **New space** adds one.
+- **Create, color, pin or reorder:** open **Library**, then **Spaces**, and press **Arrange** (on the phone, tap **Edit** beside Spaces in Library). Drag a space to move it; the switch (on the phone, the pin) decides whether it shows in Library and the sidebar. **New space** adds one.
 - **Smart spaces** fill themselves: choose **Smart**, add rules, and watch the live count.
 - **Show one kind at a time:** inside a space, press a chip such as Videos. Press All to see everything again.
 
@@ -45,11 +45,11 @@ Every page is finished and **locked**, so nothing moves by accident. Unlock a pa
 - Press **Unlock** to change the rest: a grid, a list, compact lines or a table (tables are for computers), small, medium or large, which columns a table has and in what order, and how the top of an album or playlist looks.
 - Press **Lock** when you are done. **Reset this page** puts it back as it came.
 
-**What is on a page.** Press **Customize** on Home, Library, an artist or the search results (the pencil on the phone).
+**What is on a page.** Press **Customize** on Home, Library or the search results, or choose **Customize artist pages** in an artist's **⋯** menu (on the phone, tap the pencil).
 
 - Drag a section to move it, or focus its handle and use the up and down arrow keys. The eye hides it.
 - Click a section's name to choose its shape (shelf, grid, list, compact or tiles) and its size.
-- **Add a section** puts one of your own playlists, collections or spaces on the page.
+- On Home and Library, **Add a section** puts one of your own playlists, collections or spaces on the page.
 - **Undo** and **Redo** step through your changes. **Done** locks the page again.
 
 **The whole look.** Open **Settings › Appearance**.
@@ -57,7 +57,7 @@ Every page is finished and **locked**, so nothing moves by accident. Unlock a pa
 - **Look** arranges every page at once: Standard, Music first, Video first or Compact.
 - **Theme**: twelve themes. Pick one for dark and one for light; with **System**, Keepfin follows your device.
 - **Accent**: the colour of buttons and what is selected. Take a ready one, your system's, or any colour you like. Keepfin keeps the text readable whatever you choose.
-- **Corners, Density, Typeface, Interface size, Cards** and **More contrast** set the rest. **Ctrl +** and **Ctrl −** change the card size anywhere.
+- **Corners, Density, Typeface, Cards** and **More contrast** set the rest, and on Windows and Mac also **Interface size**. **Ctrl +** and **Ctrl −** change the card size anywhere.
 - **Pages** lists every page, what it is set to and its lock.
 - **Share your look** copies everything as one line of text. Paste it on another device, or send it to a friend. Your own playlists and spaces are not part of it.
 
@@ -72,7 +72,7 @@ Every page is finished and **locked**, so nothing moves by accident. Unlock a pa
 Open **Playlists**. It holds your own playlists, smart ones that fill themselves, and the albums and playlists you've downloaded; the chips show one kind.
 
 - Tap **New playlist** to make your own.
-- Tap **▶** to play one collection, or **Play all** to play the whole space.
+- Tap **▶** on one to play it, or open it first.
 - To move or copy a collection to another space, open its menu **⋮** and choose **Move to space…** or **Copy to space…**.
 
 ## Adding to your library
@@ -80,7 +80,7 @@ Open **Playlists**. It holds your own playlists, smart ones that fill themselves
 Open a space and tap **+ Add**, then:
 
 - **From a link** downloads straight into that space.
-- **Device files** copies files you already have into it.
+- **Device files** (on a computer, **Choose files on this computer…**) copies files you already have into it.
 
 ## Finding and fixing
 
@@ -104,7 +104,7 @@ Open a space and tap **+ Add**, then:
 
 Music keeps playing in the background, and you can use your lock screen and media keys. Tap **✕** on the bar to stop.
 
-**Equalizer and bass boost:** open the full player's menu **⋮** and choose **Equalizer**.
+**Equalizer and bass boost:** open the full player and press the **Equalizer** button.
 
 **Crossfade (Windows and Mac):** Settings › Library & playback › Crossfade.
 
