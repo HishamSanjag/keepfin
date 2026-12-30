@@ -4,11 +4,14 @@
 import {useCallback, useLayoutEffect, useRef, useState, type ReactNode, type RefObject} from 'react'
 import type {CardKind} from '../../shared/core/layout'
 import type {ItemSize, SectionStyle} from '../../shared/core/pages'
+import {usePhone} from '../shell/phone'
 import {IconButton} from '../ui/controls'
 
 /** Items one section holds; the rest is behind See all. */
 export const SECTION_LIMIT = 24
 const MAX_ROWS: Record<SectionStyle, number> = {row: 1, grid: 3, list: 4, compact: 6, tiles: 2}
+/** A phone fits two tiles beside each other, so it shows more rows of them. */
+const PHONE_TILES = 4
 
 /** What an item draws in a section: a card, a row with its cover, a line of words or a small tile. */
 export type Shape = 'card' | 'row' | 'line' | 'tile'
@@ -135,11 +138,12 @@ type SectionProps<T> = {
 export function Section<T>({id, title, count, blurb, kind, items, itemKey, renderItem, style = 'row', size = 'm', onSeeAll, seeAllLabel, empty}: SectionProps<T>) {
   const wrap = useRef<HTMLDivElement>(null)
   const isRow = style === 'row'
+  const phone = usePhone()
   const shown = items.slice(0, SECTION_LIMIT)
   const {row, reach, page} = useRowPager(isRow ? shown.length : 0)
-  useMaxRows(wrap, isRow ? 0 : shown.length, MAX_ROWS[style])
+  useMaxRows(wrap, isRow ? 0 : shown.length, phone && style === 'tiles' ? PHONE_TILES : MAX_ROWS[style])
   if (!items.length && !empty) return null
-  const pager = isRow && items.length > 0 && !(reach.start && reach.end) && (
+  const pager = isRow && !phone && items.length > 0 && !(reach.start && reach.end) && (
     <span className="shelf-pager">
       <IconButton icon="chevronLeft" size="sm" label={`Earlier in ${title}`} disabled={reach.start} onClick={() => page(-1)} />
       <IconButton icon="chevron" size="sm" label={`Later in ${title}`} disabled={reach.end} onClick={() => page(1)} />

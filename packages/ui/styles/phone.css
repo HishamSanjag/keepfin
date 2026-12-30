@@ -460,15 +460,34 @@
 :root[data-phone] .page-caption {
   white-space: normal;
 }
-
-/* ---------- Cards: one tile per row; the buttons that show on hover on a desktop are always there ---------- */
-:root[data-phone] .card[data-kind='tile'] .card-main {
-  padding-right: 96px;
+/* Customize is in the top bar there. */
+:root[data-phone] .page-actions:empty {
+  display: none;
 }
-:root[data-phone] .card[data-kind='tile'] .card-actions {
-  top: 50%;
-  right: 2px;
-  translate: 0 -50%;
+
+/* ---------- Cards: two tiles in a row; an item's card keeps one button, its menu, which holds the others ---------- */
+:root[data-phone] .section-grid:not([data-kind='photo']) {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-w)), 1fr));
+}
+:root[data-phone] .section-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+:root[data-phone] .card[data-kind='tile'] .card-main {
+  gap: 10px;
+  padding-right: 8px;
+}
+:root[data-phone] .card[data-kind='tile'] :is(.card-actions, .card-sub) {
+  display: none;
+}
+:root[data-phone] .card[data-kind='tile'] .card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+:root[data-phone] .card-actions:has(> .heart) > .icon-btn:not(.heart.on, [aria-haspopup]) {
+  display: none;
 }
 :root[data-phone] .settings[data-phone-view='list'] .settings-nav button.selected {
   background: none;

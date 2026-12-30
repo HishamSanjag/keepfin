@@ -106,9 +106,9 @@ export function VirtualCollection({
 
   const inner = width
   const fit = fitCards(inner, cardSize(cardKind, inner, scale, size), gap)
-  // a phone's width never changes, so there the cards fill it: at least two beside each other, three photos
+  // a phone's width never changes, so there the cards fill it: at least two beside each other, three photos, or one large video
   const narrow = mode === 'grid' && inner > 0 && inner < NARROW
-  const cols = mode === 'list' ? 1 : narrow ? Math.max(gap < 8 ? 3 : 2, fit.columns) : fit.columns
+  const cols = mode === 'list' ? 1 : narrow ? Math.max(gap < 8 ? 3 : cardKind === 'video' && size === 'l' ? 1 : 2, fit.columns) : fit.columns
   const cellWidth = mode === 'list' ? inner : narrow ? Math.floor((inner - gap * (cols - 1)) / cols) : Math.min(inner, fit.width)
   // the room left over goes into the gaps, a little; the cards keep their size
   const between = cols > 1 ? Math.min(gap < 8 ? gap : gap + 10, Math.floor((inner - cols * cellWidth) / (cols - 1))) : gap
