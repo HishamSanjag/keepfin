@@ -4,7 +4,7 @@ import {readJson, writeJsonAtomic} from '../files.js'
 import {downloadPresets, type Settings} from '../../../packages/shared/contracts.js'
 import {isPlain, PERSONAL_SETTINGS, setAt, splitPatch, type PersonalSettingPath} from '../../../packages/shared/personalSettings.js'
 
-export const MAX_UI_KEYS = 200
+export const MAX_UI_KEYS = 600
 export const MAX_UI_VALUE = 4096
 export const MAX_PINS = 200
 const MAX_OPTIONS_JSON = 4096

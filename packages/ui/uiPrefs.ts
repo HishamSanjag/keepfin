@@ -30,7 +30,7 @@ export const isSynced = (key: string) => SYNCED_KEYS.has(key) || SYNCED_PREFIXES
 
 type Deps = {
   server: boolean
-  storage?: Pick<Storage, 'getItem' | 'setItem'>
+  storage?: Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'key' | 'length'>>
   fetch?: typeof fetch
 }
 
@@ -87,6 +87,12 @@ export function createUiPrefs(deps: Deps) {
         /* Storage can be blocked; the session keeps working without persistence. */
       }
     },
+    /** The saved keys that start with `prefix`. */
+    keys(prefix: string): string[] {
+      if (remote(prefix)) return [...saved.keys()].filter((key) => key.startsWith(prefix))
+      const storage = local()
+      return Array.from({length: storage?.length ?? 0}, (_, index) => storage?.key?.(index) ?? '').filter((key) => key.startsWith(prefix))
+    },
     /** Reads this person's saved choices; call once before the screens read theirs. Never rejects. */
     async load() {
       if (!deps.server) return
@@ -109,6 +115,7 @@ export function createUiPrefs(deps: Deps) {
 const prefs = createUiPrefs({server: serverMode})
 export const getUiItem = prefs.getItem
 export const setUiItem = prefs.setItem
+export const uiKeys = prefs.keys
 export const loadUiPrefs = prefs.load
 
 if (serverMode && typeof addEventListener === 'function') addEventListener('pagehide', () => prefs.flush())

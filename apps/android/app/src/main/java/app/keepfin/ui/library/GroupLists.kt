@@ -178,15 +178,22 @@ private fun GroupLine(title: String, line: String, tag: String, onClick: () -> U
     }
 }
 
+/** The groups read first, so a very large library shows its first screens at once while the rest is read. */
+private const val FIRST_GROUPS = 120
+
+/** The library gives groups by name, so only then are the first ones it gives the first of the list. */
+private fun startsByName(list: ListPrefs) = list.sort == SortKey.Title && !list.reverse
+
 /** The albums of [query] as the page's saved choices say. [empty] shows when there is none. */
 @Composable
 fun AlbumList(ui: LibraryUi, ref: PageRef, query: ItemQuery, padding: PaddingValues, empty: @Composable () -> Unit) {
     val prefs = ui.vm.prefs.pages.state(ref).list ?: return
-    val read by rememberBrowsed<List<AlbumGroup>?>(ui.browse, query, null) { it.albums(query, null, Int.MAX_VALUE) }
-    val all = read ?: return
+    val start by rememberBrowsed<List<AlbumGroup>?>(ui.browse, query, null) { it.albums(query, null, FIRST_GROUPS) }
+    val whole by rememberBrowsed<List<AlbumGroup>?>(ui.browse, query, null) { it.albums(query, null, Int.MAX_VALUE) }
+    val all = whole ?: start?.takeIf { it.size < FIRST_GROUPS || startsByName(prefs) } ?: return
     if (all.isEmpty()) { empty(); return }
     val list = remember(all, prefs.sort, prefs.reverse) { GroupSort.albums(all, prefs.sort, prefs.reverse) }
-    val jumps = remember(list, prefs.sort) { GroupSort.jumps(list, prefs.sort, { it.title }, { it.artist }, { it.newest }) }
+    val jumps = remember(list, prefs.sort) { if (whole == null) emptyList() else GroupSort.jumps(list, prefs.sort, { it.title }, { it.artist }, { it.newest }) }
     fun open(a: AlbumGroup) = ui.vm.openLibraryDetail(LibraryRoute.Album(a.space, a.routeKey))
     fun line(a: AlbumGroup) = listOfNotNull(a.artist, a.year?.toString(), if (a.tracks == 1) "1 song" else "${a.tracks} songs").joinToString(" · ")
     GroupList(
@@ -201,11 +208,12 @@ fun AlbumList(ui: LibraryUi, ref: PageRef, query: ItemQuery, padding: PaddingVal
 @Composable
 fun ArtistGroupList(ui: LibraryUi, ref: PageRef, query: ItemQuery, padding: PaddingValues, space: String?, empty: @Composable () -> Unit) {
     val prefs = ui.vm.prefs.pages.state(ref).list ?: return
-    val read by rememberBrowsed<List<ArtistGroup>?>(ui.browse, query, null) { it.artists(query, null, Int.MAX_VALUE) }
-    val all = read ?: return
+    val start by rememberBrowsed<List<ArtistGroup>?>(ui.browse, query, null) { it.artists(query, null, FIRST_GROUPS) }
+    val whole by rememberBrowsed<List<ArtistGroup>?>(ui.browse, query, null) { it.artists(query, null, Int.MAX_VALUE) }
+    val all = whole ?: start?.takeIf { it.size < FIRST_GROUPS || startsByName(prefs) } ?: return
     if (all.isEmpty()) { empty(); return }
     val list = remember(all, prefs.sort, prefs.reverse) { GroupSort.artists(all, prefs.sort, prefs.reverse) }
-    val jumps = remember(list, prefs.sort) { GroupSort.jumps(list, prefs.sort, { it.name }, { it.name }, { it.newest }) }
+    val jumps = remember(list, prefs.sort) { if (whole == null) emptyList() else GroupSort.jumps(list, prefs.sort, { it.name }, { it.name }, { it.newest }) }
     fun open(a: ArtistGroup) = ui.vm.openLibraryDetail(LibraryRoute.Artist(space ?: "", a.name))
     fun counts(a: ArtistGroup) = listOfNotNull(if (a.albums == 1) "1 album" else "${a.albums} albums".takeIf { a.albums > 0 }, if (a.songs == 1) "1 song" else "${a.songs} songs").joinToString(" · ")
     GroupList(

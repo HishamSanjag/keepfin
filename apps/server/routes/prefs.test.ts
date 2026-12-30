@@ -7,7 +7,7 @@ import type {AddressInfo} from 'node:net'
 import {Accounts} from '../accounts.js'
 import {Sessions} from '../sessions.js'
 import {createServer, type HostLike} from '../http.js'
-import {PersonPrefs} from '../people/prefs.js'
+import {MAX_UI_KEYS, PersonPrefs} from '../people/prefs.js'
 
 const host: HostLike = {
   async handle() {
@@ -89,7 +89,7 @@ test('round trip keeps each person apart; null removes a key', async () => {
 })
 
 test('limits: too many keys is refused, oversized values are ignored', async () => {
-  const many = Object.fromEntries(Array.from({length: 250}, (_, i) => [`k${i}`, 'v']))
+  const many = Object.fromEntries(Array.from({length: MAX_UI_KEYS + 1}, (_, i) => [`k${i}`, 'v']))
   assert.equal((await call('PATCH', '/api/v1/prefs', member, {ui: many})).status, 400)
   const big = await call('PATCH', '/api/v1/prefs', member, {ui: {huge: 'x'.repeat(5000), small: 's'}})
   const ui = (await big.json()).ui
