@@ -518,6 +518,10 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(216px * var(--size))), 1fr));
   gap: 8px;
 }
+.folder-tiles > .section-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48px;
+}
 .files-top,
 .detail-sections {
   display: grid;

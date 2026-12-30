@@ -1,6 +1,6 @@
 // The page of one album, artist, playlist or collection: its top (a wide band, a column beside the list, or one small line, as the page's
 // View says), its songs, and a filter for the long ones.
-import {useMemo, useState, type ReactNode} from 'react'
+import {useEffect, useMemo, useState, type ReactNode} from 'react'
 import type {LibraryItem} from '../../shared/library'
 import {addToQueue} from '../player/playerStore'
 import {playAll} from '../player/play'
@@ -56,6 +56,8 @@ export function SongList({
   menu?: MenuItem[]
 }) {
   const [query, setQuery] = useState('')
+  // another album or playlist starts without the filter of the last one
+  useEffect(() => setQuery(''), [label])
   const words = useMemo(() => queryWords(query), [query])
   const shown = useMemo(() => (words.length ? items.filter((item) => matchesQuery(item, words)) : items), [items, words])
   const groups = useMemo(() => {

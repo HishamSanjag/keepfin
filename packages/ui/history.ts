@@ -86,7 +86,7 @@ function layerChanged() {
     at += 1
     scrolls.delete(at)
     window.history.pushState({keepfin: at, page, layer: now, depth: (entry?.layer ? entry.depth ?? 1 : 0) + 1} satisfies Entry, '', layerPath(now))
-    furthest = at
+    reached(at)
     stepsChanged()
   } else if (entry?.layer && entry.depth) {
     // a click may close the layer before it has finished changing the page: look once it has
@@ -130,7 +130,7 @@ function recordInBrowser(page: Page) {
   at += 1
   scrolls.delete(at)
   window.history.pushState({keepfin: at, page}, '', pathOf(route(page)))
-  furthest = at
+  reached(at)
   stepsChanged()
 }
 
@@ -274,6 +274,23 @@ export const goForward = () => go(1)
 
 // The Back and Forward buttons of the top bar. The browser does not say how far its list goes on, so the furthest entry reached is kept.
 let furthest = 0
+const FURTHEST = 'keepfin-furthest'
+function reached(entry: number) {
+  furthest = entry
+  // a reload keeps the browser's entries, so what lies ahead must be known again
+  try {
+    sessionStorage.setItem(FURTHEST, String(entry))
+  } catch {
+    /* Storage can be blocked: Forward is then off after a reload. */
+  }
+}
+const reachedBefore = () => {
+  try {
+    return Number(sessionStorage.getItem(FURTHEST)) || 0
+  } catch {
+    return 0
+  }
+}
 let steps = {back: false, forward: false}
 const stepListeners = new Set<() => void>()
 function stepsChanged() {
@@ -314,6 +331,7 @@ export function installHistory() {
     // a reload keeps the browser's entries: carry on counting from the one shown
     const shown = (window.history.state as {keepfin?: unknown} | null)?.keepfin
     at = typeof shown === 'number' ? shown : 0
+    if (typeof shown === 'number') furthest = reachedBefore()
     stepsChanged()
     window.addEventListener('popstate', popped)
     window.addEventListener('scroll', scrolled, true)

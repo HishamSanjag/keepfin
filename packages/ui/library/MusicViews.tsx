@@ -7,6 +7,7 @@ import {playAll} from '../player/play'
 import {addToQueue, playNext} from '../player/playerStore'
 import {EmptyState, IconButton} from '../ui/controls'
 import {Menu, type MenuItem} from '../ui/Menu'
+import {startCustomizing} from '../media/customize'
 import {PageSections} from '../media/PageSections'
 import {usePage, type PageHandle} from '../media/pageStore'
 import {ItemSection} from '../media/ItemSection'
@@ -29,6 +30,7 @@ import {
   durationWords,
   folderPlaylists,
   norm,
+  queryWords,
   smartItems,
   smartPlaylists,
   smartTitle,
@@ -171,7 +173,8 @@ export function AlbumDetail({album, ...select}: {album: Album} & SelectProps) {
 
 /** An artist: what is played most, the albums and the videos as sections, then every song. */
 export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; onOpenAlbum: (album: Album) => void} & SelectProps) {
-  const page = usePage('artist', usePhone())
+  const phone = usePhone()
+  const page = usePage('artist', phone)
   const lib = useLibrary()
   const cardSizes = useCardSizes()
   const songs = useMemo(() => artist.songs.slice().sort((a, b) => (a.album || '').localeCompare(b.album || '') || trackOrder(a, b)), [artist])
@@ -183,7 +186,7 @@ export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; 
       page={page}
       items={songs}
       label={`Songs by ${artist.name}`}
-      menu={songsMenu(songs).slice(1)}
+      menu={[...songsMenu(songs).slice(1), 'separator', {label: 'Customize artist pages', icon: 'edit', onSelect: () => startCustomizing('artist', 'artist pages', phone)}]}
       followButton={<FollowButton name={artist.name} />}
       heading="All songs"
       hero={<Hero art={artist.artId ? [artist.artId] : []} round title={artist.name} kicker="Artist" meta={artistSub(artist)} />}
@@ -191,6 +194,7 @@ export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; 
         <div className="detail-sections" ref={cardSizes}>
           <PageSections
             page="artist"
+            phone={phone}
             views={{
               'top-songs': (style, size) => <ItemSection id="top-songs" title="Most played" kind="square" items={top} style={style} size={size} />,
               albums: (style, size) => (
@@ -216,7 +220,6 @@ export function ArtistDetail({artist, onOpenAlbum, ...select}: {artist: Artist; 
                 />
               ),
               videos: (style, size) => <ItemSection id="videos" title="Videos" kind="video" items={videos} style={style} size={size} />,
-              songs: () => null,
             }}
           />
         </div>
@@ -267,23 +270,24 @@ export function PlaylistTiles({
   const lib = useLibrary()
   const {sort, reverse} = page.list
   const entries = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const words = queryWords(query)
+    const own = songs.filter(isSong)
     const wants = new Set(collectionsOnly ? (['collection'] as const) : kindsOf[kindFilter])
     const tiles: Tile[] = []
-    if (wants.has('smart')) for (const smart of smartPlaylists) tiles.push({kind: 'smart', id: smart.id, name: smart.name, icon: smart.icon, items: smartItems(smart.id, songs), target: {type: 'smart', id: smart.id}})
+    if (wants.has('smart')) for (const smart of smartPlaylists) tiles.push({kind: 'smart', id: smart.id, name: smart.name, icon: smart.icon, items: smartItems(smart.id, own), target: {type: 'smart', id: smart.id}})
     if (wants.has('playlist'))
       for (const playlist of playlists)
         tiles.push({kind: 'playlist', id: playlist.id, name: playlist.name, icon: 'queue', collection: playlist, items: playlist.itemIds.map(getLibItem).filter((item): item is LibraryItem => !!item), target: {type: 'playlist', id: playlist.id}})
     if (wants.has('collection'))
       for (const view of collectionViews(lib.downloaded, songs)) tiles.push({kind: 'collection', id: view.id, name: view.title, icon: 'queue', collection: lib.downloaded.find((entry) => entry.id === view.id), items: view.items, target: {type: 'collection', id: view.id}})
-    if (wants.has('folder') && scopeFolders) for (const folder of folderPlaylists(songs, lib.collectedIds)) tiles.push({kind: 'folder', id: folder.folder, name: folder.name, icon: 'folder', items: folder.items, target: {type: 'folder', folder: folder.folder}})
-    const shown = tiles.filter((tile) => !q || tile.name.toLowerCase().includes(q))
+    if (wants.has('folder') && scopeFolders) for (const folder of folderPlaylists(own, lib.collectedIds)) tiles.push({kind: 'folder', id: folder.folder, name: folder.name, icon: 'folder', items: folder.items, target: {type: 'folder', folder: folder.folder}})
+    const shown = tiles.filter((tile) => words.every((word) => norm(tile.name).includes(word)))
     // the smart ones stay first; the rest follow the chosen order
     const newest = (tile: Tile) => tile.items.reduce((latest, item) => Math.max(latest, item.addedAt), 0)
     const by = sort === 'count' ? (a: Tile, b: Tile) => b.items.length - a.items.length : sort === 'added' ? (a: Tile, b: Tile) => newest(b) - newest(a) : (a: Tile, b: Tile) => a.name.localeCompare(b.name)
     const rest = shown.filter((tile) => tile.kind !== 'smart').sort(by)
     if (reverse) rest.reverse()
-    const words = {smart: 'Smart · ', playlist: 'Yours · ', folder: 'Folder · ', collection: ''}
+    const kindWord = {smart: 'Smart · ', playlist: 'Yours · ', folder: 'Folder · ', collection: ''}
     const out = [...shown.filter((tile) => tile.kind === 'smart'), ...rest].map((tile): OpenEntry => {
       const noun = tile.items.some((item) => !isSong(item)) ? 'item' : 'song'
       const count = plural(tile.items.length, noun)
@@ -291,7 +295,7 @@ export function PlaylistTiles({
       return {
         key: `${tile.kind}:${tile.id}`,
         title: tile.name,
-        sub: tile.kind === 'collection' && tile.collection ? collectionSubtitle(tile.collection, noun, tile.items.length) : `${words[tile.kind]}${count}`,
+        sub: tile.kind === 'collection' && tile.collection ? collectionSubtitle(tile.collection, noun, tile.items.length) : `${kindWord[tile.kind]}${count}`,
         art: coversOf(tile.items),
         icon: tile.icon,
         items: tile.items,
@@ -306,7 +310,7 @@ export function PlaylistTiles({
           : undefined,
       }
     })
-    if (!q && !collectionsOnly && kindFilter !== 'downloaded' && kindFilter !== 'smart') out.unshift({key: 'new', title: 'New playlist', sub: 'Collect songs from anywhere', art: [], icon: 'plus', label: 'New playlist', items: [], onOpen: () => openDialog({type: 'playlistName'})})
+    if (!words.length && !collectionsOnly && kindFilter !== 'downloaded' && kindFilter !== 'smart') out.unshift({key: 'new', title: 'New playlist', sub: 'Collect songs from anywhere', art: [], icon: 'plus', label: 'New playlist', items: [], onOpen: () => openDialog({type: 'playlistName'})})
     return out
   }, [songs, playlists, query, scopeFolders, collectionsOnly, kindFilter, lib.downloaded, lib.collectedIds, sort, reverse])
   if (!entries.length) return <EmptyState icon="search" title={collectionsOnly ? 'No collections match' : 'No playlists match'}>Try a different word.</EmptyState>

@@ -251,7 +251,7 @@ export function VirtualCollection({
           {head}
         </div>
       )}
-      <div role="list" aria-label={label} aria-rowcount={count} className="vc-body" style={{height: virtualizer.getTotalSize() - margin, ['--vc-gap' as string]: `${gap}px`}}>
+      <div role="list" aria-label={label} className="vc-body" style={{height: virtualizer.getTotalSize() - margin, ['--vc-gap' as string]: `${gap}px`}}>
         {rowH > 0 &&
           items.map((row) => {
             const range = cellsOf(row.index)
@@ -264,7 +264,7 @@ export function VirtualCollection({
             const cells = []
             for (let i = range.first; i < range.last; i++)
               cells.push(
-                <div key={keyOf(i)} role="listitem" data-idx={i} className="vc-cell">
+                <div key={keyOf(i)} role="listitem" aria-setsize={count} aria-posinset={i + 1} data-idx={i} className="vc-cell">
                   {renderCell({index: i, focused: i === focusIndex, tabIndex: i === focusIndex ? 0 : -1})}
                 </div>,
               )
@@ -286,11 +286,11 @@ export function VirtualCollection({
       </div>
     </div>
   )
-  if (!jumps || jumps.length < 3) return list
+  // the wrapper is always there, so the strip coming or going never rebuilds the list
   return (
     <div className="vc-frame">
       {list}
-      <JumpStrip jumps={jumps} at={seen} onJump={(index) => virtualizer.scrollToIndex(rowOf(index), {align: 'start'})} />
+      {jumps && jumps.length > 2 && <JumpStrip jumps={jumps} at={seen} onJump={(index) => virtualizer.scrollToIndex(rowOf(index), {align: 'start'})} />}
     </div>
   )
 }

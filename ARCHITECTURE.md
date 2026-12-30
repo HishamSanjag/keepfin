@@ -131,7 +131,9 @@ packages/ui/
 ├── library/, player/   Library spaces and the players
 ├── setup/, start/      First start, Keepfin folder setup, intro pages
 ├── settings/      Settings pages, the guide, release notes
-├── ui/, styles/   Shared components and design tokens
+├── media/         What a page shows and its lock: sections, Customize, View
+├── appearance.ts  Writes the theme from the shared core as CSS variables
+├── ui/, styles/   Shared components, design tokens and one sheet per part
 └── store.ts       External store with per-job subscriptions
 ```
 

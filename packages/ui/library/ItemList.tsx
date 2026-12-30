@@ -40,12 +40,16 @@ type Props = {
   also?: {ids: string[]; count: number; total: number; selectAll: () => void; clear: () => void}
 }
 
+/** What a table's row holds beside its title and columns: the number, the row's own buttons, the space between and at the ends. */
+const BESIDE = 36 + 64 + 24 + 16
+const LEAST_TITLE = 180
+
 const mostlyVideos = (items: readonly LibraryItem[]) => items.length > 0 && items.filter((item) => item.kind === 'video' && !isSong(item)).length * 2 >= items.length
 
 export function ItemList({page, items, label, header, card, selecting, onSelectingChange, groups, numberOf, onReorder, onRemove, removed, byMonth, also}: Props) {
   const {list} = page
   const box = useRef<HTMLDivElement>(null)
-  const width = useElementWidth(box)
+  const width = useElementWidth(box, '.vc-scroll')
   const measure = useMeasures(list.size)
   const ordered = useMemo(() => arrangeItems(items, list), [items, list.sort, list.reverse])
   const ownOrder = list.sort === 'order' && !list.reverse
@@ -63,7 +67,7 @@ export function ItemList({page, items, label, header, card, selecting, onSelecti
   const choices = pageChoices(page.page, page.phone)
   const columns = useMemo(() => {
     if (!table || !width) return []
-    const fit = fittingColumns(list.columns, width - 100, 220)
+    const fit = fittingColumns(list.columns, width - BESIDE, LEAST_TITLE)
     return fit.map((id) => choices.columns.find((column) => column.id === id)!).filter(Boolean)
   }, [table, width, list.columns, choices])
   const ids = useMemo<ColumnId[]>(() => columns.map((column) => column.id), [columns])

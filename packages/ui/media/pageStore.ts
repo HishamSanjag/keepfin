@@ -26,22 +26,59 @@ let version = 0
 
 const keyOf = (page: PageId, phone: boolean, scope?: string) => `keepfin-page${phone ? '-phone' : ''}:${page}${scope ? `:${scope}` : ''}`
 
+/** The pages of one space that were given choices of their own, so "all pages" can reach them too. */
+const SCOPES = 'keepfin-page-scopes'
+type Scoped = {page: PageId; phone: boolean; scope: string}
+let scopes = readPreference<Scoped[]>(SCOPES, [], Array.isArray)
+/** Saved once all pages were reset: what earlier versions kept for single spaces no longer counts. */
+const FRESH = 'keepfin-page-fresh'
+/** Keys of space pages that have nothing of their own: they show what their kind shows, also after that changes. */
+const followers = new Set<string>()
+
 function entryOf(page: PageId, phone: boolean, scope?: string): Entry {
   const key = keyOf(page, phone, scope)
   const known = entries.get(key)
   if (known) return known
-  const saved = readPreference<unknown>(key, undefined) ?? earlierChoices(page, scope) ?? (scope ? readPreference<unknown>(keyOf(page, phone), undefined) : undefined)
-  const entry = {state: readPage(page, phone, saved), undo: [], redo: []}
+  if (followers.has(key)) return entryOf(page, phone)
+  const saved = readPreference<unknown>(key, undefined) ?? (readPreference(FRESH, false) ? undefined : earlierChoices(page, scope))
+  if (scope && !saved) {
+    followers.add(key)
+    return entryOf(page, phone)
+  }
+  const entry = {state: readPage(page, phone, saved ?? undefined), undo: [], redo: []}
   entries.set(key, entry)
   return entry
+}
+
+function changed() {
+  version++
+  listeners.forEach((listener) => listener())
 }
 
 function put(page: PageId, phone: boolean, scope: string | undefined, next: Entry) {
   const key = keyOf(page, phone, scope)
   entries.set(key, next)
   savePreference(key, next.state)
-  version++
-  listeners.forEach((listener) => listener())
+  if (scope && !scopes.some((entry) => entry.page === page && entry.phone === phone && entry.scope === scope)) {
+    scopes = [...scopes, {page, phone, scope}]
+    savePreference(SCOPES, scopes)
+  }
+  changed()
+}
+
+/** A space's page goes back to following its kind. */
+function forget(page: PageId, phone: boolean, scope: string) {
+  const key = keyOf(page, phone, scope)
+  entries.delete(key)
+  followers.add(key)
+  // an empty choice, so what an even earlier version saved is not read again
+  savePreference(key, null)
+  savePreference(`keepfin-lib-view:${scope}`, null)
+  savePreference(`keepfin-lib-sort:${scope}`, null)
+  savePreference(`keepfin-lib-density:${scope}`, null)
+  scopes = scopes.filter((entry) => !(entry.page === page && entry.phone === phone && entry.scope === scope))
+  savePreference(SCOPES, scopes)
+  changed()
 }
 
 const same = (a: PageState, b: PageState) => JSON.stringify(a) === JSON.stringify(b)
@@ -57,7 +94,7 @@ export function editPage(page: PageId, phone: boolean, scope: string | undefined
   put(page, phone, scope, {state, undo: [...entry.undo, entry.state].slice(-MAX_UNDO), redo: []})
 }
 
-/** Sorting is using the page, not arranging it, so it works on a locked page too. */
+/** Sorting is using the page, not arranging it, so it works on a locked page too. A space that is sorted gets choices of its own. */
 export function sortPage(page: PageId, phone: boolean, scope: string | undefined, change: Pick<Partial<ListPrefs>, 'sort' | 'reverse'>) {
   const entry = entryOf(page, phone, scope)
   put(page, phone, scope, {...entry, state: listPage(entry.state, phone, change)})
@@ -69,7 +106,8 @@ export function setPageLocked(page: PageId, phone: boolean, scope: string | unde
   if (entry.state.locked !== locked) put(page, phone, scope, {state: {...entry.state, locked}, undo: [], redo: []})
 }
 
-function turn(page: PageId, phone: boolean, scope: string | undefined, from: 'undo' | 'redo') {
+/** Steps back or forward through the changes of an unlocked page. */
+export function turnPage(page: PageId, phone: boolean, scope: string | undefined, from: 'undo' | 'redo') {
   const entry = entryOf(page, phone, scope)
   const state = entry[from].at(-1)
   if (!state || entry.state.locked) return
@@ -122,9 +160,9 @@ export function usePage(page: PageId, phone = false, scope?: string): PageHandle
     setList: (change) => edit((now) => listPage(now, phone, change)),
     setSort: (change) => sortPage(page, phone, scope, change),
     setLocked: (locked) => setPageLocked(page, phone, scope, locked),
-    undo: () => turn(page, phone, scope, 'undo'),
-    redo: () => turn(page, phone, scope, 'redo'),
-    reset: () => edit((now) => resetPage(now, phone)),
+    undo: () => turnPage(page, phone, scope, 'undo'),
+    redo: () => turnPage(page, phone, scope, 'redo'),
+    reset: () => (scope ? !state.locked && forget(page, phone, scope) : edit((now) => resetPage(now, phone))),
   }
 }
 
@@ -143,4 +181,14 @@ export function setAllPages(pages: readonly PageState[], phone = false) {
 }
 export const chooseLook = (look: LookId, phone = false) => setAllPages(lookPages(look, phone), phone)
 export const useLookNow = (phone = false) => lookNow(useAllPages(phone), phone)
-export const lockAllPages = (locked: boolean, phone = false) => allPages.forEach(({id}) => setPageLocked(id, phone, undefined, locked))
+export function lockAllPages(locked: boolean, phone = false) {
+  allPages.forEach(({id}) => setPageLocked(id, phone, undefined, locked))
+  for (const entry of scopes) if (entry.phone === phone) setPageLocked(entry.page, phone, entry.scope, locked)
+}
+/** Every page as it came, the pages of single spaces included. */
+export function resetAllPages(phone = false) {
+  savePreference(FRESH, true)
+  for (const entry of scopes) if (entry.phone === phone) forget(entry.page, phone, entry.scope)
+  for (const {id} of allPages) for (const key of [...entries.keys()]) if (key.startsWith(`${keyOf(id, phone)}:`)) entries.delete(key)
+  setAllPages(allPages.map(({id}) => readPage(id, phone, undefined)), phone)
+}

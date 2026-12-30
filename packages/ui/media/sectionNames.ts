@@ -18,11 +18,12 @@ const names: Partial<Record<PageId, Record<string, string>>> = {
     photos: 'New photos',
   },
   library: {spaces: 'Spaces', playlists: 'Playlists', albums: 'Albums', artists: 'Artists', videos: 'Videos', photos: 'Photos', collections: 'Downloaded collections'},
-  artist: {'top-songs': 'Most played', albums: 'Albums', videos: 'Videos', songs: 'All songs'},
+  artist: {'top-songs': 'Most played', albums: 'Albums', videos: 'Videos'},
   search: {songs: 'Songs', artists: 'Artists', albums: 'Albums', videos: 'Videos', playlists: 'Playlists', photos: 'Photos'},
 }
 
-export const sectionName = (page: PageId, id: string) => names[page]?.[id] ?? id
+/** Undefined for a section this app shows in a way of its own (an artist's list of all songs). */
+export const sectionName = (page: PageId, id: string): string | undefined => names[page]?.[id]
 
 export type OwnChoice = {id: string; name: string; group: 'Playlists' | 'Downloaded' | 'Spaces' | 'Smart'; icon: string}
 

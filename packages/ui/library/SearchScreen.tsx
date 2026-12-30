@@ -1,7 +1,7 @@
 // Search: your library first, then a way to look online. "All" shows the likeliest thing and a few of each kind; a kind on its own shows every
 // hit in the same list its place has. A link in the box is a download, not a search.
 import {useDeferredValue, useEffect, useMemo, useState, type ReactNode} from 'react'
-import type {Collection} from '../../shared/library'
+import type {Collection, MusicVideoRow} from '../../shared/library'
 import {plural} from '../format'
 import {navigate} from '../nav'
 import {ItemSection} from '../media/ItemSection'
@@ -154,16 +154,23 @@ function Start() {
 }
 
 /** Every hit of one kind, in the list its place has. */
-function KindResults({kind, found}: {kind: Exclude<Filter, 'all'>; found: Found}) {
+function KindResults({kind, found, musicVideos}: {kind: Exclude<Filter, 'all'>; found: Found; musicVideos: readonly MusicVideoRow[]}) {
   const page = usePage(kind, usePhone())
   const lib = useLibrary()
   const [selecting, setSelecting] = useState(false)
   const select = {selecting, onSelectingChange: setSelecting}
-  const count = found[kind].length
+  const cardSizes = useCardSizes()
+  // a song's music video is a video too
+  const extra = kind === 'videos' && musicVideos.length > 0 && (
+    <div className="files-top" ref={cardSizes}>
+      <MusicVideoSection rows={musicVideos} />
+    </div>
+  )
+  const count = found[kind].length + (extra ? musicVideos.length : 0)
   const name = filters.find((entry) => entry.id === kind)!.label
   const list: Record<typeof kind, () => ReactNode> = {
     songs: () => <ItemList page={page} items={found.songs} label="Songs" {...select} />,
-    videos: () => <ItemList page={page} items={found.videos} label="Videos" card="video" {...select} />,
+    videos: () => (found.videos.length ? <ItemList page={page} items={found.videos} label="Videos" card="video" header={extra} {...select} /> : <div className="lib-scroll-pane">{extra}</div>),
     photos: () => <ItemList page={page} items={found.photos} label="Photos" card="photo" {...select} />,
     albums: () => <AlbumsGrid page={page} albums={found.albums} onOpen={(album) => open({type: 'album', key: album.key})} {...select} />,
     artists: () => <ArtistsGrid page={page} artists={found.artists} onOpen={(artist) => open({type: 'artist', key: artist.key})} {...select} />,
@@ -228,7 +235,7 @@ export function SearchScreen() {
         <div className="space-view">
           <PageHeader title={`Results for “${text}”`} label="Search" />
           {chips}
-          <KindResults key={filter} kind={filter} found={found} />
+          <KindResults key={filter} kind={filter} found={found} musicVideos={musicVideos} />
         </div>
       </div>
     )

@@ -1,5 +1,5 @@
-import {lockAllPages, setAllPages, setPageLocked, useAllPages} from '../../media/pageStore'
-import {allPages, readPage, type PageId} from '../../../shared/core/pages'
+import {lockAllPages, resetAllPages, setPageLocked, useAllPages} from '../../media/pageStore'
+import {allPages, type PageId} from '../../../shared/core/pages'
 import {Badge, Button, ConfirmInline} from '../../ui/controls'
 import {Icon} from '../../ui/Icon'
 import {isChangedPage, pageSummary} from './pageWords'
@@ -24,7 +24,6 @@ const icons: Record<PageId, string> = {
 
 export function PageLocks({phone}: {phone: boolean}) {
   const pages = useAllPages(phone)
-  const resetAll = () => setAllPages(allPages.map(({id}) => readPage(id, phone, undefined)), phone)
   return (
     <section className="settings-group" aria-label="Pages" id="setting-page-locks">
       <header>
@@ -63,7 +62,7 @@ export function PageLocks({phone}: {phone: boolean}) {
         <Button size="sm" icon="lock" onClick={() => lockAllPages(true, phone)}>
           Lock all pages
         </Button>
-        <ConfirmInline label="Reset all pages" confirmLabel="Reset" prompt="Put every page back to how it came?" onConfirm={resetAll} />
+        <ConfirmInline label="Reset all pages" confirmLabel="Reset" prompt="Put every page back to how it came?" onConfirm={() => resetAllPages(phone)} />
       </div>
     </section>
   )

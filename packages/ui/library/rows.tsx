@@ -110,12 +110,19 @@ function value(column: ColumnId, item: LibraryItem): ReactNode {
   }
 }
 
+const spoken: Partial<Record<ColumnId, string>> = {album: 'Album', added: 'Added', plays: 'Plays', year: 'Year', genre: 'Genre', source: 'From', size: 'Size'}
+
+/** Each value says what it is to a screen reader, which hears a list and not a table. */
 const Cells = ({columns, item}: {columns: readonly ColumnId[]; item: LibraryItem}) =>
-  columns.map((column) => (
-    <span key={column} className={`row-col tabular col-${column}`}>
-      {value(column, item)}
-    </span>
-  ))
+  columns.map((column) => {
+    const shown = value(column, item)
+    return (
+      <span key={column} className={`row-col tabular col-${column}`}>
+        {shown && spoken[column] && <span className="sr-only">{spoken[column]} </span>}
+        {shown}
+      </span>
+    )
+  })
 
 const number = new Set<ColumnId>(['plays', 'size', 'length'])
 export const isNumberColumn = (column: ColumnId) => number.has(column)
@@ -124,7 +131,7 @@ export const isNumberColumn = (column: ColumnId) => number.has(column)
 export function tableColumns(columns: readonly {id: ColumnId; least: number; share: number}[], lead: boolean): string {
   const track = ({least, share}: {least: number; share: number}) => (share ? `minmax(${least}px, ${share}fr)` : `${least}px`)
   const length = columns.find((column) => column.id === 'length')
-  return [lead ? '36px' : '', 'minmax(180px, 3.4fr)', ...columns.filter((column) => column !== length).map(track), '64px', length ? track(length) : ''].filter(Boolean).join(' ')
+  return [lead ? '36px' : '', 'minmax(0, 3.4fr)', ...columns.filter((column) => column !== length).map(track), '64px', length ? track(length) : ''].filter(Boolean).join(' ')
 }
 
 const sortOf: Partial<Record<ColumnId, SortKey>> = {artist: 'artist', album: 'album', added: 'added', plays: 'plays', year: 'year', size: 'size', length: 'duration'}

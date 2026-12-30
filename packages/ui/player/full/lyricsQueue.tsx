@@ -226,8 +226,9 @@ export function QueuePanel() {
   const [from, setFrom] = useState<number | null>(null)
   const [over, setOver] = useState<number | null>(null)
   const [shown, setShown] = useState(QUEUE_STEP)
-  const start = queue.length <= QUEUE_STEP ? 0 : Math.max(0, index - QUEUE_BEFORE)
-  const part = queue.slice(start, start + QUEUE_BEFORE + shown)
+  const [earlier, setEarlier] = useState(QUEUE_BEFORE)
+  const start = queue.length <= QUEUE_STEP ? 0 : Math.max(0, index - earlier)
+  const part = queue.slice(start, start + earlier + shown)
   const left = queue.length - start - part.length
   return (
     <div className="queue-panel">
@@ -239,6 +240,11 @@ export function QueuePanel() {
           Clear upcoming
         </Button>
       </div>
+      {start > 0 && (
+        <Button size="sm" variant="ghost" onClick={() => setEarlier((count) => count + QUEUE_STEP)}>
+          Show earlier · {start.toLocaleString()}
+        </Button>
+      )}
       <ol className="queue-items" aria-label="Play queue">
         {part.map((id, place) => {
           const at = start + place

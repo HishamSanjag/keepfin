@@ -22,8 +22,10 @@ export function earlierChoices(page: PageId, scope?: string): unknown {
   const list = scope ?? LISTS[page]
   if (!list) return undefined
   // a space of songs showed its songs as a list whatever its view was
-  const view = page === 'songs' ? undefined : word(`keepfin-lib-view:${list}`)
+  const view = page === 'songs' ? undefined : (word(`keepfin-lib-view:${list}`) ?? (list === 'playlists' ? word('keepfin-lib-view:collections') : undefined))
   const sort = word(`keepfin-lib-sort:${list}`)
-  if (!view && !sort) return undefined
-  return {page, locked: true, list: {...(view && {style: view}), ...(sort && {sort})}}
+  // rows were compact unless a list was set to Comfortable; albums, artists and playlists shared one choice
+  const roomy = word(`keepfin-lib-density:${scope ?? (page === 'songs' ? 'music' : 'playlists')}`) === 'comfortable'
+  if (!view && !sort && !roomy) return undefined
+  return {page, locked: true, list: {...(view && {style: view}), ...(sort && {sort}), ...(roomy && {size: 'l'})}}
 }

@@ -113,11 +113,11 @@ object Lists {
         )
     }
 
-    /** Which columns fit in [width] beside a title of at least [title]; the ones added last give way first, and the length stays to the end. */
-    fun fitting(columns: List<Column>, width: Double, title: Double = 200.0): List<Column> {
+    /** Which columns fit in [width] beside a title of at least [title], with [gap] before each; the ones added last give way first, and the length stays to the end. */
+    fun fitting(columns: List<Column>, width: Double, title: Double = 200.0, gap: Double = 12.0): List<Column> {
         var room = width - title
         val order = columns.sortedBy { if (it == Column.Length) -1 else columns.indexOf(it) }
-        val shown = order.takeWhile { column -> room -= column.least; room >= 0 }
+        val shown = order.takeWhile { column -> room -= column.least + gap; room >= 0 }
         return columns.filter { it in shown }
     }
 
