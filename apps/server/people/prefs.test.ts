@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync, readFileSync} from 'node:fs'
+import {existsSync, mkdtempSync, readFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
 import {MAX_UI_KEYS, PersonPrefs, splitPatch} from './prefs.js'
 import {defaultSettings} from '../../../packages/engine/settings.js'
 
@@ -60,6 +61,7 @@ test('writes coalesce', async () => {
   const p = open(d)
   p.apply({startPage: 'library'})
   p.apply({startPage: 'last'})
-  await new Promise((resolve) => setTimeout(resolve, 80))
-  assert.equal(JSON.parse(readFileSync(path.join(d, 'prefs.json'), 'utf8')).settings.startPage, 'last')
+  const file = path.join(d, 'prefs.json')
+  for (let tries = 0; tries < 100 && !existsSync(file); tries++) await delay(50)
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).settings.startPage, 'last')
 })

@@ -75,9 +75,12 @@ test('Music on this PC lists the songs by the shared rules: music only, in place
   assert.equal(one3.managed, false)
   assert.match(one3.id, /^dm-pc-[A-Za-z0-9_-]+$/)
   // the short clip is remembered as skipped so it is not read again
-  await delay(100)
-  const saved = JSON.parse(await fs.readFile(one.cache, 'utf8')) as {items: Record<string, {skipped?: boolean}>}
-  assert.equal(Object.values(saved.items).filter((item) => item.skipped).length, 1)
+  const skipped = async () => {
+    const saved = JSON.parse(await fs.readFile(one.cache, 'utf8').catch(() => '{"items":{}}')) as {items: Record<string, {skipped?: boolean}>}
+    return Object.values(saved.items).filter((item) => item.skipped).length
+  }
+  for (let tries = 0; tries < 100 && (await skipped()) === 0; tries++) await delay(50)
+  assert.equal(await skipped(), 1)
   assert.equal(one.index.snapshot().items.length, 3, 'the window sees the songs of the device space only while it is on')
   await cleanup(one)
 })

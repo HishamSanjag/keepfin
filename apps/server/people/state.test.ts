@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync, mkdtempSync, readFileSync} from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
 import {MAX_FAVORITES, MAX_PLAYLIST_ITEMS, PersonState} from './state.js'
 import type {Collection} from '../../../packages/shared/library.js'
 
@@ -40,7 +41,7 @@ test('writes are debounced and coalesce', async () => {
   a.setFavorite('a', true)
   a.setFavorite('b', true)
   assert.equal(existsSync(file), false)
-  await new Promise((resolve) => setTimeout(resolve, 80))
+  for (let tries = 0; tries < 100 && !existsSync(file); tries++) await delay(50)
   assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).favorites, ['a', 'b'])
 })
 
