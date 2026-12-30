@@ -59,6 +59,9 @@ export async function registerPreviewSuite({test, calls, last, sent, field, capt
   await test('preview: the downloads list behind the window does not move when a link is added', async (page) => {
     const list = page.locator('.downloads-list')
     await list.waitFor()
+    // the page itself slides into place when it opens
+    await page.locator('.main > *').first().evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
+    await page.waitForTimeout(300)
     const before = await list.boundingBox()
     await field(page).fill(YT)
     await win(page).waitFor()

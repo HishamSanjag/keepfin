@@ -104,7 +104,9 @@ try {
 
   const update = await page.evaluate(() => window.keepfin.request({op: 'updateState'}))
   assert.equal(update.current, version)
-  assert.equal(update.mode, !executable ? 'development' : process.platform === 'win32' ? 'installed' : 'unsupported')
+  // an unpacked folder has no uninstaller, which is how the MSI edition looks too
+  const modes = !executable ? ['development'] : process.platform === 'win32' ? ['installed', 'msi'] : ['unsupported']
+  assert.ok(modes.includes(update.mode), update.mode)
 
   if (executable) {
     // Packaged builds ship a verified yt-dlp that seeds <userData>/tools without a download.
