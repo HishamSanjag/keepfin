@@ -94,7 +94,7 @@ docker logs keepfin
 At the end you see this:
 
 ```text
-  Keepfin Server 1.3.0
+  Keepfin Server 1.3.1
   --------------------------------------------------------------
   Open        http://localhost:8420
               http://<this computer's address>:8420

@@ -1,0 +1,25 @@
+{
+  "version": "1.3.1",
+  "pages": [
+    {
+      "id": "look",
+      "windows": {"title": "Twelve themes, all different", "text": "Every theme now has a background of its own, and your colours stay when you ask for more contrast. It is all in Settings › Appearance."},
+      "android": {"title": "Twelve themes, all different", "text": "Every theme now has a background of its own, and your colours stay when you ask for more contrast. It is all in Settings › Appearance."}
+    },
+    {
+      "id": "design",
+      "windows": {"title": "A new Keepfin", "text": "Your covers and pictures lead. Music, Videos, Photos and Playlists each have a place, and Back, Forward and Search are always at the top."},
+      "android": {"title": "A new Keepfin", "text": "Your covers and pictures lead. Songs, Videos, Photos and Playlists each have a place in Library, and every tab remembers where you were."}
+    },
+    {
+      "id": "customize",
+      "windows": {"title": "Arrange any page", "text": "Press Customize to move, hide and reshape what a page shows, or to add your own playlists. Done locks it, so nothing moves by accident."},
+      "android": {"title": "Arrange any page", "text": "Tap the pencil to move, hide and reshape what a page shows, or to add your own playlists. Done locks it, so nothing moves by accident."}
+    },
+    {
+      "id": "view",
+      "windows": {"title": "Lists the way you like them", "text": "Press View for a grid, a list, compact lines or a table with your own columns."},
+      "android": {"title": "Lists the way you like them", "text": "Tap View for a grid, a list or compact lines, small, medium or large."}
+    }
+  ]
+}

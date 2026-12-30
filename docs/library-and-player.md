@@ -57,7 +57,8 @@ Every page is finished and **locked**, so nothing moves by accident. Unlock a pa
 - **Look** arranges every page at once: Standard, Music first, Video first or Compact.
 - **Theme**: twelve themes. Pick one for dark and one for light; with **System**, Keepfin follows your device.
 - **Accent**: the colour of buttons and what is selected. Take a ready one, your system's, or any colour you like. Keepfin keeps the text readable whatever you choose.
-- **Corners, Density, Typeface, Cards** and **More contrast** set the rest, and on Windows and Mac also **Interface size**. **Ctrl +** and **Ctrl −** change the card size anywhere.
+- **More contrast** makes text and lines stronger; your theme and accent stay. On Android and Mac, Keepfin also follows the contrast setting of your device.
+- **Corners, Density, Typeface** and **Cards** set the rest, and on Windows and Mac also **Interface size**. **Ctrl +** and **Ctrl −** change the card size anywhere.
 - **Pages** lists every page, what it is set to and its lock.
 - **Share your look** copies everything as one line of text. Paste it on another device, or send it to a friend. Your own playlists and spaces are not part of it.
 

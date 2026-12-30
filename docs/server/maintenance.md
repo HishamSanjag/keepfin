@@ -22,7 +22,7 @@ docker rm -f keepfin
 | Tag | What you get |
 |---|---|
 | `latest` | The newest release |
-| `1.3.0` | That version, until you change it |
+| `1.3.1` | That version, until you change it |
 
 See [what changed](../release-notes/) before you update. The same images are at `ghcr.io/hishamsanjag/keepfin`.
 

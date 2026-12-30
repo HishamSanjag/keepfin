@@ -58,7 +58,7 @@ The log shows the address and a setup code. Open `http://localhost:8420` and cre
 | Tag | |
 |---|---|
 | `latest` | The newest release |
-| `1.3.0` and other numbers | That version |
+| `1.3.1` and other numbers | That version |
 
 Both are for `linux/amd64` and `linux/arm64`. Update with `docker compose pull && docker compose up -d`.
 
