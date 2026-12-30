@@ -1,5 +1,6 @@
 package app.keepfin.ui
 
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -129,9 +130,10 @@ class PlayerStylesUiTest {
         val h = Harness("library", prefs = UiPreferences(ApplicationProvider.getApplicationContext(), prefsName))
         h.openSettings(app.keepfin.ui.settings.SettingsCategory.APPEARANCE)
         h.show(rule)
-        rule.waitForTag(UiTags.setting("player-style-stage"))
+        rule.waitForTag(UiTags.SETTINGS_LIST)
+        rule.scrollListTo(UiTags.SETTINGS_LIST, UiTags.setting("player-style-stage"))
         rule.onNodeWithTag(UiTags.setting("player-style-stage")).assertIsSelected()
-        rule.onNodeWithTag(UiTags.setting("player-style-cinema")).performClick()
+        rule.onNodeWithTag(UiTags.setting("player-style-cinema")).performScrollTo().performClick()
         rule.waitUntil(5_000) { h.prefs.playerStyle == "cinema" }
         rule.onNodeWithTag(UiTags.setting("player-style-cinema")).assertIsSelected()
         rule.onNodeWithTag(UiTags.setting("player-style-afterglow")).assertExists()

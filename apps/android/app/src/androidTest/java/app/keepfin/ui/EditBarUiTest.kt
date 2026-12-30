@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,7 @@ class EditBarUiTest {
                 KeepfinTheme { Box(Modifier.width(360.dp)) { EditBar(prefs, PageEditor(Page.Home, prefs)) } }
             }
         }
+        rule.onNodeWithTag("edit-cards").performClick()
         for ((wire, words) in listOf("full" to listOf("Title", "and", "info"), "title" to listOf("Title"), "none" to listOf("None"))) {
             val node = rule.onNodeWithTag("card-text-label-$wire", useUnmergedTree = true).fetchSemanticsNode()
             val results = mutableListOf<TextLayoutResult>()

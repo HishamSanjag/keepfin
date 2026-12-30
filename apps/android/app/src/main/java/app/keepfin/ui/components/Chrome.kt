@@ -1,5 +1,6 @@
 package app.keepfin.ui.components
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,7 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = MaterialTheme.shapes.small,
             color = if (selected) colors.primaryContainer else Color.Transparent,
             border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
             modifier = Modifier.height(32.dp),
@@ -90,7 +91,7 @@ fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, modifier: 
 fun SelectBox(checked: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(6.dp), color = if (checked) colors.primary else Color.Transparent,
+        shape = MaterialTheme.shapes.extraSmall, color = if (checked) colors.primary else Color.Transparent,
         border = if (checked) null else BorderStroke(2.dp, colors.outline), modifier = modifier.size(22.dp),
     ) {
         if (checked) Box(contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(14.dp)) }

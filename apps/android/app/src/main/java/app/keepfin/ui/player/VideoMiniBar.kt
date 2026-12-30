@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -65,7 +66,7 @@ fun VideoMiniBar(vm: StudioViewModel) {
     val up = remember { floatArrayOf(0f) }
     Surface(
         Modifier.padding(horizontal = 8.dp, vertical = 6.dp).fillMaxWidth().testTag(TAG),
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 0.dp, shadowElevation = 12.dp,
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 0.dp, shadowElevation = 12.dp,
     ) {
         Column {
             Row(Modifier.fillMaxWidth().height(68.dp).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -79,10 +80,10 @@ fun VideoMiniBar(vm: StudioViewModel) {
                         .testTag("$TAG-open"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.height(54.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(Color.Black).testTag(VIDEO_SURFACE_TAG)) {
+                    Box(Modifier.height(54.dp).aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small).background(Studio.media.shade).testTag(VIDEO_SURFACE_TAG)) {
                         val player = vm.player.player
                         val poster = @Composable { item?.let { ItemArt(it, Modifier.fillMaxSize(), RectangleShape) } }
-                        if (holds && player != null) ContentFrame(player, Modifier.fillMaxSize(), SURFACE_TYPE_SURFACE_VIEW, ContentScale.Fit, false) { Box(Modifier.fillMaxSize().background(Color.Black)) { poster() } }
+                        if (holds && player != null) ContentFrame(player, Modifier.fillMaxSize(), SURFACE_TYPE_SURFACE_VIEW, ContentScale.Fit, false) { Box(Modifier.fillMaxSize().background(Studio.media.shade)) { poster() } }
                         else poster()
                     }
                     Spacer(Modifier.width(12.dp))

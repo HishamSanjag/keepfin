@@ -1,5 +1,6 @@
 package app.keepfin.ui.updates
 
+import app.keepfin.ui.theme.caption
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,19 +80,19 @@ fun WhatsNewPager(
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "What's new in $version", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Studio.colors.accentText,
+                "What's new in $version", style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = Studio.colors.accentText,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             Text(
-                if (onLast) "Full list" else "${state.currentPage + 1} of $last", fontSize = 13.sp, color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium.tabular(),
+                if (onLast) "Full list" else "${state.currentPage + 1} of $last", color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.caption.tabular(), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 modifier = Modifier.testTag(WhatsNewTags.COUNTER).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         HorizontalPager(state, Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.Top) { index ->
             if (index < last) FeaturePage(pages[index], pictureOf)
             else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Text("Everything in $version", fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp).semantics { heading() })
+                Text("Everything in $version", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp).semantics { heading() })
                 ReleaseNotesBody(notes)
             }
         }
@@ -116,13 +117,13 @@ private fun FeaturePage(page: WhatsNewPage, pictureOf: suspend (String) -> Image
     val picture by produceState<Any?>(initialValue = null, page.id) { value = withContext(Dispatchers.IO) { pictureOf(page.id) } ?: Missing }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (picture !== Missing) {
-            val shape = RoundedCornerShape(16.dp)
+            val shape = MaterialTheme.shapes.large
             Box(Modifier.fillMaxWidth().height(236.dp).clip(shape).background(colors.surfaceContainerHigh).border(1.dp, Studio.colors.separator, shape)) {
                 (picture as? ImageBitmap)?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
             }
         }
-        Text(page.title, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        Text(page.text, fontSize = 15.sp, lineHeight = 22.sp, color = colors.onSurfaceVariant)
+        Text(page.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Text(page.text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
 }
 

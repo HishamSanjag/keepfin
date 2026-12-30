@@ -162,7 +162,7 @@ private fun UsageCard(usage: KeepUsage) {
         }
         Spacer(Modifier.height(10.dp))
         Row(
-            Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant).testTag(ServerKeepTags.BAR)
+            Modifier.fillMaxWidth().height(10.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceVariant).testTag(ServerKeepTags.BAR)
                 .semantics { contentDescription = "You chose ${sizeText(usage.chosenBytes)}, automatic ${sizeText(usage.autoBytes)}" },
         ) {
             val chosen = usage.chosenBytes / denominator
@@ -183,7 +183,7 @@ private fun UsageCard(usage: KeepUsage) {
 @Composable
 private fun Legend(color: androidx.compose.ui.graphics.Color, text: String, tag: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Box(Modifier.size(10.dp).clip(RoundedCornerShape(50)).background(color))
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(tag))
     }
 }

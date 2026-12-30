@@ -185,9 +185,9 @@ internal fun BoxScope.CurrentLyricOverlay(vm: StudioViewModel, id: String?) {
         derivedStateOf { lyrics?.takeIf { it.synced }?.let { previewLines(it, position.value.positionMs).firstOrNull() }.orEmpty() }
     }
     if (line.isEmpty()) return
-    Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f)), startY = size.height * .45f)) }.testTag("cinema-line-veil"))
+    Box(Modifier.matchParentSize().drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, Studio.media.shade.copy(alpha = .78f)), startY = size.height * .45f)) }.testTag("cinema-line-veil"))
     Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("♪", color = Color(0xFFFFD6AA), style = MaterialTheme.typography.titleMedium)
+        Text("♪", color = Studio.media.warm, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.width(8.dp))
         Text(line, color = OnWash, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("cinema-line"))
     }
@@ -200,10 +200,10 @@ internal fun BoxScope.CurrentLyricOverlay(vm: StudioViewModel, id: String?) {
  */
 @Composable
 internal fun AfterglowGlow(art: Any?, reduced: Boolean, modifier: Modifier = Modifier, light: Boolean = false) {
-    val canvas = if (light) MaterialTheme.colorScheme.surface else Color(0xFF0D0F13)
+    val canvas = if (light) MaterialTheme.colorScheme.surface else Studio.colors.floor
     // as the PC's light treatment: the glow at 55%, then the canvas colour as the veil
     val strength = if (light) .55f else 1f
-    val sampled = rememberArtworkColor(art, Color(0xFF6F8FF0))
+    val sampled = rememberArtworkColor(art, MaterialTheme.colorScheme.primary)
     val tint = remember(sampled) { PlayerStyles.darkened(sampled, 0.16f) }
     val accent = Studio.colors.accentText
     val drift = if (reduced) null else rememberInfiniteTransition(label = "glow").animateFloat(0f, 1f, infiniteRepeatable(tween(32_000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
@@ -215,7 +215,7 @@ internal fun AfterglowGlow(art: Any?, reduced: Boolean, modifier: Modifier = Mod
             val b = Offset(size.width * (.88f - .04f * t), size.height * (.92f - .03f * t))
             drawRect(Brush.radialGradient(listOf(tint.copy(alpha = .7f * strength), Color.Transparent), center = a, radius = reach * .62f))
             drawRect(Brush.radialGradient(listOf(accent.copy(alpha = .38f * .5f * strength), Color.Transparent), center = b, radius = reach * .5f))
-            drawRect((if (light) canvas else Color.Black).copy(alpha = .4f))
+            drawRect((if (light) canvas else Studio.media.shade).copy(alpha = .4f))
         },
     ) { Box(Modifier.fillMaxSize().testTag(PlayerStyleTags.GLOW)) }
 }

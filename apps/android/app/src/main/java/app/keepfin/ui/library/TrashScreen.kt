@@ -1,5 +1,6 @@
 package app.keepfin.ui.library
 
+import app.keepfin.ui.theme.heading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -110,7 +111,7 @@ internal fun TrashScreen(ui: LibraryUi, padding: PaddingValues) {
                     IconButton(onClick = { selecting = false; selected = emptySet() }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Close, contentDescription = "Cancel selection") }
                     Text(
                         if (selected.isEmpty()) "Select files" else "${selected.size} selected",
-                        style = MaterialTheme.typography.titleMedium.tabular().copy(fontSize = 18.sp), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.heading.tabular(), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     val all = !entries.isNullOrEmpty() && selected.size == entries.size
@@ -118,7 +119,7 @@ internal fun TrashScreen(ui: LibraryUi, padding: PaddingValues) {
                         onClick = { selected = if (all) emptySet() else entries.orEmpty().mapTo(HashSet()) { it.id } }, enabled = !entries.isNullOrEmpty(),
                         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary), contentPadding = PaddingValues(horizontal = 14.dp),
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(if (all) "Select none" else "Select all", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                    ) { Text(if (all) "Select none" else "Select all", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 }
             }
         } else {

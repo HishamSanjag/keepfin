@@ -1,5 +1,6 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.note
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +52,7 @@ object StorageTags {
 internal fun StorageGroup(vm: StudioViewModel) {
     val setup = vm.setup
     if (setup == null) {
-        SettingsGroup("Storage", tag = StorageTags.GROUP) { Text("The Keepfin folder is not available in a preview.", fontSize = 14.sp, modifier = Modifier.padding(16.dp)) }
+        SettingsGroup("Storage", tag = StorageTags.GROUP) { Text("The Keepfin folder is not available in a preview.", style = MaterialTheme.typography.note, modifier = Modifier.padding(16.dp)) }
         return
     }
     var status by remember { mutableStateOf<StorageStatus?>(null) }
@@ -135,43 +136,43 @@ internal fun StorageContent(
         Column(Modifier.fillMaxWidth().padding(16.dp).testTag(StorageTags.STATE), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             when (status) {
-                null -> Text("Checking the Keepfin folder…", fontSize = 14.sp, color = muted)
+                null -> Text("Checking the Keepfin folder…", style = MaterialTheme.typography.note, color = muted)
                 StorageStatus.NoFolder -> {
-                    Text("No Keepfin folder yet", fontSize = 16.sp)
-                    Text("Keepfin asks for a folder when it opens. Your library, playlists and history live in it.", fontSize = 14.sp, color = muted)
+                    Text("No Keepfin folder yet", style = MaterialTheme.typography.bodyLarge)
+                    Text("Keepfin asks for a folder when it opens. Your library, playlists and history live in it.", style = MaterialTheme.typography.note, color = muted)
                 }
                 is StorageStatus.Ok -> {
-                    Text(status.label, fontSize = 16.sp)
-                    Text("${status.freeBytes?.let { Format.bytes(it) + " free" } ?: "Free space unknown"} · ${status.entries} items at the top", fontSize = 14.sp, color = muted)
+                    Text(status.label, style = MaterialTheme.typography.bodyLarge)
+                    Text("${status.freeBytes?.let { Format.bytes(it) + " free" } ?: "Free space unknown"} · ${status.entries} items at the top", style = MaterialTheme.typography.note, color = muted)
                     OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.CHECK)) { Text("Check files") }
                     if (onEarlier != null) OutlinedButton(onClick = onEarlier, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.EARLIER)) { Text(app.keepfin.setup.SetupTexts.EARLIER_ENTRY) }
                 }
                 is StorageStatus.NeedsAccess -> {
-                    Text("Keepfin needs access to this folder again", fontSize = 16.sp)
-                    Text("${status.label}. Android no longer lets Keepfin use it. Nothing is missing: choose the same folder once more.", fontSize = 14.sp, color = muted)
+                    Text("Keepfin needs access to this folder again", style = MaterialTheme.typography.bodyLarge)
+                    Text("${status.label}. Android no longer lets Keepfin use it. Nothing is missing: choose the same folder once more.", style = MaterialTheme.typography.note, color = muted)
                     Button(onClick = onRepick, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.REPICK)) { Text("Choose the folder again") }
                 }
                 is StorageStatus.Unavailable -> {
-                    Text("The Keepfin folder is not available", fontSize = 16.sp)
-                    Text("${status.label}. If it is on a memory card, put the card back. Nothing is missing.", fontSize = 14.sp, color = muted)
+                    Text("The Keepfin folder is not available", style = MaterialTheme.typography.bodyLarge)
+                    Text("${status.label}. If it is on a memory card, put the card back. Nothing is missing.", style = MaterialTheme.typography.note, color = muted)
                     OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.CHECK)) { Text("Check again") }
                 }
                 is StorageStatus.Problem -> {
-                    Text(status.label, fontSize = 16.sp)
-                    Text(status.message, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+                    Text(status.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(status.message, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error)
                     OutlinedButton(onClick = onCheck, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.CHECK)) { Text("Check again") }
                     OutlinedButton(onClick = onRepick, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.REPICK)) { Text("Choose the folder again") }
                 }
             }
-            if (message != null) Text(message, fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+            if (message != null) Text(message, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error)
             if (status is StorageStatus.Ok && (linkedCount > 0 || linkedMessage != null)) {
                 Column(Modifier.fillMaxWidth().testTag(StorageTags.LINKED), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (linkedCount > 0) {
-                        Text("$linkedCount linked files need to be found again", fontSize = 16.sp)
-                        Text("These files stayed in your Music, Movies or Download folders. After a reinstall Keepfin looks them up again by their folder and name. Nothing is changed or removed.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("$linkedCount linked files need to be found again", style = MaterialTheme.typography.bodyLarge)
+                        Text("These files stayed in your Music, Movies or Download folders. After a reinstall Keepfin looks them up again by their folder and name. Nothing is changed or removed.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Button(onClick = onFindLinked, enabled = !finding, modifier = Modifier.heightIn(min = 48.dp).testTag(StorageTags.FIND_LINKED)) { Text(if (finding) "Looking…" else "Find linked files") }
                     }
-                    if (linkedMessage != null) Text(linkedMessage, fontSize = 14.sp)
+                    if (linkedMessage != null) Text(linkedMessage, style = MaterialTheme.typography.note)
                 }
             }
         }

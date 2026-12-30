@@ -46,6 +46,15 @@ import app.keepfin.ui.UiTags
 import app.keepfin.ui.components.EmptyArt
 import app.keepfin.ui.components.EmptyState
 import app.keepfin.ui.media.EditBar
+import app.keepfin.ui.media.PageEditor
+import app.keepfin.ui.media.editSections
+import app.keepfin.ui.media.viewSection
+import app.keepfin.ui.model.ScrollToTopOnTap
+import app.keepfin.core.layout.PageLayouts
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import app.keepfin.ui.media.EditPageButton
 import app.keepfin.ui.media.rememberPageEditor
 import app.keepfin.ui.theme.Studio
@@ -53,11 +62,29 @@ import app.keepfin.ui.theme.Studio
 private const val ROW_LIMIT = 12
 
 /**
- * Library home: a "Library" title with search and the pencil (Edit Library), then the sections of the saved layout: the spaces as
- * tonal cards (Music, Videos, Downloads, then your own), playlists, albums, artists, videos, photos and collections.
+ * The Library tab's root: the title (with the pencil for the sections), the chips of its places, and the chosen place. "All" is the
+ * sections of the saved layout: spaces, playlists, albums, artists, videos, photos and collections.
  */
 @Composable
 fun HomeScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
+    val place = ui.vm.places.place
+    val editor = rememberPageEditor(Page.Library, ui.vm.prefs)
+    val listState = rememberLazyListState()
+    ScrollToTopOnTap(ui.vm.places, listState)
+    Column(Modifier.fillMaxSize()) {
+        // pinned: the title (or the selection bar) stays while the page scrolls
+        if (ui.selection.mode) SelectionTopBar(ui) else {
+            TabHeader(ui.vm, "Library", if (place == LibraryPlace.All) listState else null, extra = { if (place == LibraryPlace.All) EditPageButton(editor, "Library") })
+            if (!editor.editing) PlaceChips(place) { ui.vm.places.choose(it); ui.selection.clear() }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            if (place == LibraryPlace.All) LibraryAll(ui, spaces, padding, editor, listState) else PlaceScreen(ui, place, spaces, padding)
+        }
+    }
+}
+
+@Composable
+private fun LibraryAll(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues, editor: PageEditor, listState: LazyListState) {
     val snapshot by ui.vm.lib.library.collectAsStateWithLifecycle()
     val shelves = rememberLibraryShelves(ui)
     val total = shelves.total
@@ -68,23 +95,29 @@ fun HomeScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
         hasMusicSpace = remember(spaces) { spaces.any { it.kind == SpaceKind.MUSIC } },
         device = ui.vm.lib.deviceMusic.collectAsStateWithLifecycle().value,
     )
-    val editor = rememberPageEditor(Page.Library, ui.vm.prefs)
-
-    val listState = rememberLazyListState()
+    // not read yet: the spaces show, the sections follow (never the empty state first)
+    val sections = editor.sections.filter { it.id == "spaces" || (total ?: 0) > 0 || editor.editing }.mapNotNull { pref ->
+        key(pref.id) { (if (PageLayouts.isOwn(pref.id)) ownSection(ui, pref.id) else librarySection(content, pref.id, pref.style))?.let { pref to it } }
+    }
+    val choices = rememberOwnChoices(ui)
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val moving = (from.key as? String)?.removePrefix("section-")
+        val target = (to.key as? String)?.takeIf { it.startsWith("section-") }?.removePrefix("section-")
+        if (moving != null && target != null) editor.drag(moving, target)
+    }
     Column(Modifier.fillMaxSize()) {
-        // pinned: the title (or the selection bar) stays while the page scrolls
-        if (ui.selection.mode) SelectionTopBar(ui) else TabHeader(ui.vm, "Library", listState, extra = { EditPageButton(editor, "Library") })
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth().testTag(UiTags.LIB_LIST), state = listState,
             contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
-            // not read yet: the spaces show, the sections follow (never the empty state first)
-            editor.sections.forEach { pref -> if (pref.id == "spaces" || (total ?: 0) > 0) librarySection(content, pref, editor.edit(pref)) }
-            // spaces other people shared with this person (only while the server lists some or a snapshot is held)
-            item("shared", contentType = "shared") { app.keepfin.ui.server.SharedWithYouSection(app.keepfin.ui.server.rememberServerApi()) { id -> ui.vm.openLibraryDetail(LibraryRoute.Shared(id)) } }
-            if (total == 0) item("empty", contentType = "empty") { LibraryEmptyState(ui, spaces) }
+            if (editor.editing) editSections(editor, reorder, sections) else {
+                sections.forEach { (pref, spec) -> viewSection(pref, spec) }
+                // spaces other people shared with this person (only while the server lists some or a snapshot is held)
+                item("shared", contentType = "shared") { app.keepfin.ui.server.SharedWithYouSection(app.keepfin.ui.server.rememberServerApi()) { id -> ui.vm.openLibraryDetail(LibraryRoute.Shared(id)) } }
+                if (total == 0) item("empty", contentType = "empty") { LibraryEmptyState(ui, spaces) }
+            }
         }
-        if (editor.editing) EditBar(ui.vm.prefs, editor)
+        if (editor.editing) EditBar(ui.vm.prefs, editor, choices = choices)
     }
 }
 

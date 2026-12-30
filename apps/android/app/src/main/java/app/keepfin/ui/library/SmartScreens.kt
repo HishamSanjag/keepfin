@@ -1,5 +1,12 @@
 package app.keepfin.ui.library
 
+import app.keepfin.core.layout.Page
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.ViewButton
+import app.keepfin.ui.media.state
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
+import app.keepfin.ui.theme.heading
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +110,9 @@ private val daysChoices = listOf(7, 30, 90, 365)
 /** Opening a smart space lists what its rules gather from every space, live, and plays it. */
 @Composable
 fun SmartSpaceScreen(ui: LibraryUi, space: Space, padding: PaddingValues) {
-    val query = remember(space.rules) { ItemQuery(smart = space.rules ?: SmartRules(), order = ItemOrder.ADDED) }
+    val ref = PageRef(Page.Files, space.id)
+    val chosen = ui.vm.prefs.pages.state(ref).list ?: return
+    val query = remember(space.rules, chosen.sort, chosen.reverse) { ItemQuery(smart = space.rules ?: SmartRules()).sortedBy(chosen) }
     val counts by rememberCounts(ui.browse, query)
     val matchCount = counts.total
     val names = rememberRuleNames(ui.vm)
@@ -120,6 +129,7 @@ fun SmartSpaceScreen(ui: LibraryUi, space: Space, padding: PaddingValues) {
     SideEffect { ui.selection.publishQuery(listed, listedCount) }
     Column(Modifier.fillMaxSize().testTag(UiTags.SMART_SPACE)) {
         DetailHeader(ui, space.name, "Smart · ${RuleText.countLabel(counts)}") {
+            ViewButton(ui.vm.prefs.pages, ref)
             IconButton(onClick = { ui.addTo(space) }, modifier = Modifier.testTag(UiTags.LIB_SPACE_ADD)) { Icon(Icons.Outlined.Add, contentDescription = "Add to ${space.name}") }
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag(UiTags.LIB_OVERFLOW)) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
@@ -152,19 +162,19 @@ fun SmartSpaceScreen(ui: LibraryUi, space: Space, padding: PaddingValues) {
             return@Column
         }
         if (kinds.size > 1 && !ui.selection.mode) KindChips(effectiveFilter, kinds) { filter = it }
-        PagedItemsColumn(ui, listed, padding, publishSelection = false, header = { _ ->
-            item("rules-line", contentType = "head") {
+        ItemList(ui, ref, listed, padding, Modifier.weight(1f), header = {
+            Column {
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Edit rules") { ui.vm.openRules(space, false) }.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Box(Modifier.size(28.dp).background(tone.accent, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(28.dp).background(tone.accent, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
                         Icon(Icons.Outlined.AutoAwesome, null, tint = tone.onAccent, modifier = Modifier.size(16.dp))
                     }
-                    Text(rulesText, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(rulesText, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
+                if (playable > 0 && !ui.selection.mode) PlayButtons(ui, Songs.Rows(listed, listedCount))
             }
-            if (playable > 0 && !ui.selection.mode) item("play", contentType = "buttons") { PlayButtons(ui, Songs.Rows(listed, listedCount)) }
         })
     }
 }
@@ -226,7 +236,7 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
     Column(Modifier.fillMaxSize().testTag(UiTags.RULES_EDITOR)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.back() }, modifier = Modifier.testTag("library-back")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }
-            Text("$draftName · rules", fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("$draftName · rules", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
             Button(
                 onClick = {
                     saving = true
@@ -255,7 +265,7 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
                 }
             }
             if (rules.rules.isEmpty()) item("hint") {
-                Text("Add a rule to say what this space gathers. Values inside one rule are ORed: “Tag is lofi, chill” takes either.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Add a rule to say what this space gathers. Values inside one rule are ORed: “Tag is lofi, chill” takes either.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             itemsIndexed(rules.rules, key = { index, rule -> "rule-$index-${fieldName(rule)}" }) { index, rule ->
                 RuleCard(rule, index, names, onEdit = { picking = index }, onDays = { days -> setRule(index, SmartRule.AddedWithin(days)) }, onRemove = { removeRule(index) })
@@ -278,9 +288,9 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
                 }
             }
             item("also") {
-                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
-                        Text("Also", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
+                        Text("Also", style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(rules.onlyKind == LibraryItemKind.AUDIO, role = Role.Switch) { on ->
                                 rules = rules.copy(onlyKind = if (on) LibraryItemKind.AUDIO else null)
@@ -301,7 +311,7 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            Text("Choose", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
+                            Text("Choose", style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
                         }
                     }
                 }
@@ -309,15 +319,14 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
             item("count") {
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag(UiTags.RULES_COUNT)) {
                     Text(
-                        if (cleaned.rules.isEmpty()) "No rules yet" else "${RuleText.countLabel(matches)} match",
-                        fontSize = 17.sp, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium.tabular(),
+                        if (cleaned.rules.isEmpty()) "No rules yet" else "${RuleText.countLabel(matches)} match", fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.heading.tabular(),
                     )
                     Text(
                         if (cleaned.rules.isEmpty() || matches.total == 0) "Updates by itself as you download more."
                         else RuleText.origin(matchCounts.second) { spaceNames[it] } + ". Updates by itself as you download more.",
-                        fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp).testTag("rules-error")) }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.caption, modifier = Modifier.padding(top = 4.dp).testTag("rules-error")) }
                 }
             }
         }
@@ -346,10 +355,10 @@ fun RulesEditorScreen(ui: LibraryUi, route: LibraryRoute.Rules, spaces: List<Spa
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RuleCard(rule: SmartRule, index: Int, names: (SmartField, String) -> String?, onEdit: () -> Unit, onDays: (Int) -> Unit, onRemove: () -> Unit) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag(UiTags.rulesRow(index))) {
+    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().testTag(UiTags.rulesRow(index))) {
         Column(Modifier.padding(start = 14.dp, end = 2.dp, top = 2.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(fieldName(rule), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
+                Text(fieldName(rule), style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
                 IconButton(onClick = onRemove, modifier = Modifier.size(48.dp).testTag("rules-remove-$index")) { Icon(Icons.Outlined.Close, contentDescription = "Remove the ${fieldName(rule)} rule") }
             }
             when (rule) {
@@ -362,8 +371,8 @@ private fun RuleCard(rule: SmartRule, index: Int, names: (SmartField, String) ->
                         FilterPill(if (d == 365) "1 year" else "$d days", rule.days == d, { onDays(d) }, Modifier.testTag("rules-days-$d"))
                     }
                 }
-                SmartRule.Favorite -> Text("Songs and videos you marked as favorites.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
-                SmartRule.Unplayed -> Text("Items you have never played.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                SmartRule.Favorite -> Text("Songs and videos you marked as favorites.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                SmartRule.Unplayed -> Text("Items you have never played.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
             }
         }
     }
@@ -377,11 +386,11 @@ private fun ValueChip(label: String, action: Boolean, onClick: () -> Unit, tag: 
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(8.dp), color = if (action) androidx.compose.ui.graphics.Color.Transparent else colors.primaryContainer,
+            shape = MaterialTheme.shapes.small, color = if (action) androidx.compose.ui.graphics.Color.Transparent else colors.primaryContainer,
             border = if (action) androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant) else null, modifier = Modifier.heightIn(min = 32.dp),
         ) {
             Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(label, fontSize = 13.sp, color = if (action) colors.primary else colors.onPrimaryContainer, fontWeight = if (action) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                Text(label, style = MaterialTheme.typography.caption, color = if (action) colors.primary else colors.onPrimaryContainer, fontWeight = if (action) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
             }
         }
     }

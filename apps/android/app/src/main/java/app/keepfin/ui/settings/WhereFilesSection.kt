@@ -1,5 +1,7 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,7 +88,7 @@ internal fun placeIcon(p: WherePlace): ImageVector = when (p.kind) {
 fun WhereFilesBody(ui: WhereFilesUi, onOpen: (WhereTap) -> Unit, onKeepCopy: (Set<String>) -> Unit, safety: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     if (!ui.ready) {
-        Text("Looking at where your files are…", fontSize = 14.sp, color = muted, modifier = Modifier.padding(16.dp).testTag(WhereTags.LOADING))
+        Text("Looking at where your files are…", style = MaterialTheme.typography.note, color = muted, modifier = Modifier.padding(16.dp).testTag(WhereTags.LOADING))
         return
     }
     Column(Modifier.fillMaxWidth().testTag(WhereTags.SECTION)) {
@@ -95,20 +97,20 @@ fun WhereFilesBody(ui: WhereFilesUi, onOpen: (WhereTap) -> Unit, onKeepCopy: (Se
             if (i > 0) RowSeparator(inset = 64)
             PlaceRow(p, onOpen)
         }
-        if (ui.musicVideoBytes > 0L) Text("Music videos · ${Format.bytes(ui.musicVideoBytes)}", fontSize = 13.sp, color = muted, modifier = Modifier.padding(start = 64.dp, end = 16.dp, top = 4.dp, bottom = 8.dp).testTag(WhereTags.MUSIC_VIDEOS))
+        if (ui.musicVideoBytes > 0L) Text("Music videos · ${Format.bytes(ui.musicVideoBytes)}", style = MaterialTheme.typography.caption, color = muted, modifier = Modifier.padding(start = 64.dp, end = 16.dp, top = 4.dp, bottom = 8.dp).testTag(WhereTags.MUSIC_VIDEOS))
         if (!safety && (ui.singles.isNotEmpty() || ui.onePlaceOnly)) RowSeparator()
         for ((i, s) in (if (safety) emptyList() else ui.singles).withIndex()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(WhereTags.single(i)), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 2.dp).size(20.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(s.sentence, fontSize = 14.sp, lineHeight = 20.sp)
+                    Text(s.sentence, style = MaterialTheme.typography.note)
                     if (s.onThisPhone) TextButton(onClick = { onKeepCopy(s.spaceIds) }, modifier = Modifier.heightIn(min = 48.dp).testTag(WhereTags.keep(i))) { Text(WhereWords.KEEP) }
                 }
             }
         }
         if (ui.onePlaceOnly && !safety) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(WhereWords.ONE_PLACE, fontSize = 14.sp, lineHeight = 20.sp, color = muted, modifier = Modifier.testTag(WhereTags.ONE_PLACE))
+                Text(WhereWords.ONE_PLACE, style = MaterialTheme.typography.note, color = muted, modifier = Modifier.testTag(WhereTags.ONE_PLACE))
                 OutlinedButton(onClick = { onKeepCopy(emptySet()) }, modifier = Modifier.heightIn(min = 48.dp).testTag(WhereTags.ONE_PLACE_KEEP)) { Text(WhereWords.KEEP) }
             }
         }
@@ -134,13 +136,13 @@ private fun PlaceRow(p: WherePlace, onOpen: (WhereTap) -> Unit) {
         Spacer(Modifier.size(12.dp))
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(p.name, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false))
+                Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f, fill = false))
                 p.type?.let {
-                    Text(it, fontSize = 12.sp, color = muted, modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 1.dp))
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 6.dp, vertical = 1.dp))
                 }
             }
-            Text(p.holds, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
-            Text(p.sizeAndState, fontSize = 13.sp, lineHeight = 18.sp, color = muted)
+            Text(p.holds, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurface)
+            Text(p.sizeAndState, style = MaterialTheme.typography.caption, color = muted)
         }
         if (tap != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = muted)
     }

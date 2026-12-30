@@ -1,5 +1,9 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.rowPadding
+import app.keepfin.ui.theme.rowHeight
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,19 +79,19 @@ internal fun SettingsSearchContent(visibility: SettingsVisibility, contentPaddin
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 24.dp)) {
             if (query.isNotBlank() && results.isEmpty()) item("none") {
                 Text(
-                    "No setting matches “${query.trim()}”. Try a shorter word, like sync, theme or speed.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "No setting matches “${query.trim()}”. Try a shorter word, like sync, theme or speed.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(20.dp).testTag(UiTags.SETTINGS_SEARCH_EMPTY),
                 )
             }
             itemsIndexed(results, key = { _, e -> e.category.name + e.title }) { index, entry ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onOpen(entry) }.testTag(UiTags.settingsSearchResult(index))
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = rowHeight(56.dp)).clickable(role = Role.Button) { onOpen(entry) }.testTag(UiTags.settingsSearchResult(index))
+                        .padding(horizontal = 20.dp, vertical = rowPadding(8.dp)),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(entry.title, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-                        Text(entry.category.title, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(entry.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+                        Text(entry.category.title, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
                 }

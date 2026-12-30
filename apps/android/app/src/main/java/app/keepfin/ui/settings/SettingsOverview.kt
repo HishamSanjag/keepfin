@@ -1,5 +1,9 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.rowHeight
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
+import app.keepfin.ui.theme.heading
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -103,13 +107,11 @@ SettingsCategory.SERVER -> Icons.Outlined.Dns
     SettingsCategory.ABOUT -> Icons.Outlined.Info
 }
 
-/** The soft tone behind each category icon: blue for the things you download with, purple for the library, neutral otherwise. */
+/** The soft tone behind each category icon: the accent for downloads and the library, neutral otherwise. */
 @Composable
 private fun SettingsCategory.tone(): Color {
-    val dark = Studio.colors.dark
     return when (this) {
-        SettingsCategory.DOWNLOADS, SettingsCategory.ABOUT -> MaterialTheme.colorScheme.primaryContainer
-        SettingsCategory.LIBRARY -> if (dark) Color(0xFF332C5A) else Color(0xFFE6E1F5)
+        SettingsCategory.DOWNLOADS, SettingsCategory.LIBRARY, SettingsCategory.ABOUT -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
 }
@@ -186,15 +188,15 @@ internal fun AttentionBlock(items: List<AttentionItem>, onFix: (AttentionItem) -
     val colors = MaterialTheme.colorScheme
     Surface(
         // a warning tint, not the theme's tertiary (green reads as "all good")
-        shape = RoundedCornerShape(18.dp), color = Studio.colors.warning.copy(alpha = 0.16f).compositeOver(colors.surface), contentColor = colors.onSurface,
+        shape = MaterialTheme.shapes.large, color = Studio.colors.warning.copy(alpha = 0.16f).compositeOver(colors.surface), contentColor = colors.onSurface,
         modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(UiTags.SETTINGS_ATTENTION),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp)) {
-            Text("Needs your attention", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            Text("Needs your attention", style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
             items.forEach { item ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Studio.colors.warning, modifier = Modifier.size(18.dp))
-                    Text(item.text, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+                    Text(item.text, style = MaterialTheme.typography.note, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
                     TextButton(onClick = { onFix(item) }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.settingsAttentionFix(item.id))) { Text(item.fixLabel) }
                 }
             }
@@ -260,8 +262,9 @@ private fun SettingsOverview(vm: StudioViewModel, contentPadding: PaddingValues)
         pairingFrom = incoming?.takeIf { PairingNotifier.needsPerson(it) && visibility.devices }?.peerName,
     )
     val serverState = rememberServerApi()?.state?.collectAsStateWithLifecycle()?.value
+    val dark = Studio.colors.dark
     val rows = SettingsCategory.entries.filter { visibility.shows(it) }.map { category ->
-        HomeRow(category, summary(vm, category, settings, notificationsOn, storageSummary(storage, setup?.hasFolder() == true, copies), devicesSummary(devices), serverSummary(serverState)), dot = category == SettingsCategory.ABOUT && vm.updatesFlow.updateAvailable)
+        HomeRow(category, summary(vm, category, settings, notificationsOn, storageSummary(storage, setup?.hasFolder() == true, copies), devicesSummary(devices), serverSummary(serverState), dark), dot = category == SettingsCategory.ABOUT && vm.updatesFlow.updateAvailable)
     }
     SettingsHomeContent(rows, attentionItems(facts), contentPadding, onOpen = { vm.openSettings(SettingsTarget(it)) }, onFix = { vm.openSettings(it.target) }, onSearch = { vm.searchSettings(true) })
 }
@@ -284,7 +287,7 @@ internal fun SettingsHomeContent(
         item("list") {
             Spacer(Modifier.size(4.dp))
             Surface(
-                shape = RoundedCornerShape(18.dp), color = Studio.colors.raised,
+                shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
                 border = if (Studio.colors.dark) null else BorderStroke(1.dp, Studio.colors.separator),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             ) {
@@ -299,7 +302,7 @@ internal fun SettingsHomeContent(
     }
 }
 
-private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: EngineSettings, notificationsOn: Boolean, storage: String, devices: String, server: String): String = when (category) {
+private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: EngineSettings, notificationsOn: Boolean, storage: String, devices: String, server: String, dark: Boolean): String = when (category) {
     SettingsCategory.DOWNLOADS -> "${settings.defaultPreset.label} · YouTube Music as ${if (settings.ytMusicAudio) "audio" else "video"}"
     SettingsCategory.LIBRARY -> if (settings.library.enabled) {
         val n = settings.library.spaces.size
@@ -308,7 +311,7 @@ private fun summary(vm: StudioViewModel, category: SettingsCategory, settings: E
     SettingsCategory.STORAGE -> storage
     SettingsCategory.DEVICES -> devices
 SettingsCategory.SERVER -> server
-    SettingsCategory.APPEARANCE -> "${vm.prefs.theme.label} theme" + if (vm.prefs.dynamicColor) " · Material You" else ""
+    SettingsCategory.APPEARANCE -> vm.prefs.look.let { look -> "${vm.prefs.theme.label} theme · ${app.keepfin.core.theme.Themes.resolve(if (dark) look.dark else look.light, dark).name}" }
     SettingsCategory.NOTIFICATIONS -> if (notificationsOn) "Download alerts on" else "Download alerts off"
     SettingsCategory.HELP -> "Features & how-to"
     SettingsCategory.SUPPORT -> "Keepfin is free. Help keep it going."
@@ -324,7 +327,7 @@ private fun CategoryRow(row: HomeRow, onOpen: (SettingsCategory) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val category = row.category
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button) { onOpen(category) }
+        Modifier.fillMaxWidth().heightIn(min = rowHeight(64.dp)).clickable(role = Role.Button) { onOpen(category) }
             .testTag(UiTags.settingsCategory(category.name)).padding(start = 16.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -332,9 +335,9 @@ private fun CategoryRow(row: HomeRow, onOpen: (SettingsCategory) -> Unit) {
             Icon(category.icon(), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-            Text(category.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.onSurface)
+            Text(category.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = colors.onSurface)
             Text(
-                row.summary, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                row.summary, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = if (row.dot) colors.primary else colors.onSurfaceVariant, fontWeight = if (row.dot) FontWeight.SemiBold else FontWeight.Normal,
             )
         }
@@ -382,7 +385,7 @@ private fun SettingsPageFrame(vm: StudioViewModel, category: SettingsCategory, c
 @Composable
 fun SettingsHeading(title: String, modifier: Modifier = Modifier) {
     Column(modifier.semantics(mergeDescendants = true) { heading() }) {
-        Text("Settings ›", fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag(UiTags.SETTINGS_EYEBROW))
-        Text(title, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("Settings ›", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag(UiTags.SETTINGS_EYEBROW))
+        Text(title, style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

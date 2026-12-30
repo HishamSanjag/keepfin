@@ -46,6 +46,14 @@ import app.keepfin.ui.library.rememberTotal
 import app.keepfin.ui.media.EditBar
 import app.keepfin.ui.media.EditPageButton
 import app.keepfin.ui.media.rememberPageEditor
+import app.keepfin.ui.media.editSections
+import app.keepfin.ui.media.viewSection
+import app.keepfin.ui.model.ScrollToTopOnTap
+import app.keepfin.ui.library.ownSection
+import app.keepfin.ui.library.rememberOwnChoices
+import app.keepfin.core.layout.PageLayouts
+import androidx.compose.runtime.key
+import sh.calvin.reorderable.rememberReorderableLazyListState
 import app.keepfin.ui.theme.tabular
 import java.util.Calendar
 
@@ -61,7 +69,7 @@ internal fun rememberHomeShelves(vm: StudioViewModel, ui: LibraryUi): State<Home
     return rememberBrowsed(ui.browse, Triple(kind, snapshot.collections, musicSpaces), null) { b -> HomeShelves.read(b, snapshot.collections, kind, System.currentTimeMillis(), musicSpaces) }
 }
 
-private fun greeting(hour: Int) = when (hour) { in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; in 18..22 -> "Good evening"; else -> "Hello" }
+private fun greeting(hour: Int) = when (hour) { in 0..4 -> "Late night"; in 5..11 -> "Good morning"; in 12..17 -> "Good afternoon"; else -> "Good evening" }
 
 /**
  * Home (full mode): the paste/search box, the All / Videos / Music / Photos chips, then the sections of the saved layout (Edit Home
@@ -91,8 +99,18 @@ fun HomeTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues, m
         explainMixes = (kind == HomeKind.ALL || kind == HomeKind.MUSIC) && !loading && !nothing,
     )
     val editor = rememberPageEditor(Page.Home, vm.prefs)
+    val sections = editor.sections.mapNotNull { pref ->
+        key(pref.id) { (if (PageLayouts.isOwn(pref.id)) ownSection(ui, pref.id) else homeSection(content, pref.id))?.let { pref to it } }
+    }
+    val choices = rememberOwnChoices(ui)
 
     val listState = rememberLazyListState()
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val moving = (from.key as? String)?.removePrefix("section-")
+        val target = (to.key as? String)?.takeIf { it.startsWith("section-") }?.removePrefix("section-")
+        if (moving != null && target != null) editor.drag(moving, target)
+    }
+    ScrollToTopOnTap(vm.places, listState)
     Column(modifier.fillMaxSize()) {
         // pinned: the title stays while the page scrolls, and its search button appears once the box below has scrolled away
         TabHeader(vm, greet, listState, Modifier.testTag(UiTags.HOME_SCREEN), searchAfter = 0, extra = { EditPageButton(editor, "Home") })
@@ -105,7 +123,7 @@ fun HomeTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues, m
                     }
                 }
             }
-            editor.sections.forEach { pref -> homeSection(content, pref, editor.edit(pref)) }
+            if (editor.editing) editSections(editor, reorder, sections) else sections.forEach { (pref, spec) -> viewSection(pref, spec) }
             if (nothing) item("empty", contentType = "empty") {
                 val (title, body) = when (kind) {
                     HomeKind.ALL -> "Nothing here yet" to "Paste a link above to download your first video, song or photo. Everything you save shows up here."
@@ -116,7 +134,7 @@ fun HomeTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues, m
                 EmptyState(art = EmptyArt.LIBRARY, title = title, body = body, modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp).testTag(UiTags.HOME_EMPTY))
             }
         }
-        if (editor.editing) EditBar(vm.prefs, editor)
+        if (editor.editing) EditBar(vm.prefs, editor, choices = choices)
         ReviewSheet(vm)
     }
 }

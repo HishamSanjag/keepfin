@@ -62,6 +62,7 @@ class LibIndex(private val db: SqlStateDb, private val replicaId: String) {
             "CREATE INDEX IF NOT EXISTS lib_space_artist ON lib_index (space, akey, bkey, dsort, tsort, tkey, id)",
             "CREATE INDEX IF NOT EXISTS lib_album ON lib_index (space, albumKey, dsort, tsort, tkey, id) WHERE albumKey IS NOT NULL",
             "CREATE INDEX IF NOT EXISTS lib_albums ON lib_index (media, bkey, space, albumKey) WHERE albumKey IS NOT NULL",
+            "CREATE INDEX IF NOT EXISTS lib_by_album ON lib_index (bkey, IFNULL(albumKey, ''), dsort, tsort, tkey, id)",
             "CREATE INDEX IF NOT EXISTS lib_dir ON lib_index (space, dir, tkey, id)",
             "CREATE INDEX IF NOT EXISTS lib_played ON lib_index (played DESC, id DESC) WHERE played > 0",
             "CREATE INDEX IF NOT EXISTS lib_plays ON lib_index (plays DESC, played DESC, id DESC) WHERE plays > 0",

@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +89,7 @@ private fun StepButton(icon: ImageVector, description: String, tag: String, onSt
             .semantics(mergeDescendants = true) { contentDescription = description; role = Role.Button; onClick(description) { step(); true } }
             .testTag(tag),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = Color.White) }
+    ) { Icon(icon, contentDescription = null, tint = Studio.media.text) }
 }
 
 /** Shown above the controls while paused: frame back, the exact time with frames, frame forward. */
@@ -100,10 +101,10 @@ internal fun FrameControls(port: PlayerPort, fps: Float, onPoke: () -> Unit, mod
         port.seekTo(FrameTime.step(now.positionMs, direction, fps).coerceIn(0L, now.durationMs.takeIf { it > 0 } ?: Long.MAX_VALUE))
         onPoke()
     }
-    Row(modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = .55f)), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.clip(RoundedCornerShape(50)).background(Studio.media.shade.copy(alpha = .55f)), verticalAlignment = Alignment.CenterVertically) {
         StepButton(Icons.Outlined.ChevronLeft, "Frame back", "video-frame-back") { move(-1) }
         Text(
-            FrameTime.format(position.positionMs, fps), color = Color.White, style = MaterialTheme.typography.titleSmall.tabular(),
+            FrameTime.format(position.positionMs, fps), color = Studio.media.text, style = MaterialTheme.typography.titleSmall.tabular(),
             modifier = Modifier.padding(horizontal = 8.dp).testTag("video-frame-time").semantics { stateDescription = "Time with frames" },
         )
         StepButton(Icons.Outlined.ChevronRight, "Frame forward", "video-frame-forward") { move(1) }

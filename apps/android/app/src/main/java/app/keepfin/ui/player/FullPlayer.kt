@@ -369,8 +369,8 @@ internal fun CoverPane(
         ) {
             if (pictureOn) {
                 // the picture in the cover's place: same size, same corners, the one playback (no second player)
-                Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(Color.Black).testTag(UiTags.PLAYER_PICTURE)) {
-                    if (picture != null) androidx.media3.ui.compose.ContentFrame(picture, Modifier.fillMaxSize(), androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW, ContentScale.Fit, false) { Box(Modifier.fillMaxSize().background(Color.Black)) }
+                Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(Studio.media.shade).testTag(UiTags.PLAYER_PICTURE)) {
+                    if (picture != null) androidx.media3.ui.compose.ContentFrame(picture, Modifier.fillMaxSize(), androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW, ContentScale.Fit, false) { Box(Modifier.fillMaxSize().background(Studio.media.shade)) }
                 }
             } else ArtTile(
                 art, current?.title.orEmpty(), LibraryItemKind.AUDIO, Modifier.fillMaxSize(),
@@ -382,8 +382,8 @@ internal fun CoverPane(
                 onClick = onFullScreen,
                 modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(48.dp).testTag(UiTags.PLAYER_PICTURE_FULLSCREEN),
             ) {
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .6f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = Color.White, modifier = Modifier.size(22.dp))
+                Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(Studio.media.shade.copy(alpha = .6f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Fullscreen, contentDescription = "Full screen", tint = Studio.media.text, modifier = Modifier.size(22.dp))
                 }
             }
         }

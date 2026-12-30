@@ -1,5 +1,6 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.note
 import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
@@ -112,18 +113,18 @@ internal fun StartOverGroup(vm: StudioViewModel) {
     var error by remember { mutableStateOf<String?>(null) }
     SettingsGroup("Start over", tag = StartOverTags.RESET + "-group") {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reset Keepfin erases what this phone keeps: settings, download history, paired devices and copies. Your Keepfin folder stays, so your files and library come back when you open it again.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Reset Keepfin erases what this phone keeps: settings, download history, paired devices and copies. Your Keepfin folder stays, so your files and library come back when you open it again.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { asking = false }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp).testTag(StartOverTags.RESET)) { Text("Reset Keepfin") }
-            Text("Delete everything also deletes your Keepfin folder: every song, video and photo in it, your library and playlists. This cannot be undone.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Delete everything also deletes your Keepfin folder: every song, video and photo in it, your library and playlists. This cannot be undone.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(
                 onClick = { asking = true }, enabled = !working, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 modifier = Modifier.heightIn(min = 48.dp).testTag(StartOverTags.DELETE_ALL),
             ) { Text("Delete everything") }
             if (working) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Text("Deleting…", fontSize = 14.sp)
+                Text("Deleting…", style = MaterialTheme.typography.note)
             }
-            error?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error) }
+            error?.let { Text(it, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error) }
         }
     }
     val everything = asking ?: return

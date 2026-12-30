@@ -1,5 +1,6 @@
 package app.keepfin.ui
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -103,16 +104,21 @@ class AtelierUiTest {
         rule.waitUntil(5_000) { position() == was }
     }
 
-    @Test fun libraryPageHasACountAndAVisibleGridListSwitch() {
+    @Test fun aListHasACountAndOneViewSheet() {
         val h = openLibraryHome()
         rule.onNodeWithTag(UiTags.spaceCard("music")).performClick()
-        rule.waitForTag(UiTags.LIB_VIEW_TOGGLE)
-        val before = h.vm.prefs.libraryGrid("music:" + h.vm.musicTab("music").name, false)
-        rule.onNodeWithTag(UiTags.LIB_VIEW_TOGGLE).performClick()
-        rule.waitForIdle()
-        assertEquals(!before, h.vm.prefs.libraryGrid("music:" + h.vm.musicTab("music").name, false))
-        rule.onNodeWithTag(UiTags.LIB_SORT_VIEW).assertExists()
+        rule.waitForTag(UiTags.LIB_SORT_VIEW)
         assertTrue("the header counts the songs", rule.onAllNodesWithText("songs", substring = true).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag(UiTags.LIB_SORT_VIEW).performClick()
+        rule.waitForTag("view-sheet")
+        // a locked page sorts but does not change its look
+        val state = { h.prefs.pages.state(app.keepfin.core.layout.Page.Songs, "music").list!! }
+        rule.onNodeWithTag("sort-added").performClick()
+        rule.waitUntil(5_000) { state().sort == app.keepfin.core.layout.SortKey.Added }
+        rule.onNodeWithTag("view-grid").assertIsNotEnabled()
+        rule.onNodeWithTag("view-lock").performClick()
+        rule.onNodeWithTag("view-grid").performClick()
+        rule.waitUntil(5_000) { state().style == app.keepfin.core.layout.ListStyle.Grid }
     }
 
     // ---- Downloads: the review sheet ----------------------------------------------------------------------------------

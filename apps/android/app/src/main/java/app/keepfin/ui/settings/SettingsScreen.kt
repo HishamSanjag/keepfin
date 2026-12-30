@@ -98,8 +98,6 @@ import app.keepfin.ui.components.SwitchRow
 import app.keepfin.ui.downloads.OptionsSheet
 import app.keepfin.core.start.Start
 import app.keepfin.ui.theme.Studio
-import app.keepfin.ui.theme.ThemeMode
-import app.keepfin.ui.theme.supportsDynamicColor
 import app.keepfin.ui.theme.tabular
 
 @Composable
@@ -147,7 +145,9 @@ private fun CategoryPage(
         SettingsCategory.APPEARANCE -> listOf(
             // where the app opens comes first: it is the choice people look for most here
             Section(SettingsGroups.START) { StartGroup(vm) },
+            Section(SettingsGroups.LOOK) { LookGroup(vm) },
             Section(SettingsGroups.APPEARANCE) { AppearanceGroup(vm) },
+            Section(SettingsGroups.PAGES) { PagesGroup(vm) },
         )
         SettingsCategory.NOTIFICATIONS -> listOf(Section(SettingsGroups.NOTIFICATIONS) { NotificationsGroup(vm) })
         SettingsCategory.HELP -> listOf(Section(SettingsGroups.HELP) { HelpGroup(vm) })
@@ -161,6 +161,7 @@ private fun CategoryPage(
         )
     }
     val listState = rememberLazyListState()
+    app.keepfin.ui.model.ScrollToTopOnTap(vm.places, listState)
     val reduced = Studio.reducedMotion
     LaunchedEffect(anchor?.nonce, category) {
         val a = anchor ?: return@LaunchedEffect
@@ -181,7 +182,7 @@ private fun CategoryPage(
             items(sections, key = { it.key }) { section ->
                 val lit = anchor != null && anchor.target.tag == null && (anchor.target.group == section.key ||
                     (section.key == SettingsGroups.DEVICES && anchor.target.group == SettingsGroups.DEVICES_ADVANCED))
-                Box(Modifier.background(highlightColor(lit), RoundedCornerShape(16.dp))) { section.content() }
+                Box(Modifier.background(highlightColor(lit), MaterialTheme.shapes.large)) { section.content() }
             }
         }
     }
@@ -474,55 +475,6 @@ private fun NotificationsGroup(vm: StudioViewModel) {
     }
 }
 
-@Composable
-private fun AppearanceGroup(vm: StudioViewModel) {
-    SettingsGroup("", tag = UiTags.setting("appearance")) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text("Theme", style = MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.size(8.dp))
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = vm.prefs.theme == mode, onClick = { vm.prefs.chooseTheme(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size), modifier = Modifier.testTag(UiTags.setting("theme-${mode.wire}")),
-                    ) { Text(mode.label) }
-                }
-            }
-        }
-        RowSeparator()
-        PlayerStyleRow(vm)
-        RowSeparator()
-        SwitchRow("Pure black", vm.prefs.pureBlack, vm.prefs::choosePureBlack,
-            subtitle = "A true black background in the dark theme, easier on OLED screens", tag = UiTags.SETTING_PURE_BLACK)
-        if (supportsDynamicColor()) {
-            RowSeparator()
-            SwitchRow("Material You colors", vm.prefs.dynamicColor, vm.prefs::chooseDynamicColor,
-                subtitle = "Use Material You colors from your wallpaper instead of the Keepfin blue", tag = UiTags.setting("dynamic-color"))
-        }
-        RowSeparator()
-        AppIconPicker()
-        SupportingText("Text size follows your Android font size and display settings.")
-    }
-}
-
-/** Settings, Appearance, Player style: the same choice as the palette button in the full player header (the PC has both too). */
-@Composable
-private fun PlayerStyleRow(vm: StudioViewModel) {
-    val styles = app.keepfin.ui.player.PlayerStyles.all
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text("Player style", style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.size(8.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            styles.forEachIndexed { index, style ->
-                SegmentedButton(
-                    selected = vm.prefs.playerStyle == style.id, onClick = { vm.prefs.choosePlayerStyle(style.id) },
-                    shape = SegmentedButtonDefaults.itemShape(index, styles.size), modifier = Modifier.testTag(UiTags.setting("player-style-${style.id}")),
-                ) { Text(style.name, maxLines = 1) }
-            }
-        }
-        Text(app.keepfin.ui.player.PlayerStyles.byId(vm.prefs.playerStyle).summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
-    }
-}
 
 /** Keepfin itself, first on About Keepfin: the logo, the version and channel, what it is and what runs where. */
 @Composable

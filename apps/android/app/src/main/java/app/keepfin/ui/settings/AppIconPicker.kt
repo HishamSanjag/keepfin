@@ -69,7 +69,7 @@ fun AppIconPicker(controller: AppIconController? = null) {
                 val isSelected = variant.id == selected.id
                 val preview = variant.accents.firstOrNull { it.hex.equals(selected.accent, true) } ?: variant.accents.first()
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.large,
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                     border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.width(88.dp).defaultMinSize(minHeight = 48.dp).testTag(AppIconTags.option(variant.id))
@@ -84,7 +84,7 @@ fun AppIconPicker(controller: AppIconController? = null) {
                     Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         IconPreview(preview.preview)
                         Spacer(Modifier.size(4.dp))
-                        Text(variant.name, fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                        Text(variant.name, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

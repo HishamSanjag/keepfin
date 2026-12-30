@@ -102,7 +102,7 @@ fun SupportScreen(vm: StudioViewModel, onBack: () -> Unit) {
         ) {
             item("profile") {
                 Surface(
-                    shape = RoundedCornerShape(24.dp), color = Studio.colors.raised,
+                    shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
                     border = if (Studio.colors.dark) null else androidx.compose.foundation.BorderStroke(1.dp, Studio.colors.separator),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -131,9 +131,9 @@ fun SupportScreen(vm: StudioViewModel, onBack: () -> Unit) {
             options.forEach { option ->
                 item(option.tag) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp), color = Studio.colors.raised,
+                        shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
                         border = if (Studio.colors.dark) null else androidx.compose.foundation.BorderStroke(1.dp, Studio.colors.separator),
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
                             .clickable(role = Role.Button, onClickLabel = "Open ${option.title}") { open(option.url) }.testTag(option.tag),
                     ) {
                         Row(Modifier.heightIn(min = 76.dp).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

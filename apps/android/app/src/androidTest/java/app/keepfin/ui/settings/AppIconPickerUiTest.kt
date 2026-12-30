@@ -41,7 +41,7 @@ class AppIconPickerUiTest {
 
     @Test fun rendersEveryGeneratedDesignWithTheHelpTextAndSelectionMovesWhenPicked() {
         val fake = Recorder(catalog)
-        rule.setContent { KeepfinTheme(mode = ThemeMode.entries.first(), dynamicColor = false, pureBlack = false) { AppIconPicker(fake) } }
+        rule.setContent { KeepfinTheme(mode = ThemeMode.entries.first()) { AppIconPicker(fake) } }
         rule.onNodeWithText("App icon").assertIsDisplayed()
         rule.onNodeWithText(APP_ICON_HELP).assertIsDisplayed()
         rule.onNodeWithText(APP_ICON_NOTE).assertExists()
@@ -60,7 +60,7 @@ class AppIconPickerUiTest {
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
-                KeepfinTheme(mode = ThemeMode.entries.first(), dynamicColor = false, pureBlack = false) { AppIconPicker(fake) }
+                KeepfinTheme(mode = ThemeMode.entries.first()) { AppIconPicker(fake) }
             }
         }
         for (variant in catalog.variants) rule.onNodeWithTag(AppIconTags.option(variant.id)).assertExists()

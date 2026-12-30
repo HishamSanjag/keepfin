@@ -1,5 +1,7 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -61,7 +63,7 @@ object BringTags {
 internal fun OutsideNotice(spaces: List<OutsideSpace>, onOpen: () -> Unit) {
     if (spaces.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag(BringTags.NOTICE), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (spaces.size == 1) "${spaces[0].name} is outside your Keepfin folder." else "${spaces.size} spaces are outside your Keepfin folder.", fontSize = 15.sp)
+        Text(if (spaces.size == 1) "${spaces[0].name} is outside your Keepfin folder." else "${spaces.size} spaces are outside your Keepfin folder.", style = MaterialTheme.typography.bodyMedium)
         Button(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp).testTag(BringTags.OPEN)) { Text("Bring them in") }
     }
 }
@@ -115,17 +117,17 @@ internal fun BringInDialog(ui: BringInUi, onStart: (List<BringChoice>) -> Unit, 
 @Composable
 private fun Choose(spaces: List<OutsideSpace>, choices: MutableMap<String, Boolean>) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Text("Each space saves its new files in your Keepfin folder. Choose what happens to the files it already has.", fontSize = 14.sp, lineHeight = 21.sp)
+    Text("Each space saves its new files in your Keepfin folder. Choose what happens to the files it already has.", style = MaterialTheme.typography.note)
     for (s in spaces) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(s.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Text("Into ${s.folder} · ${s.files} ${if (s.files == 1) "file" else "files"}", fontSize = 13.sp, color = muted)
+        Text(s.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Text("Into ${s.folder} · ${s.files} ${if (s.files == 1) "file" else "files"}", style = MaterialTheme.typography.caption, color = muted)
         val move = choices[s.id] ?: true
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = move, onClick = { choices[s.id] = true }, label = { Text("Move in") }, modifier = Modifier.heightIn(min = 48.dp).testTag(BringTags.moveIn(s.id)))
             FilterChip(selected = !move, onClick = { choices[s.id] = false }, label = { Text("Leave") }, modifier = Modifier.heightIn(min = 48.dp).testTag(BringTags.leave(s.id)))
         }
     }
-    Text("Move in checks each copy before the original goes. Android may ask you first. Leave keeps the files where they are.", fontSize = 13.sp, lineHeight = 19.sp, color = muted)
+    Text("Move in checks each copy before the original goes. Android may ask you first. Leave keeps the files where they are.", style = MaterialTheme.typography.caption, color = muted)
 }
 
 @Composable
@@ -134,30 +136,30 @@ private fun Running(ui: BringInUi) {
     Column(Modifier.fillMaxWidth().testTag(BringTags.PROGRESS), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text("Copying and checking your files", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("Copying and checking your files", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
         }
         if (ui.total > 0) {
             LinearProgressIndicator(progress = { ui.done.toFloat() / ui.total }, modifier = Modifier.fillMaxWidth())
-            Text("${ui.done} of ${ui.total} files", fontSize = 13.sp, color = muted)
-            if (ui.current.isNotEmpty()) Text(ui.current, fontSize = 13.sp, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text("${ui.done} of ${ui.total} files", style = MaterialTheme.typography.caption, color = muted)
+            if (ui.current.isNotEmpty()) Text(ui.current, style = MaterialTheme.typography.caption, color = muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Text("It carries on in the background, even with the screen off.", fontSize = 13.sp, color = muted)
+        Text("It carries on in the background, even with the screen off.", style = MaterialTheme.typography.caption, color = muted)
     }
 }
 
 @Composable
 private fun Interrupted(ui: BringInUi) {
-    Text(ui.error ?: "Bringing your files in stopped before it finished. What was brought in is checked and stays. Continue to bring in the rest.", fontSize = 14.sp, lineHeight = 21.sp)
+    Text(ui.error ?: "Bringing your files in stopped before it finished. What was brought in is checked and stays. Continue to bring in the rest.", style = MaterialTheme.typography.note)
 }
 
 @Composable
 private fun Done(ui: BringInUi, onAsk: (LibraryAccess.NeedsConfirmation) -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().testTag(BringTags.RESULT), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(BringInWords.summary(ui.moved, ui.kept, ui.failed.size, ui.asks.size), fontSize = 15.sp, lineHeight = 22.sp)
-        ui.failed.take(3).forEach { Text(it, fontSize = 13.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.error) }
+        Text(BringInWords.summary(ui.moved, ui.kept, ui.failed.size, ui.asks.size), style = MaterialTheme.typography.bodyMedium)
+        ui.failed.take(3).forEach { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.error) }
         ui.asks.firstOrNull()?.let { ask ->
-            Text("Android needs your OK to remove the originals of ${ask.ids.size} ${if (ask.ids.size == 1) "file" else "files"}. They are already in your Keepfin folder and were checked.", fontSize = 14.sp, lineHeight = 21.sp, color = muted)
+            Text("Android needs your OK to remove the originals of ${ask.ids.size} ${if (ask.ids.size == 1) "file" else "files"}. They are already in your Keepfin folder and were checked.", style = MaterialTheme.typography.note, color = muted)
             Button(onClick = { onAsk(ask) }, modifier = Modifier.heightIn(min = 48.dp).testTag(BringTags.ASK)) { Text("Remove the originals") }
         }
     }

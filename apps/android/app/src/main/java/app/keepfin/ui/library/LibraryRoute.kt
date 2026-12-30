@@ -26,6 +26,8 @@ sealed interface LibraryRoute {
     data class Folder(val space: String, val path: String) : LibraryRoute
     /** A smart list over one music space, or over every music space when [space] is null. */
     data class SmartList(val kind: LibraryViews.Smart, val space: String?) : LibraryRoute
+    /** One of Home's mixes. */
+    data class Mix(val id: String) : LibraryRoute
     /** "See all" of a Home row. */
     data class Section(val section: HomeSection) : LibraryRoute
     /** Files that are in the library more than once: among [ids] (a collection) when given, else what [query] selects. [title] names the scope. */
@@ -51,5 +53,5 @@ data class VideoRequest(val id: String, val startMs: Long, val resumed: Boolean,
     val fromPlayer: Boolean = false)
 
 /** Pages whose header is an artwork-coloured band that runs up under the status bar and the transparent top bar. */
-fun LibraryRoute.banded(): Boolean = this is LibraryRoute.Album || this is LibraryRoute.Artist || this is LibraryRoute.UserPlaylist || this is LibraryRoute.Collection || this is LibraryRoute.SmartList
+fun LibraryRoute.banded(): Boolean = this is LibraryRoute.Album || this is LibraryRoute.Artist || this is LibraryRoute.UserPlaylist || this is LibraryRoute.Collection || this is LibraryRoute.SmartList || this is LibraryRoute.Mix
 

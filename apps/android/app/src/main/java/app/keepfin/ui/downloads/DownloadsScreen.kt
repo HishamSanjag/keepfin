@@ -95,6 +95,7 @@ import app.keepfin.ui.CollectionReview
 import app.keepfin.ui.Destination
 import app.keepfin.ui.DownloadsFilter
 import app.keepfin.ui.library.HistoryTools
+import app.keepfin.ui.media.state
 import app.keepfin.ui.library.KindFilter
 import app.keepfin.ui.library.LibrarySort
 import app.keepfin.ui.library.StatusFilter
@@ -201,7 +202,8 @@ fun DownloadsScreen(
     var historyQuery by rememberSaveable { mutableStateOf("") }
     var historyKind by rememberSaveable { mutableStateOf(KindFilter.ALL) }
     var historyStatus by rememberSaveable { mutableStateOf(StatusFilter.ANY) }
-    var historySort by rememberSaveable { mutableStateOf(LibrarySort.NEWEST) }
+    val finished = vm.prefs.pages.state(app.keepfin.core.layout.Page.Downloads).list
+    val historySort = LibrarySort.of(finished)
     val history = remember(jobs, historyQuery, historyKind, historyStatus, historySort, filter) {
         if (filter == DownloadsFilter.FINISHED) libraryEntries(jobs, historyQuery, historyKind, historyStatus, historySort) else emptyList()
     }
@@ -328,14 +330,19 @@ fun DownloadsScreen(
             }
             DownloadsFilter.FINISHED -> {
                 item("history-tools", contentType = "history-tools") {
-                    HistoryTools(vm, historyQuery, { historyQuery = it }, historyKind, { historyKind = it }, historyStatus, { historyStatus = it }, historySort, { historySort = it })
+                    HistoryTools(vm, historyQuery, { historyQuery = it }, historyKind, { historyKind = it }, historyStatus, { historyStatus = it })
                 }
                 if (history.isEmpty() && othersFinished.isEmpty() && anything) item("none", contentType = "note") {
                     val searching = historyQuery.isNotBlank() || historyKind != KindFilter.ALL || historyStatus != StatusFilter.ANY
                     FilterNote(if (searching) "Nothing matches" else "No finished downloads yet", if (searching) "Try another search, or clear the filters." else "Downloads that finish appear here. Clearing history never deletes saved files.")
                 }
                 // one list: this phone's finished downloads and the server's and other devices' records, in the chosen order
-                mergedHistory(history, othersFinished, historySort, vm, actions, groupActions, reveal?.target, groupChoices, toggle)
+                val style = finished?.style
+                if (style == app.keepfin.core.layout.ListStyle.List || style == null) mergedHistory(history, othersFinished, historySort, vm, actions, groupActions, reveal?.target, groupChoices, toggle)
+                else {
+                    finishedAs(style, finished?.size ?: app.keepfin.core.layout.ItemSize.Medium, history, actions)
+                    mergedHistory(emptyList(), othersFinished, historySort, vm, actions, groupActions, reveal?.target, groupChoices, toggle)
+                }
             }
         }
         if (!anything && vm.capture is Capture.Empty && (vm.collection == null || vm.collectionOpen)) {

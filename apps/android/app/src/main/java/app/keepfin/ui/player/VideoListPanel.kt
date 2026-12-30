@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -65,7 +66,7 @@ import app.keepfin.ui.library.rememberBrowsed
 import app.keepfin.ui.theme.Studio
 import app.keepfin.ui.theme.tabular
 
-private val Ink = Color(0xFF101218)
+private val Ink = app.keepfin.ui.theme.MediaColors.panel
 
 /**
  * What the video list holds, read from the library: the list the video was opened from (its context, else its folder in natural
@@ -97,8 +98,8 @@ private fun statusWord(status: RowStatus) = when (status) { RowStatus.WATCHED ->
 @Composable
 private fun Heading(text: String, note: String? = null) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, color = Color.White, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
-        if (note != null) Text(note, color = Color.White.copy(alpha = .6f), style = MaterialTheme.typography.labelMedium.tabular())
+        Text(text, color = Studio.media.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { heading() })
+        if (note != null) Text(note, color = Studio.media.text.copy(alpha = .6f), style = MaterialTheme.typography.labelMedium.tabular())
     }
 }
 
@@ -109,24 +110,24 @@ private fun VideoRow(item: LibraryItem, number: Int?, status: RowStatus, progres
     val word = statusWord(status)
     val line = listOfNotNull(clock(item).ifEmpty { null }, word, meta).joinToString(" · ")
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).background(if (playing) Color.White.copy(alpha = .14f) else Color.Transparent)
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).background(if (playing) Studio.media.text.copy(alpha = .14f) else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(number?.let { "Number $it" }, item.title, line.ifEmpty { null }).joinToString(", ") }
             .testTag("video-list-row-${item.id}")
             .padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (number != null) Text("$number", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.width(24.dp))
-        Box(Modifier.size(width = 96.dp, height = 54.dp).clip(RoundedCornerShape(6.dp))) {
+        if (number != null) Text("$number", color = Studio.media.text.copy(alpha = .7f), style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.width(24.dp))
+        Box(Modifier.size(width = 96.dp, height = 54.dp).clip(MaterialTheme.shapes.extraSmall)) {
             ItemArt(item, Modifier.fillMaxSize())
             if (progress != null) LinearProgressIndicator(
                 progress = { progress }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
-                color = Studio.colors.action, trackColor = Color.Black.copy(alpha = .5f),
+                color = Studio.colors.action, trackColor = Studio.media.shade.copy(alpha = .5f),
             )
         }
         Column(Modifier.weight(1f)) {
-            Text(item.title, color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (line.isNotEmpty()) Text(line, color = if (playing) Color.White else Color.White.copy(alpha = .65f), style = MaterialTheme.typography.labelMedium.tabular(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.title, color = Studio.media.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (line.isNotEmpty()) Text(line, color = if (playing) Studio.media.text else Studio.media.text.copy(alpha = .65f), style = MaterialTheme.typography.labelMedium.tabular(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -139,7 +140,7 @@ internal fun VideoListContent(sections: VideoListSections, state: LazyListState,
     LazyColumn(modifier.testTag("video-list"), state = state) {
         if (sections.thisList.isEmpty() && !more) item("empty") {
             Text(
-                "Other videos you keep show up here, so you can switch without leaving the player.", color = Color.White.copy(alpha = .72f),
+                "Other videos you keep show up here, so you can switch without leaving the player.", color = Studio.media.text.copy(alpha = .72f),
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(16.dp).testTag("video-list-empty"),
             )
         }
@@ -165,14 +166,14 @@ internal fun VideoListContent(sections: VideoListSections, state: LazyListState,
 
 @Composable
 private fun SubHeading(text: String) {
-    Text(text, color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp).semantics { heading() })
+    Text(text, color = Studio.media.text.copy(alpha = .7f), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp).semantics { heading() })
 }
 
 @Composable
 private fun ListHeader(onClose: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Video list", color = Color.White, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("video-list-close")) { Icon(Icons.Outlined.Close, contentDescription = "Close the video list", tint = Color.White) }
+        Text("Video list", color = Studio.media.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+        IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("video-list-close")) { Icon(Icons.Outlined.Close, contentDescription = "Close the video list", tint = Studio.media.text) }
     }
 }
 
@@ -191,7 +192,7 @@ internal fun BoxScope.VideoListSheet(
     val latest by rememberUpdatedState(fraction) // the gesture block outlives the value it was made with
     Column(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(fraction).onSizeChanged { height = it.height.coerceAtLeast(1) }
-            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).background(Ink.copy(alpha = opacity)).swallowTaps().testTag("video-list-sheet"),
+            .clip(MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp))).background(Ink.copy(alpha = opacity)).swallowTaps().testTag("video-list-sheet"),
     ) {
         Box(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -211,7 +212,7 @@ internal fun BoxScope.VideoListSheet(
                 }
                 .testTag("video-list-handle"),
             contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .5f))) }
+        ) { Box(Modifier.size(width = 40.dp, height = 4.dp).clip(RoundedCornerShape(50)).background(Studio.media.text.copy(alpha = .5f))) }
         ListHeader(onClose)
         VideoListContent(sections, state, onPick, Modifier.weight(1f))
     }
@@ -243,7 +244,7 @@ internal fun BoxScope.VideoListPanel(
                 }
                 .testTag("video-list-width-handle"),
             contentAlignment = Alignment.Center,
-        ) { Box(Modifier.size(width = 4.dp, height = 40.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .5f))) }
+        ) { Box(Modifier.size(width = 4.dp, height = 40.dp).clip(RoundedCornerShape(50)).background(Studio.media.text.copy(alpha = .5f))) }
         Column(Modifier.weight(1f).statusBarsPadding()) {
             ListHeader(onClose)
             VideoListContent(sections, state, onPick, Modifier.weight(1f))
@@ -269,30 +270,30 @@ internal fun BoxScope.VideoListShelf(sections: VideoListSections, opacity: Float
                 items(tabs.size) { i ->
                     val on = tabs[i] === tab
                     Text(
-                        tabs[i].label, color = if (on) Color.White else Color.White.copy(alpha = .65f), style = MaterialTheme.typography.labelLarge,
+                        tabs[i].label, color = if (on) Studio.media.text else Studio.media.text.copy(alpha = .65f), style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Tab) { picked = i }.padding(horizontal = 12.dp).padding(vertical = 12.dp).testTag("video-shelf-tab-$i"),
                     )
                 }
             }
-            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("video-list-close")) { Icon(Icons.Outlined.Close, contentDescription = "Close the video list", tint = Color.White) }
+            IconButton(onClick = onClose, modifier = Modifier.size(48.dp).testTag("video-list-close")) { Icon(Icons.Outlined.Close, contentDescription = "Close the video list", tint = Studio.media.text) }
         }
         if (tab == null) Text(
-            "Other videos you keep show up here, so you can switch without leaving the player.", color = Color.White.copy(alpha = .72f),
+            "Other videos you keep show up here, so you can switch without leaving the player.", color = Studio.media.text.copy(alpha = .72f),
             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).testTag("video-list-empty"),
         )
         if (tab != null) LazyRow(Modifier.fillMaxWidth().padding(bottom = 8.dp), state = rowState, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(tab.rows, key = { it.item.id }) { row ->
                 val playing = row.status == RowStatus.PLAYING
                 Column(
-                    Modifier.width(144.dp).clip(RoundedCornerShape(8.dp)).background(if (playing) Color.White.copy(alpha = .14f) else Color.Transparent)
+                    Modifier.width(144.dp).clip(MaterialTheme.shapes.small).background(if (playing) Studio.media.text.copy(alpha = .14f) else Color.Transparent)
                         .clickable(role = Role.Button) { onPick(row.item) }.padding(4.dp).testTag("video-list-row-${row.item.id}"),
                 ) {
-                    Box(Modifier.fillMaxWidth().height(81.dp).clip(RoundedCornerShape(6.dp))) {
+                    Box(Modifier.fillMaxWidth().height(81.dp).clip(MaterialTheme.shapes.extraSmall)) {
                         ItemArt(row.item, Modifier.fillMaxSize())
-                        if (row.progress != null) LinearProgressIndicator(progress = { row.progress }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp), color = Studio.colors.action, trackColor = Color.Black.copy(alpha = .5f))
+                        if (row.progress != null) LinearProgressIndicator(progress = { row.progress }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp), color = Studio.colors.action, trackColor = Studio.media.shade.copy(alpha = .5f))
                     }
-                    Text(row.item.title, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                    Text(listOfNotNull(clock(row.item).ifEmpty { null }, statusWord(row.status)).joinToString(" · "), color = Color.White.copy(alpha = .65f), style = MaterialTheme.typography.labelSmall.tabular(), maxLines = 1)
+                    Text(row.item.title, color = Studio.media.text, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(listOfNotNull(clock(row.item).ifEmpty { null }, statusWord(row.status)).joinToString(" · "), color = Studio.media.text.copy(alpha = .65f), style = MaterialTheme.typography.labelSmall.tabular(), maxLines = 1)
                 }
             }
         }

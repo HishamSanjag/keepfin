@@ -388,7 +388,7 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
         else if (!out && aspect != Aspect.FIT) { aspect = Aspect.FIT; showNote("Original") }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).testTag(UiTags.VIDEO_PLAYER)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Studio.media.shade).testTag(UiTags.VIDEO_PLAYER)) {
         // the window decides (a split-screen or folded window too), not the device orientation
         val layout = VideoListLogic.layout(maxWidth.value, maxHeight.value, vm.prefs.videoListStyle)
         val listShown = listOpen && !locked && !inPip
@@ -400,10 +400,10 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
             else if (aspect.ratio != null) Modifier.align(Alignment.Center).aspectRatio(aspect.ratio!!) else Modifier.fillMaxSize()
             // the new video's poster shows until its first frame
             ContentFrame(player, frame.testTag(VIDEO_SURFACE_TAG), SURFACE_TYPE_SURFACE_VIEW, scale, false) {
-                Box(Modifier.fillMaxSize().background(Color.Black)) { if (item != null && !request.musicVideo) app.keepfin.ui.library.ItemArt(item, Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape) }
+                Box(Modifier.fillMaxSize().background(Studio.media.shade)) { if (item != null && !request.musicVideo) app.keepfin.ui.library.ItemArt(item, Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape) }
             }
         } else Box(Modifier.fillMaxSize().testTag(VIDEO_SURFACE_TAG), contentAlignment = Alignment.Center) {
-            Text("Preview only: this item has no video file.", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.bodyMedium)
+            Text("Preview only: this item has no video file.", color = Studio.media.text.copy(alpha = .7f), style = MaterialTheme.typography.bodyMedium)
         }
 
         // Captions: embedded cues from the player, and Keepfin's own file captions.
@@ -489,7 +489,7 @@ fun VideoPlayerScreen(vm: StudioViewModel, request: VideoRequest) {
                 },
         )
 
-        if (ui.buffering || (current == null && ui.error == null)) CircularProgressIndicator(Modifier.align(Alignment.Center).size(40.dp), color = Color.White, strokeWidth = 3.dp)
+        if (ui.buffering || (current == null && ui.error == null)) CircularProgressIndicator(Modifier.align(Alignment.Center).size(40.dp), color = Studio.media.text, strokeWidth = 3.dp)
 
         if (!inPip) {
             hud?.let { HudView(it, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp)) }
@@ -581,8 +581,8 @@ private fun FileCaptions(vm: StudioViewModel, cues: List<SubtitleCue>, delayMs: 
     val text = SubtitleCues.at(cues, position.positionMs, delayMs) ?: return
     Box(Modifier.fillMaxSize().padding(bottom = if (controlsShown) 120.dp else 36.dp, start = 24.dp, end = 24.dp), contentAlignment = Alignment.BottomCenter) {
         Text(
-            text, color = Color.White, textAlign = TextAlign.Center, fontSize = (18f * scale).sp, lineHeight = (24f * scale).sp,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = .62f)).padding(horizontal = 10.dp, vertical = 4.dp).testTag("video-caption"),
+            text, color = Studio.media.text, textAlign = TextAlign.Center, fontSize = (18f * scale).sp, lineHeight = (24f * scale).sp,
+            modifier = Modifier.clip(MaterialTheme.shapes.extraSmall).background(Studio.media.shade.copy(alpha = .62f)).padding(horizontal = 10.dp, vertical = 4.dp).testTag("video-caption"),
         )
     }
 }
@@ -625,30 +625,30 @@ private fun Controls(
 ) {
     val port = vm.player
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.3f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .7f), Color.Transparent))))
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.38f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .75f)))))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.3f).background(Brush.verticalGradient(listOf(Studio.media.shade.copy(alpha = .7f), Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.38f).background(Brush.verticalGradient(listOf(Color.Transparent, Studio.media.shade.copy(alpha = .75f)))))
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("video-back")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close the video", tint = Color.White) }
-            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("video-back")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close the video", tint = Studio.media.text) }
+            Text(title, color = Studio.media.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
             if (musicVideo) SongVideoSwitch(video = true, onChange = { vm.chooseSide(it) }, onPicture = true)
             else if (onSong != null) SongVideoSwitch(video = true, onChange = { if (!it) onSong() }, onPicture = true)
             else AutoplaySwitch(autoplay, onAutoplay)
-            if (pipSupported) IconButton(onClick = onPip, modifier = Modifier.size(48.dp).testTag("video-pip")) { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Picture in picture", tint = Color.White) }
-            IconButton(onClick = onMore, modifier = Modifier.size(48.dp).testTag(UiTags.VIDEO_MORE)) { Icon(Icons.Outlined.MoreVert, contentDescription = "More player options", tint = Color.White) }
+            if (pipSupported) IconButton(onClick = onPip, modifier = Modifier.size(48.dp).testTag("video-pip")) { Icon(Icons.Outlined.PictureInPictureAlt, contentDescription = "Picture in picture", tint = Studio.media.text) }
+            IconButton(onClick = onMore, modifier = Modifier.size(48.dp).testTag(UiTags.VIDEO_MORE)) { Icon(Icons.Outlined.MoreVert, contentDescription = "More player options", tint = Studio.media.text) }
         }
         // previous and next video when there is a list or a folder to move through (as on Windows); the row tightens so the five fit a phone
         Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (several) 12.dp else 28.dp), verticalAlignment = Alignment.CenterVertically) {
             if (several) IconButton(onClick = { onPrevious(); onPoke() }, enabled = hasPrevious, modifier = Modifier.size(48.dp).testTag("video-previous")) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous video", tint = if (hasPrevious) Color.White else Color.White.copy(alpha = .38f), modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = "Previous video", tint = if (hasPrevious) Studio.media.text else Studio.media.text.copy(alpha = .38f), modifier = Modifier.size(30.dp))
             }
-            IconButton(onClick = { port.seekBy(-10_000); onPoke() }, modifier = Modifier.size(56.dp).testTag("video-back10")) { Icon(Icons.Rounded.Replay10, contentDescription = "Back 10 seconds", tint = Color.White, modifier = Modifier.size(36.dp)) }
+            IconButton(onClick = { port.seekBy(-10_000); onPoke() }, modifier = Modifier.size(56.dp).testTag("video-back10")) { Icon(Icons.Rounded.Replay10, contentDescription = "Back 10 seconds", tint = Studio.media.text, modifier = Modifier.size(36.dp)) }
             FilledIconButton(
                 onClick = { port.toggle(); onPoke() }, modifier = Modifier.size(72.dp).testTag(UiTags.VIDEO_PLAY),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White.copy(alpha = .2f), contentColor = Color.White),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Studio.media.text.copy(alpha = .2f), contentColor = Studio.media.text),
             ) { Icon(if (ui.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = if (ui.playing) "Pause" else "Play", modifier = Modifier.size(44.dp)) }
-            IconButton(onClick = { port.seekBy(10_000); onPoke() }, modifier = Modifier.size(56.dp).testTag("video-forward10")) { Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10 seconds", tint = Color.White, modifier = Modifier.size(36.dp)) }
+            IconButton(onClick = { port.seekBy(10_000); onPoke() }, modifier = Modifier.size(56.dp).testTag("video-forward10")) { Icon(Icons.Rounded.Forward10, contentDescription = "Forward 10 seconds", tint = Studio.media.text, modifier = Modifier.size(36.dp)) }
             if (several) IconButton(onClick = { onNext(); onPoke() }, enabled = hasNext, modifier = Modifier.size(48.dp).testTag("video-next")) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next video", tint = if (hasNext) Color.White else Color.White.copy(alpha = .38f), modifier = Modifier.size(30.dp))
+                Icon(Icons.Rounded.SkipNext, contentDescription = "Next video", tint = if (hasNext) Studio.media.text else Studio.media.text.copy(alpha = .38f), modifier = Modifier.size(30.dp))
             }
         }
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp)) {
@@ -656,16 +656,16 @@ private fun Controls(
             VideoSeek(vm, chapters, thumbs, thumbAspect, loop, onChapters, onScrub, onPoke)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onSpeed, modifier = Modifier.heightIn(min = 48.dp).testTag("video-speed")) {
-                    Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp), tint = Color.White); Spacer(Modifier.width(6.dp)); Text(speedLabel(ui.speed), color = Color.White, style = MaterialTheme.typography.labelLarge.tabular())
+                    Icon(Icons.Outlined.Speed, null, Modifier.size(18.dp), tint = Studio.media.text); Spacer(Modifier.width(6.dp)); Text(speedLabel(ui.speed), color = Studio.media.text, style = MaterialTheme.typography.labelLarge.tabular())
                 }
                 IconButton(onClick = onCaptions, modifier = Modifier.size(48.dp).testTag("video-captions")) {
-                    Icon(if (captionsOn) Icons.Outlined.ClosedCaption else Icons.Outlined.ClosedCaptionDisabled, contentDescription = if (captionsOn) "Captions on" else "Captions off", tint = Color.White)
+                    Icon(if (captionsOn) Icons.Outlined.ClosedCaption else Icons.Outlined.ClosedCaptionDisabled, contentDescription = if (captionsOn) "Captions on" else "Captions off", tint = Studio.media.text)
                 }
                 IconButton(onClick = onRotate, modifier = Modifier.size(48.dp).testTag("video-rotate")) {
-                    Icon(Icons.Outlined.ScreenRotation, contentDescription = if (landscape) "Back to portrait" else "Landscape", tint = Color.White)
+                    Icon(Icons.Outlined.ScreenRotation, contentDescription = if (landscape) "Back to portrait" else "Landscape", tint = Studio.media.text)
                 }
                 IconButton(onClick = onList, modifier = Modifier.size(48.dp).testTag("video-list-button").semantics { stateDescription = if (listOpen) "Open" else "Closed" }) {
-                    Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = "Video list", tint = if (listOpen) Studio.colors.action else Color.White)
+                    Icon(Icons.AutoMirrored.Outlined.PlaylistPlay, contentDescription = "Video list", tint = if (listOpen) Studio.colors.action else Studio.media.text)
                 }
             }
         }
@@ -679,9 +679,9 @@ private fun AutoplaySwitch(on: Boolean, onChange: (Boolean) -> Unit) {
             .semantics { contentDescription = "Autoplay"; stateDescription = if (on) "On" else "Off" },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(width = 36.dp, height = 20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color.White else Color.White.copy(alpha = .35f)), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.padding(2.dp).size(16.dp).clip(CircleShape).background(if (on) Color.Black else Color.White), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(11.dp), tint = if (on) Color.White else Color.Black)
+        Box(Modifier.size(width = 36.dp, height = 20.dp).clip(MaterialTheme.shapes.small).background(if (on) Studio.media.text else Studio.media.text.copy(alpha = .35f)), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+            Box(Modifier.padding(2.dp).size(16.dp).clip(CircleShape).background(if (on) Studio.media.shade else Studio.media.text), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(11.dp), tint = if (on) Studio.media.text else Studio.media.shade)
             }
         }
     }
@@ -727,15 +727,15 @@ private fun VideoSeek(vm: StudioViewModel, chapters: List<LibraryChapter>, thumb
             modifier = Modifier.fillMaxWidth().testTag(UiTags.VIDEO_SEEK).semantics { stateDescription = "${LibraryViews.mmss(shown / 1000.0)} of ${LibraryViews.mmss(position.durationMs / 1000.0)}" },
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(LibraryViews.mmss(shown / 1000.0), color = Color.White, style = MaterialTheme.typography.labelMedium.tabular())
+            Text(LibraryViews.mmss(shown / 1000.0), color = Studio.media.text, style = MaterialTheme.typography.labelMedium.tabular())
             if (chapterTitle != null) TextButton(
                 onClick = onChapters,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(UiTags.VIDEO_CHAPTER_BUTTON).semantics { contentDescription = "Chapter: $chapterTitle. Open the chapter list." },
             ) {
-                Text(chapterTitle, color = Color.White, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = Color.White)
+                Text(chapterTitle, color = Studio.media.text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Icon(Icons.Outlined.ChevronRight, null, Modifier.size(16.dp), tint = Studio.media.text)
             } else Spacer(Modifier.weight(1f))
-            Text(LibraryViews.mmss(position.durationMs / 1000.0), color = Color.White, style = MaterialTheme.typography.labelMedium.tabular())
+            Text(LibraryViews.mmss(position.durationMs / 1000.0), color = Studio.media.text, style = MaterialTheme.typography.labelMedium.tabular())
         }
     }
 }
@@ -752,7 +752,7 @@ private fun SegmentedTrack(fraction: Float, cuts: List<Float>, thick: Boolean, p
             val from = size.width * bounds[i] + if (i > 0) gap / 2 else 0f
             val to = size.width * bounds[i + 1] - if (i < bounds.lastIndex - 1) gap / 2 else 0f
             if (to <= from) continue
-            drawRoundRect(Color.White.copy(alpha = .3f), Offset(from, 0f), androidx.compose.ui.geometry.Size(to - from, size.height), radius)
+            drawRoundRect(Studio.media.text.copy(alpha = .3f), Offset(from, 0f), androidx.compose.ui.geometry.Size(to - from, size.height), radius)
             val filled = (size.width * fraction).coerceIn(from, to)
             if (filled > from) drawRoundRect(played, Offset(from, 0f), androidx.compose.ui.geometry.Size(filled - from, size.height), radius)
         }
@@ -760,7 +760,7 @@ private fun SegmentedTrack(fraction: Float, cuts: List<Float>, thick: Boolean, p
         if (loopFrom >= 0f) {
             val x = size.width * loopFrom
             val end = if (loopTo > loopFrom) size.width * loopTo else x + 3.dp.toPx()
-            drawRoundRect(Color(0xFFFFB300), Offset(x, 0f), androidx.compose.ui.geometry.Size((end - x).coerceAtLeast(3.dp.toPx()), size.height), radius)
+            drawRoundRect(Studio.media.loop, Offset(x, 0f), androidx.compose.ui.geometry.Size((end - x).coerceAtLeast(3.dp.toPx()), size.height), radius)
         }
     }
 }
@@ -770,40 +770,40 @@ private fun loopFraction(ms: Long, durationMs: Long): Float = if (ms < 0 || dura
 @Composable
 private fun ResumeCard(seconds: Double, modifier: Modifier, onDismiss: () -> Unit, onStartOver: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = .78f)).padding(start = 18.dp, end = 6.dp).testTag(UiTags.VIDEO_RESUME),
+        modifier.clip(RoundedCornerShape(50)).background(Studio.media.shade.copy(alpha = .78f)).padding(start = 18.dp, end = 6.dp).testTag(UiTags.VIDEO_RESUME),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Resumed from ${LibraryViews.mmss(seconds)}", color = Color.White, style = MaterialTheme.typography.bodyMedium.tabular())
-        TextButton(onClick = onStartOver, modifier = Modifier.heightIn(min = 48.dp)) { Text("Start over", color = Color(0xFFA7C3FF)) }
+        Text("Resumed from ${LibraryViews.mmss(seconds)}", color = Studio.media.text, style = MaterialTheme.typography.bodyMedium.tabular())
+        TextButton(onClick = onStartOver, modifier = Modifier.heightIn(min = 48.dp)) { Text("Start over", color = Studio.media.link) }
         // keep watching from here without waiting for the card to go
         IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp).testTag("video-resume-dismiss")) {
-            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = Color.White.copy(alpha = .8f), modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = Studio.media.text.copy(alpha = .8f), modifier = Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
 private fun UpNextCard(title: String, seconds: Int?, onCancel: () -> Unit, onPlay: () -> Unit, modifier: Modifier) {
-    Column(modifier.widthIn(max = 320.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = .85f)).padding(16.dp).testTag(UiTags.VIDEO_UP_NEXT)) {
-        Text(if (seconds != null) "Up next in $seconds s" else "Up next", color = Color.White.copy(alpha = .7f), style = MaterialTheme.typography.labelMedium.tabular())
-        Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(modifier.widthIn(max = 320.dp).clip(MaterialTheme.shapes.large).background(Studio.media.shade.copy(alpha = .85f)).padding(16.dp).testTag(UiTags.VIDEO_UP_NEXT)) {
+        Text(if (seconds != null) "Up next in $seconds s" else "Up next", color = Studio.media.text.copy(alpha = .7f), style = MaterialTheme.typography.labelMedium.tabular())
+        Text(title, color = Studio.media.text, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPlay, modifier = Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction)) { Text(if (seconds != null) "Play now" else "Play next") }
-            OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("video-up-next-cancel")) { Text(if (seconds != null) "Cancel" else "Dismiss", color = Color.White) }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp).testTag("video-up-next-cancel")) { Text(if (seconds != null) "Cancel" else "Dismiss", color = Studio.media.text) }
         }
     }
 }
 
 @Composable
 private fun ErrorCard(message: String, item: LibraryItem?, vm: StudioViewModel, modifier: Modifier) {
-    Column(modifier.padding(32.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = .85f)).padding(20.dp).testTag("video-error"), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Can't play this video", color = Color.White, style = MaterialTheme.typography.titleMedium)
-        Text(message, color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
+    Column(modifier.padding(32.dp).clip(MaterialTheme.shapes.large).background(Studio.media.shade.copy(alpha = .85f)).padding(20.dp).testTag("video-error"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Can't play this video", color = Studio.media.text, style = MaterialTheme.typography.titleMedium)
+        Text(message, color = Studio.media.text.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (item != null) Button(onClick = { vm.openExternally(item) }, modifier = Modifier.heightIn(min = 48.dp), colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction)) {
                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Open in another app")
             }
-            OutlinedButton(onClick = vm::closeVideo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close", color = Color.White) }
+            OutlinedButton(onClick = vm::closeVideo, modifier = Modifier.heightIn(min = 48.dp)) { Text("Close", color = Studio.media.text) }
         }
     }
 }
@@ -852,7 +852,7 @@ private fun ChaptersSheet(vm: StudioViewModel, chapters: List<LibraryChapter>, o
                 val clock = LibraryViews.mmss(chapter.start)
                 val here = index == currentIndex
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
+                    Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
                         .selectable(selected = here, role = Role.RadioButton, onClick = { vm.player.seekTo((chapter.start * 1000).toLong()); onDismiss() })
                         .semantics(mergeDescendants = true) { contentDescription = "Chapter ${index + 1}, $label, $clock" }
                         .testTag("chapter-$index"),

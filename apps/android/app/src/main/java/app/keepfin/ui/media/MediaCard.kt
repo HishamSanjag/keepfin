@@ -1,5 +1,8 @@
 package app.keepfin.ui.media
 
+import androidx.compose.ui.graphics.Shape
+import app.keepfin.ui.theme.Studio
+import app.keepfin.ui.theme.caption
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -48,7 +51,7 @@ import app.keepfin.ui.components.SelectBox
 import app.keepfin.ui.library.ArtTile
 import app.keepfin.ui.theme.tabular
 
-private val CardShape = RoundedCornerShape(12.dp)
+private val CardShape: Shape @Composable get() = MaterialTheme.shapes.medium
 
 /** What a card says about itself over its picture. */
 data class CardMarks(val progress: Float = 0f, val badge: String? = null, val tag: String? = null, val watched: Boolean = false)
@@ -105,7 +108,7 @@ fun MediaCard(
         if (text != CardText.None) Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f).padding(top = 6.dp)) {
                 Text(
-                    title, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    title, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     textAlign = if (round) TextAlign.Center else null, modifier = Modifier.fillMaxWidth(),
                 )
                 if (text == CardText.Full && info != null) Text(
@@ -122,16 +125,16 @@ fun MediaCard(
 private fun BoxScope.CardMarksOverlay(marks: CardMarks) {
     marks.tag?.let {
         Text(
-            it, style = MaterialTheme.typography.labelSmall, color = Color.White,
-            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Color.Black.copy(alpha = .6f), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+            it, style = MaterialTheme.typography.labelSmall, color = Studio.media.text,
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(Studio.media.shade.copy(alpha = .6f), MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 1.dp),
         )
     }
     marks.badge?.let { ArtworkBadge(it, Modifier.align(Alignment.BottomEnd).padding(6.dp)) }
-    if (marks.watched) Icon(Icons.Outlined.CheckCircle, contentDescription = "Watched", tint = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp))
+    if (marks.watched) Icon(Icons.Outlined.CheckCircle, contentDescription = "Watched", tint = Studio.media.text, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp))
     else if (marks.progress > 0f) LinearProgressIndicator(
         progress = { marks.progress },
         modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).semantics { contentDescription = "Watched ${(marks.progress * 100).toInt()} percent" },
-        drawStopIndicator = {}, trackColor = Color.Black.copy(alpha = .3f),
+        drawStopIndicator = {}, trackColor = Studio.media.shade.copy(alpha = .3f),
     )
 }
 
@@ -142,7 +145,7 @@ private fun TileCard(title: String, actions: CardActions, modifier: Modifier, wi
         Row(Modifier.heightIn(min = 56.dp).cardClick(actions), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(56.dp).clip(CardShape)) { art() }
             Text(
-                title, fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                title, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
         }

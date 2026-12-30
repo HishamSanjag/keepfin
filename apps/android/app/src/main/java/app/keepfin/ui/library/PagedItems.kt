@@ -44,7 +44,9 @@ class ItemSource(private val browse: LibraryBrowse, private val query: ItemQuery
             is LoadParams.Append -> browse.page(query, PageDirection.AFTER, params.key, params.loadSize)
             is LoadParams.Prepend -> browse.page(query, PageDirection.BEFORE, params.key, params.loadSize)
         }
-        LoadResult.Page(r.items, r.prev, r.next)
+        // a jump past the last row shows what comes before it
+        val shown = if (r.items.isEmpty() && params is LoadParams.Refresh && params.key != null) browse.page(query, PageDirection.BEFORE, params.key, params.loadSize) else r
+        LoadResult.Page(shown.items, shown.prev, shown.next)
     } catch (e: Throwable) {
         LoadResult.Error(e)
     }
@@ -57,15 +59,16 @@ private class Current { @Volatile var source: ItemSource? = null }
 
 /** The rows of [query] as a Paging list. It reloads (keeping its place) when the library changes. */
 @Composable
-fun rememberItemPaging(browse: LibraryBrowse, query: ItemQuery, pageSize: Int = 40): LazyPagingItems<LibraryItem> {
-    val current = remember(browse, query) { Current() }
-    val flow = remember(browse, query) {
+fun rememberItemPaging(browse: LibraryBrowse, query: ItemQuery, pageSize: Int = 40, start: PageKey? = null): LazyPagingItems<LibraryItem> {
+    val current = remember(browse, query, start) { Current() }
+    val flow = remember(browse, query, start) {
         Pager(
             PagingConfig(pageSize = pageSize, prefetchDistance = pageSize, enablePlaceholders = false, initialLoadSize = pageSize * 2, maxSize = pageSize * 10),
+            initialKey = start,
         ) { ItemSource(browse, query).also { current.source = it } }.flow
     }
     val items = flow.collectAsLazyPagingItems()
-    LaunchedEffect(browse, query) {
+    LaunchedEffect(browse, query, start) {
         browse.changes.drop(1).collectLatest {
             if (!browse.cheap) delay(120) // a burst of changes reloads once
             current.source?.invalidate()

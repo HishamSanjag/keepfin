@@ -1,5 +1,6 @@
 package app.keepfin.ui.jobs
 
+import app.keepfin.ui.theme.rowPadding
 import android.net.Uri
 import app.keepfin.ui.components.MediaCover
 import androidx.compose.animation.animateColorAsState
@@ -135,7 +136,7 @@ fun JobRow(job: Job, actions: JobActions, modifier: Modifier = Modifier, highlig
         modifier.fillMaxWidth().background(highlight)
             .clickable(enabled = openable, onClickLabel = if (job.existing != null || actions.inApp) "Play" else "Open") { if (job.existing != null) actions.playExisting(job) else actions.open(job) }
             .testTag(UiTags.job(job.id))
-            .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            .padding(start = 16.dp, end = 4.dp, top = rowPadding(12.dp), bottom = rowPadding(12.dp)),
     ) {
         Row(verticalAlignment = Alignment.Top) {
             Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
@@ -351,7 +352,7 @@ private fun ProblemBlock(
 }
 
 @Composable
-private fun JobMenu(job: Job, actions: JobActions) {
+internal fun JobMenu(job: Job, actions: JobActions) {
     var open by remember { mutableStateOf(false) }
     var showDetails by remember { mutableStateOf(false) }
     if (showDetails) ErrorDetailsDialog(job) { showDetails = false }

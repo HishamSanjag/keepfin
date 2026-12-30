@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ internal fun ColumnScope.StageBody(s: FullScope, pane: Pane, setPane: (Pane) -> 
     }
     // The controls sit on an opaque layer, whatever the artwork is.
     Surface(
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp,
+        shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp,
         modifier = Modifier.fillMaxWidth().testTag("player-controls"),
     ) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp)) {

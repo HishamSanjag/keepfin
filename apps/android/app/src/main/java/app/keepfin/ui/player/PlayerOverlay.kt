@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +44,7 @@ fun PlayerOverlay(vm: StudioViewModel, motion: PlayerMotion) {
     val fullColor = MaterialTheme.colorScheme.surface
     Box(Modifier.fillMaxSize()) {
         // The library behind is dimmed (and scaled by the caller) while the player is open.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (motion.p.value * 0.4f).coerceIn(0f, 0.4f) }.background(Color.Black))
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (motion.p.value * 0.4f).coerceIn(0f, 0.4f) }.background(Studio.media.shade))
         Box(
             Modifier.fillMaxSize()
                 // Nothing below the growing surface may react to touches: being a touch target is enough, because overlapping

@@ -2,6 +2,9 @@
 
 package app.keepfin.ui.copies
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
+import app.keepfin.ui.theme.heading
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -208,12 +211,12 @@ fun CopiesContent(ui: CopiesUi, actions: CopiesActions, keepSpaces: Set<String>?
     fun io(block: () -> Unit) = scope.launch { withContext(Dispatchers.IO) { runCatching(block).onFailure { message = it.message } } }
     SettingsGroup("Copies", tag = CopiesTags.GROUP) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!ui.ready) Text("Looking at your copies…", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!ui.ready) Text("Looking at your copies…", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (ui.places.isEmpty()) {
-                Text("No copies yet", fontSize = 16.sp, modifier = Modifier.testTag(CopiesTags.EMPTY))
-                Text("A copy keeps your library, or part of it, on a memory card, a USB drive, another folder or a cloud account. It is checked file by file, and nothing is lost when a file changes.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No copies yet", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(CopiesTags.EMPTY))
+                Text("A copy keeps your library, or part of it, on a memory card, a USB drive, another folder or a cloud account. It is checked file by file, and nothing is lost when a file changes.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            message?.let { Text(it, fontSize = 14.sp, color = MaterialTheme.colorScheme.error) }
+            message?.let { Text(it, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error) }
             for (card in ui.places) {
                 CopyCard(card, ui, actions, focused = card.id == focusCopy, onVersions = { versionsFor = card }, onError = { message = it })
             }
@@ -224,8 +227,8 @@ fun CopiesContent(ui: CopiesUi, actions: CopiesActions, keepSpaces: Set<String>?
             // what the last Sync all or Sync now did, also sent as a notification
             ui.report?.takeIf { !ui.syncing }?.let { r ->
                 Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag(CopiesTags.REPORT)) {
-                    Text(r.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (r.warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                    Text(r.detail, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(r.title, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = if (r.warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                    Text(r.detail, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -273,17 +276,17 @@ private fun statusWords(c: CopyCardUi): String = if (c.removal?.failed == false)
 private fun ProblemBlock(p: CopyProblemUi, canRetry: Boolean, onRetry: () -> Unit) {
     var showFiles by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().testTag(CopiesTags.PROBLEM), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(copyProblemTitle(p.count), fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+        Text(copyProblemTitle(p.count), style = MaterialTheme.typography.note, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
         val counted = p.reasons.size > 1 && p.more == 0
-        for (r in p.reasons) Text(if (counted) "${r.text} (${r.count} ${if (r.count == 1) "file" else "files"})" else r.text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(COPY_PROBLEM_RETRY, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (r in p.reasons) Text(if (counted) "${r.text} (${r.count} ${if (r.count == 1) "file" else "files"})" else r.text, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(COPY_PROBLEM_RETRY, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (canRetry) OutlinedButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.PROBLEM_RETRY)) { Text("Try again") }
             TextButton(onClick = { showFiles = !showFiles }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.PROBLEM_FILES)) { Text(if (showFiles) "Hide the files" else "Show the files") }
         }
         if (showFiles) {
-            for (f in p.files) Text(f, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            if (p.more > 0) Text("and ${p.more} more ${if (p.more == 1) "file" else "files"}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (f in p.files) Text(f, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            if (p.more > 0) Text("and ${p.more} more ${if (p.more == 1) "file" else "files"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -301,23 +304,23 @@ private fun CopyCard(c: CopyCardUi, ui: CopiesUi, actions: CopiesActions, focuse
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     LaunchedEffect(focused) { if (focused) bring.bringIntoView() }
     Column(
-        Modifier.fillMaxWidth().bringIntoViewRequester(bring).then(if (focused) Modifier.background(highlightColor(true), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) else Modifier)
+        Modifier.fillMaxWidth().bringIntoViewRequester(bring).then(if (focused) Modifier.background(highlightColor(true), MaterialTheme.shapes.medium) else Modifier)
             .testTag(CopiesTags.CARD).semantics(mergeDescendants = true) { contentDescription = "${c.name}. ${statusWords(c)}"; if (focused) stateDescription = "Opened from Where your files are" },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(c.name, fontSize = 17.sp, style = MaterialTheme.typography.titleMedium)
-        Text(modeWords(c.mode), fontSize = 14.sp)
-        Text(holdsWords(c.holds, ui), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(c.name, style = MaterialTheme.typography.heading)
+        Text(modeWords(c.mode), style = MaterialTheme.typography.note)
+        Text(holdsWords(c.holds, ui), style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (c.folderLabel.isNotEmpty()) {
             // where the copy is and how much of it is there: "Card 1A2B-3C4D / Music · 45 of 95 files"
             val total = c.kept + c.waiting
             val how = if (c.peer != null || total == 0) null else if (c.waiting == 0) "$total files" else "${c.kept} of $total files"
-            Text(if (c.peer != null) "On ${c.peer.deviceName}" else listOfNotNull(c.folderLabel, how).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(if (c.peer != null) "On ${c.peer.deviceName}" else listOfNotNull(c.folderLabel, how).joinToString(" · "), style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         c.peer?.let { d ->
             Text(
                 if (d.waiting == null) "${d.deviceName} is connected" else d.waiting,
-                fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.DEVICE_LINE),
+                style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.DEVICE_LINE),
             )
         }
         val line = buildList {
@@ -327,25 +330,25 @@ private fun CopyCard(c: CopyCardUi, ui: CopiesUi, actions: CopiesActions, focuse
             if (c.kept > 0) add("${c.kept} kept")
             c.freeBytes?.let { add("${Format.bytes(it)} free") }
         }.joinToString(" · ")
-        Text(line, fontSize = 14.sp, color = if (c.status == CopyStatus.REVIEW || c.status == CopyStatus.PROBLEM || c.status == CopyStatus.REFUSED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        c.statusText?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(line, style = MaterialTheme.typography.note, color = if (c.status == CopyStatus.REVIEW || c.status == CopyStatus.PROBLEM || c.status == CopyStatus.REFUSED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        c.statusText?.let { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val removing = c.removal?.failed == false
         c.removal?.let { rm ->
             Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag(CopiesTags.REMOVAL), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (rm.failed) {
-                    Text("This copy was not removed", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
-                    Text(rm.text, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("This copy was not removed", style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.error)
+                    Text(rm.text, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { confirmRemove = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.REMOVE_RETRY)) { Text("Try again") }
                 } else {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    Text("Removing this copy: ${rm.text}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Removing this copy: ${rm.text}", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         c.problem?.takeIf { c.status != CopyStatus.SYNCING }?.let { ProblemBlock(it, c.connected) { io { actions.sync(c.id) } } }
         c.progress?.let { p ->
             LinearProgressIndicator(progress = { if (p.total > 0) p.done.toFloat() / p.total else 0f }, modifier = Modifier.fillMaxWidth())
-            Text("${p.done} of ${p.total} files", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${p.done} of ${p.total} files", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val cloudActions = actions.cloud
         val signInAgain = if (cloudActions != null) rememberCloudSignIn(cloudActions, scope) { step -> if (step is SignInStep.Failed) onError(step.message) else { onError(null); io { actions.sync(c.id) } } } else null
@@ -355,7 +358,7 @@ private fun CopyCard(c: CopyCardUi, ui: CopiesUi, actions: CopiesActions, focuse
             else if (c.cloud != null && c.cloud.needsSignIn) {
                 val provider = cloudActions?.state?.value?.accounts?.firstOrNull { it.id == c.cloud.accountId }?.provider
                 if (signInAgain != null && provider != null && provider != "webdav") Button(onClick = { signInAgain(provider, c.cloud.accountId) }, modifier = Modifier.heightIn(min = 48.dp).testTag(CloudTags.SIGN_IN_AGAIN)) { Text("Sign in again") }
-                else Text("Sign in again from Cloud accounts below.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text("Sign in again from Cloud accounts below.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (c.cloud != null || c.peer != null) OutlinedButton(onClick = { io { actions.sync(c.id) } }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.SYNC)) { Text("Try now") }
             else OutlinedButton(onClick = { picker.launch(null) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Choose its folder") }
             if (c.mode == CopyMode.Backup && c.connected && c.peer == null) {
@@ -398,11 +401,11 @@ private fun actionWords(a: ReviewAction) = when (a) {
 private fun NeedsReview(items: List<CopyReviewUi>, actions: CopiesActions, onError: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag(CopiesTags.REVIEW), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Needs review", fontSize = 17.sp, style = MaterialTheme.typography.titleMedium)
+        Text("Needs review", style = MaterialTheme.typography.heading)
         for (r in items.take(50)) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(r.title, fontSize = 15.sp)
-                Text("${r.placeName}. ${r.detail}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(r.title, style = MaterialTheme.typography.bodyMedium)
+                Text("${r.placeName}. ${r.detail}", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in r.actions) OutlinedButton(
                         onClick = { scope.launch { withContext(Dispatchers.IO) { runCatching { actions.resolve(r.id, a) }.onFailure { onError(it.message) } } } },
@@ -430,12 +433,12 @@ private fun VersionsDialog(card: CopyCardUi, actions: CopiesActions, onClose: ()
                 if (l == null) Text("Looking…") else if (l.isEmpty()) Text("Nothing has been replaced or removed yet.")
                 for (v in l.orEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(v.name, fontSize = 14.sp)
-                        Text((if (v.deleted) "Deleted " else "Replaced ") + Format.relativeDay(v.archivedAt), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(v.name, style = MaterialTheme.typography.note)
+                        Text((if (v.deleted) "Deleted " else "Replaced ") + Format.relativeDay(v.archivedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { scope.launch { note = withContext(Dispatchers.IO) { runCatching { actions.restore(card.id, v.id); "Restored ${v.name}" }.getOrElse { it.message } } } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Restore") }
                 }
-                note?.let { Text(it, fontSize = 13.sp) }
+                note?.let { Text(it, style = MaterialTheme.typography.caption) }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
@@ -495,18 +498,18 @@ private fun AddCopyWizard(ui: CopiesUi, actions: CopiesActions, preselect: Set<S
     Dialog(onDismissRequest = { leave(true) }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(16.dp).testTag(CopiesTags.WIZARD), shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(20.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Add a copy", fontSize = 20.sp, style = MaterialTheme.typography.titleLarge)
+                Text("Add a copy", style = MaterialTheme.typography.titleLarge)
                 when (step) {
                     Step.FOLDER -> {
                         if (chosen.isNotEmpty()) Text(
                             "Keeping a copy of " + chosen.joinToString(", ") { id -> ui.spaces.first { it.first == id }.second } + ". You can change this on the next step.",
-                            fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.PRESELECT),
+                            style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.PRESELECT),
                         )
                         val cloudActions = actions.cloud
                         Text(
                             if (cloudActions != null) "Choose where the copy goes: a folder on a memory card, a USB drive or anywhere on this phone, or a cloud account. A folder cannot be inside your Keepfin folder."
                             else "Choose where the copy goes: a folder on a memory card, a USB drive or anywhere on this phone. It cannot be inside your Keepfin folder.",
-                            fontSize = 14.sp,
+                            style = MaterialTheme.typography.note,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = { cloudOpen = false; deviceOpen = false; picker.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:")) }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.PICK)) { Text(if (tree == null || cloudOpen || deviceOpen) "Choose a folder" else "Choose another folder") }
@@ -514,7 +517,7 @@ private fun AddCopyWizard(ui: CopiesUi, actions: CopiesActions, preselect: Set<S
                             if (ui.devices.isNotEmpty()) OutlinedButton(onClick = { deviceOpen = !deviceOpen; cloudOpen = false; if (deviceOpen) { tree = null; check = null } }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.DEVICE)) { Text("A paired device") }
                         }
                         if (deviceOpen && ui.devices.isNotEmpty()) {
-                            Text("The copy is kept in the Keepfin folder of another device of yours. That device does the writing and keeps whatever it replaces.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("The copy is kept in the Keepfin folder of another device of yours. That device does the writing and keeps whatever it replaces.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             for (d in ui.devices) {
                                 val address = PeerAddress.make(d.deviceId)
                                 val choose = {
@@ -534,8 +537,8 @@ private fun AddCopyWizard(ui: CopiesUi, actions: CopiesActions, preselect: Set<S
                                 ) {
                                     RadioButton(tree == address, onClick = null, enabled = d.allowed && !busy)
                                     Column(Modifier.weight(1f)) {
-                                        Text(d.name, fontSize = 15.sp)
-                                        Text(if (d.allowed) "Connected" else d.why ?: "Not connected right now.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(d.name, style = MaterialTheme.typography.bodyMedium)
+                                        Text(if (d.allowed) "Connected" else d.why ?: "Not connected right now.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }
@@ -568,20 +571,20 @@ private fun AddCopyWizard(ui: CopiesUi, actions: CopiesActions, preselect: Set<S
                             )
                         }
                         check?.let { c ->
-                            if (!c.ok) Text(c.problem ?: "This folder cannot be used.", color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                            if (!c.ok) Text(c.problem ?: "This folder cannot be used.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note)
                             else {
-                                Text(if (PeerAddress.isPeer(tree)) "Keepfin will send the files that device is missing, and show you every difference before anything is replaced." else if (c.isCopy) "This folder already holds a copy of your library." else if (c.existingFiles > 0) "This folder already has ${c.existingFiles} items. Keepfin will only add files first, and show you every difference." else "An empty folder: a good place for a copy.", fontSize = 14.sp)
+                                Text(if (PeerAddress.isPeer(tree)) "Keepfin will send the files that device is missing, and show you every difference before anything is replaced." else if (c.isCopy) "This folder already holds a copy of your library." else if (c.existingFiles > 0) "This folder already has ${c.existingFiles} items. Keepfin will only add files first, and show you every difference." else "An empty folder: a good place for a copy.", style = MaterialTheme.typography.note)
                                 // the PC makes a Keepfin folder inside any other folder (core keepfinFolderFor); a phone folder is used as picked, so the note says how to keep the copy apart
                                 if (c.existingFiles > 0 && !PeerAddress.isPeer(tree) && keepfinFolderFor(c.suggestedName, c.isCopy) != c.suggestedName) {
-                                    Text("Keepfin uses this folder as it is. To keep the copy apart from what is already here, choose or create a folder named Keepfin.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.FOLDER_NOTE))
+                                    Text("Keepfin uses this folder as it is. To keep the copy apart from what is already here, choose or create a folder named Keepfin.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(CopiesTags.FOLDER_NOTE))
                                 }
-                                c.freeBytes?.let { Text("${Format.bytes(it)} free", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                c.freeBytes?.let { Text("${Format.bytes(it)} free", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag(CopiesTags.NAME))
                             }
                         }
                     }
                     Step.WHAT -> {
-                        Text("What should it hold?", fontSize = 16.sp)
+                        Text("What should it hold?", style = MaterialTheme.typography.bodyLarge)
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) { RadioButton(all, { all = true }); Text("Everything in my library") }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 48.dp)) { RadioButton(!all, { all = false }); Text("Only some of it") }
                         if (!all) {
@@ -593,28 +596,28 @@ private fun AddCopyWizard(ui: CopiesUi, actions: CopiesActions, preselect: Set<S
                         SwitchRow("Music videos", musicVideos ?: all, { musicVideos = it }, subtitle = MUSIC_VIDEOS_NOTE, tag = CopiesTags.WIZARD_MUSIC_VIDEOS)
                     }
                     Step.HOW -> {
-                        Text("How should it stay up to date?", fontSize = 16.sp)
-                        for (m in CopyMode.entries) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { RadioButton(mode == m, { mode = m }); Text(modeWords(m), fontSize = 14.sp) }
+                        Text("How should it stay up to date?", style = MaterialTheme.typography.bodyLarge)
+                        for (m in CopyMode.entries) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { RadioButton(mode == m, { mode = m }); Text(modeWords(m), style = MaterialTheme.typography.note) }
                     }
                     Step.PREVIEW -> {
                         val p = preview
                         if (busy || p == null) Text("Checking what would happen…") else {
                             if (p.status != "ready" && p.status != "held") Text(p.reason ?: "This copy cannot be started.", color = MaterialTheme.colorScheme.error)
                             else {
-                                Text("The first sync only adds files. Nothing is removed or replaced until you confirm.", fontSize = 14.sp)
-                                if (p.lines.isEmpty()) Text("Nothing to copy: the folder already matches.", fontSize = 14.sp)
-                                for (l in p.lines) Text("${l.label}: ${l.files} files (${Format.bytes(l.bytes)})", fontSize = 14.sp)
-                                if (p.enough == false) Text("The copy does not have enough room.", color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                                Text("The first sync only adds files. Nothing is removed or replaced until you confirm.", style = MaterialTheme.typography.note)
+                                if (p.lines.isEmpty()) Text("Nothing to copy: the folder already matches.", style = MaterialTheme.typography.note)
+                                for (l in p.lines) Text("${l.label}: ${l.files} files (${Format.bytes(l.bytes)})", style = MaterialTheme.typography.note)
+                                if (p.enough == false) Text("The copy does not have enough room.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note)
                                 if (p.differences.isNotEmpty()) {
-                                    Text("Differences found", fontSize = 15.sp)
-                                    for ((path, why) in p.differences) Text("$path: $why", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    if (p.differencesMore > 0) Text("and ${p.differencesMore} more", fontSize = 13.sp)
+                                    Text("Differences found", style = MaterialTheme.typography.bodyMedium)
+                                    for ((path, why) in p.differences) Text("$path: $why", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (p.differencesMore > 0) Text("and ${p.differencesMore} more", style = MaterialTheme.typography.caption)
                                 }
                             }
                         }
                     }
                 }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     TextButton(onClick = { if (step == Step.FOLDER) leave(true) else step = Step.entries[step.ordinal - 1] }, modifier = Modifier.heightIn(min = 48.dp).testTag(CopiesTags.CANCEL)) { Text(if (step == Step.FOLDER) "Cancel" else "Back") }
                     if (step != Step.PREVIEW) {

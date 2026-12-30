@@ -34,6 +34,8 @@ class ActivityFlowsTest {
     private lateinit var engine: FakeEngine
 
     @Before fun setUp() {
+        // each test starts where a new install does: on Downloads
+        context.getSharedPreferences("studio-ui", Context.MODE_PRIVATE).edit().remove("lastDestination").remove("page:home").commit()
         engine = FakeEngine(context).also { it.inspectDelayMs = 60; it.discoverEntryDelayMs = 40; it.applyScene("empty") }
         StudioEngine.override = engine
         StudioEngine.updatesOverride = FakeUpdates(BuildConfig.VERSION_NAME)
@@ -112,12 +114,13 @@ class ActivityFlowsTest {
         }
     }
 
-    @Test fun backWalksFromSettingsToDownloads() {
+    @Test fun backWalksFromSettingsToTheStartTab() {
         launch().use { scenario ->
             rule.onNodeWithTag(UiTags.nav(Destination.SETTINGS)).performClick()
             rule.waitForTag(UiTags.SETTINGS_OVERVIEW)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            rule.waitForTag(UiTags.LINK_FIELD)
+            // no start page was chosen, so it is Home
+            rule.waitForTag(UiTags.HOME_SCREEN)
         }
     }
 

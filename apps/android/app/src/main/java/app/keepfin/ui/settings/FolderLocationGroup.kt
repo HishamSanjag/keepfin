@@ -1,5 +1,6 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.note
 import android.app.Activity
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -73,26 +74,26 @@ internal fun FolderLocationContent(
     SettingsGroup("Folder location") {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
-            Text("Move your whole Keepfin folder to another place on this phone or a memory card. Everything is copied and checked first.", fontSize = 14.sp, lineHeight = 21.sp, color = muted)
+            Text("Move your whole Keepfin folder to another place on this phone or a memory card. Everything is copied and checked first.", style = MaterialTheme.typography.note, color = muted)
             when {
                 move.stage == MoveStage.INTERRUPTED || move.stage == MoveStage.FAILED -> Column(Modifier.testTag(MoveTags.BANNER), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (move.stage == MoveStage.FAILED) "The move stopped" else "A move of your Keepfin folder is not finished", fontSize = 16.sp)
-                    Text(move.message ?: "Your Keepfin folder is still where it was.", fontSize = 14.sp, color = muted)
+                    Text(if (move.stage == MoveStage.FAILED) "The move stopped" else "A move of your Keepfin folder is not finished", style = MaterialTheme.typography.bodyLarge)
+                    Text(move.message ?: "Your Keepfin folder is still where it was.", style = MaterialTheme.typography.note, color = muted)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onResumeMove, modifier = Modifier.heightIn(min = 48.dp)) { Text(if (move.stage == MoveStage.FAILED) "Try again" else "Continue") }
                         OutlinedButton(onClick = onOpenMove, modifier = Modifier.heightIn(min = 48.dp).testTag(MoveTags.BANNER_OPEN)) { Text("Details") }
                     }
                 }
                 move.stage == MoveStage.DONE && move.oldPending -> Column(Modifier.testTag(MoveTags.BANNER), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your Keepfin folder has moved", fontSize = 16.sp)
-                    Text("The old folder is still at ${move.fromLabel}. Delete it to free the space, or keep it.", fontSize = 14.sp, color = muted)
+                    Text("Your Keepfin folder has moved", style = MaterialTheme.typography.bodyLarge)
+                    Text("The old folder is still at ${move.fromLabel}. Delete it to free the space, or keep it.", style = MaterialTheme.typography.note, color = muted)
                     OutlinedButton(onClick = onOpenMove, modifier = Modifier.heightIn(min = 48.dp).testTag(MoveTags.BANNER_OPEN)) { Text("Old folder…") }
                 }
                 move.stage == MoveStage.RUNNING -> OutlinedButton(onClick = onOpenMove, modifier = Modifier.heightIn(min = 48.dp).testTag(MoveTags.BANNER_OPEN)) { Text("Moving… show progress") }
                 else -> OutlinedButton(onClick = onChange, modifier = Modifier.heightIn(min = 48.dp).testTag(MoveTags.CHANGE)) { Text("Change location…") }
             }
             if (bring.stage == BringStage.INTERRUPTED) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Bringing files in was not finished.", fontSize = 15.sp)
+                Text("Bringing files in was not finished.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onResumeBring, modifier = Modifier.heightIn(min = 48.dp).testTag(BringTags.CONTINUE)) { Text("Continue") }
                     OutlinedButton(onClick = onOpenBring, modifier = Modifier.heightIn(min = 48.dp)) { Text("Details") }

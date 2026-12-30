@@ -164,9 +164,7 @@ class LibraryUiTest {
         rule.onNodeWithTag(UiTags.LIB_OVERFLOW).performClick()
         rule.onNodeWithTag(UiTags.LIB_SPACE_MENU_EDIT).assertExists()
         rule.onNodeWithTag(UiTags.LIB_ADD_FILES).assertExists()
-        rule.onNodeWithTag(UiTags.LIB_DENSITY_COMFORTABLE).performClick()
-        rule.waitUntil(5_000) { !h.prefs.libraryCompact("music") }
-        assertTrue("Compact is the default", h.prefs.libraryCompact("videos"))
+        rule.onNodeWithTag(UiTags.LIB_SELECT).assertExists()
     }
 
     @Test fun videoSpaceShowsOnlyThePresentKindsAsFilterChips() {

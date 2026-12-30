@@ -1,5 +1,7 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,12 +78,12 @@ internal fun GuideBody(at: String, state: DevicesState, onClose: () -> Unit) {
                 val on = state.network.tailscaleAddress
                 Text(
                     if (on != null) "Tailscale is on: $on. Paired devices can reconnect from anywhere." else "Tailscale is not running on this phone.",
-                    fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.caption, fontWeight = FontWeight.Medium,
                 )
                 Column(Modifier.testTag(DevicesTags.AWAY_STEPS), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("1. Install Tailscale on both devices (tailscale.com/download).", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("2. Sign in with the same account on both.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("3. Keep it on. Paired devices then reconnect anywhere.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("1. Install Tailscale on both devices (tailscale.com/download).", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("2. Sign in with the same account on both.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("3. Keep it on. Paired devices then reconnect anywhere.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 TextButton(onClick = { runCatching { uri.openUri("https://tailscale.com/download") } }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.AWAY_GET)) { Text("Get Tailscale") }
             }
@@ -95,12 +97,12 @@ internal fun GuideBody(at: String, state: DevicesState, onClose: () -> Unit) {
 @Composable
 private fun HowStep(number: Int, title: String, body: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(24.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Text("$number", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(24.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Text("$number", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-            Text(body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.note, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+            Text(body, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -108,7 +110,7 @@ private fun HowStep(number: Int, title: String, body: String) {
 @Composable
 private fun HowFact(title: String, body: String) {
     Column {
-        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Text(body, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+        Text(body, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

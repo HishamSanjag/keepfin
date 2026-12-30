@@ -75,7 +75,9 @@ class AtelierScreenshotTest {
         rule.onNodeWithTag(UiTags.spaceCard("music")).performClick()
         rule.waitForTag(UiTags.libItem(song))
         shot("space-music", dark)
-        rule.onNodeWithTag(UiTags.LIB_VIEW_TOGGLE).performClick()
+        h.prefs.pages.setLocked(app.keepfin.core.layout.Page.Songs, "music", false)
+        h.prefs.pages.edit(app.keepfin.core.layout.Page.Songs, "music") { it.copy(list = it.list!!.copy(style = app.keepfin.core.layout.ListStyle.Grid)) }
+        rule.waitForIdle()
         shot("space-music-grid", dark)
         rule.onNodeWithTag("library-back").performClick()
         rule.waitForTag(UiTags.spaceCard("videos"))

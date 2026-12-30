@@ -1,5 +1,13 @@
 package app.keepfin.ui.components
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.composed
+import kotlinx.coroutines.delay
+import app.keepfin.ui.theme.rowPadding
+import app.keepfin.ui.theme.rowHeight
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -158,8 +165,8 @@ fun SpecBadge(text: String, modifier: Modifier = Modifier, emphasized: Boolean =
     val tint = color ?: if (emphasized) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier
-            .clip(RoundedCornerShape(4.dp))
-            .border(1.dp, tint.copy(alpha = if (emphasized) .7f else .35f), RoundedCornerShape(4.dp))
+            .clip(MaterialTheme.shapes.extraSmall)
+            .border(1.dp, tint.copy(alpha = if (emphasized) .7f else .35f), MaterialTheme.shapes.extraSmall)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     ) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1)
@@ -170,10 +177,10 @@ fun SpecBadge(text: String, modifier: Modifier = Modifier, emphasized: Boolean =
 @Composable
 fun ArtworkBadge(text: String, modifier: Modifier = Modifier, live: Boolean = false) {
     Box(
-        modifier.clip(RoundedCornerShape(4.dp))
-            .background(if (live) Color(0xFFD93025) else Color(0xCC000000))
+        modifier.clip(MaterialTheme.shapes.extraSmall)
+            .background(if (live) Studio.media.live else Studio.media.shade.copy(alpha = .8f))
             .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) { Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1) }
+    ) { Text(text, style = MaterialTheme.typography.labelSmall, color = Studio.media.text, maxLines = 1) }
 }
 
 /** The row tag that settings search just sent the person to: that row is tinted for a moment. Null when nothing is highlighted. */
@@ -186,6 +193,17 @@ fun highlightColor(active: Boolean): Color {
     return androidx.compose.animation.animateColorAsState(if (active) tint else tint.copy(alpha = 0f), androidx.compose.animation.core.tween(600), label = "highlight").value
 }
 
+/** The place settings search leads to: highlighted, and scrolled into view. */
+fun Modifier.settingAnchor(tag: String): Modifier = composed {
+    val lit = LocalSettingsHighlightTag.current == tag
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(lit) {
+        // after the page has scrolled to the group
+        if (lit) { delay(350); requester.bringIntoView() }
+    }
+    bringIntoViewRequester(requester).background(highlightColor(lit))
+}
+
 @Composable
 fun SwitchRow(
     title: String,
@@ -196,12 +214,11 @@ fun SwitchRow(
     enabled: Boolean = true,
     tag: String? = null,
 ) {
-    val lit = highlightColor(tag != null && LocalSettingsHighlightTag.current == tag)
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).background(lit)
+        modifier.then(if (tag != null) Modifier.settingAnchor(tag) else Modifier).fillMaxWidth().heightIn(min = rowHeight(56.dp))
             .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = rowPadding(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -224,8 +241,8 @@ fun NavRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().heightIn(min = rowHeight(56.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = rowPadding(8.dp)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -273,9 +290,9 @@ fun SettingsExpander(
         Spacer(Modifier.size(12.dp))
         Pane(contentPadding = PaddingValues(vertical = 4.dp)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onToggle)
+                Modifier.fillMaxWidth().heightIn(min = rowHeight(56.dp)).clickable(role = Role.Button, onClick = onToggle)
                     .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = rowPadding(8.dp)),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Column(Modifier.weight(1f)) {

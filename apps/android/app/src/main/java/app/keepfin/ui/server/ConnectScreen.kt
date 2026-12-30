@@ -133,7 +133,7 @@ private fun LinkArt(server: String?, linked: Boolean) {
 
 @Composable
 private fun ArtNode(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, fill: androidx.compose.ui.graphics.Color) {
-    Surface(shape = RoundedCornerShape(12.dp), color = fill, modifier = Modifier.width(112.dp)) {
+    Surface(shape = MaterialTheme.shapes.medium, color = fill, modifier = Modifier.width(112.dp)) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
             Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -185,7 +185,7 @@ private fun PickServer(api: ServerModeApi, onPick: (String) -> Unit) {
 @Composable
 private fun FoundRow(server: FoundServer, onPick: (String) -> Unit) {
     val host = addressHost(server.url)
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
     // the whole row is the button; a server that is not set up yet has none
     val pick = if (server.setup) Modifier else Modifier.clip(shape).clickable { onPick(server.url) }
     Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().then(pick).testTag("server-found-${server.url}")) {

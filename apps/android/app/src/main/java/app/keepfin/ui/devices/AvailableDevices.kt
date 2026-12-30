@@ -1,5 +1,6 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.caption
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -182,12 +183,12 @@ internal fun AvailableSection(
                     selected = view == AvailableView.CIRCLE, onClick = { store.choose("circle") },
                     shape = SegmentedButtonDefaults.itemShape(0, 2), modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.VIEW_CIRCLE),
                     icon = {},
-                ) { Text("Circle", fontSize = 13.sp, maxLines = 1) }
+                ) { Text("Circle", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                 SegmentedButton(
                     selected = view == AvailableView.LIST, onClick = { store.choose("list") },
                     shape = SegmentedButtonDefaults.itemShape(1, 2), modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.VIEW_LIST),
                     icon = {},
-                ) { Text("List", fontSize = 13.sp, maxLines = 1) }
+                ) { Text("List", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
             }
         }
         Pane(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag(DevicesTags.NEARBY), contentPadding = PaddingValues(top = 8.dp, bottom = 4.dp)) {
@@ -219,19 +220,19 @@ private fun AvailableStatus(
                     finished -> "Search finished · ${state.discovered.size} found"
                     else -> "Search stopped"
                 },
-                fontSize = 13.sp, lineHeight = 17.sp, color = muted, maxLines = 2, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.caption, color = muted, maxLines = 2, modifier = Modifier.weight(1f),
             )
         }
         // then the two actions, each a 48 dp target
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (searching) TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SEARCH_STOP), contentPadding = LinePadding) { Text("Stop", fontSize = 13.sp) }
-            else TextButton(onClick = onSearchAgain, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SEARCH_AGAIN), contentPadding = LinePadding) { Text("Search again", fontSize = 13.sp) }
-            TextButton(onClick = toggleHelp, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.NOT_SEEING), contentPadding = LinePadding) { Text("Not seeing it?", fontSize = 13.sp) }
+            if (searching) TextButton(onClick = onStop, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SEARCH_STOP), contentPadding = LinePadding) { Text("Stop", style = MaterialTheme.typography.labelMedium) }
+            else TextButton(onClick = onSearchAgain, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SEARCH_AGAIN), contentPadding = LinePadding) { Text("Search again", style = MaterialTheme.typography.labelMedium) }
+            TextButton(onClick = toggleHelp, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.NOT_SEEING), contentPadding = LinePadding) { Text("Not seeing it?", style = MaterialTheme.typography.labelMedium) }
         }
         if (help) Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(DevicesTags.NEARBY_EMPTY), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Open Keepfin → Devices on the other device and turn Devices on.", fontSize = 13.sp, lineHeight = 18.sp, color = muted)
-            Text("Make sure both are on the same Wi-Fi.", fontSize = 13.sp, lineHeight = 18.sp, color = muted)
-            Text("Away from home, turn on Tailscale on both (the ? at the top has the steps).", fontSize = 13.sp, lineHeight = 18.sp, color = muted)
+            Text("Open Keepfin → Devices on the other device and turn Devices on.", style = MaterialTheme.typography.caption, color = muted)
+            Text("Make sure both are on the same Wi-Fi.", style = MaterialTheme.typography.caption, color = muted)
+            Text("Away from home, turn on Tailscale on both (the ? at the top has the steps).", style = MaterialTheme.typography.caption, color = muted)
             TextButton(onClick = onAddByAddress, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.ADD), contentPadding = LinePadding) { Text("Add by address") }
         }
     }
@@ -309,14 +310,14 @@ private fun CenterNode(state: DevicesState) {
         Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Icon(platformIcon(state.thisDevice.platform), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(24.dp))
         }
-        Text(if (phone) "This phone" else "This device", fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+        Text(if (phone) "This phone" else "This device", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
 @Composable
 private fun CircleNode(d: DiscoveredUi, width: Dp, onConnect: (DiscoveredUi) -> Unit, modifier: Modifier) {
     Column(
-        modifier.width(width).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(Studio.colors.raised)
+        modifier.width(width).heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium).background(Studio.colors.raised)
             .clickable(role = Role.Button, onClickLabel = "Connect to ${d.name}") { onConnect(d) }
             .padding(4.dp).testTag(DevicesTags.nearbyPair(d.hint)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -324,9 +325,9 @@ private fun CircleNode(d: DiscoveredUi, width: Dp, onConnect: (DiscoveredUi) -> 
         Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             Icon(platformIcon(null), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
         }
-        Text(d.name, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().testTag(DevicesTags.discovered(d.hint)))
-        Text(reachWords(d), fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Connect", fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, color = Studio.colors.accentText)
+        Text(d.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().testTag(DevicesTags.discovered(d.hint)))
+        Text(reachWords(d), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Connect", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = Studio.colors.accentText)
     }
 }
 
@@ -342,7 +343,7 @@ private fun DeviceList(state: DevicesState, onConnect: (DiscoveredUi) -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag(DevicesTags.SEARCH),
         )
         Spacer(Modifier.size(4.dp))
-        if (state.discovered.isNotEmpty() && shown.isEmpty()) Text("No device matches “${query.trim()}”.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (state.discovered.isNotEmpty() && shown.isEmpty()) Text("No device matches “${query.trim()}”.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         shown.forEachIndexed { index, d ->
             FoundRow(d) { onConnect(d) }
             if (index < shown.lastIndex) RowSeparator(Modifier.padding(start = 16.dp))
@@ -357,8 +358,8 @@ private fun FoundRow(d: DiscoveredUi, onConnect: () -> Unit) {
             Icon(platformIcon(null), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 6.dp)) {
-            Text(d.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-            Text("${reachWords(d)} · ${formatAddress(d.host, d.port)}", fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(d.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            Text("${reachWords(d)} · ${formatAddress(d.host, d.port)}", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FilledTonalButton(onClick = onConnect, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.nearbyPair(d.hint))) { Text("Connect") }
     }

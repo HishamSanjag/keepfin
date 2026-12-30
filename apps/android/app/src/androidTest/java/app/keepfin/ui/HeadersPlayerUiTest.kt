@@ -1,13 +1,12 @@
 package app.keepfin.ui
 
+import androidx.compose.ui.test.performScrollTo
 import app.keepfin.allItems
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasTestTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.keepfin.PlaybackItems
 import app.keepfin.ui.library.ArtworkColors
@@ -96,15 +95,14 @@ class HeadersPlayerUiTest {
         rule.waitForTag(UiTags.FULL_LYRICS_CARD)
     }
 
-    @Test fun pureBlackAndMaterialYouTogglesPersist() {
+    @Test fun theChosenThemeAndMoreContrastPersist() {
         val h = Harness("default")
         h.openSettings(SettingsCategory.APPEARANCE)
         h.show(rule)
         rule.waitForTag(UiTags.SETTINGS_LIST)
-        rule.onNodeWithTag(UiTags.SETTINGS_LIST).performScrollToNode(hasTestTag(UiTags.SETTING_PURE_BLACK))
-        rule.onNodeWithTag(UiTags.SETTING_PURE_BLACK).performClick()
-        rule.waitUntil(5_000) { h.prefs.pureBlack }
-        rule.onNodeWithTag(UiTags.SETTING_PURE_BLACK).performClick()
-        rule.waitUntil(5_000) { !h.prefs.pureBlack }
+        rule.onNodeWithTag(UiTags.setting("look-pine")).performScrollTo().performClick()
+        rule.waitUntil(5_000) { h.prefs.look.dark == "pine" }
+        rule.onNodeWithTag(UiTags.setting("contrast")).performScrollTo().performClick()
+        rule.waitUntil(5_000) { h.prefs.look.contrast }
     }
 }

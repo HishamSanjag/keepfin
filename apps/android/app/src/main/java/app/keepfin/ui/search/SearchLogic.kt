@@ -1,8 +1,12 @@
 package app.keepfin.ui.search
 
+import app.keepfin.ItemOrder
+import app.keepfin.ItemQuery
+import app.keepfin.LibraryBrowse
 import app.keepfin.LibraryCollection
 import app.keepfin.LibraryItem
 import app.keepfin.LibraryItemKind
+import app.keepfin.PageDirection
 import app.keepfin.ui.library.LibraryViews
 import java.net.URLEncoder
 
@@ -49,6 +53,33 @@ object SearchLogic {
             photos = found.filter { it.kind == LibraryItemKind.IMAGE },
             albums = albums, artists = artists, playlists = playlists,
         )
+    }
+
+    /** How well [name] answers [query]: 3 the same words, 2 starting with them, 1 holding them, 0 not at all. */
+    fun closeness(name: String, query: String): Int {
+        val words = LibraryViews.fold(query.trim())
+        val folded = LibraryViews.fold(name)
+        return when {
+            words.isEmpty() -> 0
+            folded == words -> 3
+            folded.startsWith(words) -> 2
+            words in folded -> 1
+            else -> 0
+        }
+    }
+
+    /** The candidate of one group whose name answers [query] best; the first of equals. */
+    fun <T> best(candidates: List<T>, query: String, name: (T) -> String): T? = candidates.maxByOrNull { closeness(name(it), query) }
+
+    /** The item of [query] whose title comes first from the typed words on: the one with that very title, or one starting with them. */
+    fun titled(browse: LibraryBrowse, query: ItemQuery, words: String): List<LibraryItem> =
+        browse.page(query.copy(order = ItemOrder.TITLE), PageDirection.AT, listOf(LibraryViews.fold(words.trim()), ""), 1).items
+
+    /** Which of [names] (one per group, in the order that wins a draw: artist, album, song, video, playlist) is the top result; -1 for none. */
+    fun top(names: List<String?>, query: String): Int {
+        val scores = names.map { if (it == null) -1 else closeness(it, query) }
+        val best = scores.maxOrNull() ?: return -1
+        return if (best < 0) -1 else scores.indexOf(best)
     }
 
     /**

@@ -30,3 +30,6 @@ fun spaceTone(space: Space, index: Int = 0): SpaceTone = spaceToneOf(space.color
 
 @Composable
 fun spaceTone(color: SpaceColor): SpaceTone = spaceToneOf(color, Studio.colors.dark)
+
+/** Covers for items without artwork, picked by title. */
+val ArtTints: List<Color> = listOf(0xFF456FEA, 0xFF7C5CFF, 0xFF1FA67A, 0xFFE08A2E, 0xFFD2557A, 0xFF2E9FC5).map { Color(it) }

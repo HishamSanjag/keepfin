@@ -32,6 +32,8 @@ object SettingsGroups {
     const val DEVICES_ADVANCED = "devices-advanced"
     const val SERVER = "server"
     const val APPEARANCE = "appearance"
+    const val LOOK = "look"
+    const val PAGES = "pages"
     const val START = "start"
     const val NOTIFICATIONS = "notifications"
     const val UPDATES = "updates"
@@ -146,9 +148,21 @@ object SettingsIndex {
         SettingsEntry(app.keepfin.core.places.Vocabulary.keepOn("this phone"), SettingsCategory.SERVER, SettingsGroups.SERVER, "server keep files offline spaces playlists automatic size"),
         SettingsEntry("Download on this phone even when the server is reachable", SettingsCategory.SERVER, SettingsGroups.SERVER, "server downloads here"),
         // Appearance
-        SettingsEntry("Theme", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "light dark system"),
-        SettingsEntry("Pure black", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "oled dark amoled", "setting-pure-black"),
-        SettingsEntry("Material You colors", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "wallpaper dynamic color", "setting-dynamic-color"),
+        SettingsEntry("Look", SettingsCategory.APPEARANCE, SettingsGroups.LOOK, "layout arrangement standard music first video first compact", "setting-look"),
+        SettingsEntry("Card size", SettingsCategory.APPEARANCE, SettingsGroups.LOOK, "bigger smaller cards covers", "setting-card-size"),
+        SettingsEntry("Text under cards", SettingsCategory.APPEARANCE, SettingsGroups.LOOK, "titles captions names", "setting-card-size"),
+        SettingsEntry("Theme", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "light dark system pure black oled amoled ink onyx slate cobalt night cream cinema dusk pine ember porcelain mist", "setting-theme"),
+        SettingsEntry("Accent", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "colour color material you wallpaper phone custom blue", "setting-accent"),
+        SettingsEntry("Corners", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "round sharp shape", "setting-corners"),
+        SettingsEntry("Density", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "compact roomy spacing rows", "setting-density"),
+        SettingsEntry("Typeface", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "font letters", "setting-typeface"),
+        SettingsEntry("Colour from artwork", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "color cover tint wash", "setting-artwork"),
+        SettingsEntry("More contrast", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "high contrast readable accessibility", "setting-contrast"),
+        SettingsEntry("Reset look", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "default theme", "setting-reset-look"),
+        SettingsEntry("Pages", SettingsCategory.APPEARANCE, SettingsGroups.PAGES, "customize sections sort grid list locked unlock", "setting-pages"),
+        SettingsEntry("Lock all pages", SettingsCategory.APPEARANCE, SettingsGroups.PAGES, "locked protect", "setting-lock-all"),
+        SettingsEntry("Reset all pages", SettingsCategory.APPEARANCE, SettingsGroups.PAGES, "default layout", "setting-reset-all"),
+        SettingsEntry("Share your look", SettingsCategory.APPEARANCE, SettingsGroups.PAGES, "copy code paste code send export import", "setting-share-look"),
         SettingsEntry("App icon", SettingsCategory.APPEARANCE, SettingsGroups.APPEARANCE, "launcher logo"),
         SettingsEntry("Open Keepfin on", SettingsCategory.APPEARANCE, SettingsGroups.START, "start page home library downloads"),
         SettingsEntry("Offer copied links", SettingsCategory.APPEARANCE, SettingsGroups.START, "clipboard paste link", "setting-offer-copied-links"),

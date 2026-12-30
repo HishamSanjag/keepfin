@@ -273,15 +273,15 @@ fun SpaceEditorSheet(vm: StudioViewModel, space: Space?, onDismiss: () -> Unit, 
 private fun TypeCard(title: String, body: String, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(12.dp), color = if (selected) colors.primaryContainer else Color0,
+        shape = MaterialTheme.shapes.medium, color = if (selected) colors.primaryContainer else Color0,
         border = if (selected) BorderStroke(1.5.dp, colors.primary) else BorderStroke(1.dp, colors.outlineVariant),
         modifier = Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).testTag(tag),
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RadioButton(selected = selected, onClick = null, enabled = enabled)
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f))
-                Text(body, fontSize = 12.sp, lineHeight = 17.sp, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f))
+                Text(body, style = MaterialTheme.typography.bodySmall, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
         }
     }
@@ -317,7 +317,7 @@ private fun IconSwatch(icon: SpaceIcon, selected: Boolean, accent: androidx.comp
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(if (selected) accent else colors.surfaceContainerHigh),
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.medium).background(if (selected) accent else colors.surfaceContainerHigh),
             contentAlignment = Alignment.Center,
         ) { Icon(icon.vector(), contentDescription = null, tint = if (selected) onAccent else colors.onSurfaceVariant, modifier = Modifier.size(22.dp)) }
     }

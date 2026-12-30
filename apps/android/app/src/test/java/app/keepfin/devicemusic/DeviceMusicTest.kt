@@ -173,6 +173,25 @@ class DeviceMusicTest {
         assertEquals(listOf("a", "c", "e", "g"), browse.all(byTitle, pageSize = 2).map { it.title })
         assertEquals(4, browse.count(byTitle))
     }
+    @Test fun albumsAndArtistsOfEverySpaceIncludeThePhoneOnes() {
+        source.files = listOf(file(1, "b.mp3", album = "Beta", artist = "Artist"), file(2, "z.mp3", album = "Zulu", artist = "Phone Only"))
+        on()
+        val own = app.keepfin.LibraryItem(
+            "m0", "music", "u0", "", app.keepfin.LibraryItemKind.AUDIO, "a", artist = "Artist", album = "Alpha", size = 1, modifiedAt = 0, addedAt = 1_000L,
+        )
+        val browse = DeviceAwareBrowse(app.keepfin.MemoryBrowse({ listOf(own) }, kotlinx.coroutines.flow.MutableStateFlow(0L))) { manager.browse }
+        val all = ItemQuery()
+        assertEquals(listOf("Alpha", "Beta", "Zulu"), browse.albums(all, null, 10).map { it.title })
+        assertEquals(listOf("Alpha", "Beta"), browse.albums(all, null, 2).map { it.title })
+        assertEquals(3, browse.albumCount(all))
+        assertEquals(listOf("Artist" to 2, "Phone Only" to 1), browse.artists(all, null, 10).map { it.name to it.songs })
+        assertEquals(2, browse.artistCount(all))
+        assertEquals(2, browse.artist("artist", null)!!.songs)
+        assertEquals(listOf("Alpha", "Beta"), browse.albumsOfArtist("artist", null).map { it.title })
+        assertEquals(DEVICE_SPACE_ID, browse.artist("phone only", null)!!.cover!!.space)
+        assertEquals(1, browse.artists(ItemQuery(spaces = listOf("music")), null, 10).size)
+    }
+
     @Test fun missingPermissionHidesTheRowsWithoutDeletingThem() {
         source.files = listOf(file(1, "a.mp3"))
         on()

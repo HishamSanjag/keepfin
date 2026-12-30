@@ -1,5 +1,7 @@
 package app.keepfin.ui.updates
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -103,20 +105,20 @@ fun UpdateBanner(vm: StudioViewModel, modifier: Modifier = Modifier) {
     }
     val action = if (state.phase == "ready") "Install" else "Update"
     Row(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.primaryContainer)
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(colors.primaryContainer)
             .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 6.dp).testTag(UiTags.UPDATE_BANNER),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Outlined.FileDownload, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            Text(highlight ?: "See what is new before you update", fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = colors.onPrimaryContainer, maxLines = 2, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(highlight ?: "See what is new before you update", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Button(
             onClick = vm.updatesFlow::showUpdateSheet, contentPadding = PaddingValues(horizontal = 14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction),
             modifier = Modifier.height(36.dp).testTag(UiTags.UPDATE_BANNER_ACTION),
-        ) { Text(action, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+        ) { Text(action, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         IconButton(onClick = vm.updatesFlow::hideUpdateBanner, modifier = Modifier.size(40.dp).testTag(UiTags.UPDATE_BANNER_HIDE)) {
             Icon(Icons.Outlined.Close, contentDescription = "Hide for this version", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
@@ -140,35 +142,35 @@ fun UpdateDialog(vm: StudioViewModel) {
     val colors = MaterialTheme.colorScheme
     val detail = if (state.size > 0) "${Format.bytes(state.size)} · your downloads and library stay." else "Your downloads and library stay."
     BasicAlertDialog(onDismissRequest = vm.updatesFlow::updateLater, modifier = Modifier.testTag(UiTags.UPDATE_DIALOG)) {
-        Surface(shape = RoundedCornerShape(28.dp), color = colors.surface, tonalElevation = 6.dp, modifier = Modifier.width(328.dp)) {
+        Surface(shape = MaterialTheme.shapes.large, color = colors.surface, tonalElevation = 6.dp, modifier = Modifier.width(328.dp)) {
             Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(44.dp).clip(CircleShape).background(colors.primaryContainer).align(Alignment.CenterHorizontally), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.FileDownload, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                 }
                 Text(
-                    "Keepfin $version is available", fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                    "Keepfin $version is available", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().semantics { heading() },
                 )
                 if (bullets.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     bullets.forEach { bullet ->
                         Row {
-                            Text("•", fontSize = 14.sp, color = colors.onSurfaceVariant, modifier = Modifier.width(16.dp))
-                            Text(bullet, fontSize = 14.sp, lineHeight = 21.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            Text("•", style = MaterialTheme.typography.note, color = colors.onSurfaceVariant, modifier = Modifier.width(16.dp))
+                            Text(bullet, style = MaterialTheme.typography.note, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
                         }
                     }
                 }
-                Text(detail, fontSize = 13.sp, color = colors.onSurfaceVariant)
+                Text(detail, style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
                 Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Button(
                         onClick = vm.updatesFlow::updateNow, colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(UiTags.UPDATE_NOW),
-                    ) { Text("Update now", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                    ) { Text("Update now", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         TextButton(onClick = vm.updatesFlow::skipUpdate, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.UPDATE_SKIP)) {
-                            Text("Skip this version", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+                            Text("Skip this version", style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
                         }
                         TextButton(onClick = vm.updatesFlow::updateLater, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.UPDATE_LATER)) {
-                            Text("Later", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Later", style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

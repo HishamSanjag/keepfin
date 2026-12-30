@@ -1,5 +1,7 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -229,7 +231,7 @@ internal fun hasOwnLibrary(choice: app.keepfin.copies.PeerChoiceUi?): Boolean = 
 @Composable
 internal fun DifferentLibrariesContent(name: String, onContinue: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(differentLibrariesText(name), fontSize = 14.sp, lineHeight = 21.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(SetupTags.DIFFERENT))
+        Text(differentLibrariesText(name), style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(SetupTags.DIFFERENT))
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SetupTags.DIFFERENT_OK)) { Text("Continue") }
     }
 }
@@ -253,8 +255,8 @@ internal fun pairedBy(paired: List<app.keepfin.net.PairedDeviceUi>, fingerprint:
 @Composable
 internal fun SetupPromptContent(name: String, onSetUp: () -> Unit, onLater: () -> Unit) {
     Column(Modifier.testTag(SetupTags.PROMPT), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Choose what stays up to date.", fontSize = 15.sp, lineHeight = 21.sp)
-        Text("Your library list stays in step by itself. You pick which files $name keeps copies of.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Choose what stays up to date.", style = MaterialTheme.typography.bodyMedium)
+        Text("Your library list stays in step by itself. You pick which files $name keeps copies of.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onSetUp, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(SetupTags.PROMPT_SET_UP)) { Text("Set up") }
             OutlinedButton(onClick = onLater, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(SetupTags.PROMPT_LATER)) { Text("Later") }
@@ -325,10 +327,10 @@ fun DeviceSetupSheet(
                         if (step == 1) "What stays up to date" else "Review and start",
                         style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() },
                     )
-                    Text(if (step == 1) "Step 1 of 2 · $deviceName" else "Step 2 of 2 · $deviceName", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (step == 1) "Step 1 of 2 · $deviceName" else "Step 2 of 2 · $deviceName", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (step == 1) StepOne(deviceName, ui, choices, { choices = it }, everything, allowed, choice?.why, onCheckAgain = { scope.launch(Dispatchers.IO) { runCatching { copies.refresh() } } })
                     else StepTwo(deviceName, choices.direction, preview, checking, onCheckAgain = { attempt++ })
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp, modifier = Modifier.testTag(SetupTags.ERROR)) }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note, modifier = Modifier.testTag(SetupTags.ERROR)) }
                 }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (step == 1) {
@@ -369,23 +371,23 @@ private fun StepOne(
     Column(Modifier.testTag(SetupTags.STEP1), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             "Your library list (names, playlists, what you played) stays in step by itself. It is small.",
-            fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.testTag(SetupTags.LIST_NOTE),
+            style = MaterialTheme.typography.note, modifier = Modifier.testTag(SetupTags.LIST_NOTE),
         )
         if (!allowed) {
             Column(Modifier.testTag(SetupTags.NOT_ALLOWED), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(why?.takeIf { it.isNotBlank() } ?: "$name can't keep a copy right now.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.error)
-                Text("On $name, open Devices, open this phone and turn on Keep a copy here.", fontSize = 14.sp, lineHeight = 20.sp)
+                Text(why?.takeIf { it.isNotBlank() } ?: "$name can't keep a copy right now.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error)
+                Text("On $name, open Devices, open this phone and turn on Keep a copy here.", style = MaterialTheme.typography.note)
                 OutlinedButton(onClick = onCheckAgain, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.CHECK_AGAIN)) { Text("Check again") }
             }
         }
-        Text("Files to keep up to date", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
-        if (everything) Text("Everything in your library.", fontSize = 14.sp)
+        Text("Files to keep up to date", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.semantics { heading() })
+        if (everything) Text("Everything in your library.", style = MaterialTheme.typography.note)
         for ((id, spaceName) in ui.spaces) {
             val on = id in c.spaces
             CheckRow(spaceName, on, SetupTags.space(id)) { v -> onChange(c.copy(spaces = if (v) c.spaces + id else c.spaces - id)) }
         }
         if (!everything) CheckRow("Favourites", c.favourites, SetupTags.FAVOURITES) { v -> onChange(c.copy(favourites = v)) }
-        Text("Which way do files go?", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+        Text("Which way do files go?", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
         DirectionRow("Both ways", "New files on either device appear on the other.", c.direction == SetupDirection.BOTH_WAYS, SetupTags.BOTH_WAYS) { onChange(c.copy(direction = SetupDirection.BOTH_WAYS)) }
         DirectionRow("Only to $name", "This phone's files go there. Nothing comes back.", c.direction == SetupDirection.ONLY_TO, SetupTags.ONLY_TO) { onChange(c.copy(direction = SetupDirection.ONLY_TO)) }
         SwitchRow("Keep it up to date by itself", c.auto, { onChange(c.copy(auto = it)) }, subtitle = "It syncs when your library changes and when $name is back.", tag = SetupTags.AUTO)
@@ -399,7 +401,7 @@ private fun CheckRow(label: String, checked: Boolean, tag: String, onChange: (Bo
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Checkbox(checked, onCheckedChange = null)
-        Text(label, fontSize = 15.sp)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -411,8 +413,8 @@ private fun DirectionRow(title: String, line: String, selected: Boolean, tag: St
     ) {
         RadioButton(selected, onClick = null)
         Column {
-            Text(title, fontSize = 15.sp)
-            Text(line, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(line, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -421,24 +423,24 @@ private fun DirectionRow(title: String, line: String, selected: Boolean, tag: St
 private fun StepTwo(name: String, direction: SetupDirection, preview: CopyPreview?, checking: Boolean, onCheckAgain: () -> Unit) {
     Column(Modifier.testTag(SetupTags.STEP2), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (checking || preview == null) {
-            Text("Checking what would happen…", fontSize = 14.sp, modifier = Modifier.testTag(SetupTags.CHECKING))
+            Text("Checking what would happen…", style = MaterialTheme.typography.note, modifier = Modifier.testTag(SetupTags.CHECKING))
             LinearProgressIndicator(Modifier.fillMaxWidth())
             return@Column
         }
         val s = reviewSummary(preview, name, direction)
-        s.problem?.let { Text(it, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(SetupTags.PROBLEM)) }
+        s.problem?.let { Text(it, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(SetupTags.PROBLEM)) }
         if (s.problem == null || s.toDevice != null) {
-            s.note?.let { Text(it, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            s.toDevice?.let { Text(it, fontSize = 15.sp, modifier = Modifier.testTag(SetupTags.TO_DEVICE)) }
-            s.toHere?.let { Text(it, fontSize = 15.sp, modifier = Modifier.testTag(SetupTags.TO_HERE)) }
-            s.room?.takeIf { s.problem == null }?.let { Text(it, fontSize = 14.sp, modifier = Modifier.testTag(SetupTags.ROOM)) }
+            s.note?.let { Text(it, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            s.toDevice?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(SetupTags.TO_DEVICE)) }
+            s.toHere?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(SetupTags.TO_HERE)) }
+            s.room?.takeIf { s.problem == null }?.let { Text(it, style = MaterialTheme.typography.note, modifier = Modifier.testTag(SetupTags.ROOM)) }
         }
-        if (s.ready) Text("The first sync only adds files. Nothing is removed or replaced.", fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.testTag(SetupTags.ADDS_ONLY))
+        if (s.ready) Text("The first sync only adds files. Nothing is removed or replaced.", style = MaterialTheme.typography.note, modifier = Modifier.testTag(SetupTags.ADDS_ONLY))
         if (s.ready && s.differs.isNotEmpty()) {
             Column(Modifier.testTag(SetupTags.DIFFERS), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Files that differ: Keepfin keeps both until you choose", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                for (d in s.differs) Text(d, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (s.differsMore > 0) Text("and ${s.differsMore} more", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Files that differ: Keepfin keeps both until you choose", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                for (d in s.differs) Text(d, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (s.differsMore > 0) Text("and ${s.differsMore} more", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (!s.ready) TextButton(onClick = onCheckAgain, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.RETRY)) { Text("Check again") }

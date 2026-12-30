@@ -2,6 +2,9 @@
 
 package app.keepfin.ui.setup
 
+import app.keepfin.ui.theme.overline
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -224,7 +227,7 @@ private fun ProgressBar(current: Int, count: Int, modifier: Modifier = Modifier)
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(count) { i ->
-            Surface(Modifier.weight(1f).height(4.dp), shape = RoundedCornerShape(2.dp), color = if (i <= current) colors.primary else colors.surfaceContainerHighest) {}
+            Surface(Modifier.weight(1f).height(4.dp), shape = RoundedCornerShape(50), color = if (i <= current) colors.primary else colors.surfaceContainerHighest) {}
         }
     }
 }
@@ -232,9 +235,9 @@ private fun ProgressBar(current: Int, count: Int, modifier: Modifier = Modifier)
 @Composable
 private fun PageHead(eyebrow: String, title: String, body: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(eyebrow.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.primary)
-        Text(title, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        if (body != null) Text(body, fontSize = 16.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(eyebrow.uppercase(), style = MaterialTheme.typography.overline, color = MaterialTheme.colorScheme.primary)
+        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        if (body != null) Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -252,26 +255,26 @@ private fun WelcomePage(words: StartWords) {
     }
     // the sites it works with, by name, and the music services it matches on YouTube Music
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(words.sitesTitle, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(words.sitesTitle, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(
             Modifier.testTag(StartTags.SITES), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             words.sites.forEach { site ->
                 Surface(shape = CircleShape, color = Color.Transparent, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                    Text(site, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text(site, style = MaterialTheme.typography.caption, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
             }
-            Text(words.sitesMore, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            Text(words.sitesMore, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
         }
-        Text(words.musicLinks, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(words.musicLinks, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun LineText(line: StartLine, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(line.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
-        Text(line.body, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(line.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        Text(line.body, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -282,14 +285,14 @@ private fun HowPage(words: StartWords) {
         words.steps.forEachIndexed { i, line ->
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                 Surface(Modifier.size(32.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                    Box(contentAlignment = Alignment.Center) { Text("${i + 1}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+                    Box(contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
                 }
                 LineText(line, Modifier.weight(1f).padding(top = 4.dp))
             }
         }
     }
     // signing in is not a start step; this says where it lives for the videos that need it
-    Surface(Modifier.fillMaxWidth().testTag(StartTags.SIGN_IN_TIP), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(Modifier.fillMaxWidth().testTag(StartTags.SIGN_IN_TIP), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.AutoMirrored.Outlined.Login, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             LineText(words.signIn, Modifier.weight(1f))
@@ -302,7 +305,7 @@ private fun ModePage(words: StartWords, complete: Boolean, onComplete: (Boolean)
     PageHead(words.modeEyebrow, words.modeTitle)
     ModeCard(words.complete, complete, StartTags.MODE_COMPLETE, badge = words.recommended, picture = { LibraryPicture(it) }) { onComplete(true) }
     ModeCard(words.downloads, !complete, StartTags.MODE_DOWNLOADS, badge = null, picture = { DownloaderPicture(it) }) { onComplete(false) }
-    Text(words.modeLater, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(words.modeLater, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -346,11 +349,11 @@ private fun FolderPage(words: StartWords, ui: SetupUi, actions: SetupActions, on
             Icon(Icons.Outlined.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
                 if (folder == null || noneThere) {
-                    Text(RECOMMENDED_PLACE, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
-                    Text(words.recommended, fontSize = 13.sp, color = colors.onSurfaceVariant)
+                    Text(RECOMMENDED_PLACE, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
+                    Text(words.recommended, style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
                 } else {
-                    Text(folder.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
-                    folder.freeBytes?.let { Text("${Format.bytes(it)} free", fontSize = 13.sp, color = colors.onSurfaceVariant) }
+                    Text(folder.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
+                    folder.freeBytes?.let { Text("${Format.bytes(it)} free", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant) }
                 }
             }
             if (!ui.startReady) TextButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp).testTag(StartTags.CHANGE)) { Text("Change") }
@@ -379,11 +382,11 @@ private fun FolderPage(words: StartWords, ui: SetupUi, actions: SetupActions, on
     if (!ui.startReady) {
         TextButton(onClick = actions::chooseExisting, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp).testTag(StartTags.HAVE_FOLDER)) { Text(words.haveFolder) }
         Column(Modifier.clickable(enabled = !ui.busy, role = Role.Button, onClick = onAdvanced).testTag(StartTags.ADVANCED).padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${words.advanced} ›", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = colors.primary, modifier = Modifier.heightIn(min = 24.dp))
-            Text(words.advancedHint, fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+            Text("${words.advanced} ›", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = colors.primary, modifier = Modifier.heightIn(min = 24.dp))
+            Text(words.advancedHint, style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
         }
     }
-    Text(words.folderLater, fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+    Text(words.folderLater, style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
 }
 
 // ------------------------------------------------------------------------------------------------ the permissions
@@ -432,7 +435,7 @@ private fun PermissionsPage(words: StartWords, complete: Boolean, onNotification
             ) { if (notificationRefusals >= 2) openSettings() else notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
     }
-    Text(words.permissionsLater, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(words.permissionsLater, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -445,7 +448,7 @@ private fun PermissionRow(words: StartWords, icon: ImageVector, line: StartLine,
             LineText(line, Modifier.weight(1f))
             if (granted) Row(Modifier.testTag(grantedTag).heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = colors.primary, modifier = Modifier.size(20.dp))
-                Text(words.granted, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.primary)
+                Text(words.granted, style = MaterialTheme.typography.note, fontWeight = FontWeight.Medium, color = colors.primary)
             } else FilledTonalButton(onClick = onGrant, modifier = Modifier.heightIn(min = 48.dp).testTag(grantTag)) { Text(words.grant) }
         }
     }
@@ -475,7 +478,7 @@ private fun PrimaryButton(
     Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Button(onClick = onClick, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(StartTags.PRIMARY)) {
             if (ui.busy) { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary); Spacer(Modifier.width(10.dp)) }
-            Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.keepfin.ui.activity
 
+import app.keepfin.ui.theme.caption
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
@@ -169,7 +170,7 @@ fun ActivityScreen(vm: StudioViewModel, onBack: () -> Unit) {
                     days.forEach { day ->
                         item(key = "day-${day.label}", contentType = "day") {
                             Text(
-                                day.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                day.label, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
                             )
                         }
@@ -230,12 +231,12 @@ private fun ActivityRow(entry: ActivityEntry, time: String, onAction: (ActivityA
                         .semantics(mergeDescendants = true) { if (!entry.read) stateDescription = "Unread" },
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(entry.title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(8.dp))
                         Text(time, style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                     entry.detail?.let { detail ->
-                        Text(detail, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(detail, style = MaterialTheme.typography.caption, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 if (actions.isNotEmpty()) Row(Modifier.offset(x = (-8).dp)) {
@@ -257,7 +258,7 @@ private fun ActivityRow(entry: ActivityEntry, time: String, onAction: (ActivityA
 @Composable
 private fun EntryArt(entry: ActivityEntry) {
     if (entry.thumbnail != null) {
-        MediaThumb(entry.thumbnail, Modifier.size(40.dp), audio = true, shape = RoundedCornerShape(8.dp))
+        MediaThumb(entry.thumbnail, Modifier.size(40.dp), audio = true, shape = MaterialTheme.shapes.small)
         return
     }
     val icon = when (entry.kind) {

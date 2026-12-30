@@ -75,7 +75,7 @@ class SharedScreensUiTest {
         val api = api()
         showScreen(api)
         rule.onNodeWithTag(SharedTags.KEEP).performClick()
-        assertTrue(api.calls.contains("keep:sp1:true"))
+        rule.waitUntil(5_000) { api.calls.contains("keep:sp1:true") }
     }
 
     @Test fun favouriteAndAddToPlaylistReachTheEngine() {

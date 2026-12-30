@@ -1,5 +1,28 @@
 package app.keepfin.ui.search
 
+import app.keepfin.core.layout.Page
+import app.keepfin.core.layout.SectionPref
+import app.keepfin.ui.library.CompactRow
+import app.keepfin.ui.library.albumEntry
+import app.keepfin.ui.library.artistEntry
+import app.keepfin.ui.library.itemEntry
+import app.keepfin.ui.library.musicVideoEntry
+import app.keepfin.ui.media.EditPageButton
+import app.keepfin.ui.media.Entry
+import app.keepfin.ui.media.SectionHeader
+import app.keepfin.ui.media.SectionSpec
+import app.keepfin.ui.media.editSections
+import app.keepfin.ui.media.rememberPageEditor
+import app.keepfin.ui.media.viewSection
+import app.keepfin.ui.model.ScrollToTopOnTap
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import app.keepfin.ui.theme.heading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,15 +71,12 @@ import app.keepfin.ArtistGroup
 import app.keepfin.LibraryCollection
 import app.keepfin.core.layout.CardKind
 import app.keepfin.core.layout.SectionStyle
-import app.keepfin.ui.library.AlbumCard
-import app.keepfin.ui.library.ArtistCard
-import app.keepfin.ui.library.MusicVideoCard
 import app.keepfin.ui.library.MusicVideoEntry
 import app.keepfin.ui.media.CardActions
+import app.keepfin.ui.media.EditBar
 import app.keepfin.ui.media.ItemCard
 import app.keepfin.ui.media.MediaCard
 import app.keepfin.ui.media.SectionHead
-import app.keepfin.ui.media.section
 import app.keepfin.LibraryItem
 import app.keepfin.LibraryItemKind
 import app.keepfin.ui.Links
@@ -135,6 +155,8 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
     val focus = filter
     val songRows by rememberTop(browse, songsQ, if (typed && focus == SearchFilter.ALL) shown else 0)
     val videoRows by rememberTop(browse, videosQ, if (typed && focus == SearchFilter.ALL) CARD_LIMIT else 0)
+    // the newest rows may leave out the one with the very title
+    val titled by rememberBrowsed(browse, Triple(songsQ, videosQ, typed), emptyList<LibraryItem>()) { if (typed) SearchLogic.titled(it, songsQ, query) + SearchLogic.titled(it, videosQ, query) else emptyList() }
     // a song's music video is a video too: it shows with the Videos
     val musicVideos by rememberMusicVideos(browse, query, if (typed && (focus == SearchFilter.ALL || focus == SearchFilter.VIDEOS)) 500 else 0)
     val photoRows by rememberTop(browse, photosQ, if (typed && focus == SearchFilter.ALL) CARD_LIMIT else 0)
@@ -153,13 +175,39 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
         SearchFilter.ARTISTS -> artistCount
         SearchFilter.PLAYLISTS -> playlists.size
     }
+    val editor = rememberPageEditor(Page.Search, vm.prefs)
+    val cards = SearchCards(
+        ui, vm, videoRows, videoCount, musicVideos, artistRows?.items.orEmpty(), artistCount, albumRows?.items.orEmpty(), albumCount, playlists,
+        photoRows, photoCount,
+    )
+    val sections = editor.sections.mapNotNull { pref ->
+        val rows = SongRows(songRows, songCount, pref.style, { item -> ui.playFrom(songsQ, item) }, playing.value)
+        searchSection(pref.id, cards, rows) { filter = it }?.let { pref to it }
+    }
+    val recorded by rememberUpdatedState(query)
+    DisposableEffect(Unit) { onDispose { vm.prefs.rememberSearch(recorded) } }
+    val listState = rememberLazyListState()
+    ScrollToTopOnTap(vm.places, listState)
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val moving = (from.key as? String)?.removePrefix("section-")
+        val target = (to.key as? String)?.takeIf { it.startsWith("section-") }?.removePrefix("section-")
+        if (moving != null && target != null) editor.drag(moving, target)
+    }
     CompositionLocalProvider(LocalSelectable provides false) {
         // pinned: the title and the field stay while the results scroll
         Column(modifier.fillMaxSize()) {
-        app.keepfin.ui.TabHeader(vm, "Search", null, search = false)
-        SearchField(query, vm::typeSearch, "Search your library, or paste a link", Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.SEARCH_FIELD))
-        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(UiTags.SEARCH_SCREEN), contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+        app.keepfin.ui.TabHeader(vm, "Search", null, search = false, extra = { EditPageButton(editor, "Search") })
+        SearchField(
+            query, { next -> if (next.isEmpty()) vm.prefs.rememberSearch(query); vm.typeSearch(next) }, "Search your library, or paste a link",
+            Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.SEARCH_FIELD), onSearch = { vm.prefs.rememberSearch(query) },
+        )
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag(UiTags.SEARCH_SCREEN), state = listState, contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp)) {
+            if (editor.editing) {
+                editSections(editor, reorder, sections)
+                return@LazyColumn
+            }
             if (!typed) {
+                recentSearches(vm.prefs.recentSearches, vm::typeSearch, vm.prefs::forgetSearch)
                 item("hint", contentType = "empty") {
                     EmptyState(
                         art = EmptyArt.SEARCH, title = "Find anything you saved",
@@ -179,8 +227,11 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
                     }
                 }
             }
+            if (filter == SearchFilter.ALL && total > 0) item("top", contentType = "top") {
+                TopResult(cards, songRows, titled, query) { ui.playFrom(songsQ, it) }
+            }
             item("lib-head", contentType = "head") {
-                Text("In your library", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).testTag(UiTags.SEARCH_LIBRARY).semantics { heading() })
+                Text("In your library", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp).testTag(UiTags.SEARCH_LIBRARY).semantics { heading() })
             }
             val any = countOf(filter) > 0
             if (!any) item("none", contentType = "note") {
@@ -190,16 +241,15 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag(UiTags.SEARCH_NONE),
                 )
             }
-            if (filter == SearchFilter.ALL || filter == SearchFilter.SONGS) itemRowsGroup("songs", "Songs", songCount, songRows, songsPaged, shown, { filter = SearchFilter.SONGS }) { item ->
+            if (filter == SearchFilter.SONGS) itemRowsGroup("songs", "Songs", songCount, songRows, songsPaged, shown, { filter = SearchFilter.SONGS }) { item ->
                 ItemRow(item, ui, subtitleOf(item), playing = playing.value == item.id, onClick = { ui.playFrom(songsQ, item) })
             }
             if (filter == SearchFilter.ALL) {
-                cardGroups(
-                    SearchCards(
-                        ui, vm, videoRows, videoCount, musicVideos, artistRows?.items.orEmpty(), artistCount, albumRows?.items.orEmpty(), albumCount, playlists,
-                        photoRows, photoCount,
-                    ),
-                ) { filter = it }
+                sections.forEach { (pref, spec) ->
+                    viewSection(pref, spec)
+                    // a song's music video is a video too: it follows the Videos
+                    if (pref.id == "videos") viewSection(SectionPref("musicvideos", true, SectionStyle.Row), musicVideoSection(cards) { filter = it })
+                }
             } else {
                 if (filter == SearchFilter.VIDEOS) {
                     itemRowsGroup("videos", "Videos", videoCount, videoRows, videosPaged, shown, { filter = SearchFilter.VIDEOS }) { item ->
@@ -229,7 +279,7 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
                 }
             }
             item("online-head", contentType = "head") {
-                Text("On YouTube", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 2.dp).semantics { heading() })
+                Text("On YouTube", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 2.dp).semantics { heading() })
             }
             item("online", contentType = "online") {
                 OnlineRow(
@@ -241,6 +291,7 @@ fun SearchTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues,
             if (albumRows != null && filter == SearchFilter.ALBUMS) item("albums-end") { LaunchedEffect(albumRows.items.size) { if (albumRows.hasMore) albumRows.wantMore = true } }
             if (artistRows != null && filter == SearchFilter.ARTISTS) item("artists-end") { LaunchedEffect(artistRows.items.size) { if (artistRows.hasMore) artistRows.wantMore = true } }
         }
+        if (editor.editing) EditBar(vm.prefs, editor)
         }
     }
 }
@@ -270,29 +321,100 @@ private class SearchCards(
     val photoCount: Int,
 )
 
-/** The overview groups in Search's order after Songs: videos, artists, albums, playlists and collections, photos. */
-private fun LazyListScope.cardGroups(c: SearchCards, openGroup: (SearchFilter) -> Unit) {
-    fun head(name: String, shown: Int, count: Int, filter: SearchFilter) =
-        SectionHead(if (count > shown) ({ openGroup(filter) }) else null, "See all $count", "search-seeall-$name")
-    section("videos", "Videos", c.videos, CardKind.Video, SectionStyle.Row, { "videos-" + it.id }, head("videos", c.videos.size, c.videoCount, SearchFilter.VIDEOS)) { item ->
-        ItemCard(item, c.ui) { c.vm.play(listOf(item), 0) }
+private class SongRows(val items: List<LibraryItem>, val count: Int, val style: SectionStyle, val play: (LibraryItem) -> Unit, val playing: String?)
+
+private fun head(name: String, shown: Int, count: Int, filter: SearchFilter, openGroup: (SearchFilter) -> Unit) =
+    SectionHead(if (count > shown) ({ openGroup(filter) }) else null, "See all $count", "search-seeall-$name")
+
+/** One group of the overview as a section of the page, by its id in the saved layout. */
+private fun searchSection(id: String, c: SearchCards, songs: SongRows, openGroup: (SearchFilter) -> Unit): SectionSpec? = when (id) {
+    "songs" -> songs.items.take(GROUP_LIMIT).let { shown ->
+        SectionSpec(
+            id, "Songs", CardKind.Square, shown.map { item -> itemEntry(item, c.ui) { songs.play(item) } }, head("songs", shown.size, songs.count, SearchFilter.SONGS, openGroup),
+            rows = if (shown.isEmpty()) null else ({
+                items(shown, key = { "songs-" + it.id }) { item ->
+                    if (songs.style == SectionStyle.Compact) CompactRow(item, c.ui, songs.playing == item.id) { songs.play(item) }
+                    else ItemRow(item, c.ui, subtitleOf(item), playing = songs.playing == item.id, onClick = { songs.play(item) })
+                }
+            }),
+        )
     }
-    section(
-        "musicvideos", MusicVideoRows.SHELF, c.musicVideos.take(CARD_LIMIT), CardKind.Square, SectionStyle.Row, { "musicvideos-" + it.row.id },
-        head("musicvideos", CARD_LIMIT, c.musicVideos.size, SearchFilter.VIDEOS),
-    ) { MusicVideoCard(it, c.ui) }
-    section("artists", "Artists", c.artists.take(CARD_LIMIT), CardKind.Round, SectionStyle.Row, { "artists-" + it.key }, head("artists", CARD_LIMIT, c.artistCount, SearchFilter.ARTISTS)) { artist ->
-        ArtistCard(artist, Modifier.testTag("search-artist-${artist.name}")) { c.vm.openLibraryDeep(LibraryRoute.Artist(artist.cover?.space.orEmpty(), artist.name)) }
+    "videos" -> SectionSpec(id, "Videos", CardKind.Video, c.videos.map { item -> itemEntry(item, c.ui) { c.vm.play(listOf(item), 0) } }, head(id, c.videos.size, c.videoCount, SearchFilter.VIDEOS, openGroup))
+    "artists" -> SectionSpec(id, "Artists", CardKind.Round, c.artists.take(CARD_LIMIT).map { artistEntry(it, c.ui, "search-artist-${it.name}") }, head(id, CARD_LIMIT, c.artistCount, SearchFilter.ARTISTS, openGroup))
+    "albums" -> SectionSpec(id, "Albums", CardKind.Square, c.albums.take(CARD_LIMIT).map { albumEntry(it, c.ui, "search-album-${it.routeKey}") }, head(id, CARD_LIMIT, c.albumCount, SearchFilter.ALBUMS, openGroup))
+    "playlists" -> SectionSpec(
+        id, "Playlists and collections", CardKind.Square, c.playlists.take(CARD_LIMIT).map { collectionSearchEntry(it, c.ui, c.vm) },
+        head(id, CARD_LIMIT, c.playlists.size, SearchFilter.PLAYLISTS, openGroup),
+    )
+    "photos" -> SectionSpec(id, "Photos", CardKind.Photo, c.photos.map { item -> itemEntry(item, c.ui) { c.vm.play(c.photos, c.photos.indexOf(item)) } }, head(id, c.photos.size, c.photoCount, SearchFilter.PHOTOS, openGroup))
+    else -> null
+}
+
+private fun musicVideoSection(c: SearchCards, openGroup: (SearchFilter) -> Unit) = SectionSpec(
+    "musicvideos", MusicVideoRows.SHELF, CardKind.Square, c.musicVideos.take(CARD_LIMIT).map { musicVideoEntry(it, c.ui) },
+    head("musicvideos", CARD_LIMIT, c.musicVideos.size, SearchFilter.VIDEOS, openGroup),
+)
+
+private fun collectionSearchEntry(c: LibraryCollection, ui: LibraryUi, vm: StudioViewModel) = Entry(
+    key = c.id, title = c.name, line = collectionCardLine(c, c.itemIds.size), onClick = { vm.openLibraryDeep(collectionRoute(c)) }, tag = "search-playlist-${c.id}",
+    art = { modifier -> CollectionArt(c, ui, modifier) },
+) { CollectionSearchCard(c, ui, vm) }
+
+@Composable
+private fun CollectionArt(c: LibraryCollection, ui: LibraryUi, modifier: Modifier) {
+    val cover by rememberItem(ui.browse, c.coverItemId ?: c.itemIds.firstOrNull())
+    ArtTile(cover?.artModel(), c.name, LibraryItemKind.AUDIO, modifier)
+}
+
+/** The searches made before, while the field is empty; each can be run again or removed. */
+private fun LazyListScope.recentSearches(recent: List<String>, run: (String) -> Unit, forget: (String) -> Unit) {
+    if (recent.isEmpty()) return
+    item("recent-head", contentType = "head") { SectionHeader("Recent searches") }
+    items(recent, key = { "recent-$it" }, contentType = { "recent" }) { word ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Search again") { run(word) }.padding(start = 16.dp, end = 4.dp).testTag("recent-search"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(Icons.Outlined.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(word, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            IconButton(onClick = { forget(word) }) { Icon(Icons.Outlined.Close, contentDescription = "Remove $word") }
+        }
     }
-    section("albums", "Albums", c.albums.take(CARD_LIMIT), CardKind.Square, SectionStyle.Row, { "albums-" + it.key }, head("albums", CARD_LIMIT, c.albumCount, SearchFilter.ALBUMS)) { album ->
-        AlbumCard(album, Modifier.testTag("search-album-${album.routeKey}")) { c.vm.openLibraryDeep(LibraryRoute.Album(album.space, album.routeKey)) }
+}
+
+/** The one thing that answers the words best, above the groups. */
+@Composable
+private fun TopResult(c: SearchCards, songs: List<LibraryItem>, titled: List<LibraryItem>, query: String, play: (LibraryItem) -> Unit) {
+    val artist = SearchLogic.best(c.artists, query) { it.name }
+    val album = SearchLogic.best(c.albums, query) { it.title }
+    val music = c.vm.musicSpaceIds()
+    val (titledSongs, titledVideos) = titled.partition { it.kind == LibraryItemKind.AUDIO || it.space in music }
+    val song = SearchLogic.best(titledSongs + songs, query) { it.title }
+    val video = SearchLogic.best(titledVideos + c.videos, query) { it.title }
+    val playlist = SearchLogic.best(c.playlists, query) { it.name }
+    val names = listOf(artist?.name, album?.title, song?.title, video?.title, playlist?.name)
+    val entry = when (SearchLogic.top(names, query)) {
+        0 -> artist?.let { artistEntry(it, c.ui, "top-artist") } to "Artist"
+        1 -> album?.let { albumEntry(it, c.ui, "top-album") } to "Album"
+        2 -> song?.let { item -> itemEntry(item, c.ui) { play(item) } } to "Song"
+        3 -> video?.let { item -> itemEntry(item, c.ui) { c.vm.play(listOf(item), 0) } } to "Video"
+        4 -> playlist?.let { collectionSearchEntry(it, c.ui, c.vm) } to "Playlist"
+        else -> null to ""
     }
-    section(
-        "playlists", "Playlists and collections", c.playlists.take(CARD_LIMIT), CardKind.Square, SectionStyle.Row, { "playlists-" + it.id },
-        head("playlists", CARD_LIMIT, c.playlists.size, SearchFilter.PLAYLISTS),
-    ) { collection -> CollectionSearchCard(collection, c.ui, c.vm) }
-    section("photos", "Photos", c.photos, CardKind.Photo, SectionStyle.Row, { "photos-" + it.id }, head("photos", c.photos.size, c.photoCount, SearchFilter.PHOTOS)) { item ->
-        ItemCard(item, c.ui) { c.vm.play(c.photos, c.photos.indexOf(item)) }
+    val found = entry.first ?: return
+    androidx.compose.material3.Surface(
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("top-result"),
+    ) {
+        Row(Modifier.clickable(role = Role.Button, onClick = found.onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            found.art(Modifier.size(72.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Top result · ${entry.second}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(found.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                found.line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+        }
     }
 }
 

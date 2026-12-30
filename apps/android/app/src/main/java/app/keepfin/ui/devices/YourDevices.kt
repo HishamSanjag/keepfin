@@ -1,5 +1,8 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.tabular
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -119,8 +122,8 @@ private val CHIPS = listOf(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PermissionChips(p: PairedDeviceUi, lib: app.keepfin.net.PairedLibraryUi, lead: String, controller: DevicesController, run: (() -> String?) -> Unit) {
-    Text(lead, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-    Text("Tap to allow or stop each one.", fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(lead, style = MaterialTheme.typography.caption, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+    Text("Tap to allow or stop each one.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         for (c in CHIPS) {
             val on = c.action.wire in lib.actions
@@ -130,7 +133,7 @@ private fun PermissionChips(p: PairedDeviceUi, lib: app.keepfin.net.PairedLibrar
                     val next = ACTION_LABELS.map { it.first }.filter { a -> if (a == c.action) !on else a.wire in lib.actions }
                     run { controller.setAccess(p.deviceId, lib.libraryId, next); null }
                 },
-                label = { Text(c.label, fontSize = 13.sp) },
+                label = { Text(c.label, style = MaterialTheme.typography.caption) },
                 leadingIcon = if (on) ({ Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer, selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -149,11 +152,11 @@ private fun ExtraChips(p: PairedDeviceUi, controller: DevicesController, run: ((
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(
             selected = p.allowMobileFiles, onClick = { run { controller.setAllowMobileFiles(p.deviceId, !p.allowMobileFiles); null } },
-            label = { Text("Files over mobile data", fontSize = 13.sp) },
+            label = { Text("Files over mobile data", style = MaterialTheme.typography.caption) },
             leadingIcon = if (p.allowMobileFiles) ({ Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }) else null,
             modifier = Modifier.semantics { contentDescription = "Files over mobile data. Files wait for Wi-Fi unless this is on. The library list always syncs." }.testTag(DevicesTags.MOBILE_FILES),
         )
-        for (s in p.shareable) AssistChip(onClick = { run { controller.shareLibrary(p.deviceId, s.libraryId); null } }, label = { Text("Share ${s.name}", fontSize = 13.sp) })
+        for (s in p.shareable) AssistChip(onClick = { run { controller.shareLibrary(p.deviceId, s.libraryId); null } }, label = { Text("Share ${s.name}", style = MaterialTheme.typography.labelMedium) })
     }
 }
 /** The small pill on the right: "Sync" while the device is reachable, "Retry" when it is offline. */
@@ -197,7 +200,7 @@ private fun PairedCard(
         // every row is the same height: icon, name + one line, the status chip, the chevron
         Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
+                Modifier.weight(1f).heightIn(min = 64.dp).clip(MaterialTheme.shapes.medium)
                     .semantics(mergeDescendants = true) { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                     .clickable(role = Role.Button, onClickLabel = if (expanded) "Collapse ${p.name}" else "Expand ${p.name}", onClick = onToggle)
                     .padding(horizontal = 12.dp, vertical = 8.dp).testTag(DevicesTags.paired(p.deviceId)),
@@ -208,8 +211,8 @@ private fun PairedCard(
                 }
                 Spacer(Modifier.size(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(p.name, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                    Text(reachLine(p), fontSize = 12.sp, lineHeight = 16.sp, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(p.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                    Text(reachLine(p), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.size(8.dp))
                 StatusChip(p)
@@ -231,7 +234,7 @@ private fun PairedCard(
             Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp).testTag(DevicesTags.DETAILS), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(statusSentence(p), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).testTag(DevicesTags.SYNC))
+                        Text(statusSentence(p), style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).testTag(DevicesTags.SYNC))
                         TextButton(
                             onClick = { run { controller.syncNow(p.deviceId); null } }, enabled = !syncing,
                             modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.syncNow(p.deviceId)),
@@ -239,7 +242,7 @@ private fun PairedCard(
                     }
                     if (copy != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(copyStatusSentence(copy, p.name), fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).testTag(SetupTags.copyStatus(p.deviceId)))
+                            Text(copyStatusSentence(copy, p.name), style = MaterialTheme.typography.caption, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).testTag(SetupTags.copyStatus(p.deviceId)))
                             if (copy.review > 0 && onReview != null) TextButton(onClick = onReview, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.reviewLink(p.deviceId))) { Text("Review") }
                         }
                     } else if (onSetUp != null) {
@@ -256,8 +259,8 @@ private fun PairedCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         // the normal font with tabular digits: some phones draw a monospace font as handwriting
-                        Text("Fingerprint ${p.fingerprint}", fontSize = 11.sp, lineHeight = 15.sp, style = TabularDigits, color = muted, maxLines = 2)
-                        p.address?.let { Text("Last address $it", fontSize = 11.sp, lineHeight = 15.sp, color = muted) }
+                        Text("Fingerprint ${p.fingerprint}", style = MaterialTheme.typography.labelSmall.tabular(), color = muted, maxLines = 2)
+                        p.address?.let { Text("Last address $it", style = MaterialTheme.typography.labelSmall, color = muted) }
                     }
                     TextButton(
                         onClick = { confirm = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.unpair(p.deviceId)),
@@ -272,10 +275,10 @@ private fun PairedCard(
             onDismissRequest = { confirm = false }, title = { Text("Unpair ${p.name}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("This phone forgets ${p.name}. It can no longer sync or ask for downloads. Copies already on either device stay.", fontSize = 14.sp)
-                    Text("In libraries both of you share, ${p.name} is revoked from now on: what it writes later is set aside. Anything it already copied stays with it.", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("This phone forgets ${p.name}. It can no longer sync or ask for downloads. Copies already on either device stay.", style = MaterialTheme.typography.note)
+                    Text("In libraries both of you share, ${p.name} is revoked from now on: what it writes later is set aside. Anything it already copied stays with it.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (state.libraries.any { l -> p.libraries.any { it.libraryId == l.libraryId } && !l.admin }) {
-                        Text("This phone does not administer every shared library. Unpair the device on the administrator device too.", fontSize = 14.sp, color = MaterialTheme.colorScheme.error)
+                        Text("This phone does not administer every shared library. Unpair the device on the administrator device too.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error)
                     }
                 }
             },
@@ -303,13 +306,13 @@ private fun StatusChip(p: PairedDeviceUi) {
     val good = p.online && p.lastSync != null
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (good) colors.secondaryContainer else colors.surfaceContainerHighest,
         contentColor = if (good) colors.onSecondaryContainer else colors.onSurfaceVariant,
         border = if (good) null else androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Text(
-            word, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+            word, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).testTag(DevicesTags.pill(p.deviceId)),
         )
     }

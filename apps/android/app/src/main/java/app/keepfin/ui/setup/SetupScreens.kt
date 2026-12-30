@@ -1,5 +1,9 @@
 package app.keepfin.ui.setup
 
+import app.keepfin.ui.theme.overline
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
+import app.keepfin.ui.theme.heading
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -227,11 +231,11 @@ private fun Header(ui: SetupUi) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         KeepfinMark(36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Keepfin", fontSize = 13.sp, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
-            Text("Step ${index + 1} of ${steps.size}: ${steps[index]}", fontSize = 12.sp, color = colors.onSurfaceVariant)
+            Text("Keepfin", style = MaterialTheme.typography.caption, color = colors.onSurface, fontWeight = FontWeight.SemiBold)
+            Text("Step ${index + 1} of ${steps.size}: ${steps[index]}", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 steps.forEachIndexed { i, _ ->
-                    Surface(Modifier.weight(1f).height(4.dp), shape = RoundedCornerShape(2.dp), color = if (i <= index) colors.primary else colors.surfaceContainerHighest) {}
+                    Surface(Modifier.weight(1f).height(4.dp), shape = RoundedCornerShape(50), color = if (i <= index) colors.primary else colors.surfaceContainerHighest) {}
                 }
             }
         }
@@ -241,8 +245,8 @@ private fun Header(ui: SetupUi) {
 @Composable
 private fun Title(text: String, hint: String? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text, fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        if (hint != null) Text(hint, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        if (hint != null) Text(hint, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -251,10 +255,10 @@ internal fun Alert(text: String, title: String? = null, tone: Tone = Tone.Info, 
     val colors = MaterialTheme.colorScheme
     val container = when (tone) { Tone.Info -> colors.primaryContainer; Tone.Warning -> colors.tertiaryContainer; Tone.Error -> colors.errorContainer }
     val content = when (tone) { Tone.Info -> colors.onPrimaryContainer; Tone.Warning -> colors.onTertiaryContainer; Tone.Error -> colors.onErrorContainer }
-    Surface(modifier.fillMaxWidth().testTag(if (tone == Tone.Error) SetupTags.ERROR else "setup-alert"), shape = RoundedCornerShape(14.dp), color = container, contentColor = content) {
+    Surface(modifier.fillMaxWidth().testTag(if (tone == Tone.Error) SetupTags.ERROR else "setup-alert"), shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (title != null) Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(text, fontSize = 14.sp, lineHeight = 20.sp)
+            if (title != null) Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(text, style = MaterialTheme.typography.note)
             actions()
         }
     }
@@ -263,7 +267,7 @@ internal fun Alert(text: String, title: String? = null, tone: Tone = Tone.Info, 
 @Composable
 internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = Studio.colors.raised,
+        modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
         border = if (Studio.colors.dark) null else BorderStroke(1.dp, Studio.colors.separator),
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() } }
 }
@@ -290,9 +294,9 @@ private fun RecommendedChoice(ui: SetupUi, actions: SetupActions) {
     ) {
         Icon(Icons.Outlined.CreateNewFolder, contentDescription = null, modifier = Modifier.size(22.dp))
         Spacer(Modifier.size(10.dp))
-        Text(SetupTexts.RECOMMENDED, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+        Text(SetupTexts.RECOMMENDED, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
     }
-    Text(SetupTexts.RECOMMENDED_HINT, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(SetupTexts.RECOMMENDED_HINT, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
     ConfirmSteps(Modifier.testTag(SetupTags.CONFIRM_STEPS))
 }
 
@@ -308,19 +312,19 @@ private fun Welcome(ui: SetupUi, actions: SetupActions) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KeepfinLogo(112.dp)
         Spacer(Modifier.height(4.dp))
-        Text(SetupTexts.WELCOME_TITLE, fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
-        Text(SetupTexts.WELCOME_HINT, fontSize = 16.sp, lineHeight = 22.sp, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 340.dp))
+        Text(SetupTexts.WELCOME_TITLE, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(SetupTexts.WELCOME_HINT, style = MaterialTheme.typography.bodyLarge, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 340.dp))
         Spacer(Modifier.height(12.dp))
         Button(
             onClick = actions::chooseRecommended, enabled = !ui.busy,
             modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 56.dp).testTag(SetupTags.RECOMMENDED),
-        ) { Text(SetupTexts.WELCOME_START, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
-        Text(SetupTexts.WELCOME_CONFIRM, fontSize = 13.sp, lineHeight = 18.sp, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp).testTag(SetupTags.CONFIRM_STEPS))
+        ) { Text(SetupTexts.WELCOME_START, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
+        Text(SetupTexts.WELCOME_CONFIRM, style = MaterialTheme.typography.caption, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp).testTag(SetupTags.CONFIRM_STEPS))
         if (more || folder != null) {
             Spacer(Modifier.height(4.dp))
             OutlinedButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 48.dp).testTag(SetupTags.ANOTHER)) { Text(SetupTexts.ANOTHER) }
             OutlinedButton(onClick = actions::chooseExisting, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp).heightIn(min = 48.dp).testTag(SetupTags.HAVE_FOLDER)) { Text(SetupTexts.HAVE_FOLDER) }
-            Text(SetupTexts.HAVE_FOLDER_HINT, fontSize = 13.sp, lineHeight = 18.sp, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp))
+            Text(SetupTexts.HAVE_FOLDER_HINT, style = MaterialTheme.typography.caption, color = muted, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 360.dp))
         } else {
             TextButton(onClick = { more = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.MORE)) { Text(SetupTexts.WELCOME_MORE) }
         }
@@ -348,13 +352,13 @@ private fun Where(ui: SetupUi, actions: SetupActions) {
         RecommendedChoice(ui, actions)
         Breadcrumb("Internal storage > Documents > Keepfin", Modifier.testTag(SetupTags.BREADCRUMB))
         OutlinedButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SetupTags.ANOTHER)) { Text(SetupTexts.ANOTHER) }
-        Text("${SetupTexts.ANOTHER_HINT} A memory card works as well.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${SetupTexts.ANOTHER_HINT} A memory card works as well.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
     } else Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
             Column(Modifier.weight(1f)) {
-                Text("Your Keepfin folder", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Keepfin keeps everything here.", fontSize = 16.sp, fontWeight = FontWeight.Medium, lineHeight = 21.sp)
+                Text("Your Keepfin folder", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Keepfin keeps everything here.", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
         }
         // the place it will be, as a breadcrumb
@@ -363,7 +367,7 @@ private fun Where(ui: SetupUi, actions: SetupActions) {
         val free = folder.freeBytes
         if (free != null) {
             if (needed != null && needed > 0) SpaceBar(needed, free, fits = needed <= free, modifier = Modifier.testTag(SetupTags.SPACE_BAR), format = Format::bytes)
-            else Text("${Format.bytes(free)} free", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Text("${Format.bytes(free)} free", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.ANOTHER)) { Text("Choose a different place") }
     }
@@ -393,18 +397,18 @@ private fun Earlier(ui: SetupUi, actions: SetupActions, askPermissions: (List<St
         Alert(SetupTexts.EARLIER_ASK, "Look for them?", Tone.Info)
     } else if (e.files > 0) {
         Card(Modifier.testTag(SetupTags.EARLIER_FOUND)) {
-            Text("${e.files} ${if (e.files == 1) "file" else "files"}, ${Format.bytes(e.bytes)}", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("${e.files} ${if (e.files == 1) "file" else "files"}, ${Format.bytes(e.bytes)}", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold)
             e.places.forEach { (name, count) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(placeIcon(name), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    Text(name, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     CountChip("$count")
                 }
             }
-            Text("Next you choose whether they move into the Keepfin folder or stay where they are. Nothing is removed until its copy has been checked.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Next you choose whether they move into the Keepfin folder or stay where they are. Nothing is removed until its copy has been checked.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else if (ui.busy) {
-        Text("Looking for your files…", fontSize = 14.sp)
+        Text("Looking for your files…", style = MaterialTheme.typography.note)
         LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
     }
     e.message?.let { Alert(it, null, Tone.Info) }
@@ -430,8 +434,8 @@ private fun WhatYouHave(ui: SetupUi, actions: SetupActions, askPermissions: (Lis
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
                 Icon(gainIcons.getOrElse(index) { Icons.Outlined.Folder }, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(text, fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(text, style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -444,7 +448,7 @@ private fun WhatYouHave(ui: SetupUi, actions: SetupActions, askPermissions: (Lis
             ui.busy -> "Looking at your library…"
             else -> "Your library could not be read."
         },
-        fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(SetupTags.SUMMARY),
+        style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(SetupTags.SUMMARY),
     )
 }
 
@@ -459,7 +463,7 @@ private fun counts(i: InventoryUi): String {
 /** A small capital label over a block of the plan screen ("WHERE", "WHAT MOVES IN"). */
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text.uppercase(), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
+    Text(text.uppercase(), style = MaterialTheme.typography.overline, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp).semantics { heading() })
 }
 
 /**
@@ -477,14 +481,14 @@ private fun PlanScreen(ui: SetupUi, actions: SetupActions, askPermissions: (List
         val folder = ui.folder
         Card(Modifier.testTag(SetupTags.WHERE_CARD)) {
             if (folder == null) {
-                Text("Keepfin keeps your library in one folder you choose.", fontSize = 14.sp, lineHeight = 20.sp, color = colors.onSurfaceVariant)
+                Text("Keepfin keeps your library in one folder you choose.", style = MaterialTheme.typography.note, color = colors.onSurfaceVariant)
                 Button(onClick = actions::chooseRecommended, enabled = !ui.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SetupTags.RECOMMENDED)) { Text("Use Documents › Keepfin") }
                 TextButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.ANOTHER)) { Text(SetupTexts.ANOTHER) }
             } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(folder.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
-                    folder.freeBytes?.let { Text("${Format.bytes(it)} free", fontSize = 13.sp, color = colors.onSurfaceVariant) }
+                    Text(folder.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.testTag(SetupTags.BREADCRUMB))
+                    folder.freeBytes?.let { Text("${Format.bytes(it)} free", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant) }
                 }
                 TextButton(onClick = actions::chooseAnother, enabled = !ui.busy, modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.CHANGE_PLACE)) { Text("Change") }
             }
@@ -507,8 +511,8 @@ private fun PlanScreen(ui: SetupUi, actions: SetupActions, askPermissions: (List
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(Icons.Outlined.History, contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("${inventory.others} other ${if (inventory.others == 1) "file" else "files"} Keepfin saved before", fontSize = 15.sp)
-                    Text("${Format.bytes(inventory.otherBytes)} your library did not list", fontSize = 13.sp, color = colors.onSurfaceVariant)
+                    Text("${inventory.others} other ${if (inventory.others == 1) "file" else "files"} Keepfin saved before", style = MaterialTheme.typography.bodyMedium)
+                    Text("${Format.bytes(inventory.otherBytes)} your library did not list", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
                 }
                 androidx.compose.material3.Switch(checked = inventory.includeOthers, onCheckedChange = { actions.includeOthers(it) }, modifier = Modifier.testTag(SetupTags.OTHERS_TOGGLE))
             }
@@ -527,8 +531,8 @@ private fun PlanScreen(ui: SetupUi, actions: SetupActions, askPermissions: (List
             if (plan.leaveCount > 0) append(" ${plan.leaveCount} stay where they are.")
             if (plan.foreignMoves > 0) append(" Android asks before removing the ${plan.foreignMoves} from before a reinstall.")
         }
-        Text(what, fontSize = 14.sp, lineHeight = 20.sp, color = colors.onSurfaceVariant)
-        Text("You can leave Keepfin while it works; it carries on next time.", fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
+        Text(what, style = MaterialTheme.typography.note, color = colors.onSurfaceVariant)
+        Text("You can leave Keepfin while it works; it carries on next time.", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
     }
     if (!plan.fits) Alert("Choose Keep in place for some spaces, or change the place to one with more room.", "There is not enough room (${plan.freeBytes?.let { Format.bytes(it) + " free" } ?: "unknown free space"})", Tone.Error)
     if (plan.permissions.isNotEmpty()) {
@@ -545,8 +549,8 @@ private fun SpaceLine(s: SpaceRow, actions: SetupActions) {
     Row(Modifier.fillMaxWidth().testTag("setup-space-${s.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(spaceIcon(s), contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
-            Text(s.name, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("${s.items} · ${Format.bytes(s.bytes)}", fontSize = 13.sp, color = colors.onSurfaceVariant)
+            Text(s.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text("${s.items} · ${Format.bytes(s.bytes)}", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
         }
         SingleChoiceSegmentedButtonRow {
             listOf(true to "Move", false to "Keep").forEachIndexed { i, (move, label) ->
@@ -559,7 +563,7 @@ private fun SpaceLine(s: SpaceRow, actions: SetupActions) {
                     colors = SegmentedButtonDefaults.colors(activeContainerColor = colors.primary, activeContentColor = colors.onPrimary, activeBorderColor = colors.primary),
                     modifier = Modifier.heightIn(min = 48.dp).testTag(SetupTags.choice(s.id, move))
                         .semantics { contentDescription = if (move) "Move ${s.name} into the Keepfin folder" else "Keep ${s.name} where it is" },
-                ) { Text(label, fontSize = 14.sp) }
+                ) { Text(label, style = MaterialTheme.typography.labelLarge) }
             }
         }
     }
@@ -584,11 +588,11 @@ private fun Running(ui: SetupUi) {
             p.phase == "committing" -> "Writing your library"
             else -> "Copying your files"
         }
-        Text(label ?: "", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Text(label ?: "", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
         if (p != null && p.total > 0) {
             LinearProgressIndicator(progress = { (p.done.toFloat() / p.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().height(8.dp))
-            Text("${p.done} of ${p.total} files · ${Format.progressBytes(p.bytesDone, p.bytesTotal)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            p.current?.let { Text(it, fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text("${p.done} of ${p.total} files · ${Format.progressBytes(p.bytesDone, p.bytesTotal)}", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            p.current?.let { Text(it, style = MaterialTheme.typography.caption, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } else if (ui.running) LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp))
     }
 }
@@ -601,9 +605,9 @@ private fun ConsentStep(ui: SetupUi) {
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
-            Text("$files ${if (files == 1) "file" else "files"} can be removed", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("$files ${if (files == 1) "file" else "files"} can be removed", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold)
         }
-        Text("Android asks you before an app removes files it did not create. If you say no, nothing is lost: the old copies stay and the report lists them.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Android asks you before an app removes files it did not create. If you say no, nothing is lost: the old copies stay and the report lists them.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -619,7 +623,7 @@ private fun ReportStep(ui: SetupUi) {
     val r = ui.report ?: return
     val colors = MaterialTheme.colorScheme
     Card {
-        Text("${r.moved} moved, ${r.linked} left where they are", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text("${r.moved} moved, ${r.linked} left where they are", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold)
         // before → after as tiles
         Row(Modifier.fillMaxWidth().testTag(SetupTags.REPORT_TILES), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatTile(Icons.Outlined.Folder, "${r.moved}", "moved into the Keepfin folder", Modifier.weight(1f), check = true)
@@ -629,8 +633,8 @@ private fun ReportStep(ui: SetupUi) {
             StatTile(Icons.Outlined.PlaylistPlay, "${r.playlists + r.downloaded}", "playlists and collections", Modifier.weight(1f), check = true)
             StatTile(Icons.Outlined.Favorite, "${r.favourites}", "favourites", Modifier.weight(1f), check = true)
         }
-        if (r.bytesCopied > 0) Text("${Format.bytes(r.bytesCopied)} copied and checked.", fontSize = 14.sp, color = colors.onSurfaceVariant)
-        if (r.sidecarsFailed > 0) Text("${r.sidecarsFailed} subtitle or lyrics files could not be copied.", fontSize = 14.sp, color = colors.onSurfaceVariant)
+        if (r.bytesCopied > 0) Text("${Format.bytes(r.bytesCopied)} copied and checked.", style = MaterialTheme.typography.note, color = colors.onSurfaceVariant)
+        if (r.sidecarsFailed > 0) Text("${r.sidecarsFailed} subtitle or lyrics files could not be copied.", style = MaterialTheme.typography.note, color = colors.onSurfaceVariant)
     }
     if (r.failed.isNotEmpty()) Alert(r.failed.joinToString("\n") { "${it.title}: ${it.reason}" }, "${r.failed.size} could not be brought over", Tone.Warning)
     if (r.kept.isNotEmpty()) Alert(r.kept.joinToString("\n") { "${it.title}: ${it.reason}" }, "${r.kept.size} old copies stay where they are", Tone.Info)

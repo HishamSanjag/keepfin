@@ -163,7 +163,7 @@ fun LazyListScope.groupMemberItems(
     sections.forEachIndexed { sectionIndex, (name, title, jobs) ->
         item("${entry.key}:$name", contentType = "member-head") {
             Text(
-                title, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                title, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold,
                 color = if (name == "attention") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
                     .semantics { heading() }.then(if (name == "attention") Modifier.testTag(UiTags.groupAttention(entry.group.id)) else Modifier),

@@ -216,8 +216,6 @@ object UiTags {
     const val SMART_SPACE = "smart-space"
     const val SMART_EDIT_RULES = "smart-edit-rules"
     const val LIB_OVERFLOW = "library-overflow"
-    const val LIB_DENSITY_COMPACT = "library-density-compact"
-    const val LIB_DENSITY_COMFORTABLE = "library-density-comfortable"
     const val LIB_SELECT_ALL = "library-select-all"
     const val LIB_SELECT_CLOSE = "library-select-close"
     const val LIB_SPACE_BAR = "library-space-bar"
@@ -232,9 +230,6 @@ object UiTags {
     const val LIB_SEARCH_TOGGLE = "library-search-toggle"
     const val LIB_SEARCH_FIELD = "library-search-field"
     const val LIB_SORT = "library-sort"
-    const val LIB_VIEW = "library-view"
-    /** The visible grid / list icon of a library page header (the menu keeps [LIB_VIEW]). */
-    const val LIB_VIEW_TOGGLE = "library-view-toggle"
     const val LIB_SELECT = "library-select"
     const val LIB_ADD_FILES = "library-add-files"
     const val LIB_SPACE_ADD = "library-space-add"
@@ -445,7 +440,6 @@ object UiTags {
     const val FULL_SONG_INFO = "full-song-info"
     const val SETTING_MODE_FULL = "setting-mode-full"
     const val SETTING_MODE_DOWNLOADER = "setting-mode-downloader"
-    const val SETTING_PURE_BLACK = "setting-pure-black"
 
     // Activity centre.
     const val ACTIVITY_BELL = "activity-bell"

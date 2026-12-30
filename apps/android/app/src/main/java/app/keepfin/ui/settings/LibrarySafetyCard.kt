@@ -1,5 +1,6 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,8 +43,8 @@ internal fun LibrarySafetyCard(safety: Safety, onKeepCopy: () -> Unit) {
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 2.dp).size(22.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(safety.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
-            Text(safety.detail, fontSize = 14.sp, lineHeight = 20.sp, color = scheme.onSurfaceVariant)
+            Text(safety.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = scheme.onSurface)
+            Text(safety.detail, style = MaterialTheme.typography.note, color = scheme.onSurfaceVariant)
             if (safety.keepCopy) Button(onClick = onKeepCopy, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp).testTag(WhereTags.SAFETY_KEEP)) { Text(app.keepfin.where.WhereWords.KEEP) }
         }
     }

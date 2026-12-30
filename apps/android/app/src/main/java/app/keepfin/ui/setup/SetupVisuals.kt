@@ -2,6 +2,8 @@
 
 package app.keepfin.ui.setup
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,13 +79,13 @@ internal fun FolderTreePicture(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier.fillMaxWidth().semantics { contentDescription = "A Keepfin folder holds Music, Videos and Photos, and a hidden .keepfin folder for the library's own data" },
-        shape = RoundedCornerShape(16.dp), color = Studio.colors.raised,
+        shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
         border = if (Studio.colors.dark) null else BorderStroke(1.dp, Studio.colors.separator),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Outlined.Folder, contentDescription = null, tint = colors.primary, modifier = Modifier.size(24.dp))
-                Text("Keepfin", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Keepfin", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
             }
             val rows: List<Triple<ImageVector, String, Boolean>> = listOf(
                 Triple(Icons.Outlined.MusicNote, "Music", false), Triple(Icons.Outlined.Movie, "Videos", false),
@@ -97,7 +99,7 @@ internal fun FolderTreePicture(modifier: Modifier = Modifier) {
                     Spacer(Modifier.width(6.dp))
                     Icon(icon, contentDescription = null, tint = if (hidden) colors.outline else colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(label, fontSize = 14.sp, color = if (hidden) colors.outline else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, style = MaterialTheme.typography.note, color = if (hidden) colors.outline else colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -115,7 +117,7 @@ internal fun ChoiceCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val on = selected == true
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     val container = if (on) colors.primaryContainer else Studio.colors.raised
     val line = if (on) colors.primary else if (Studio.colors.dark) colors.outlineVariant else Studio.colors.separator
     Surface(
@@ -138,16 +140,16 @@ internal fun ChoiceCard(
                     Spacer(Modifier.weight(1f))
                     if (on) Icon(Icons.Outlined.Check, contentDescription = "Selected", tint = colors.primary, modifier = Modifier.size(22.dp))
                 }
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
-                if (hint != null) Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 if (badge != null) Badge(badge)
             }
         } else {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 inner()
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    if (hint != null) Text(hint, fontSize = 14.sp, lineHeight = 19.sp, color = colors.onSurfaceVariant)
+                    Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    if (hint != null) Text(hint, style = MaterialTheme.typography.note, color = colors.onSurfaceVariant)
                     if (badge != null) Badge(badge)
                 }
                 if (selected == null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = colors.outline)
@@ -161,7 +163,7 @@ internal fun ChoiceCard(
 internal fun Badge(text: String) {
     val colors = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(50), color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp), maxLines = 1)
     }
 }
 
@@ -169,16 +171,16 @@ internal fun Badge(text: String) {
 @Composable
 internal fun CountChip(text: String, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier, shape = RoundedCornerShape(8.dp), color = colors.surfaceContainerHigh, contentColor = colors.onSurfaceVariant) {
-        Text(text, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), maxLines = 1)
+    Surface(modifier, shape = MaterialTheme.shapes.small, color = colors.surfaceContainerHigh, contentColor = colors.onSurfaceVariant) {
+        Text(text, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp), maxLines = 1)
     }
 }
 
 /** A thin bar that is [fraction] full. */
 @Composable
 internal fun SizeBar(fraction: Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary) {
-    Box(modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(color))
+    Box(modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).fillMaxHeight().clip(MaterialTheme.shapes.extraSmall).background(color))
     }
 }
 
@@ -187,7 +189,7 @@ internal fun SizeBar(fraction: Float, modifier: Modifier = Modifier, color: Colo
 internal fun StatTile(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier, check: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        modifier, shape = RoundedCornerShape(14.dp), color = Studio.colors.raised,
+        modifier, shape = MaterialTheme.shapes.medium, color = Studio.colors.raised,
         border = if (Studio.colors.dark) null else BorderStroke(1.dp, Studio.colors.separator),
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -196,8 +198,8 @@ internal fun StatTile(icon: ImageVector, value: String, label: String, modifier:
                 Spacer(Modifier.weight(1f))
                 if (check) Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Studio.colors.success, modifier = Modifier.size(18.dp))
             }
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(label, fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -209,10 +211,10 @@ internal fun Breadcrumb(label: String, modifier: Modifier = Modifier) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         parts.forEachIndexed { index, part ->
             val last = index == parts.lastIndex
-            Surface(shape = RoundedCornerShape(8.dp), color = if (last) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Surface(shape = MaterialTheme.shapes.small, color = if (last) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (last) Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text(part, fontSize = 13.sp, fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal, color = if (last) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(part, style = MaterialTheme.typography.caption, fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal, color = if (last) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (!last) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline, modifier = Modifier.size(18.dp))
@@ -224,9 +226,9 @@ internal fun Breadcrumb(label: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun FromTo(from: String, to: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(from, fontSize = 13.sp, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(from, style = MaterialTheme.typography.caption, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "to", tint = color, modifier = Modifier.size(16.dp))
-        Text(to, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(to, style = MaterialTheme.typography.caption, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
     }
 }
 
@@ -247,11 +249,11 @@ internal fun Stepper(steps: List<String>, current: Int, modifier: Modifier = Mod
                         contentAlignment = Alignment.Center,
                     ) {
                         if (done) Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(16.dp))
-                        else Text("${index + 1}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (now) colors.onPrimary else colors.onSurfaceVariant)
+                        else Text("${index + 1}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (now) colors.onPrimary else colors.onSurfaceVariant)
                     }
                     Box(Modifier.weight(1f).height(2.dp).background(if (index == steps.lastIndex) Color.Transparent else if (done) colors.primary else colors.outlineVariant))
                 }
-                Text(name, fontSize = 12.sp, fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal, color = if (now) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                Text(name, style = MaterialTheme.typography.bodySmall, fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal, color = if (now) colors.onSurface else colors.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -265,8 +267,8 @@ internal fun SpaceBar(neededBytes: Long, freeBytes: Long?, fits: Boolean, modifi
         val fraction = if (freeBytes == null || freeBytes <= 0) 0.02f else (neededBytes.toDouble() / freeBytes).toFloat()
         SizeBar(fraction, color = if (fits) colors.primary else colors.error)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Needs ${format(neededBytes)}", fontSize = 13.sp, color = colors.onSurfaceVariant)
-            Text(freeBytes?.let { "${format(it)} free" } ?: "Free space unknown", fontSize = 13.sp, color = colors.onSurfaceVariant)
+            Text("Needs ${format(neededBytes)}", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
+            Text(freeBytes?.let { "${format(it)} free" } ?: "Free space unknown", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -275,16 +277,16 @@ internal fun SpaceBar(neededBytes: Long, freeBytes: Long?, fits: Boolean, modifi
 @Composable
 internal fun ConfirmSteps(modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = colors.surfaceContainerHigh) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = colors.surfaceContainerHigh) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Android will ask you to confirm. Tap Use this folder, then Allow.", fontSize = 14.sp, lineHeight = 20.sp)
+            Text("Android will ask you to confirm. Tap Use this folder, then Allow.", style = MaterialTheme.typography.note)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Use this folder", "Allow").forEachIndexed { i, label ->
                     if (i > 0) Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = "then", tint = colors.outline, modifier = Modifier.size(16.dp))
                     Surface(shape = RoundedCornerShape(50), color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${i + 1}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${i + 1}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                            Text(label, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }

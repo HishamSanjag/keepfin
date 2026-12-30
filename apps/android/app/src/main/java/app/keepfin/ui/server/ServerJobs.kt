@@ -1,5 +1,6 @@
 package app.keepfin.ui.server
 
+import app.keepfin.ui.theme.caption
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -139,10 +140,10 @@ fun HistoryRecordRow(row: HistoryRow, onRemove: () -> Unit, onOpen: (() -> Unit)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag(ServerJobTags.history(r.id)), verticalAlignment = Alignment.Top) {
         ArtTile(rememberHistoryArt(r, vm), r.title ?: r.url, kind, Modifier.size(width = 88.dp, height = 50.dp))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(r.title ?: r.url, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-            Text(listOfNotNull(r.label, r.size?.takeIf { it > 0 }?.let { Format.bytes(it) }, historyState(r.state)).joinToString(" · "), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(row.ran, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(ServerJobTags.historyRan(r.id)))
-            r.error?.takeIf { r.state == "failed" }?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+            Text(r.title ?: r.url, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2)
+            Text(listOfNotNull(r.label, r.size?.takeIf { it > 0 }?.let { Format.bytes(it) }, historyState(r.state)).joinToString(" · "), style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(row.ran, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag(ServerJobTags.historyRan(r.id)))
+            r.error?.takeIf { r.state == "failed" }?.let { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.error) }
             Row {
                 onOpen?.let { TextButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) { Text("Show in library") } }
                 TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 48.dp).testTag(ServerJobTags.historyRemove(r.id))) { Text("Remove") }

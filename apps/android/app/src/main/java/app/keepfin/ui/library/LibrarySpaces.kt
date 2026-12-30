@@ -1,5 +1,7 @@
 package app.keepfin.ui.library
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -152,7 +154,7 @@ private fun HubCard(space: Space, line: String, ui: LibraryUi, modifier: Modifie
     val tone = spaceTone(space)
     Box(modifier) {
         Row(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(tone.container)
+            Modifier.fillMaxWidth().height(56.dp).clip(MaterialTheme.shapes.medium).background(tone.container)
                 .combinedClickable(
                     role = Role.Button, onClickLabel = "Open ${space.name}", onClick = { ui.vm.openLibraryRoot(LibraryRoute.Space(space.id)) },
                     onLongClickLabel = "More actions", onLongClick = { menu = true },
@@ -165,12 +167,12 @@ private fun HubCard(space: Space, line: String, ui: LibraryUi, modifier: Modifie
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(tone.accent), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small).background(tone.accent), contentAlignment = Alignment.Center) {
                 Icon(space.icon(), contentDescription = null, tint = tone.onAccent, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f)) {
-                Text(space.name, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(line, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(space.name, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         DropdownMenu(menu && !space.device, { menu = false }) {
@@ -202,19 +204,19 @@ private fun spaceActions(ui: LibraryUi, space: Space) = buildList {
 @Composable
 private fun AllSpacesCard(more: Int, ui: LibraryUi, modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        modifier.fillMaxWidth().height(56.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(role = Role.Button, onClickLabel = "Show all spaces") { ui.vm.openLibraryDetail(LibraryRoute.AllSpaces) }
             .semantics { contentDescription = "All spaces, $more more" }
             .testTag(UiTags.LIB_ALL_SPACES)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.GridView, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text("All spaces", fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$more more", fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text("All spaces", style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$more more", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }
 }
@@ -246,14 +248,14 @@ fun HubEditScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
     fun commit() { if (order.toList() != ids) vm.spaces.reorderSpaces(order.toList()) }
     Column(Modifier.fillMaxSize().testTag(UiTags.LIB_MANAGE)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Library", fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
+            Text("Library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
             Button(
                 onClick = { vm.back() }, contentPadding = PaddingValues(horizontal = 20.dp), modifier = Modifier.heightIn(min = 48.dp).testTag("edit-spaces-done"),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary),
-            ) { Text("Done", fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            ) { Text("Done", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
         }
         Text(
-            "Spaces · drag to reorder", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "Spaces · drag to reorder", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp).semantics { heading() },
         )
         LazyVerticalGrid(
@@ -279,18 +281,18 @@ fun HubEditScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
             item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     "Tap a card to rename it or change its color, folder or rules. Long-press a card to drag it. Pinned spaces show on home, in this order. With no pins, the first five show.",
-                    fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                 )
             }
             item(key = "routes", span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Text("Where downloads go", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
+                Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text("Where downloads go", style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp).semantics { heading() })
                     RouteChoice("Music goes to", library.musicRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_MUSIC) { id -> vm.updateSettings { it.copy(library = it.library.copy(musicRoute = id ?: it.library.musicRoute)) } }
                     RouteChoice("Videos go to", library.videoRoute, library.folderSpaces, "route-video", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(videoRoute = id)) } }
                     RouteChoice("Photos go to", library.photoRoute, library.folderSpaces, "route-photo", automatic = true) { id -> vm.updateSettings { it.copy(library = it.library.copy(photoRoute = id)) } }
                     if (library.needsPhotosSpace()) TextButton(onClick = vm.spaces::makePhotosSpace, modifier = Modifier.heightIn(min = 48.dp).testTag("make-photos-space")) { Text("Make a Photos space") }
                     RouteChoice("Everything else goes to", library.otherRoute, library.folderSpaces, UiTags.SETTINGS_ROUTE_OTHER) { id -> vm.updateSettings { it.copy(library = it.library.copy(otherRoute = id ?: it.library.otherRoute)) } }
-                    Text("Save to on any download overrides this once.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
+                    Text("Save to on any download overrides this once.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
             }
             item(key = "tools", span = { GridItemSpan(maxLineSpan) }) {
@@ -324,9 +326,10 @@ private fun EditCard(
     val tone = spaceTone(space)
     val pinned = space.isPinned
     val index = order.indexOf(space.id)
+    val cardShape = MaterialTheme.shapes.medium
     Row(
-        Modifier.fillMaxWidth().height(56.dp).graphicsLayer { shadowElevation = lift; shape = RoundedCornerShape(14.dp); clip = false }
-            .clip(RoundedCornerShape(14.dp)).background(tone.container)
+        Modifier.fillMaxWidth().height(56.dp).graphicsLayer { shadowElevation = lift; shape = cardShape; clip = false }
+            .clip(cardShape).background(tone.container)
             .then(dragHandle)
             .clickable(role = Role.Button, onClickLabel = "Edit ${space.name}") { ui.sheet(LibrarySheet.EditSpace(space)) }
             .semantics {
@@ -342,12 +345,12 @@ private fun EditCard(
             .padding(start = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(tone.accent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small).background(tone.accent), contentAlignment = Alignment.Center) {
             Icon(space.icon(), contentDescription = null, tint = tone.onAccent, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(space.name, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (pinned) "Pinned" else "Not pinned", fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(space.name, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (pinned) "Pinned" else "Not pinned", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(
             onClick = { ui.vm.spaces.pinSpace(space.id, !pinned) },
@@ -366,7 +369,7 @@ private fun EditCard(
 private fun NewSpaceTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.outline
     Box(
-        modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).drawBehind {
+        modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).drawBehind {
             val inset = 1.dp.toPx()
             drawRoundRect(
                 line, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
@@ -375,7 +378,7 @@ private fun NewSpaceTile(onClick: () -> Unit, modifier: Modifier = Modifier) {
             )
         },
         contentAlignment = Alignment.Center,
-    ) { Text("+ New space", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText) }
+    ) { Text("+ New space", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText) }
 }
 
 @Composable
@@ -386,8 +389,8 @@ private fun RouteChoice(label: String, current: String?, spaces: List<Space>, ta
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Change") { open = true }.testTag(UiTags.setting(tag)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("${spaces.firstOrNull { it.id == current }?.name ?: if (automatic) "Automatic" else "Not set"} ▾", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
+            Text(label, style = MaterialTheme.typography.caption, modifier = Modifier.weight(1f))
+            Text("${spaces.firstOrNull { it.id == current }?.name ?: if (automatic) "Automatic" else "Not set"} ▾", style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = app.keepfin.ui.theme.Studio.colors.accentText)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             if (automatic) DropdownMenuItem(text = { Text("Automatic") }, onClick = { open = false; onPick(null) }, modifier = Modifier.testTag(UiTags.setting("$tag-automatic")))
@@ -400,7 +403,8 @@ private fun RouteChoice(label: String, current: String?, spaces: List<Space>, ta
 
 /** Every space as a plain list that scales to any number: folders first, then smart spaces, with search. */
 @Composable
-fun AllSpacesScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) {
+/** [place]: shown as the Library tab's Spaces place, under the chips, instead of as a page of its own. */
+fun AllSpacesScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues, place: Boolean = false) {
     val snapshot by ui.vm.lib.library.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     val ordered = remember(spaces) { SpaceLogic.allSpaces(spaces) }
@@ -418,7 +422,11 @@ fun AllSpacesScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) 
         }
     } }
     Column(Modifier.fillMaxSize().testTag(UiTags.LIB_ALL_SPACES_LIST)) {
-        DetailHeader(ui, "All spaces", "${spaces.size} ${if (spaces.size == 1) "space" else "spaces"}") {
+        if (place) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${spaces.size} ${if (spaces.size == 1) "space" else "spaces"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            IconButton(onClick = { ui.sheet(LibrarySheet.EditSpace(null)) }, modifier = Modifier.size(48.dp).testTag("all-spaces-new")) { Icon(Icons.Outlined.Add, contentDescription = "New space") }
+            IconButton(onClick = { ui.vm.openLibraryRoot(LibraryRoute.Manage) }, modifier = Modifier.size(48.dp).testTag("all-spaces-edit")) { Icon(Icons.Outlined.Edit, contentDescription = "Edit spaces") }
+        } else DetailHeader(ui, "All spaces", "${spaces.size} ${if (spaces.size == 1) "space" else "spaces"}") {
             IconButton(onClick = { ui.sheet(LibrarySheet.EditSpace(null)) }, modifier = Modifier.size(48.dp).testTag("all-spaces-new")) { Icon(Icons.Outlined.Add, contentDescription = "New space") }
             IconButton(onClick = { ui.vm.openLibraryRoot(LibraryRoute.Manage) }, modifier = Modifier.size(48.dp).testTag("all-spaces-edit")) { Icon(Icons.Outlined.Edit, contentDescription = "Edit spaces") }
         }
@@ -446,7 +454,7 @@ fun AllSpacesScreen(ui: LibraryUi, spaces: List<Space>, padding: PaddingValues) 
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).semantics { heading() })
+    Text(text, style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).semantics { heading() })
 }
 
 @Composable
@@ -456,12 +464,12 @@ private fun SpaceListRow(space: Space, line: String, onClick: () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.spaceRow(space.id)),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)).background(tone.accent), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(tone.accent), contentAlignment = Alignment.Center) {
             Icon(space.icon(), contentDescription = null, tint = tone.onAccent, modifier = Modifier.size(22.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(space.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(line, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(space.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -1,5 +1,10 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.Studio
+import app.keepfin.ui.theme.tabular
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.code
+import app.keepfin.ui.theme.note
 import android.app.Application
 import android.net.Uri
 import android.text.format.DateUtils
@@ -188,7 +193,7 @@ fun DevicesPage(vm: StudioViewModel, openAdvanced: Boolean = false) {
         SettingsGroup("", tag = DevicesTags.PAGE) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Getting ready…", fontSize = 14.sp)
+                Text("Getting ready…", style = MaterialTheme.typography.note)
             }
         }
     } else DevicesScreen(
@@ -380,8 +385,8 @@ private fun DevicesHeader(state: DevicesState, controller: DevicesController, ru
         )
         if (state.enabled) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp).testTag(DevicesTags.NAME), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Your devices see this phone as", fontSize = 13.sp, color = colors.onSurfaceVariant)
-                Text(state.thisDevice.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text("Your devices see this phone as", style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant)
+                Text(state.thisDevice.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             TextButton(onClick = onRename, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.RENAME)) { Text("Rename") }
         }
@@ -390,7 +395,7 @@ private fun DevicesHeader(state: DevicesState, controller: DevicesController, ru
             // off: the switch above is the one way to turn it on; this only says what that does
             !state.enabled -> Text(
                 "Turn it on so your devices can find each other, keep your library in step and send each other downloads. Only devices you pair can connect.",
-                fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.caption, color = colors.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp).testTag(DevicesTags.OFF),
             )
             state.portError != null -> Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -417,9 +422,9 @@ private fun TailscaleLine(state: DevicesState, openGuide: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when {
         state.network.tailscale && state.network.lan ->
-            Text("Also on Tailscale", fontSize = 13.sp, color = muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(DevicesTags.AWAY_STATUS))
+            Text("Also on Tailscale", style = MaterialTheme.typography.caption, color = muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(DevicesTags.AWAY_STATUS))
         !state.network.tailscale -> Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Tailscale: not running", fontSize = 13.sp, color = muted, modifier = Modifier.weight(1f).testTag(DevicesTags.AWAY_STATUS))
+            Text("Tailscale: not running", style = MaterialTheme.typography.caption, color = muted, modifier = Modifier.weight(1f).testTag(DevicesTags.AWAY_STATUS))
             TextButton(onClick = openGuide, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.TAILSCALE_HOW)) { Text("How?") }
         }
     }
@@ -441,7 +446,7 @@ private fun ScanActions(onScan: () -> Unit, onShowCode: () -> Unit) {
 @Composable
 internal fun Notice(text: String, error: Boolean = false) {
     Text(
-        text, fontSize = 13.sp, lineHeight = 18.sp, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        text, style = MaterialTheme.typography.caption, color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     )
 }
@@ -459,7 +464,7 @@ internal fun SectionHeading(text: String) {
 private fun SubHeader(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag(DevicesTags.BACK)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Devices") }
-        Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f).semantics { heading() })
     }
 }
 
@@ -492,10 +497,10 @@ private fun ProblemCard() {
 internal fun StatusLine(reachable: Boolean, title: String, detail: String?, modifier: Modifier = Modifier, neutralWhenOff: Boolean = false) {
     Row(modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val off = if (neutralWhenOff) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error
-        Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(if (reachable) Color(0xFF2E9E5B) else off))
+        Box(Modifier.size(12.dp).clip(MaterialTheme.shapes.extraSmall).background(if (reachable) Studio.colors.success else off))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp)
-            if (detail != null) Text(detail, fontSize = 13.sp, lineHeight = 18.sp, color = if (reachable || neutralWhenOff) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.caption, color = if (reachable || neutralWhenOff) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -513,9 +518,9 @@ private fun AdvancedSection(state: DevicesState, controller: DevicesController, 
         RowSeparator()
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(DevicesTags.THIS_DEVICE), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(state.thisDevice.name, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                Text("Fingerprint ${state.thisDevice.fingerprint}", fontSize = 12.sp, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                state.port?.let { Text("Listening on port $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(state.thisDevice.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text("Fingerprint ${state.thisDevice.fingerprint}", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                state.port?.let { Text("Listening on port $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         RowSeparator()
@@ -592,8 +597,8 @@ private fun OffersSection(state: DevicesState, controller: DevicesController, ru
     SectionHeading("Libraries on other devices")
     for (o in state.offers) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Text("${o.name} on ${o.deviceName}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text("Get its list on this phone in a new, empty folder. Files stay where they are until you copy them or play them from there.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${o.name} on ${o.deviceName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text("Get its list on this phone in a new, empty folder. Files stay where they are until you copy them or play them from there.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(
                 onClick = { pending = o.deviceId to o.libraryId; picker.launch(null) }, enabled = o.online && join?.stage.let { it == null || it == "done" || it == "failed" },
                 modifier = Modifier.padding(top = 6.dp).heightIn(min = 48.dp).testTag(DevicesTags.GET_LIBRARY),
@@ -602,19 +607,19 @@ private fun OffersSection(state: DevicesState, controller: DevicesController, ru
     }
     if (join != null) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag(DevicesTags.JOIN_STATE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${join.name} from ${join.deviceName}", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text("${join.name} from ${join.deviceName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             when (join.stage) {
                 "failed" -> {
-                    Text(join.error ?: "The library could not be taken in.", fontSize = 13.sp, color = MaterialTheme.colorScheme.error)
-                    Text(if (join.resumable) "Choose the same folder again to continue where it stopped." else "Choose another folder and try again.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(join.error ?: "The library could not be taken in.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.error)
+                    Text(if (join.resumable) "Choose the same folder again to continue where it stopped." else "Choose another folder and try again.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = { controller.dismissJoin() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("OK") }
                 }
                 "done" -> {
-                    Text("The library was taken in. Its files stay on ${join.deviceName} until you copy or play them.", fontSize = 13.sp)
+                    Text("The library was taken in. Its files stay on ${join.deviceName} until you copy or play them.", style = MaterialTheme.typography.caption)
                     TextButton(onClick = { controller.dismissJoin() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("OK") }
                 }
                 else -> {
-                    Text(if (join.stage == "pulling") "Taking in the library (${join.segments} parts)" else if (join.stage == "asking") "Asking ${join.deviceName} to add this phone" else "Preparing the folder", fontSize = 13.sp)
+                    Text(if (join.stage == "pulling") "Taking in the library (${join.segments} parts)" else if (join.stage == "asking") "Asking ${join.deviceName} to add this phone" else "Preparing the folder", style = MaterialTheme.typography.caption)
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     TextButton(onClick = { controller.cancelJoin() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop") }
                 }
@@ -633,7 +638,7 @@ private fun AddDeviceScreen(state: DevicesState, controller: DevicesController, 
         if (state.pairingUntil == null) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Text("Getting ready…", fontSize = 14.sp)
+                Text("Getting ready…", style = MaterialTheme.typography.note)
             }
             return@Column
         }
@@ -644,7 +649,7 @@ private fun AddDeviceScreen(state: DevicesState, controller: DevicesController, 
             if (text != null) run { controller.beginAsk(text) }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Show this phone's code for another device to scan, or type a code or the address of the other device. You then check that the same code shows on both. This phone accepts new devices for two minutes.", fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Show this phone's code for another device to scan, or type a code or the address of the other device. You then check that the same code shows on both. This phone accepts new devices for two minutes.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(
                 address, { address = it; error = null }, label = { Text("Enter the code or address shown on your other device") }, placeholder = { Text("K7QPM-4X2TA, 192.168.1.20 or my-pc.tailnet.ts.net") },
                 singleLine = true, isError = error != null, supportingText = { error?.let { Text(it) } },
@@ -664,10 +669,10 @@ private fun AddDeviceScreen(state: DevicesState, controller: DevicesController, 
             }
             OutlinedButton(onClick = { run { controller.showQr(); null } }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SHOW_QR)) { Text("Show my code") }
             state.qr?.let { qr ->
-                Text("Scan this on the other device. It works once and expires in two minutes.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Scan this on the other device. It works once and expires in two minutes.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 QrImage(qr.link)
                 qr.code?.let { code ->
-                    Text("No camera? Type this code on the other device", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No camera? Type this code on the other device", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PairCodeText(code)
                 }
             }
@@ -679,14 +684,14 @@ private fun AddDeviceScreen(state: DevicesState, controller: DevicesController, 
 @Composable
 private fun DiscoveredRow(d: DiscoveredUi, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp).testTag(DevicesTags.discovered(d.hint)),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(horizontal = 8.dp).testTag(DevicesTags.discovered(d.hint)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(d.name, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(formatAddress(d.host, d.port), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(d.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Text(formatAddress(d.host, d.port), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("Pair", color = app.keepfin.ui.theme.Studio.colors.accentText, fontSize = 14.sp)
+        Text("Pair", color = app.keepfin.ui.theme.Studio.colors.accentText, style = MaterialTheme.typography.note)
     }
 }
 
@@ -721,7 +726,7 @@ internal fun TypeCodeField(controller: DevicesController, run: (() -> String?) -
 @Composable
 internal fun PairCodeText(code: String) {
     Text(
-        code, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"), letterSpacing = 2.sp, // not Monospace: some phones map it to a handwriting font
+        code, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.code.tabular(), // not Monospace: some phones map it to a handwriting font
         modifier = Modifier.testTag(DevicesTags.CODE).semantics { contentDescription = "Code to type on the other device: " + code.replace("-", " dash ").toList().joinToString(" ") },
     )
 }
@@ -734,10 +739,10 @@ fun QrImage(link: String, modifier: Modifier = Modifier) {
     val matrix = remember(link) {
         QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M, EncodeHintType.MARGIN to 2))
     }
-    Canvas(modifier.size(220.dp).background(Color.White).testTag(DevicesTags.QR).semantics { contentDescription = "Pairing code to scan on the other device" }) {
+    Canvas(modifier.size(220.dp).background(Studio.media.text).testTag(DevicesTags.QR).semantics { contentDescription = "Pairing code to scan on the other device" }) {
         val cell = size.minDimension / matrix.width
         for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
-            if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + .5f, cell + .5f))
+            if (matrix[x, y]) drawRect(Studio.media.shade, Offset(x * cell, y * cell), Size(cell + .5f, cell + .5f))
         }
     }
 }
@@ -756,8 +761,8 @@ internal fun syncOf(p: PairedDeviceUi): String {
 internal fun SyncLine(p: PairedDeviceUi) {
     val synced = p.online && p.lastSync != null
     Text(
-        syncOf(p), fontSize = 12.sp,
-        color = if (synced) Color(0xFF2E9E5B) else MaterialTheme.colorScheme.onSurfaceVariant,
+        syncOf(p), style = MaterialTheme.typography.bodySmall,
+        color = if (synced) Studio.colors.success else MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.testTag(DevicesTags.SYNC),
     )
 }

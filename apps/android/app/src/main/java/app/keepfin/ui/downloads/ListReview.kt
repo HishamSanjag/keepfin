@@ -1,5 +1,6 @@
 package app.keepfin.ui.downloads
 
+import app.keepfin.ui.theme.caption
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -205,7 +206,7 @@ private fun SelectionBar(vm: StudioViewModel, review: CollectionReview) {
                 ) {
                     Text(
                         if (allSelected) "Select none" else if (partial) "Select all ${review.entries.size} loaded" else "Select all",
-                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        style = MaterialTheme.typography.caption, fontWeight = FontWeight.SemiBold, maxLines = 1,
                     )
                 }
             }

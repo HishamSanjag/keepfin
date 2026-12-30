@@ -38,6 +38,8 @@ internal fun filterForeignHistory(rows: List<HistoryRow>, query: String, kind: K
         LibrarySort.OLDEST -> kept.sortedBy { it.record.finishedAt }
         LibrarySort.TITLE -> kept.sortedBy { it.record.shownTitle().lowercase() }
         LibrarySort.LARGEST -> kept.sortedByDescending { it.record.size ?: 0L }
+        LibrarySort.TITLE_REVERSED -> kept.sortedByDescending { it.record.shownTitle().lowercase() }
+        LibrarySort.SMALLEST -> kept.sortedBy { it.record.size ?: 0L }
     }
 }
 
@@ -47,6 +49,8 @@ internal fun precedes(row: HistoryRow, sort: LibrarySort, finishedAt: Long, titl
     LibrarySort.OLDEST -> row.record.finishedAt < finishedAt
     LibrarySort.TITLE -> row.record.shownTitle().lowercase() < title.lowercase()
     LibrarySort.LARGEST -> (row.record.size ?: 0L) > size
+    LibrarySort.TITLE_REVERSED -> row.record.shownTitle().lowercase() > title.lowercase()
+    LibrarySort.SMALLEST -> (row.record.size ?: 0L) < size
 }
 
 /** The picture of a record: the server job's picture (`job:<request>`), else the library item's cover (`item:<id>`, or the item it became); null for the placeholder. */

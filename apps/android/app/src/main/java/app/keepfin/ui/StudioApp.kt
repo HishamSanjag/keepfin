@@ -126,6 +126,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarVisuals
 import app.keepfin.ui.library.LibrarySort
+import app.keepfin.ui.media.state
 import app.keepfin.ui.library.LibraryTopBar
 import app.keepfin.ui.settings.SupportScreen
 import app.keepfin.ui.settings.SettingsScreen
@@ -142,7 +143,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun StudioApp(vm: StudioViewModel) {
-    KeepfinTheme(mode = vm.prefs.theme, dynamicColor = vm.prefs.dynamicColor, pureBlack = vm.prefs.pureBlack) {
+    KeepfinTheme(vm.prefs.look) {
         val view = LocalView.current
         val dark = Studio.colors.dark
         if (!view.isInEditMode) SideEffect {
@@ -268,7 +269,7 @@ private fun StudioScaffold(vm: StudioViewModel) {
         else vm.loadLink(text)
     }
 
-    BackHandler(enabled = vm.subPage != null || vm.destination != Destination.DOWNLOADS || vm.fullPlayer || vm.videoFull != null || vm.photos != null) { vm.back() }
+    BackHandler(enabled = vm.canGoBack) { vm.back() }
 
     val motion = rememberPlayerMotion()
     CompositionLocalProvider(LocalPlayerMotion provides motion, app.keepfin.ui.media.LocalCardPrefs provides vm.prefs.cardPrefs) {
@@ -369,7 +370,7 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
     // Switching to downloader-only (or a saved Home/Search from before) lands on Downloads: those pages need the library.
     val destination = if (!libraryOn && vm.destination.needsLibrary) Destination.DOWNLOADS else vm.destination
     LaunchedEffect(libraryOn, vm.destination) { if (!libraryOn && vm.destination.needsLibrary) vm.navigate(Destination.DOWNLOADS) }
-    var librarySort by rememberSaveable { mutableStateOf(LibrarySort.NEWEST) }
+    val librarySort = LibrarySort.of(vm.prefs.pages.state(app.keepfin.core.layout.Page.Downloads).list)
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val items = navItems(libraryOn)
     val sheets = remember { app.keepfin.ui.library.LibrarySheetState() }
@@ -390,7 +391,12 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
             modifier = Modifier.weight(1f).nestedScroll(scroll.nestedScrollConnection),
             topBar = {
                 // Downloads, Home, the Library home and Settings draw their own 26sp titles; only the plain history keeps a top bar.
-                if (destination == Destination.LIBRARY && !libraryOn) LibraryTopBar(vm, scroll, librarySort) { librarySort = it }
+                if (destination == Destination.LIBRARY && !libraryOn) LibraryTopBar(vm, scroll, librarySort) { picked ->
+                    vm.prefs.pages.choose(app.keepfin.core.layout.Page.Downloads) {
+                        val key = when (picked) { LibrarySort.TITLE -> app.keepfin.core.layout.SortKey.Title; LibrarySort.LARGEST -> app.keepfin.core.layout.SortKey.Size; else -> app.keepfin.core.layout.SortKey.Added }
+                        it.copy(sort = key, reverse = picked == LibrarySort.OLDEST)
+                    }
+                }
             },
             bottomBar = {
                 // A selection in the Library swaps the bottom navigation for its own action bar.
@@ -425,14 +431,20 @@ private fun MainShell(vm: StudioViewModel, actions: JobActions, groupActions: Gr
                 if (destination != Destination.HOME) app.keepfin.ui.home.rememberHomeShelves(vm, libraryUi)
                 if (destination != Destination.LIBRARY) app.keepfin.ui.library.rememberLibraryShelves(libraryUi)
             }
+            // each tab keeps its place in its lists and what was open in it
+            val tabs = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
             Box(Modifier.padding(inset).consumeWindowInsets(inset).imePadding().fillMaxSize()) {
               app.keepfin.ui.server.ProvideServerMarks {
-                when (destination) {
-                    Destination.HOME -> app.keepfin.ui.home.HomeTab(vm, libraryUi, bottom)
-                    Destination.SEARCH -> app.keepfin.ui.search.SearchTab(vm, libraryUi, bottom)
-                    Destination.DOWNLOADS -> DownloadsScreen(vm, actions, groupActions, clipboard, paste, bottom)
-                    Destination.LIBRARY -> if (libraryOn) LibraryTab(vm, libraryUi, bottom) else LibraryScreen(vm, actions, groupActions, librarySort, bottom)
-                    Destination.SETTINGS -> SettingsScreen(vm, bottom)
+                tabs.SaveableStateProvider(destination.name) {
+                  CompositionLocalProvider(app.keepfin.ui.model.LocalTab provides destination) {
+                    when (destination) {
+                        Destination.HOME -> app.keepfin.ui.home.HomeTab(vm, libraryUi, bottom)
+                        Destination.SEARCH -> app.keepfin.ui.search.SearchTab(vm, libraryUi, bottom)
+                        Destination.DOWNLOADS -> DownloadsScreen(vm, actions, groupActions, clipboard, paste, bottom)
+                        Destination.LIBRARY -> if (libraryOn) LibraryTab(vm, libraryUi, bottom) else LibraryScreen(vm, actions, groupActions, librarySort, bottom)
+                        Destination.SETTINGS -> SettingsScreen(vm, bottom)
+                    }
+                  }
                 }
               }
             }
@@ -643,7 +655,7 @@ private fun StudioSnackbar(data: SnackbarData) {
             ) { change, amount -> change.consume(); drag += amount }
         }
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val shape = MaterialTheme.shapes.medium
     if (visuals is StudioSnackbarVisuals && visuals.secondLabel != null) {
         Snackbar(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).then(swipe), shape = shape,

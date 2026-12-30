@@ -72,33 +72,14 @@ class MemoryBrowse(
         return list
     }
 
-    override fun keyOf(item: LibraryItem, order: ItemOrder): PageKey = when (order) {
-        ItemOrder.ADDED -> listOf(item.addedAt, item.id)
-        ItemOrder.TITLE -> listOf(fold(item.title), item.id)
-        ItemOrder.ARTIST -> listOf(fold(item.artist ?: item.albumArtist), fold(item.album), (item.disc ?: 1).toLong(), (item.track ?: Int.MAX_VALUE).toLong(), fold(item.title), item.id)
-        ItemOrder.DURATION -> listOf(item.duration ?: 0.0, item.id)
-        ItemOrder.SIZE -> listOf(item.size, item.id)
-        ItemOrder.MOST_PLAYED -> listOf(item.plays.toLong(), item.lastPlayedAt ?: 0L, item.id)
-        ItemOrder.RECENT, ItemOrder.STALE -> listOf(item.lastPlayedAt ?: 0L, item.id)
-        ItemOrder.TRACK -> listOf((item.disc ?: 1).toLong(), (item.track ?: Int.MAX_VALUE).toLong(), fold(item.title), item.id)
-    }
-
-    private fun compare(a: PageKey, b: PageKey): Int {
-        for (i in 0 until minOf(a.size, b.size)) {
-            val x = a[i]
-            val y = b[i]
-            val c = if (x is Number && y is Number) x.toDouble().compareTo(y.toDouble()) else x.toString().compareTo(y.toString())
-            if (c != 0) return c
-        }
-        return a.size.compareTo(b.size)
-    }
+    override fun keyOf(item: LibraryItem, order: ItemOrder): PageKey = LibraryKeys.sortKey(item, order)
 
     override fun page(query: ItemQuery, direction: PageDirection, key: PageKey?, limit: Int): PageResult {
-        val desc = query.order.descending
+        val desc = query.order.descending != query.reverse
         val keyed = select(query).map { keyOf(it, query.order) to it }
-            .sortedWith { x, y -> if (desc) compare(y.first, x.first) else compare(x.first, y.first) }
+            .sortedWith { x, y -> if (desc) LibraryKeys.compare(y.first, x.first) else LibraryKeys.compare(x.first, y.first) }
         // "after" in the order: a key that sorts later (greater for ascending, smaller for descending)
-        fun after(k: PageKey, inclusive: Boolean) = keyed.indexOfFirst { val c = compare(it.first, k); val sign = if (desc) -c else c; if (inclusive) sign >= 0 else sign > 0 }.let { if (it < 0) keyed.size else it }
+        fun after(k: PageKey, inclusive: Boolean) = keyed.indexOfFirst { val c = LibraryKeys.compare(it.first, k); val sign = if (desc) -c else c; if (inclusive) sign >= 0 else sign > 0 }.let { if (it < 0) keyed.size else it }
         val start: Int
         val end: Int
         when {
@@ -166,6 +147,7 @@ class MemoryBrowse(
     private fun albumGroup(a: LibraryViews.Album): AlbumGroup = AlbumGroup(
         key = a.key, space = a.space, title = a.title, artist = a.artist, year = a.year, tracks = a.tracks.size, duration = a.duration, discs = a.discs,
         compilation = a.compilation, routeKey = a.routeKey, cover = a.tracks.firstOrNull(), cursor = "${fold(a.title)}\u0000${a.space}\u0000${a.routeKey}",
+        newest = a.tracks.maxOfOrNull { it.addedAt } ?: 0,
     )
 
     override fun albums(query: ItemQuery, after: String?, limit: Int, byArtist: Boolean): List<AlbumGroup> {
@@ -176,7 +158,8 @@ class MemoryBrowse(
 
     override fun albumCount(query: ItemQuery): Int = LibraryViews.albums(select(query.copy(kinds = emptySet(), songs = true))).size
 
-    override fun artistCount(query: ItemQuery): Int = select(query.copy(kinds = emptySet(), songs = true)).map { LibraryKeys.artist(it) }.toSet().size
+    override fun artistCount(query: ItemQuery): Int = artistKeys(query).size
+    override fun artistKeys(query: ItemQuery): Set<String> = select(query.copy(kinds = emptySet(), songs = true)).mapTo(HashSet()) { LibraryKeys.artist(it) }
 
     override fun album(space: String, routeKey: String): AlbumGroup? =
         LibraryViews.albums(items().filter { it.space == space && isSong(it) }).firstOrNull { it.routeKey == routeKey }?.let(::albumGroup)
@@ -185,8 +168,8 @@ class MemoryBrowse(
         val songs = select(query.copy(kinds = emptySet(), songs = true))
         return songs.groupBy { LibraryKeys.artist(it) }.map { (key, list) ->
             ArtistGroup(
-                (list.first().artist ?: list.first().albumArtist)?.takeIf { it.isNotBlank() } ?: "Unknown artist", key, list.size,
-                list.mapNotNull { PlaybackItems.albumKey(it) }.distinct().size, list.first(), key,
+                (list.first().artist ?: list.first().albumArtist)?.takeIf { it.isNotBlank() } ?: LibraryKeys.UNKNOWN_ARTIST, key, list.size,
+                list.mapNotNull { PlaybackItems.albumKey(it) }.distinct().size, list.first(), key, list.maxOf { it.addedAt },
             )
         }.sortedBy { it.key }.filter { after == null || it.key > after }.take(limit)
     }

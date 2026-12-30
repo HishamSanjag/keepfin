@@ -6,8 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.keepfin.core.layout.CardPrefs
 import app.keepfin.core.layout.LayoutJson
+import app.keepfin.core.layout.ListStyle
 import app.keepfin.core.layout.Page
-import app.keepfin.core.layout.PageLayout
+import app.keepfin.ui.media.PageSaves
+import app.keepfin.ui.media.PageStore
+import app.keepfin.core.theme.ThemePrefs
+import app.keepfin.core.theme.Themes
 import app.keepfin.ui.theme.ThemeMode
 
 /**
@@ -28,16 +32,22 @@ enum class StartPage(val wire: String) {
     companion object { fun of(value: String?) = entries.firstOrNull { it.wire == value } ?: LAST }
 }
 
+/** The look that the earlier theme, Material You and pure black settings describe. */
+internal fun lookFromOldSettings(theme: String?, dynamicColor: Boolean, pureBlack: Boolean): ThemePrefs = ThemePrefs(
+    mode = ThemeMode.of(theme).core,
+    accent = if (dynamicColor) ThemePrefs.SYSTEM_ACCENT else "",
+    dark = if (pureBlack) "onyx" else Themes.DEFAULT_DARK,
+)
+
 /** Presentation preferences only. Download behaviour lives in the engine's settings. */
 class UiPreferences(context: Context, name: String = "studio-ui") {
     private val prefs = context.applicationContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 
-    var theme by mutableStateOf(ThemeMode.of(prefs.getString("theme", null) ?: legacyTheme(context)))
+    /** Theme, accent, corners, density and the rest of the look: the shared core's saved text. */
+    var look by mutableStateOf(savedLook(context))
         private set
-    var dynamicColor by mutableStateOf(prefs.getBoolean("dynamicColor", false))
-        private set
-    var libraryGrid by mutableStateOf(prefs.getBoolean("libraryGrid", false))
-        private set
+    fun chooseLook(value: ThemePrefs) { look = value; prefs.edit().putString("look", ThemePrefs.write(value)).apply() }
+    val theme: ThemeMode get() = ThemeMode.of(look.mode.wire)
 
     /** Which tab the app opens on. */
     var startPage by mutableStateOf(StartPage.of(prefs.getString("startPage", null)))
@@ -68,13 +78,12 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
         private set
     fun chooseHomeFilter(value: String) { homeFilter = value; prefs.edit().putString("homeFilter", value).apply() }
 
-    /** Which sections Home and Library show, in what order and as a row or a grid: the shared core's JSON, the same text as on Windows. */
-    var homeLayout by mutableStateOf(LayoutJson.readLayout(Page.Home, prefs.getString("homeLayout", null)))
-        private set
-    fun chooseHomeLayout(value: PageLayout) { homeLayout = value; prefs.edit().putString("homeLayout", LayoutJson.writeLayout(value)).apply() }
-    var libraryLayout by mutableStateOf(LayoutJson.readLayout(Page.Library, prefs.getString("libraryLayout", null)))
-        private set
-    fun chooseLibraryLayout(value: PageLayout) { libraryLayout = value; prefs.edit().putString("libraryLayout", LayoutJson.writeLayout(value)).apply() }
+    /** Every page's sections, list and lock, saved as the shared core's text. */
+    val pages = PageStore(object : PageSaves {
+        override fun all(): Map<String, *> = prefs.all
+        override fun string(key: String): String? = prefs.getString(key, null)
+        override fun put(key: String, value: String?) { prefs.edit().putString(key, value).apply() }
+    })
 
     /** Card size and the text under cards, for every page. */
     var cardPrefs by mutableStateOf(LayoutJson.readCardPrefs(prefs.getString("cardPrefs", null)))
@@ -90,24 +99,15 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
         prefs.edit().putString("devicesView", value).apply()
     }
 
-    /** Pure black dark theme (saves power on OLED screens). Only has an effect in the dark theme. */
-    var pureBlack by mutableStateOf(prefs.getBoolean("pureBlack", false))
+    /** The last searches, newest first: offered while the search field is empty. */
+    var recentSearches by mutableStateOf(prefs.getString("recentSearches", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty())
         private set
-    fun choosePureBlack(value: Boolean) { pureBlack = value; prefs.edit().putBoolean("pureBlack", value).apply() }
-
-
-    // Per-space library presentation, remembered by space id ("home" for the cross-space search).
-    private val grids = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
-    private val sorts = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    fun libraryGrid(space: String, default: Boolean): Boolean = grids[space] ?: if (prefs.contains("grid:$space")) prefs.getBoolean("grid:$space", default) else default
-    fun chooseLibraryGrid(space: String, value: Boolean) { grids[space] = value; prefs.edit().putBoolean("grid:$space", value).apply() }
-    fun librarySort(space: String): String? = sorts[space] ?: prefs.getString("sort:$space", null)
-    fun chooseLibrarySort(space: String, value: String) { sorts[space] = value; prefs.edit().putString("sort:$space", value).apply() }
-
-    /** Compact (default) or Comfortable library density, remembered per space (and "home" for the cross-space screens). */
-    private val compacts = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
-    fun libraryCompact(space: String): Boolean = compacts[space] ?: prefs.getBoolean("compact:$space", true)
-    fun chooseLibraryCompact(space: String, value: Boolean) { compacts[space] = value; prefs.edit().putBoolean("compact:$space", value).apply() }
+    private fun saveSearches(list: List<String>) { recentSearches = list; prefs.edit().putString("recentSearches", list.joinToString("\n")).apply() }
+    fun rememberSearch(text: String) {
+        val word = text.trim().replace('\n', ' ')
+        if (word.isNotEmpty()) saveSearches((listOf(word) + recentSearches.filterNot { it.equals(word, ignoreCase = true) }).take(RECENT_SEARCHES))
+    }
+    fun forgetSearch(text: String) = saveSearches(recentSearches - text)
 
     // App update reminders, remembered per version so a newer release is announced again.
     /** Which app releases to offer: "stable" (default, also when missing) or "beta". */
@@ -180,9 +180,10 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
         private set
     fun choosePlayerStyle(id: String) { val style = app.keepfin.ui.player.PlayerStyles.byId(id).id; playerStyle = style; prefs.edit().putString("playerStyle", style).apply() }
 
-    fun chooseTheme(value: ThemeMode) { theme = value; prefs.edit().putString("theme", value.wire).apply() }
-    fun chooseDynamicColor(value: Boolean) { dynamicColor = value; prefs.edit().putBoolean("dynamicColor", value).apply() }
-    fun chooseLibraryGrid(value: Boolean) { libraryGrid = value; prefs.edit().putBoolean("libraryGrid", value).apply() }
+    fun chooseTheme(value: ThemeMode) = chooseLook(look.copy(mode = value.core))
+    /** The finished-downloads list shown as tiles (the downloader-only Library has its own switch for it). */
+    val libraryGrid: Boolean get() = pages.state(Page.Downloads).list?.style == ListStyle.Grid
+    fun chooseLibraryGrid(value: Boolean) = pages.choose(Page.Downloads) { it.copy(style = if (value) ListStyle.Grid else ListStyle.List) }
 
     /** Last app version whose "What's new" was handled; null on a fresh install. */
     var lastSeenVersion: String?
@@ -198,9 +199,19 @@ class UiPreferences(context: Context, name: String = "studio-ui") {
         get() = prefs.getBoolean("notificationPermissionAsked", false) || legacyAsked
         set(value) { prefs.edit().putBoolean("notificationPermissionAsked", value).apply() }
 
+    /** The saved look; the first time, built from the settings that came before it, which stay readable and are not written again. */
+    private fun savedLook(context: Context): ThemePrefs {
+        prefs.getString("look", null)?.let { return ThemePrefs.read(it) }
+        val old = lookFromOldSettings(prefs.getString("theme", null) ?: legacyTheme(context), prefs.getBoolean("dynamicColor", false), prefs.getBoolean("pureBlack", false))
+        prefs.edit().putString("look", ThemePrefs.write(old)).apply()
+        return old
+    }
+
     private val legacyAsked = context.getSharedPreferences("native-ui", Context.MODE_PRIVATE).getBoolean("notificationPermissionAsked", false)
 
     private companion object {
+        const val RECENT_SEARCHES = 8
+
         /** The Views UI stored an explicit dark/light choice; keep honouring it after the upgrade. */
         fun legacyTheme(context: Context): String {
             val legacy = context.getSharedPreferences("native-ui", Context.MODE_PRIVATE)

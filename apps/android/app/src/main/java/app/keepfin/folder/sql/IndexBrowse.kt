@@ -93,7 +93,7 @@ private const val COLS =
         "i.dir, i.size, i.content, i.musicVideo"
 
 private const val C_ID = 0; private const val C_SPACE = 1; private const val C_MEDIA = 2; private const val C_TITLE = 3; private const val C_TKEY = 4
-private const val C_ARTIST = 5; private const val C_AKEY = 6; private const val C_ALBUM = 8; private const val C_BKEY = 9; private const val C_ALBUMARTIST = 10
+private const val C_ARTIST = 5; private const val C_AKEY = 6; private const val C_ALBUM = 8; private const val C_BKEY = 9; private const val C_ALBUMARTIST = 10; private const val C_ALBUMKEY = 11
 private const val C_TRACK = 12; private const val C_DISC = 13; private const val C_DSORT = 14; private const val C_TSORT = 15; private const val C_YEAR = 16
 private const val C_GENRE = 17; private const val C_DURATION = 18; private const val C_DURS = 19; private const val C_WIDTH = 20; private const val C_HEIGHT = 21
 private const val C_GAIN = 22; private const val C_ADDED = 23; private const val C_PLAYED = 24; private const val C_PLAYS = 25; private const val C_POSITION = 26
@@ -110,10 +110,14 @@ private fun orderColumns(order: ItemOrder): List<String> = when (order) {
     ItemOrder.MOST_PLAYED -> listOf("plays", "played", "id")
     ItemOrder.RECENT, ItemOrder.STALE -> listOf("played", "id")
     ItemOrder.TRACK -> listOf("dsort", "tsort", "tkey", "id")
+    ItemOrder.ALBUM -> listOf("bkey", "albumKey", "dsort", "tsort", "tkey", "id")
 }
 
+/** A sort column in SQL: only the album key can be missing, and a missing one sorts as nothing (as in the lib_by_album index). */
+private fun sorted(column: String) = if (column == "albumKey") "IFNULL(i.albumKey, '')" else "i.$column"
+
 private val columnIndex = mapOf(
-    "id" to C_ID, "tkey" to C_TKEY, "akey" to C_AKEY, "bkey" to C_BKEY, "dsort" to C_DSORT, "tsort" to C_TSORT, "added" to C_ADDED,
+    "id" to C_ID, "tkey" to C_TKEY, "akey" to C_AKEY, "bkey" to C_BKEY, "albumKey" to C_ALBUMKEY, "dsort" to C_DSORT, "tsort" to C_TSORT, "added" to C_ADDED,
     "durs" to C_DURS, "size" to C_SIZE, "plays" to C_PLAYS, "played" to C_PLAYED,
 )
 
@@ -292,9 +296,9 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
     private fun rawPage(q: ItemQuery, direction: PageDirection, key: PageKey?, limit: Int): Triple<List<List<Any?>>, Boolean, Boolean> {
         val f = filter(q)
         val cols = orderColumns(q.order)
-        val desc = q.order.descending
+        val desc = q.order.descending != q.reverse
         val back = direction == PageDirection.BEFORE
-        val rowValue = cols.joinToString(",", "(", ")") { "i.$it" }
+        val rowValue = cols.joinToString(",", "(", ")", transform = ::sorted)
         val sb = StringBuilder("SELECT $COLS FROM lib_index i WHERE ${f.sql}")
         val params = ArrayList<Any?>(f.params)
         if (key != null && direction != PageDirection.FIRST) {
@@ -307,7 +311,7 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
             params.addAll(key.take(cols.size))
         }
         val dir = if (desc != back) "DESC" else "ASC"
-        sb.append(" ORDER BY ").append(cols.joinToString(", ") { "i.$it $dir" }).append(" LIMIT ?")
+        sb.append(" ORDER BY ").append(cols.joinToString(", ") { "${sorted(it)} $dir" }).append(" LIMIT ?")
         params += limit + 1
         var rows = reader.rows(sb.toString(), params)
         val more = rows.size > limit
@@ -374,19 +378,7 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
         val next = if (back) last else if (more) last else null
         return PageResult(matched.map { it.second }, prev, next)
     }
-    override fun keyOf(item: LibraryItem, order: ItemOrder): PageKey = when (order) {
-        ItemOrder.ADDED -> listOf(item.addedAt, item.id)
-        ItemOrder.TITLE -> listOf(app.keepfin.LibraryViewsKeys.fold(item.title), item.id)
-        ItemOrder.ARTIST -> listOf(
-            app.keepfin.LibraryViewsKeys.fold(item.artist ?: item.albumArtist), app.keepfin.LibraryViewsKeys.fold(item.album),
-            (item.disc ?: 1).toLong(), (item.track ?: Int.MAX_VALUE).toLong(), app.keepfin.LibraryViewsKeys.fold(item.title), item.id,
-        )
-        ItemOrder.DURATION -> listOf(item.duration ?: 0.0, item.id)
-        ItemOrder.SIZE -> listOf(item.size, item.id)
-        ItemOrder.MOST_PLAYED -> listOf(item.plays.toLong(), item.lastPlayedAt ?: 0L, item.id)
-        ItemOrder.RECENT, ItemOrder.STALE -> listOf(item.lastPlayedAt ?: 0L, item.id)
-        ItemOrder.TRACK -> listOf((item.disc ?: 1).toLong(), (item.track ?: Int.MAX_VALUE).toLong(), app.keepfin.LibraryViewsKeys.fold(item.title), item.id)
-    }
+    override fun keyOf(item: LibraryItem, order: ItemOrder): PageKey = app.keepfin.LibraryKeys.sortKey(item, order)
 
     // ------------------------------------------------------------------------------------------------ counts and single reads
 
@@ -550,7 +542,7 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
         params += limit
         val rows = reader.rows(
             "SELECT i.space, i.albumKey, MIN(i.album), MIN(i.bkey), MIN(CASE WHEN i.albumArtist <> '' THEN i.albumArtist END), MIN(CASE WHEN i.artist <> '' THEN i.artist END), " +
-                "COUNT(DISTINCT CASE WHEN i.rkey <> '' THEN i.rkey END), MIN(i.year), COUNT(*), COALESCE(SUM(i.duration), 0), COUNT(DISTINCT i.dsort), MIN(i.id) " +
+                "COUNT(DISTINCT CASE WHEN i.rkey <> '' THEN i.rkey END), MIN(i.year), COUNT(*), COALESCE(SUM(i.duration), 0), COUNT(DISTINCT i.dsort), MIN(i.id), MAX(i.added) " +
                 "FROM lib_index i WHERE $cond GROUP BY $cols ORDER BY $cols LIMIT ?",
             params,
         )
@@ -570,7 +562,7 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
             key = "$space/$routeKey", space = space, title = r[2].str().orEmpty(),
             artist = albumArtist ?: if (artists > 1) "Various Artists" else r[5].str().orEmpty().ifBlank { "Unknown artist" },
             year = r[7].int(), tracks = r[8].long().toInt(), duration = r[9].dbl() ?: 0.0, discs = r[10].long().toInt(), compilation = compilation,
-            routeKey = routeKey, cover = cover[r[11] as String], cursor = if (byArtist) "${r[0]}\u0000$routeKey" else "${r[3]}\u0000${r[0]}\u0000$routeKey",
+            routeKey = routeKey, cover = cover[r[11] as String], cursor = if (byArtist) "${r[0]}\u0000$routeKey" else "${r[3]}\u0000${r[0]}\u0000$routeKey", newest = r[12].long(),
         )
     }
 
@@ -584,10 +576,15 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
         return reader.rows("SELECT COUNT(*) FROM (SELECT 1 FROM lib_index i WHERE ${f.sql} GROUP BY i.akey)", f.params)[0][0].long().toInt()
     }
 
+    override fun artistKeys(query: ItemQuery): Set<String> {
+        val f = filter(query.copy(kinds = emptySet(), songs = true, order = ItemOrder.TITLE))
+        return reader.rows("SELECT DISTINCT i.akey FROM lib_index i WHERE ${f.sql}", f.params).mapTo(HashSet()) { it[0] as String }
+    }
+
     override fun album(space: String, routeKey: String): AlbumGroup? {
         val rows = reader.rows(
             "SELECT i.space, i.albumKey, MIN(i.album), MIN(i.bkey), MIN(CASE WHEN i.albumArtist <> '' THEN i.albumArtist END), MIN(CASE WHEN i.artist <> '' THEN i.artist END), " +
-                "COUNT(DISTINCT CASE WHEN i.rkey <> '' THEN i.rkey END), MIN(i.year), COUNT(*), COALESCE(SUM(i.duration), 0), COUNT(DISTINCT i.dsort), MIN(i.id) " +
+                "COUNT(DISTINCT CASE WHEN i.rkey <> '' THEN i.rkey END), MIN(i.year), COUNT(*), COALESCE(SUM(i.duration), 0), COUNT(DISTINCT i.dsort), MIN(i.id), MAX(i.added) " +
                 "FROM lib_index i WHERE i.space = ? AND i.albumKey = ? AND i.place IS NOT NULL GROUP BY i.space, i.albumKey",
             listOf(wire(space), routeKey),
         )
@@ -605,13 +602,13 @@ class IndexBrowse(private val reader: IndexReader, private val env: BrowseEnv, p
         }
         params += limit
         val rows = reader.rows(
-            "SELECT i.akey, MIN(COALESCE(NULLIF(i.artist, ''), i.albumArtist)), COUNT(*), COUNT(DISTINCT i.albumKey), MIN(i.id) FROM lib_index i WHERE $cond " +
+            "SELECT i.akey, MIN(COALESCE(NULLIF(i.artist, ''), i.albumArtist)), COUNT(*), COUNT(DISTINCT i.albumKey), MIN(i.id), MAX(i.added) FROM lib_index i WHERE $cond " +
                 "GROUP BY i.akey ORDER BY i.akey LIMIT ?",
             params,
         )
         val cover = covers(rows.map { it[4] as String })
         return rows.map { r ->
-            ArtistGroup(r[1].str()?.takeIf { it.isNotBlank() } ?: "Unknown artist", r[0] as String, r[2].long().toInt(), r[3].long().toInt(), cover[r[4] as String], r[0] as String)
+            ArtistGroup(r[1].str()?.takeIf { it.isNotBlank() } ?: "Unknown artist", r[0] as String, r[2].long().toInt(), r[3].long().toInt(), cover[r[4] as String], r[0] as String, r[5].long())
         }
     }
 

@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.MediaColors
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,8 +22,8 @@ import coil3.request.ImageRequest
 import coil3.size.Size
 
 /** Text on the wash: near-white, and a lighter secondary than the dark theme's, so every pair clears WCAG AA over the darkest scrim. */
-internal val OnWash = Color(0xFFF5F7FB)
-internal val OnWashDim = Color(0xFFC9CFDB)
+internal val OnWash = MediaColors.text
+internal val OnWashDim = MediaColors.text2
 
 /** The darkening laid over the artwork. At this strength even a pure-white cover leaves the wash dark enough for [OnWashDim] (5:1 or better). */
 internal const val WASH_SCRIM = 0.72f
@@ -37,7 +38,7 @@ internal const val LIGHT_WASH_SCRIM = 0.86f
 @Composable
 internal fun PlayerTheme(light: Boolean, content: @Composable () -> Unit) {
     if (light) { content(); return }
-    app.keepfin.ui.theme.KeepfinTheme(mode = app.keepfin.ui.theme.ThemeMode.DARK) {
+    app.keepfin.ui.theme.KeepfinTheme(app.keepfin.ui.theme.LocalThemePrefs.current.copy(mode = app.keepfin.core.theme.Mode.Dark)) {
         val scheme = MaterialTheme.colorScheme
         MaterialTheme(colorScheme = scheme.copy(onSurface = OnWash, onBackground = OnWash, onSurfaceVariant = OnWashDim), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
     }
@@ -50,17 +51,18 @@ internal fun PlayerTheme(light: Boolean, content: @Composable () -> Unit) {
  */
 @Composable
 fun ArtworkWash(art: Any?, modifier: Modifier = Modifier, light: Boolean = false) {
-    val canvas = if (light) MaterialTheme.colorScheme.surface else Color(0xFF0D0F13)
-    val veil = if (light) canvas else Color.Black
+    val canvas = if (light) MaterialTheme.colorScheme.surface else Studio.colors.floor
+    val veil = if (light) canvas else Studio.media.shade
     val top = if (light) LIGHT_WASH_SCRIM else WASH_SCRIM
     val bottom = if (light) LIGHT_WASH_SCRIM + 0.08f else 0.86f
     val reduced = Studio.reducedMotion
     val context = LocalContext.current
     val loader = studioImageLoader()
+    val picture = art.takeIf { Studio.artworkColour }
     Box(modifier.background(canvas)) {
-        Crossfade(targetState = art, animationSpec = tween(if (reduced) 0 else 800), label = "wash", modifier = Modifier.fillMaxSize()) { model ->
+        Crossfade(targetState = picture, animationSpec = tween(if (reduced) 0 else 800), label = "wash", modifier = Modifier.fillMaxSize()) { model ->
             if (model == null) {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (light) listOf(MaterialTheme.colorScheme.primaryContainer, canvas) else listOf(Color(0xFF22346E), Color(0xFF111318)))))
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(if (light) listOf(MaterialTheme.colorScheme.primaryContainer, canvas) else listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.background))))
             } else {
                 val request = remember(model) { ImageRequest.Builder(context).data(model).size(Size(64, 64)).build() }
                 AsyncImage(

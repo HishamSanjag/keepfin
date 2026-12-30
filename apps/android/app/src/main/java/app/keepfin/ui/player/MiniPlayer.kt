@@ -121,7 +121,7 @@ fun MiniPlayer(vm: StudioViewModel, modifier: Modifier = Modifier) {
         modifier.padding(horizontal = 8.dp, vertical = 6.dp).fillMaxWidth().playerSwipe(swipe, actions, vertical = false).then(vertical).swipeOffset(swipe).testTag(UiTags.MINI_PLAYER)
             .onSizeChanged { barHeight[0] = it.height.toFloat() }
             .onGloballyPositioned { motion?.miniBar = it.boundsInRoot() },
-        shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 0.dp, shadowElevation = 12.dp,
+        shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 0.dp, shadowElevation = 12.dp,
     ) {
         // The content of the bar gives way to the player's while the surface grows; the artwork flies instead of fading.
         Column(Modifier.background(tint.copy(alpha = if (Studio.colors.dark) .16f else .12f)).graphicsLayer { alpha = if (motion == null) 1f else (1f - motion.p.value * 3f).coerceIn(0f, 1f) }) {

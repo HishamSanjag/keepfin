@@ -116,9 +116,9 @@ private fun PhotoTile(item: GalleryItem, chosen: Boolean, onToggle: () -> Unit) 
         if (picture != null) MediaThumb(picture, Modifier.fillMaxSize().alpha(if (chosen) 1f else .4f), shape = MaterialTheme.shapes.medium)
         else Box(Modifier.fillMaxSize().alpha(if (chosen) 1f else .4f).background(MaterialTheme.colorScheme.surfaceContainerHighest))
         if (!item.photo) Box(
-            Modifier.align(Alignment.BottomStart).padding(6.dp).size(24.dp).clip(CircleShape).background(Color.Black.copy(alpha = .6f)),
+            Modifier.align(Alignment.BottomStart).padding(6.dp).size(24.dp).clip(CircleShape).background(Studio.media.shade.copy(alpha = .6f)),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White) }
+        ) { Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp), tint = Studio.media.text) }
         Box(
             Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape)
                 .background(if (chosen) Studio.colors.action else MaterialTheme.colorScheme.surface.copy(alpha = .7f)),

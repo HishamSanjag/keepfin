@@ -1,5 +1,9 @@
 package app.keepfin.ui.library
 
+import app.keepfin.core.layout.ListStyle
+import app.keepfin.core.layout.SortKey
+import app.keepfin.core.layout.ItemSize
+import app.keepfin.ui.media.LocalItemSize
 import app.keepfin.ui.home.ArtistFollowButton
 import androidx.compose.material.icons.outlined.LibraryAdd
 import kotlinx.coroutines.withContext
@@ -107,6 +111,9 @@ import app.keepfin.AlbumGroup
 import app.keepfin.ArtistGroup
 import app.keepfin.core.layout.CardKind
 import app.keepfin.ui.UiTags
+import app.keepfin.core.layout.Page
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.state
 import app.keepfin.ui.media.CardActions
 import app.keepfin.ui.media.CardGap
 import app.keepfin.ui.media.MediaCard
@@ -130,16 +137,6 @@ fun SpaceScreen(ui: LibraryUi, space: Space, padding: PaddingValues) {
     if (space.kind == app.keepfin.SpaceKind.MUSIC) MusicSpace(ui, space, padding) else MediaSpace(ui, space, "", ItemQuery(spaces = listOf(space.id)), padding)
 }
 
-/** The sort the user chose for a space, as the order the index reads. */
-internal fun LibraryViews.Sort.order(): ItemOrder = when (this) {
-    LibraryViews.Sort.ADDED -> ItemOrder.ADDED
-    LibraryViews.Sort.TITLE -> ItemOrder.TITLE
-    LibraryViews.Sort.ARTIST -> ItemOrder.ARTIST
-    LibraryViews.Sort.DURATION -> ItemOrder.DURATION
-    LibraryViews.Sort.SIZE -> ItemOrder.SIZE
-    LibraryViews.Sort.MOST_PLAYED -> ItemOrder.MOST_PLAYED
-}
-
 /** A query narrowed by a tag filter. */
 internal fun ItemQuery.withTags(filter: TagFilter): ItemQuery =
     if (!filter.active) this else if (filter.all) copy(tagsAll = filter.tags) else copy(tagsAny = filter.tags)
@@ -156,8 +153,9 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
     val songCount = head?.counts?.total
     var query by rememberSaveable(space.id) { mutableStateOf("") }
     val tab = vm.musicTab(space.id)
-    val sort = LibraryViews.Sort.of(vm.prefs.librarySort(space.id))
-    val grid = vm.prefs.libraryGrid(space.id + ":" + tab.name, tab == MusicTab.ALBUMS)
+    val songsRef = PageRef(Page.Songs, space.id)
+    val albumsRef = PageRef(Page.Albums, space.id)
+    val chosen = vm.prefs.pages.state(songsRef).list ?: return
     val snapshot by vm.lib.library.collectAsStateWithLifecycle()
     var tagList by rememberSaveable(space.id) { mutableStateOf(emptyList<String>()) }
     var tagAll by rememberSaveable(space.id) { mutableStateOf(false) }
@@ -166,7 +164,8 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
     var chosenOnPhone by rememberSaveable(space.id) { mutableStateOf(false) }
     // leaving the server hides the chip, so it must stop filtering too
     val onPhone = chosenOnPhone && app.keepfin.ui.server.LocalServerMarks.current.connected
-    val songs = remember(base, tagFilter, query, sort, onPhone) { base.withTags(tagFilter).copy(text = query, order = sort.order(), onThisPhone = onPhone) }
+    val filtered = remember(base, tagFilter, query, onPhone) { base.withTags(tagFilter).copy(text = query, onThisPhone = onPhone) }
+    val songs = remember(filtered, chosen.sort, chosen.reverse) { filtered.sortedBy(chosen) }
     val visibleCount by rememberCount(ui.browse, songs)
     val subtitle = remember(songCount, snapshot.collections) { songCount?.let { spaceSubtitle(it, snapshot.collections.filter { c -> c.space == space.id }, "song") } }
     val noSelection = remember { emptyList<LibraryItem>() }
@@ -175,8 +174,7 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
     Column(Modifier.fillMaxSize()) {
         SpaceToolbar(
             ui, space, space.name, subtitle, query, { query = it },
-            sort = if (tab == MusicTab.SONGS || tab == MusicTab.ALBUMS) sort else null, onSort = { vm.prefs.chooseLibrarySort(space.id, it.name) },
-            grid = if (tab == MusicTab.SONGS || tab == MusicTab.ALBUMS) grid else null, onGrid = { vm.prefs.chooseLibraryGrid(space.id + ":" + tab.name, it) },
+            view = when (tab) { MusicTab.SONGS -> songsRef; MusicTab.ALBUMS -> albumsRef; else -> null },
             canSelect = tab == MusicTab.SONGS || query.isNotBlank(),
         )
         val known = head ?: return@Column
@@ -196,10 +194,10 @@ private fun MusicSpace(ui: LibraryUi, space: Space, padding: PaddingValues) {
                 query.isNotBlank() -> PagedItemsColumn(ui, songs, padding)
                 tab == MusicTab.SONGS && visibleCount == 0 && onPhone -> app.keepfin.ui.server.NothingOnThisPhone()
                 tab == MusicTab.SONGS && visibleCount == 0 -> EmptyState(art = EmptyArt.SEARCH, title = "No song has these tags", body = "Change the tag filter to see more of ${space.name}.")
-                tab == MusicTab.SONGS -> if (grid) PagedCoverGrid(ui, songs, padding) { _ ->
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "play-buttons") { PlayButtons(ui, Songs.Rows(songs, visibleCount)) }
-                } else PagedItemsColumn(ui, songs, padding, header = { _ -> playButtons(ui, Songs.Rows(songs, visibleCount)) })
-                tab == MusicTab.ALBUMS -> AlbumsView(ui, space, sort, grid, padding)
+                tab == MusicTab.SONGS -> ItemList(ui, songsRef, filtered, padding, header = if (ui.selection.mode) null else ({ PlayButtons(ui, Songs.Rows(songs, visibleCount)) }))
+                tab == MusicTab.ALBUMS -> AlbumList(ui, albumsRef, ItemQuery(spaces = listOf(space.id)), padding) {
+                    EmptyState(art = EmptyArt.COLLECTION, title = "No albums yet", body = "Songs with an album tag are grouped here. Use Edit info on a song to add one.")
+                }
                 tab == MusicTab.ARTISTS -> ArtistsView(ui, space, padding)
                 else -> CollectionsContent(ui, space, padding)
             }
@@ -281,6 +279,7 @@ fun SongsColumn(
     discHeaders: Boolean = false,
     reorder: PlaylistReorder? = null,
     listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+    lines: Boolean = false,
     header: LazyListScope.() -> Unit,
 ) {
     val player by ui.vm.player.ui.collectAsStateWithLifecycle()
@@ -319,6 +318,10 @@ fun SongsColumn(
                 }
             }
             item(song.id, contentType = "song") {
+                if (lines) {
+                    CompactRow(song, ui, currentId == song.id, number = if (numbered) (song.track ?: (index + 1)).toString() else null) { ui.vm.play(list, index) }
+                    return@item
+                }
                 if (reorder == null) {
                     Box {
                         ItemRow(
@@ -380,49 +383,6 @@ internal fun ArtistCard(artist: ArtistGroup, modifier: Modifier = Modifier, onCl
     ) { ArtTile(artist.cover?.artModel(), artist.name, LibraryItemKind.AUDIO, Modifier.fillMaxSize(), iconSize = 36.dp) }
 }
 
-// ---- albums -------------------------------------------------------------------------------------------------
-
-@Composable
-private fun AlbumsView(ui: LibraryUi, space: Space, sort: LibraryViews.Sort, grid: Boolean, padding: PaddingValues) {
-    val albums = rememberAlbums(ui, ItemQuery(spaces = listOf(space.id)), byArtist = sort == LibraryViews.Sort.ARTIST)
-    if (albums.loaded && albums.items.isEmpty()) {
-        EmptyState(art = EmptyArt.COLLECTION, title = "No albums yet", body = "Songs with an album tag are grouped here. Use Edit info on a song to add one.")
-        return
-    }
-    if (grid) {
-        val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-        albums.GridEndWatcher(state)
-        LazyVerticalGrid(
-            GridCells.Adaptive(rememberCardWidth(CardKind.Square)), Modifier.fillMaxSize().testTag(UiTags.LIB_LIST), state = state,
-            contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 6.dp, bottom = padding.calculateBottomPadding() + 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(CardGap), verticalArrangement = Arrangement.spacedBy(CardGap),
-        ) {
-            items(albums.items, key = { it.key }) { album ->
-                AlbumCard(album, Modifier.testTag(UiTags.album(album.routeKey))) { ui.vm.openLibraryDetail(LibraryRoute.Album(space.id, album.routeKey)) }
-            }
-        }
-    } else {
-        val state = androidx.compose.foundation.lazy.rememberLazyListState()
-        albums.EndWatcher(state)
-        LazyColumn(Modifier.fillMaxSize().testTag(UiTags.LIB_LIST), state = state, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
-            items(albums.items, key = { it.key }) { album ->
-                val compact = LocalCompact.current
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = if (compact) 64.dp else 72.dp).clickable { ui.vm.openLibraryDetail(LibraryRoute.Album(space.id, album.routeKey)) }.padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.album(album.routeKey)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ArtTile(album.cover?.artModel(), album.title, LibraryItemKind.AUDIO, Modifier.size(if (compact) 52.dp else 60.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(album.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(album.artist, album.year?.toString(), "${album.tracks} songs").joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-    }
-}
-
 /** An album page's data: the album and its tracks in disc and track order. */
 private class AlbumData(val album: app.keepfin.AlbumGroup, val tracks: List<LibraryItem>)
 
@@ -438,18 +398,14 @@ fun AlbumScreen(ui: LibraryUi, route: LibraryRoute.Album, padding: PaddingValues
         return
     }
     val album = loaded.album
-    val tracks = loaded.tracks
+    val ref = PageRef(Page.Album)
+    val chosen = ui.vm.prefs.pages.state(ref).list ?: return
+    val tracks = remember(loaded, chosen.reverse) { if (chosen.reverse) loaded.tracks.asReversed() else loaded.tracks }
     SideEffect { ui.selection.publish(tracks) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    BandedDetail(ui, album.title, null, tracks.coverModel(), album.space, listState, trailing = { ListActionsMenu(ui, tracks, "album-menu", album.title) }) {
-        SongsColumn(ui, tracks, padding, numbered = true, discHeaders = true, listState = listState) {
-            item("album-head", contentType = "head") {
-                CollectionHeaderBlock(
-                    ui, album.title, if (album.compilation) "Album · Compilation" else "Album · ${album.artist}",
-                    listOfNotNull(album.year?.toString(), "${album.tracks} songs", LibraryViews.spoken(album.duration), "${album.discs} discs".takeIf { album.discs > 1 }).joinToString(" · "),
-                    tracks, album.space,
-                )
-            }
+    val facts = listOfNotNull(album.year?.toString(), "${album.tracks} songs", LibraryViews.spoken(album.duration), "${album.discs} discs".takeIf { album.discs > 1 }).joinToString(" · ")
+    DetailPage(ui, ref, album.title, if (album.compilation) "Album · Compilation" else "Album · ${album.artist}", facts, tracks, album.space, { ListActionsMenu(ui, tracks, "album-menu", album.title) }) { listState, head ->
+        CompositionLocalProvider(LocalItemSize provides chosen.size) {
+            SongsColumn(ui, tracks, padding, numbered = true, discHeaders = true, listState = listState, lines = chosen.style == ListStyle.Compact) { item("album-head", contentType = "head") { head() } }
         }
     }
 }
@@ -526,59 +482,6 @@ fun BulkActions(ui: LibraryUi, songs: List<LibraryItem>) {
     }
 }
 
-// ---- artists ------------------------------------------------------------------------------------------------
-
-private class ArtistData(val group: app.keepfin.ArtistGroup, val albums: List<app.keepfin.AlbumGroup>, val songs: List<LibraryItem>)
-
-@Composable
-fun ArtistScreen(ui: LibraryUi, route: LibraryRoute.Artist, padding: PaddingValues) {
-    val key = remember(route) { app.keepfin.LibraryViewsKeys.fold(route.name) }
-    val read by rememberBrowsed<Loaded<ArtistData>?>(ui.browse, route, null) { browse ->
-        Loaded(
-            browse.artist(key, route.space)?.let { g ->
-                ArtistData(g, browse.albumsOfArtist(key, route.space), browse.top(ItemQuery(spaces = listOf(route.space), artist = key, songs = true, order = ItemOrder.ARTIST), 5000))
-            },
-        )
-    }
-    val reading = read ?: return
-    val loaded = reading.value
-    SideEffect { loaded?.let { ui.selection.publish(it.songs) } }
-    if (loaded == null) {
-        Column(Modifier.fillMaxSize()) {
-            DetailHeader(ui, route.name, null)
-            EmptyState(art = EmptyArt.COLLECTION, title = "No songs by this artist", body = "They were moved or deleted.")
-        }
-        return
-    }
-    val songs = loaded.songs
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    BandedDetail(
-        ui, route.name, "${loaded.albums.size} albums · ${loaded.group.songs} songs", songs.coverModel(), route.space, listState,
-        trailing = { ListActionsMenu(ui, songs, "artist-menu", route.name) },
-    ) {
-        SongsColumn(ui, songs, padding, listState = listState) {
-            item("artist-head", contentType = "head") {
-                CollectionHeaderBlock(
-                    ui, route.name, "Artist", "${loaded.albums.size} albums · ${songs.size} songs · ${LibraryViews.spoken(LibraryViews.totalDuration(songs))}",
-                    songs, route.space, circle = true,
-                    extra = { ArtistFollowButton(ui.vm, route.name) },
-                )
-            }
-            if (loaded.albums.isNotEmpty()) {
-                item("albums-head") { Text("Albums", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }) }
-                item("albums-row") {
-                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(CardGap)) {
-                        items(loaded.albums, key = { it.key }) { album ->
-                            AlbumCard(album) { ui.vm.openLibraryDetail(LibraryRoute.Album(route.space, album.routeKey)) }
-                        }
-                    }
-                }
-                item("songs-head") { Text("Songs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }) }
-            }
-        }
-    }
-}
-
 /** The songs a quick list stands for, in one music space or in every music space. */
 internal fun smartQuery(kind: LibraryViews.Smart, spaces: List<String>): ItemQuery {
     val base = ItemQuery(spaces = spaces, kinds = if (kind == LibraryViews.Smart.FAVORITES) setOf(LibraryItemKind.AUDIO, LibraryItemKind.VIDEO) else emptySet(), songs = kind != LibraryViews.Smart.FAVORITES)
@@ -629,22 +532,23 @@ fun PagedSongsDetail(ui: LibraryUi, title: String, all: ItemQuery, padding: Padd
 /** Header, Play and Shuffle, and the songs; shared by collection folders and the user's own lists (a bounded list). */
 @Composable
 fun SongsDetail(ui: LibraryUi, title: String, songs: List<LibraryItem>, padding: PaddingValues, empty: String, reorder: PlaylistReorder? = null, menu: (@Composable () -> Unit)? = null) {
-    SideEffect { ui.selection.publish(songs) }
+    val ref = PageRef(Page.Playlist)
+    val chosen = ui.vm.prefs.pages.state(ref).list ?: return
+    val shown = remember(songs, chosen.sort, chosen.reverse) { GroupSort.items(songs, chosen.sort, chosen.reverse) }
+    SideEffect { ui.selection.publish(shown) }
     val subtitle = if (songs.size == 1) "1 song" else "${songs.size} songs · ${LibraryViews.spoken(LibraryViews.totalDuration(songs))}"
-    val actions: @Composable () -> Unit = menu ?: { if (songs.isNotEmpty()) ListActionsMenu(ui, songs, "list-menu", title) }
+    val actions: @Composable () -> Unit = menu ?: { if (songs.isNotEmpty()) ListActionsMenu(ui, shown, "list-menu", title) }
     if (songs.isEmpty()) {
         Column(Modifier.fillMaxSize()) { DetailHeader(ui, title, subtitle, actions); EmptyState(art = EmptyArt.COLLECTION, title = "No songs yet", body = empty) }
         return
     }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    BandedDetail(ui, title, subtitle, songs.coverModel(), songs.firstOrNull()?.space, listState, trailing = actions) {
-        SongsColumn(ui, songs, padding, reorder = reorder, listState = listState) {
-            item("detail-head", contentType = "head") {
-                CollectionHeaderBlock(
-                    ui, title, null, if (songs.size == 1) "1 song" else "${songs.size} songs · ${LibraryViews.spoken(LibraryViews.totalDuration(songs))}",
-                    songs, songs.firstOrNull()?.space,
-                )
-            }
+    DetailPage(ui, ref, title, null, subtitle, shown, songs.firstOrNull()?.space, actions) { listState, head ->
+        CompositionLocalProvider(LocalItemSize provides chosen.size) {
+            // a list shown in another order than its own cannot be dragged into a new one
+            SongsColumn(
+                ui, shown, padding, reorder = reorder?.takeIf { chosen.sort == SortKey.Order && !chosen.reverse && chosen.style != ListStyle.Compact },
+                listState = listState, lines = chosen.style == ListStyle.Compact,
+            ) { item("detail-head", contentType = "head") { head() } }
         }
     }
 }

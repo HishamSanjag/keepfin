@@ -36,6 +36,9 @@ enum class ItemOrder(val descending: Boolean) {
 
     /** The longest since a play first (oldest last-played time first). */
     STALE(false),
+
+    /** Album, artist, disc, track, title. */
+    ALBUM(false),
 }
 
 /** Which items a list holds. Empty fields do not filter. */
@@ -46,6 +49,8 @@ data class ItemQuery(
     /** Songs only: audio, or a video kept in a music space ([app.keepfin.core.spaces.Songs.isSong]). Narrows [kinds] when both are set. */
     val songs: Boolean = false,
     val order: ItemOrder = ItemOrder.ADDED,
+    /** The order turned around. */
+    val reverse: Boolean = false,
     val favorite: Boolean = false,
     /** Songs that keep a music video beside them (their video rows, dev-docs/plans/MUSIC-VIDEOS.md). */
     val musicVideos: Boolean = false,
@@ -115,9 +120,11 @@ data class AlbumGroup(
     val cover: LibraryItem?,
     /** Where the next page of albums starts. */
     val cursor: String = "",
+    /** When the newest song of it was added. */
+    val newest: Long = 0,
 )
 
-data class ArtistGroup(val name: String, val key: String, val songs: Int, val albums: Int, val cover: LibraryItem?, val cursor: String = "")
+data class ArtistGroup(val name: String, val key: String, val songs: Int, val albums: Int, val cover: LibraryItem?, val cursor: String = "", val newest: Long = 0)
 
 /** A value and how many items carry it. */
 data class Facet(val value: String, val count: Int)
@@ -195,6 +202,9 @@ interface LibraryBrowse {
     fun albumCount(query: ItemQuery): Int
     fun artistCount(query: ItemQuery): Int
 
+    /** The keys of those artists, to count the artists of two sources once. */
+    fun artistKeys(query: ItemQuery): Set<String>
+
     /** One album by its key (space + "/" + route key), or null. */
     fun album(space: String, routeKey: String): AlbumGroup?
 
@@ -226,8 +236,40 @@ interface LibraryBrowse {
 
 /** The keys that lists group by, shared by the index and the in-memory views. */
 object LibraryKeys {
+    /** The shown name of the artist whose key is "". */
+    const val UNKNOWN_ARTIST = "Unknown artist"
+
     /** The artist page key of an item: its track artist (or album artist) folded, "" when it has none. */
     fun artist(item: LibraryItem): String = LibraryViewsKeys.fold((item.artist ?: item.albumArtist)?.takeIf(String::isNotBlank))
+
+    /** The values [order] sorts an item by. */
+    fun sortKey(item: LibraryItem, order: ItemOrder): PageKey {
+        fun fold(text: String?) = LibraryViewsKeys.fold(text)
+        val disc = (item.disc ?: 1).toLong()
+        val track = (item.track ?: Int.MAX_VALUE).toLong()
+        return when (order) {
+            ItemOrder.ADDED -> listOf(item.addedAt, item.id)
+            ItemOrder.TITLE -> listOf(fold(item.title), item.id)
+            ItemOrder.ARTIST -> listOf(fold(item.artist ?: item.albumArtist), fold(item.album), disc, track, fold(item.title), item.id)
+            ItemOrder.DURATION -> listOf(item.duration ?: 0.0, item.id)
+            ItemOrder.SIZE -> listOf(item.size, item.id)
+            ItemOrder.MOST_PLAYED -> listOf(item.plays.toLong(), item.lastPlayedAt ?: 0L, item.id)
+            ItemOrder.RECENT, ItemOrder.STALE -> listOf(item.lastPlayedAt ?: 0L, item.id)
+            ItemOrder.TRACK -> listOf(disc, track, fold(item.title), item.id)
+            ItemOrder.ALBUM -> listOf(fold(item.album), PlaybackItems.albumKey(item).orEmpty(), disc, track, fold(item.title), item.id)
+        }
+    }
+
+    /** Ascending order of two keys of one [ItemOrder]. */
+    fun compare(a: PageKey, b: PageKey): Int {
+        for (i in 0 until minOf(a.size, b.size)) {
+            val x = a[i]
+            val y = b[i]
+            val c = if (x is Long && y is Long) x.compareTo(y) else if (x is Number && y is Number) x.toDouble().compareTo(y.toDouble()) else x.toString().compareTo(y.toString())
+            if (c != 0) return c
+        }
+        return a.size.compareTo(b.size)
+    }
 }
 
 object LibraryViewsKeys {
@@ -255,6 +297,7 @@ class BrowseHolder : LibraryBrowse {
     override fun spaceCounts(query: ItemQuery) = with(emptyMap()) { it.spaceCounts(query) }
     override fun albumCount(query: ItemQuery) = with(0) { it.albumCount(query) }
     override fun artistCount(query: ItemQuery) = with(0) { it.artistCount(query) }
+    override fun artistKeys(query: ItemQuery) = with(emptySet<String>()) { it.artistKeys(query) }
     override fun folderList(space: String, kinds: Set<LibraryItemKind>) = with(emptyList()) { it.folderList(space, kinds) }
     override fun spacesOf(ids: Collection<String>) = with(emptySet()) { it.spacesOf(ids) }
     override fun outsideCounts(space: String) = with(emptyMap()) { it.outsideCounts(space) }

@@ -501,7 +501,8 @@ class ServerScreensUiTest {
     @Test fun removedOffersToForget() {
         val api = FakeServerApi(connected(ServerLinkState.Removed))
         showPage(api)
-        rule.onNodeWithTag(ServerTags.FORGET).assertIsDisplayed()
+        waitFor(ServerTags.FORGET)
+        rule.onNodeWithTag(ServerTags.FORGET).performScrollTo().assertIsDisplayed()
     }
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTagCount(tag: String): Int =
         onAllNodes(androidx.compose.ui.test.hasTestTag(tag)).fetchSemanticsNodes().size

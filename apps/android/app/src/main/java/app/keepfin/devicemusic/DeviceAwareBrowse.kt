@@ -11,6 +11,8 @@ import app.keepfin.ItemQuery
 import app.keepfin.LibraryBrowse
 import app.keepfin.LibraryItem
 import app.keepfin.LibraryItemKind
+import app.keepfin.LibraryKeys
+import app.keepfin.LibraryViewsKeys
 import app.keepfin.PageDirection
 import app.keepfin.PageKey
 import app.keepfin.PageResult
@@ -21,8 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The library's reads with the "This device" space added: a query for that space (or an item whose id starts with `dm-`) is answered by the
- * device-only index, everything else by the library's own. The library's own reads never see device songs, so lists of "every space"
- * stay as they were. [device] is null while the feature is off or has no permission.
+ * device-only index, everything else by the library's own. Reads over every space merge the two. [device] is null while the feature is off
+ * or has no permission.
  */
 internal class DeviceAwareBrowse(private val main: LibraryBrowse, private val device: () -> LibraryBrowse?) : LibraryBrowse {
     override val changes: StateFlow<Long> get() = main.changes
@@ -44,7 +46,7 @@ internal class DeviceAwareBrowse(private val main: LibraryBrowse, private val de
         val theirs = runCatching { extra.page(query, direction, key, limit) }.getOrNull()
         if (theirs == null || theirs.items.isEmpty() && theirs.prev == null && theirs.next == null) return own
         val order = query.order
-        val keyed = (own.items + theirs.items).map { main.keyOf(it, order) to it }.sortedWith { a, b -> compareKeys(a.first, b.first).let { if (order.descending) -it else it } }
+        val keyed = (own.items + theirs.items).map { main.keyOf(it, order) to it }.sortedWith { a, b -> LibraryKeys.compare(a.first, b.first).let { if (order.descending != query.reverse) -it else it } }
         val back = direction == PageDirection.BEFORE
         val more = keyed.size > limit || (if (back) own.prev != null || theirs.prev != null else own.next != null || theirs.next != null)
         val taken = if (back) keyed.takeLast(limit) else keyed.take(limit)
@@ -53,16 +55,6 @@ internal class DeviceAwareBrowse(private val main: LibraryBrowse, private val de
         val prev = when (direction) { PageDirection.FIRST -> null; PageDirection.BEFORE -> if (more) first else null; else -> first }
         val next = if (back) last else if (more) last else null
         return PageResult(taken.map { it.second }, prev, next)
-    }
-
-    private fun compareKeys(a: PageKey, b: PageKey): Int {
-        for (i in 0 until minOf(a.size, b.size)) {
-            val x = a[i]
-            val y = b[i]
-            val c = if (x is String && y is String) x.compareTo(y) else if (x is Long && y is Long) x.compareTo(y) else (x as Number).toDouble().compareTo((y as Number).toDouble())
-            if (c != 0) return c
-        }
-        return 0
     }
 
     override fun keyOf(item: LibraryItem, order: ItemOrder): PageKey =
@@ -104,20 +96,42 @@ internal class DeviceAwareBrowse(private val main: LibraryBrowse, private val de
     override fun byJob(jobId: String): LibraryItem? = main.byJob(jobId)
     override fun byUri(uri: String): LibraryItem? = main.byUri(uri)
 
-    override fun albums(query: ItemQuery, after: String?, limit: Int, byArtist: Boolean): List<AlbumGroup> =
-        target(query)?.albums(query, after, limit, byArtist).orEmpty()
+    override fun albums(query: ItemQuery, after: String?, limit: Int, byArtist: Boolean): List<AlbumGroup> {
+        val own = target(query)?.albums(query, after, limit, byArtist).orEmpty()
+        if (merged(query) == null) return own
+        return (own + onPhone({ albums(query, after, limit, byArtist) }, emptyList())).sortedBy { it.cursor }.take(limit)
+    }
 
-    override fun albumCount(query: ItemQuery): Int = target(query)?.albumCount(query) ?: 0
-    override fun artistCount(query: ItemQuery): Int = target(query)?.artistCount(query) ?: 0
+    override fun albumCount(query: ItemQuery): Int = (target(query)?.albumCount(query) ?: 0) + if (merged(query) != null) onPhone({ albumCount(query) }, 0) else 0
+
+    // an artist in both counts once
+    override fun artistCount(query: ItemQuery): Int = if (merged(query) == null) target(query)?.artistCount(query) ?: 0 else artistKeys(query).size
+
+    override fun artistKeys(query: ItemQuery): Set<String> =
+        target(query)?.artistKeys(query).orEmpty() + if (merged(query) != null) onPhone({ artistKeys(query) }, emptySet()) else emptySet()
 
     override fun album(space: String, routeKey: String): AlbumGroup? = (if (space == DEVICE_SPACE_ID) device() else main)?.album(space, routeKey)
 
-    override fun artists(query: ItemQuery, after: String?, limit: Int): List<ArtistGroup> = target(query)?.artists(query, after, limit).orEmpty()
+    override fun artists(query: ItemQuery, after: String?, limit: Int): List<ArtistGroup> {
+        val own = target(query)?.artists(query, after, limit).orEmpty()
+        if (merged(query) == null) return own
+        val all = own + onPhone({ artists(query, after, limit) }, emptyList())
+        return all.groupBy { it.key }.values.map { same -> same.reduce(::joined) }.sortedBy { it.key }.take(limit)
+    }
 
-    override fun artist(key: String, space: String?): ArtistGroup? = (if (space == DEVICE_SPACE_ID) device() else main)?.artist(key, space)
+    private fun joined(a: ArtistGroup, b: ArtistGroup) = a.copy(songs = a.songs + b.songs, albums = a.albums + b.albums, newest = maxOf(a.newest, b.newest))
 
-    override fun albumsOfArtist(artistKey: String, space: String?): List<AlbumGroup> =
-        (if (space == DEVICE_SPACE_ID) device() else main)?.albumsOfArtist(artistKey, space).orEmpty()
+    override fun artist(key: String, space: String?): ArtistGroup? = when (space) {
+        null -> artists(ItemQuery(artist = key), null, 1).firstOrNull()
+        DEVICE_SPACE_ID -> device()?.artist(key, space)
+        else -> main.artist(key, space)
+    }
+
+    override fun albumsOfArtist(artistKey: String, space: String?): List<AlbumGroup> {
+        val own = (if (space == DEVICE_SPACE_ID) device() else main)?.albumsOfArtist(artistKey, space).orEmpty()
+        if (space != null || device() == null) return own
+        return (own + onPhone({ albumsOfArtist(artistKey, space) }, emptyList())).sortedBy { LibraryViewsKeys.fold(it.title) }
+    }
 
     override fun folders(space: String, folder: String): List<FolderGroup> = (if (space == DEVICE_SPACE_ID) device() else main)?.folders(space, folder).orEmpty()
 

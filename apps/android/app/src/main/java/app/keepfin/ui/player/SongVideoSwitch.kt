@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,8 +26,8 @@ import app.keepfin.ui.UiTags
 fun SongVideoSwitch(video: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, onPicture: Boolean = false) {
     // over a picture: solid white with dark text for the side that plays, a dark veil for the other, so both read over any frame
     val colors = if (onPicture) SegmentedButtonDefaults.colors(
-        activeContainerColor = Color.White, activeContentColor = Color(0xFF111318), activeBorderColor = Color.White,
-        inactiveContainerColor = Color.Black.copy(alpha = .6f), inactiveContentColor = Color.White, inactiveBorderColor = Color.White.copy(alpha = .5f),
+        activeContainerColor = Studio.media.text, activeContentColor = Studio.media.ink, activeBorderColor = Studio.media.text,
+        inactiveContainerColor = Studio.media.shade.copy(alpha = .6f), inactiveContentColor = Studio.media.text, inactiveBorderColor = Studio.media.text.copy(alpha = .5f),
     ) else SegmentedButtonDefaults.colors()
     SingleChoiceSegmentedButtonRow(modifier.testTag(UiTags.SIDE_SWITCH).semantics { contentDescription = "Song or music video" }) {
         SegmentedButton(

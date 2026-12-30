@@ -1,5 +1,6 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.caption
 import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,15 +102,15 @@ private fun stateWords(state: String): String = when (state) {
 @Composable
 private fun IncomingRow(j: IncomingJobRow, controller: DevicesController, run: (() -> String?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Text(j.title, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-        Text("From ${j.deviceName} · ${stateWords(j.state)}${if (j.state == "downloading") " · ${j.percent.toInt()}%" else ""}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        j.error?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+        Text(j.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2)
+        Text("From ${j.deviceName} · ${stateWords(j.state)}${if (j.state == "downloading") " · ${j.percent.toInt()}%" else ""}", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        j.error?.let { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.error) }
         val consent = j.consent
         if (consent != null) {
             val size = consent.bytes?.let { app.keepfin.ui.Format.bytes(it) }
             Text(
                 if (consent.reason == "metered") "You are on mobile data${size?.let { ", and this is about $it" } ?: ""}. Allow it?" else "This is large (about ${size ?: "an unknown size"}). Allow it?",
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { run { controller.allowJob(j.jobId); null } }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.ALLOW_JOB)) { Text("Allow") }
@@ -122,9 +123,9 @@ private fun IncomingRow(j: IncomingJobRow, controller: DevicesController, run: (
 @Composable
 private fun RemoteRow(j: RemoteJobRowUi, controller: DevicesController, run: (() -> String?) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Text(j.title ?: j.url, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-        Text("On ${j.deviceName} · ${stateWords(j.state)}${if (j.state == "downloading") " · ${j.percent.toInt()}%" else ""}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        j.error?.let { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.error) }
+        Text(j.title ?: j.url, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2)
+        Text("On ${j.deviceName} · ${stateWords(j.state)}${if (j.state == "downloading") " · ${j.percent.toInt()}%" else ""}", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        j.error?.let { Text(it, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.error) }
         if (j.state == "downloading") LinearProgressIndicator(progress = { (j.percent / 100.0).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         if (isTerminalJob(j.state)) TextButton(onClick = { run { controller.dismissRemoteJob(j.requestId); null } }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Dismiss") }
     }

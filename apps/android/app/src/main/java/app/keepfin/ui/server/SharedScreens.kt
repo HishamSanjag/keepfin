@@ -327,7 +327,7 @@ private fun SharedArt(api: ServerModeApi, item: SharedItem) {
             }.getOrNull()
         }
     }
-    Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.extraSmall).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         val art = bitmap
         if (art != null) Image(art, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         else Icon(

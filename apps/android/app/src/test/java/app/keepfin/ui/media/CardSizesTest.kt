@@ -16,4 +16,9 @@ class CardSizesTest {
         assertEquals(72f, photoWidth(120f, 100, 1000), 0.01f)
         assertEquals(216f, photoWidth(120f, 5000, 1000), 0.01f)
     }
+
+    @Test fun cellsFillTheRowFromEdgeToEdge() {
+        assertEquals(328f, cellWidth(328f, 1, 12f), .2f)
+        assertEquals(328f, cellWidth(328f, 2, 12f) * 2 + 12f, .3f)
+    }
 }

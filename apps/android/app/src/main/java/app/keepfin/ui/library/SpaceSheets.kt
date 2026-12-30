@@ -1,5 +1,7 @@
 package app.keepfin.ui.library
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import app.keepfin.ui.components.FilterPill
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
@@ -146,11 +148,11 @@ fun AddFromLibrarySheet(ui: LibraryUi, space: Space, onDismiss: () -> Unit) {
                 OutlinedButton(
                     onClick = { onDismiss(); ui.sheet(LibrarySheet.AddFromLink(space)) }, enabled = busy == null,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(UiTags.ADD_LINK),
-                ) { Text("From a link", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                ) { Text("From a link", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 OutlinedButton(
                     onClick = { onDismiss(); ui.addFiles(space.id) }, enabled = busy == null,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(UiTags.ADD_DEVICE),
-                ) { Text("Device files", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                ) { Text("Device files", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
             SearchField(query, { query = it }, "Search your library", Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(UiTags.ADD_SEARCH))
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(0.dp)) {
@@ -210,7 +212,7 @@ fun AddFromLibrarySheet(ui: LibraryUi, space: Space, onDismiss: () -> Unit) {
                     }
                     Text(
                         if (summary.isEmpty()) "Pick collections, songs or videos." else summary,
-                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("add-summary"),
+                        style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("add-summary"),
                     )
                     Button(
                         onClick = { ui.vm.libraryActions.addFromLibrary(pickedItems, pickedCollections, space.id, copy, resolved.size) { ui.selection.clear(); onDismiss() } },
@@ -341,15 +343,15 @@ private fun PickRow(title: String, subtitle: String, picked: Boolean, tag: Strin
 private fun HowCard(title: String, body: String, selected: Boolean, enabled: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(12.dp), color = if (selected) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        shape = MaterialTheme.shapes.medium, color = if (selected) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
         border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
         modifier = Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick).testTag(tag),
     ) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RadioButton(selected = selected, onClick = null, enabled = enabled)
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f))
-                Text(body, fontSize = 12.sp, lineHeight = 16.sp, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .38f))
+                Text(body, style = MaterialTheme.typography.bodySmall, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
         }
     }
@@ -393,7 +395,7 @@ fun TagFilterSheet(
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    Text(title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     Text("Filter by tags", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                 }
                 TextButton(onClick = { onFilter(TagFilter(emptyList(), filter.all)) }, enabled = filter.active, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.TAGS_CLEAR)) { Text("Clear") }
@@ -440,18 +442,18 @@ fun TagFilterSheet(
                 }
                 Text(
                     "Tags come from the source site and from you." + if (hidden > 0) " Hidden: $hidden ${if (hidden == 1) "tag" else "tags"} used only once." else "",
-                    fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp),
                 )
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = { onSaveSmart(filter); onDismiss() }, enabled = filter.active, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(UiTags.TAGS_SAVE_SMART),
-                ) { Text("Save as smart space", fontSize = 13.sp, maxLines = 1) }
+                ) { Text("Save as smart space", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
                 Button(
                     onClick = { onPlay(); onDismiss() }, enabled = songsOnly > 0,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(UiTags.TAGS_PLAY),
                     colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction),
-                ) { Text("Play $songsOnly ${if (songsOnly == 1) "song" else "songs"}", fontSize = 13.sp, maxLines = 1, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Play $songsOnly ${if (songsOnly == 1) "song" else "songs"}", style = MaterialTheme.typography.labelMedium, maxLines = 1, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -470,12 +472,12 @@ fun TagChipPill(tag: String, count: Int?, on: Boolean, testTag: String, onClick:
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            shape = RoundedCornerShape(8.dp), color = if (on) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+            shape = MaterialTheme.shapes.small, color = if (on) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
             border = if (on) null else BorderStroke(1.dp, colors.outlineVariant), modifier = Modifier.heightIn(min = 32.dp),
         ) {
             Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tag, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) colors.onPrimaryContainer else colors.onSurface, maxLines = 1)
-                if (count != null) Text("$count", fontSize = 12.sp, color = if (on) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                Text(tag, style = MaterialTheme.typography.caption, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) colors.onPrimaryContainer else colors.onSurface, maxLines = 1)
+                if (count != null) Text("$count", style = MaterialTheme.typography.bodySmall, color = if (on) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
         }
     }
@@ -517,9 +519,9 @@ fun TagsSheet(ui: LibraryUi, ids: List<String>, onDismiss: () -> Unit) {
                         }.testTag("tag-remove-$tag"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.heightIn(min = 32.dp)) {
+                        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.heightIn(min = 32.dp)) {
                             Row(Modifier.padding(start = 12.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(tag, fontSize = 13.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                Text(tag, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Spacer(Modifier.width(4.dp))
                                 Icon(Icons.Outlined.Close, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                             }
@@ -527,7 +529,7 @@ fun TagsSheet(ui: LibraryUi, ids: List<String>, onDismiss: () -> Unit) {
                     }
                 }
             } else Text("No tags of your own yet.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (fromSource.isNotEmpty()) Text("From the source: " + fromSource.joinToString(", "), fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (fromSource.isNotEmpty()) Text("From the source: " + fromSource.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
                 Button(

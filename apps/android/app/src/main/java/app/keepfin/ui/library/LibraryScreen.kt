@@ -1,5 +1,8 @@
 package app.keepfin.ui.library
 
+import app.keepfin.core.layout.Page
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.ViewButton
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +93,21 @@ enum class KindFilter(val label: String) { ALL("All"), VIDEO("Video"), AUDIO("Au
 enum class StatusFilter(val label: String, val status: JobStatus?) {
     ANY("Any state", null), COMPLETED("Completed", JobStatus.COMPLETED), FAILED("Failed", JobStatus.FAILED), CANCELLED("Cancelled", JobStatus.CANCELLED)
 }
-enum class LibrarySort(val label: String) { NEWEST("Newest first"), OLDEST("Oldest first"), TITLE("Title A–Z"), LARGEST("Largest first") }
+enum class LibrarySort(val label: String) {
+    NEWEST("Newest first"), OLDEST("Oldest first"), TITLE("Title A–Z"), LARGEST("Largest first"), TITLE_REVERSED("Title Z–A"), SMALLEST("Smallest first");
+
+    companion object {
+        /** The order saved for the finished downloads page. */
+        fun of(list: app.keepfin.core.layout.ListPrefs?): LibrarySort {
+            val reverse = list?.reverse == true
+            return when (list?.sort) {
+                app.keepfin.core.layout.SortKey.Title -> if (reverse) TITLE_REVERSED else TITLE
+                app.keepfin.core.layout.SortKey.Size -> if (reverse) SMALLEST else LARGEST
+                else -> if (reverse) OLDEST else NEWEST
+            }
+        }
+    }
+}
 
 /** Pure filtering so tests and the screen agree on what the Library shows. */
 fun libraryItems(jobs: List<Job>, query: String, kind: KindFilter, status: StatusFilter, sort: LibrarySort): List<Job> {
@@ -107,6 +124,8 @@ fun libraryItems(jobs: List<Job>, query: String, kind: KindFilter, status: Statu
         LibrarySort.OLDEST -> filtered.sortedBy(::finished)
         LibrarySort.TITLE -> filtered.sortedBy { it.title.lowercase() }
         LibrarySort.LARGEST -> filtered.sortedByDescending { it.fileSize ?: it.totalBytes ?: 0L }
+        LibrarySort.TITLE_REVERSED -> filtered.sortedByDescending { it.title.lowercase() }
+        LibrarySort.SMALLEST -> filtered.sortedBy { it.fileSize ?: it.totalBytes ?: 0L }
     }
 }
 
@@ -143,7 +162,7 @@ fun LibraryTopBar(vm: StudioViewModel, scroll: TopAppBarScrollBehavior, sort: Li
             Box {
                 IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort: ${sort.label}") }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                    LibrarySort.entries.forEach { option ->
+                    LibrarySort.entries.take(4).forEach { option ->
                         DropdownMenuItem(
                             text = { Text(option.label) },
                             leadingIcon = { RadioButton(selected = option == sort, onClick = null) },
@@ -312,31 +331,19 @@ private fun LibraryEmpty(art: EmptyArt, title: String, body: String, action: Str
     )
 }
 
-/** Search, filters, sort and Clear history for the Finished view inside Downloads. */
+/** Search, filters, View and Clear history for the Finished view inside Downloads. */
 @Composable
 fun HistoryTools(
     vm: StudioViewModel,
     query: String, onQuery: (String) -> Unit,
     kind: KindFilter, onKind: (KindFilter) -> Unit,
     status: StatusFilter, onStatus: (StatusFilter) -> Unit,
-    sort: LibrarySort, onSort: (LibrarySort) -> Unit,
 ) {
-    var sortMenu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         LibraryControls(query, onQuery, kind, onKind, status, onStatus)
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box {
-                TextButton(onClick = { sortMenu = true }, modifier = Modifier.heightIn(min = 48.dp).testTag("history-sort")) {
-                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text(sort.label)
-                }
-                DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                    LibrarySort.entries.forEach { option ->
-                        DropdownMenuItem(text = { Text(option.label) }, leadingIcon = { RadioButton(selected = option == sort, onClick = null) }, onClick = { sortMenu = false; onSort(option) })
-                    }
-                }
-            }
+            ViewButton(vm.prefs.pages, PageRef(Page.Downloads), tag = "history-sort")
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             TextButton(onClick = { confirmClear = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.LIBRARY_CLEAR)) {
                 Icon(Icons.Outlined.DeleteSweep, contentDescription = null, modifier = Modifier.padding(end = 6.dp))

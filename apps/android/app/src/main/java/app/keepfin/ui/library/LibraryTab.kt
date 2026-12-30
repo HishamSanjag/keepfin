@@ -1,5 +1,6 @@
 package app.keepfin.ui.library
 
+import app.keepfin.ui.theme.heading
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -97,6 +98,14 @@ import app.keepfin.ui.Destination
 import app.keepfin.ui.Format
 import app.keepfin.ui.StudioViewModel
 import app.keepfin.ui.UiTags
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.ViewButton
 import app.keepfin.ui.components.EmptyArt
 import app.keepfin.ui.components.EmptyState
 import app.keepfin.ui.theme.Studio
@@ -122,6 +131,8 @@ fun LibraryTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues
     val selection = ui.selection
     val route = vm.libraryRoute
     LaunchedEffect(route) { selection.clear() }
+    // Back clears a selection before it leaves the page
+    androidx.activity.compose.BackHandler(enabled = selection.mode) { selection.clear() }
     // a selected item that left the library (deleted, moved out of reach) leaves the selection
     LaunchedEffect(version) {
         if (selection.ids.isNotEmpty()) {
@@ -132,33 +143,20 @@ fun LibraryTab(vm: StudioViewModel, ui: LibraryUi, contentPadding: PaddingValues
     }
     LaunchedEffect(selection.mode) { vm.librarySelecting = selection.mode }
     DisposableEffect(vm) { onDispose { vm.librarySelecting = false; selection.clear() } }
-    val compact = vm.prefs.libraryCompact(densityKey(route))
 
-    CompositionLocalProvider(LocalCompact provides compact) {
+    run {
         Column(modifier.fillMaxSize().testTag(UiTags.LIB_HOME.takeIf { route == LibraryRoute.Home } ?: UiTags.LIB_SPACE)) {
             if (snapshot.problems.isNotEmpty()) ProblemBanner(snapshot.problems.first(), vm.libraryActions::rescan)
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val loading = snapshot.scanning && snapshot.scannedAt == null
                 when {
                     loading -> LoadingLibrary()
-                    else -> RouteBody(ui, route, spaces, contentPadding)
+                    else -> RouteStack(ui, route, spaces, contentPadding)
                 }
             }
             if (selection.mode) SelectionActionBar(ui)
         }
     }
-}
-
-/** Density is remembered per space; every page that is not inside a space shares "home". */
-private fun densityKey(route: LibraryRoute): String = when (route) {
-    is LibraryRoute.Space -> route.id
-    is LibraryRoute.Album -> route.space
-    is LibraryRoute.Artist -> route.space
-    is LibraryRoute.Folder -> route.space
-    is LibraryRoute.Collection -> route.space
-    is LibraryRoute.SmartList -> route.space ?: "home"
-    is LibraryRoute.Rules -> route.draft.id
-    else -> "home"
 }
 
 fun Space.icon() = (icon ?: SpaceLogic.defaultIcon(this)).vector()
@@ -181,6 +179,19 @@ private fun LoadingLibrary() {
     }
 }
 
+/** The open page of the Library, sliding in over the one before it; each keeps where it was. */
+@Composable
+private fun RouteStack(ui: LibraryUi, route: LibraryRoute, spaces: List<Space>, padding: PaddingValues) {
+    val kept = rememberSaveableStateHolder()
+    val ms = if (Studio.reducedMotion) 0 else 200
+    androidx.compose.animation.AnimatedContent(
+        route, label = "library-page",
+        transitionSpec = {
+            (fadeIn(tween(ms)) + slideInHorizontally(tween(ms)) { it / 16 }) togetherWith fadeOut(tween(ms / 2))
+        },
+    ) { shown -> kept.SaveableStateProvider(shown.toString()) { RouteBody(ui, shown, spaces, padding) } }
+}
+
 @Composable
 private fun RouteBody(ui: LibraryUi, route: LibraryRoute, spaces: List<Space>, padding: PaddingValues) {
     when (route) {
@@ -198,6 +209,7 @@ private fun RouteBody(ui: LibraryUi, route: LibraryRoute, spaces: List<Space>, p
         LibraryRoute.Trash -> TrashScreen(ui, padding)
         is LibraryRoute.Shared -> app.keepfin.ui.server.SharedSpaceRoute(ui.vm, route.id)
         LibraryRoute.AllSpaces -> AllSpacesScreen(ui, spaces, padding)
+        is LibraryRoute.Mix -> MixScreen(ui, route.id, padding)
         LibraryRoute.Collections -> CollectionsScreen(ui, spaces, padding)
         LibraryRoute.MusicVideos -> MusicVideosScreen(ui, padding)
         is LibraryRoute.Rules -> RulesEditorScreen(ui, route, spaces, padding)
@@ -255,19 +267,14 @@ fun SpaceToolbar(
     subtitle: String?,
     query: String,
     onQuery: (String) -> Unit,
-    sort: LibraryViews.Sort?,
-    onSort: ((LibraryViews.Sort) -> Unit)?,
-    grid: Boolean?,
-    onGrid: ((Boolean) -> Unit)?,
+    view: PageRef?,
     canSelect: Boolean,
 ) {
     val selection = ui.selection
     if (selection.mode) { SelectionTopBar(ui); return }
     val vm = ui.vm
     var searching by rememberSaveable(space.id, title) { mutableStateOf(query.isNotEmpty()) }
-    var sortMenu by remember { mutableStateOf(false) }
     var overflow by remember { mutableStateOf(false) }
-    val compact = vm.prefs.libraryCompact(space.id)
     val focus = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth().testTag(UiTags.LIB_TOOLBAR)) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -285,34 +292,7 @@ fun SpaceToolbar(
             IconButton(onClick = { searching = !searching; if (!searching) onQuery("") }, modifier = Modifier.testTag(UiTags.LIB_SEARCH_TOGGLE)) {
                 Icon(Icons.Outlined.Search, contentDescription = if (searching) "Close filter" else "Filter ${title ?: "this folder"}")
             }
-            // The grid / list switch is one tap away (it also stays in the Sort and view menu).
-            if (grid != null && onGrid != null) IconButton(onClick = { onGrid(!grid) }, modifier = Modifier.testTag(UiTags.LIB_VIEW_TOGGLE)) {
-                Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, contentDescription = if (grid) "Show as list" else "Show as grid")
-            }
-            if ((sort != null && onSort != null) || (grid != null && onGrid != null)) Box {
-                IconButton(onClick = { sortMenu = true }, modifier = Modifier.testTag(UiTags.LIB_SORT_VIEW)) {
-                    Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = "Sort and view")
-                }
-                DropdownMenu(sortMenu, { sortMenu = false }) {
-                    if (sort != null && onSort != null) {
-                        Text("Sort by", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                        LibraryViews.Sort.entries.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option.label) }, leadingIcon = { RadioButton(option == sort, onClick = null) },
-                                onClick = { sortMenu = false; onSort(option) }, modifier = Modifier.testTag("sort-${option.name}"),
-                            )
-                        }
-                    }
-                    if (grid != null && onGrid != null) {
-                        if (sort != null) HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(if (grid) "Show as list" else "Show as grid") },
-                            leadingIcon = { Icon(if (grid) Icons.Outlined.ViewAgenda else Icons.Outlined.GridView, contentDescription = null) },
-                            onClick = { sortMenu = false; onGrid(!grid) }, modifier = Modifier.testTag(UiTags.LIB_VIEW),
-                        )
-                    }
-                }
-            }
+            if (view != null) ViewButton(vm.prefs.pages, view)
             Box {
                 IconButton(onClick = { overflow = true }, modifier = Modifier.testTag(UiTags.LIB_OVERFLOW)) { Icon(Icons.Outlined.MoreVert, contentDescription = "More") }
                 DropdownMenu(overflow, { overflow = false }) {
@@ -342,13 +322,6 @@ fun SpaceToolbar(
                         )
                     }
                     if (!space.smart && !space.device) app.keepfin.ui.server.AlwaysOnThisPhoneMenuItem(app.keepfin.ui.server.KeepKind.Space, space.id) { overflow = false }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(if (compact) "Comfortable view" else "Compact view") },
-                        leadingIcon = { Icon(Icons.Outlined.ViewList, contentDescription = null) },
-                        onClick = { overflow = false; vm.prefs.chooseLibraryCompact(space.id, !compact) },
-                        modifier = Modifier.testTag(if (compact) UiTags.LIB_DENSITY_COMFORTABLE else UiTags.LIB_DENSITY_COMPACT),
-                    )
                 }
             }
         }
@@ -360,7 +333,7 @@ fun SpaceToolbar(
 }
 
 @Composable
-fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     OutlinedTextField(
         value = query, onValueChange = onQuery, singleLine = true, modifier = modifier.fillMaxWidth(),
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -369,6 +342,7 @@ fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, m
         shape = CircleShape,
         colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Studio.colors.raised, unfocusedContainerColor = Studio.colors.raised, unfocusedBorderColor = Studio.colors.separator),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onSearch(); defaultKeyboardAction(ImeAction.Search) }),
     )
 }
 
@@ -386,15 +360,15 @@ fun SelectionTopBar(ui: LibraryUi, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { selection.clear() }, modifier = Modifier.testTag(UiTags.LIB_SELECT_CLOSE)) { Icon(Icons.Outlined.Close, contentDescription = "Cancel selection") }
             Text(
-                if (count == 0) "Select items" else "$count selected", fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleMedium.tabular().copy(fontSize = 18.sp), color = MaterialTheme.colorScheme.onPrimaryContainer,
+                if (count == 0) "Select items" else "$count selected", fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.heading.tabular(), color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
             OutlinedButton(
                 onClick = selection::toggleAll, enabled = selection.hasScope,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
                 contentPadding = PaddingValues(horizontal = 14.dp), modifier = Modifier.heightIn(min = 40.dp).testTag(UiTags.LIB_SELECT_ALL),
-            ) { Text(if (selection.allSelected) "Select none" else "Select all", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            ) { Text(if (selection.allSelected) "Select none" else "Select all", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
         }
     }
 }
@@ -406,9 +380,9 @@ private fun SelectionActionBar(ui: LibraryUi) {
     val ids = selection.ids.toList()
 
     val dark = Studio.colors.dark
-    val bar = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF1F2533)
-    val ink = if (dark) MaterialTheme.colorScheme.onSurface else Color.White
-    val danger = Color(0xFFFFB4AB)
+    val bar = if (dark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.inverseSurface
+    val ink = if (dark) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.inverseOnSurface
+    val danger = if (dark) MaterialTheme.colorScheme.error else Studio.media.danger
     val any = ids.isNotEmpty()
     val deleting = ui.vm.deleting
     var sawDeleting by remember { mutableStateOf(false) }
@@ -446,7 +420,7 @@ private fun androidx.compose.foundation.layout.RowScope.SelectionAction(label: S
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
         Spacer(Modifier.height(4.dp))
-        Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = color, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

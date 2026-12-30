@@ -58,6 +58,7 @@ fun PagedItemsColumn(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     publishSelection: Boolean = true,
+    lines: Boolean = false,
     subtitle: (LibraryItem) -> String = ::subtitleOf,
     header: LazyListScope.(count: Int) -> Unit = {},
     footer: LazyListScope.() -> Unit = {},
@@ -72,16 +73,13 @@ fun PagedItemsColumn(
         header(count)
         items(paging.itemCount, key = paging.itemKey { it.id }, contentType = paging.itemContentType { "item" }) { index ->
             val item = paging[index]
-            if (item != null) ItemRow(item, ui, subtitle(item), playing = playing.value == item.id, onClick = { ui.playFrom(query, item) })
+            if (item == null) return@items
+            if (lines) CompactRow(item, ui, playing.value == item.id) { ui.playFrom(query, item) }
+            else ItemRow(item, ui, subtitle(item), playing = playing.value == item.id, onClick = { ui.playFrom(query, item) })
         }
         footer()
     }
 }
-
-/** Items of [query] as a grid of cards (songs): as many columns as fit the card size. */
-@Composable
-fun PagedCoverGrid(ui: LibraryUi, query: ItemQuery, padding: PaddingValues, header: LazyGridScope.(count: Int) -> Unit = {}) =
-    PagedCardGrid(ui, query, padding, CardKind.Square, Modifier, header)
 
 /** Items of [query] as a grid of cards (videos and mixed spaces). */
 @Composable

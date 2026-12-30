@@ -1,5 +1,8 @@
 package app.keepfin.ui.home
 
+import app.keepfin.ui.theme.overline
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,8 +78,8 @@ internal fun NewReleasesCard(vm: StudioViewModel, card: ReleaseCard, modifier: M
     val names = remember(state, card) { FollowCard.namesLine(FollowCard.names(state, card)) }
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(16.dp), color = colors.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)).testTag(UiTags.RELEASE_CARD),
+        shape = MaterialTheme.shapes.large, color = colors.surfaceContainerHigh,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).border(1.dp, colors.outlineVariant, MaterialTheme.shapes.large).testTag(UiTags.RELEASE_CARD),
     ) {
         Column(Modifier.padding(start = 12.dp, top = 8.dp, bottom = 0.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -86,7 +89,7 @@ internal fun NewReleasesCard(vm: StudioViewModel, card: ReleaseCard, modifier: M
                     }
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(card.title, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(card.title, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (names.isNotEmpty()) Text(names, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Button(onClick = { vm.following.reviewing = true }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.RELEASE_REVIEW)) { Text("Review", maxLines = 1, softWrap = false) }
@@ -95,7 +98,7 @@ internal fun NewReleasesCard(vm: StudioViewModel, card: ReleaseCard, modifier: M
                 }
             }
             TextButton(onClick = vm.following::hideOnHome, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.RELEASE_HIDE)) {
-                Text("Don’t show on Home", fontSize = 13.sp, maxLines = 1, color = colors.onSurfaceVariant)
+                Text("Don’t show on Home", style = MaterialTheme.typography.labelMedium, maxLines = 1, color = colors.onSurfaceVariant)
             }
         }
     }
@@ -140,7 +143,7 @@ fun ReviewSheet(vm: StudioViewModel) {
             if (groups.isEmpty()) Text("Nothing new right now.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
             groups.forEach { group ->
                 Text(
-                    group.label.uppercase(), fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    group.label.uppercase(), style = MaterialTheme.typography.overline, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 12.dp, bottom = 2.dp).semantics { heading() },
                 )
                 group.ids.mapNotNull(byId::get).forEach { release ->
@@ -175,8 +178,8 @@ fun FollowToggle(vm: StudioViewModel, name: String, modifier: Modifier = Modifie
     val following = state.isFollowing(name)
     val tag = modifier.heightIn(min = 48.dp).width(112.dp).testTag(UiTags.artistToggle(name)).semantics { contentDescription = if (following) "Following $name. Tap to unfollow." else "Follow $name" }
     if (following) FilledTonalButton(onClick = { vm.following.toggle(name) }, modifier = tag, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-        Text("✓ Following", fontSize = 13.sp, maxLines = 1, softWrap = false)
+        Text("✓ Following", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
     } else OutlinedButton(onClick = { vm.following.toggle(name) }, modifier = tag, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp)) {
-        Text("+ Follow", fontSize = 13.sp, maxLines = 1, softWrap = false)
+        Text("+ Follow", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
     }
 }

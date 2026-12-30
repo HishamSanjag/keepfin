@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,7 +52,7 @@ internal sealed interface Hud {
     data class Note(val label: String) : Hud
 }
 
-private fun Modifier.pill() = clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = .7f)).padding(horizontal = 18.dp, vertical = 12.dp)
+private fun Modifier.pill() = clip(RoundedCornerShape(50)).background(Studio.media.shade.copy(alpha = .7f)).padding(horizontal = 18.dp, vertical = 12.dp)
 
 /** The pill is drawn only; the one polite announcement of the settled value comes from [AnnounceRegion]. */
 @Composable
@@ -59,10 +60,10 @@ internal fun HudView(hud: Hud, modifier: Modifier) {
     Row(modifier.pill().semantics { invisibleToUser() }.testTag(UiTags.VIDEO_HUD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         when (hud) {
             is Hud.Level -> {
-                Icon(if (hud.volume) Icons.Outlined.VolumeUp else Icons.Outlined.BrightnessMedium, contentDescription = null, tint = Color.White)
-                Text(hud.label, color = Color.White, style = MaterialTheme.typography.titleMedium.tabular())
+                Icon(if (hud.volume) Icons.Outlined.VolumeUp else Icons.Outlined.BrightnessMedium, contentDescription = null, tint = Studio.media.text)
+                Text(hud.label, color = Studio.media.text, style = MaterialTheme.typography.titleMedium.tabular())
             }
-            is Hud.Note -> Text(hud.label, color = Color.White, style = MaterialTheme.typography.titleMedium.tabular())
+            is Hud.Note -> Text(hud.label, color = Studio.media.text, style = MaterialTheme.typography.titleMedium.tabular())
         }
     }
 }
@@ -71,8 +72,8 @@ internal fun HudView(hud: Hud, modifier: Modifier) {
 @Composable
 internal fun SkipBubble(run: SkipRun, modifier: Modifier) {
     Row(modifier.pill().semantics { invisibleToUser() }.testTag(UiTags.VIDEO_SKIP_HUD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(if (run.forward) Icons.Outlined.Forward10 else Icons.Outlined.Replay10, contentDescription = null, tint = Color.White)
-        Text(VideoLogic.skipLabel(run), color = Color.White, style = MaterialTheme.typography.titleMedium.tabular())
+        Icon(if (run.forward) Icons.Outlined.Forward10 else Icons.Outlined.Replay10, contentDescription = null, tint = Studio.media.text)
+        Text(VideoLogic.skipLabel(run), color = Studio.media.text, style = MaterialTheme.typography.titleMedium.tabular())
     }
 }
 
@@ -88,10 +89,10 @@ internal fun AnnounceRegion(text: String, modifier: Modifier = Modifier) {
 /** "Screen locked" with the 48 dp unlock button; shown for a few seconds after a tap on the locked screen. */
 @Composable
 internal fun LockedPill(onUnlock: () -> Unit, modifier: Modifier) {
-    Row(modifier.clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = .8f)).padding(start = 18.dp, end = 6.dp).testTag(UiTags.VIDEO_LOCKED_PILL), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-        Text("Screen locked", color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 10.dp))
-        IconButton(onClick = onUnlock, modifier = Modifier.size(48.dp).testTag(UiTags.VIDEO_UNLOCK)) { Icon(Icons.Outlined.LockOpen, contentDescription = "Unlock the screen", tint = Color.White) }
+    Row(modifier.clip(RoundedCornerShape(50)).background(Studio.media.shade.copy(alpha = .8f)).padding(start = 18.dp, end = 6.dp).testTag(UiTags.VIDEO_LOCKED_PILL), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Lock, contentDescription = null, tint = Studio.media.text, modifier = Modifier.size(18.dp))
+        Text("Screen locked", color = Studio.media.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 10.dp))
+        IconButton(onClick = onUnlock, modifier = Modifier.size(48.dp).testTag(UiTags.VIDEO_UNLOCK)) { Icon(Icons.Outlined.LockOpen, contentDescription = "Unlock the screen", tint = Studio.media.text) }
     }
 }
 
@@ -116,19 +117,19 @@ internal fun ScrubBubble(fraction: Float, timeMs: Long, chapter: String?, thumbs
     ) {
         // as YouTube: a white-edged frame, the chapter under it, the time in a small dark pill
         val frame = thumbs?.frame
-        val shape = RoundedCornerShape(8.dp)
+        val shape = MaterialTheme.shapes.small
         if (frame != null) Image(
             frame, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.size(width = 176.dp, height = (176f / aspect.coerceIn(0.4f, 3f)).dp).clip(shape).border(2.dp, Color.White, shape),
+            modifier = Modifier.size(width = 176.dp, height = (176f / aspect.coerceIn(0.4f, 3f)).dp).clip(shape).border(2.dp, Studio.media.text, shape),
         )
-        val shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = .9f), Offset(0f, 1f), 6f)
+        val shadow = androidx.compose.ui.graphics.Shadow(Studio.media.shade.copy(alpha = .9f), Offset(0f, 1f), 6f)
         if (!chapter.isNullOrBlank()) Text(
-            chapter, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(shadow = shadow), maxLines = 2, overflow = TextOverflow.Ellipsis,
+            chapter, color = Studio.media.text, style = MaterialTheme.typography.labelLarge.copy(shadow = shadow), maxLines = 2, overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp),
         )
         Text(
-            VideoLogic.timeLabel(timeMs), color = Color.White, style = MaterialTheme.typography.labelLarge.tabular(),
-            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(Color(0xE0101218)).padding(horizontal = 12.dp, vertical = 4.dp),
+            VideoLogic.timeLabel(timeMs), color = Studio.media.text, style = MaterialTheme.typography.labelLarge.tabular(),
+            modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(Studio.media.panel.copy(alpha = .88f)).padding(horizontal = 12.dp, vertical = 4.dp),
         )
     }
 }

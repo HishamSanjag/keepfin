@@ -1,5 +1,17 @@
 package app.keepfin.ui.library
 
+import app.keepfin.core.layout.ListStyle
+import app.keepfin.core.layout.Page
+import app.keepfin.core.layout.SortKey
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.SectionHeader
+import app.keepfin.ui.media.ViewButton
+import app.keepfin.ui.media.state
+import app.keepfin.core.layout.ItemSize
+import app.keepfin.ui.media.LocalItemSize
+import app.keepfin.ui.theme.rowHeight
+import app.keepfin.ui.theme.rowPadding
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DriveFileMove
@@ -58,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -142,17 +155,17 @@ fun CollectionRow(c: LibraryCollection, ui: LibraryUi, modifier: Modifier = Modi
         (c.follow?.pending?.count ?: 0) > 0 -> "Review ${c.follow?.pending?.count}"
         else -> null
     }
-    val compact = LocalCompact.current
+    val compact = (LocalItemSize.current != ItemSize.Large)
     var menu by remember { mutableStateOf(false) }
     Box {
     Row(
-        modifier.fillMaxWidth().heightIn(min = if (compact) 64.dp else 72.dp)
+        modifier.fillMaxWidth().heightIn(min = rowHeight(if (compact) 64.dp else 72.dp))
             .combinedClickable(
                 role = Role.Button, onClickLabel = "Open ${c.name}", onClick = { ui.vm.openLibraryDetail(collectionRoute(c)) },
                 onLongClickLabel = "Move or copy to a space", onLongClick = { if (c.kind != CollectionKind.OWN) menu = true },
             )
             .semantics { if (c.kind != CollectionKind.OWN) customActions = collectionSpaceActions(ui, c) }
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).testTag(UiTags.collectionRow(c.id)),
+            .padding(start = 16.dp, end = 4.dp, top = rowPadding(6.dp), bottom = rowPadding(6.dp)).testTag(UiTags.collectionRow(c.id)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val cover = present.firstOrNull { it.id == c.coverItemId } ?: present.firstOrNull()
@@ -162,7 +175,7 @@ fun CollectionRow(c: LibraryCollection, ui: LibraryUi, modifier: Modifier = Modi
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (badge != null) Text(
-                    badge, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary,
+                    badge, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 7.dp, vertical = 1.dp),
                 )
             }
@@ -247,9 +260,7 @@ fun CollectionsContent(ui: LibraryUi, space: Space, padding: PaddingValues) {
 }
 
 @Composable
-private fun SmallHeading(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() })
-}
+private fun SmallHeading(text: String) = SectionHeader(text)
 
 @Composable
 private fun SimpleRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -358,12 +369,18 @@ fun CollectionDetailScreen(ui: LibraryUi, route: LibraryRoute.Collection, paddin
     val shown = remember(collection, freshIds) { collection.copy(newItemIds = freshIds.orEmpty()) }
     var menu by remember { mutableStateOf(false) }
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
-    val list = remember(all) { playable(all) }
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    BandedDetail(
-        ui, collection.name, null, (all.firstOrNull { it.id == collection.coverItemId }?.artModel() ?: all.coverModel()), collection.space, listState,
-        modifier = Modifier.testTag(UiTags.COLLECTION_DETAIL),
-        trailing = {
+    val ref = PageRef(Page.Playlist)
+    val chosen = ui.vm.prefs.pages.state(ref).list ?: return
+    val ordered = remember(all, chosen.sort, chosen.reverse) { GroupSort.items(all, chosen.sort, chosen.reverse) }
+    val list = remember(ordered) { playable(ordered) }
+    val total = LibraryViews.totalDuration(all.filter { it.kind == LibraryItemKind.AUDIO || it.kind == LibraryItemKind.VIDEO })
+    DetailPage(
+        ui, ref, collection.name, listOfNotNull(CollectionText.kindLabel(collection), spaceName).joinToString(" · "),
+        listOfNotNull(RuleText.countLabel(all), LibraryViews.spoken(total).takeIf { total > 0 }).joinToString(" · "),
+        listOfNotNull(all.firstOrNull { it.id == collection.coverItemId }) + all, collection.space,
+        modifier = Modifier.testTag(UiTags.COLLECTION_DETAIL), playable = list,
+        extra = if (CollectionLogic.followable(collection)) ({ KeepInSyncButton { ui.sheet(LibrarySheet.Follow(collection.id)) } }) else null,
+        actions = {
             Box {
                 IconButton(onClick = { menu = true }, modifier = Modifier.testTag("collection-menu")) { Icon(Icons.Outlined.MoreVert, contentDescription = "Collection actions") }
                 DropdownMenu(menu, { menu = false }) {
@@ -383,43 +400,37 @@ fun CollectionDetailScreen(ui: LibraryUi, route: LibraryRoute.Collection, paddin
                 }
             }
         },
-    ) {
-        LazyColumn(Modifier.fillMaxSize().testTag(UiTags.LIB_LIST), state = listState, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
-            item("head", contentType = "head") {
-                val total = LibraryViews.totalDuration(all.filter { it.kind == LibraryItemKind.AUDIO || it.kind == LibraryItemKind.VIDEO })
-                val cover = all.firstOrNull { it.id == collection.coverItemId }
-                CollectionHeaderBlock(
-                    ui, collection.name, listOfNotNull(CollectionText.kindLabel(collection), spaceName).joinToString(" · "),
-                    listOfNotNull(RuleText.countLabel(all), LibraryViews.spoken(total).takeIf { total > 0 }).joinToString(" · "),
-                    listOfNotNull(cover) + all, collection.space, playable = list,
-                    extra = if (CollectionLogic.followable(collection)) ({ KeepInSyncButton { ui.sheet(LibrarySheet.Follow(collection.id)) } }) else null,
-                )
-            }
-            if (CollectionLogic.followable(collection)) item("follow", contentType = "follow") { FollowCard(ui, shown, words.removeSuffix("s")) }
-            if (activeIds.isNotEmpty()) item("follow-progress", contentType = "progress") { FollowProgressStrip(jobs, route.id) }
-            if (fresh.isNotEmpty() || activeIds.isNotEmpty()) {
-                item("new-head", contentType = "head") {
-                    Text("New · ${fresh.size + activeIds.size}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp).testTag(UiTags.COLLECTION_NEW_SECTION).semantics { heading() })
+    ) { listState, head ->
+        CompositionLocalProvider(LocalItemSize provides chosen.size) {
+            LazyColumn(Modifier.fillMaxSize().testTag(UiTags.LIB_LIST), state = listState, contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
+                item("head", contentType = "head") { head() }
+                if (CollectionLogic.followable(collection)) item("follow", contentType = "follow") { FollowCard(ui, shown, words.removeSuffix("s")) }
+                if (activeIds.isNotEmpty()) item("follow-progress", contentType = "progress") { FollowProgressStrip(jobs, route.id) }
+                if (fresh.isNotEmpty() || activeIds.isNotEmpty()) {
+                    item("new-head", contentType = "head") {
+                        Text("New · ${fresh.size + activeIds.size}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp).testTag(UiTags.COLLECTION_NEW_SECTION).semantics { heading() })
+                    }
+                    items(activeIds, key = { "active-" + it }, contentType = { "active" }) { id -> ActiveDownloadRow(jobs, id) }
+                    items(fresh, key = { "new-" + it.id }, contentType = { "item" }) { song ->
+                        ItemRow(song, ui, "${subtitleOf(song)} · added recently".removePrefix(" · "), playing = player.current?.id == song.id, onClick = { ui.vm.play(fresh, fresh.indexOf(song)) })
+                    }
                 }
-                items(activeIds, key = { "active-" + it }, contentType = { "active" }) { id -> ActiveDownloadRow(jobs, id) }
-                items(fresh, key = { "new-" + it.id }, contentType = { "item" }) { song ->
-                    ItemRow(song, ui, "${subtitleOf(song)} · added recently".removePrefix(" · "), playing = player.current?.id == song.id, onClick = { ui.vm.play(fresh, fresh.indexOf(song)) })
+                item("all-head", contentType = "head") {
+                    Text(
+                        if (chosen.sort == SortKey.Order && !chosen.reverse) "All $words · in $kindWord order" else "All $words", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
+                    )
                 }
-            }
-            item("all-head", contentType = "head") {
-                Text(
-                    "All $words · in $kindWord order", fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
-                )
-            }
-            if (read != null && all.isEmpty()) item("empty") { Text("Its items were moved or deleted.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
-            items(all, key = { "all-" + it.id }, contentType = { "item" }) { song ->
-                val gone = song.id in removed
-                ItemRow(
-                    song, ui, if (gone) "Removed from the $kindWord · kept here" else subtitleOf(song),
-                    modifier = if (gone) Modifier.alpha(0.6f) else Modifier, playing = player.current?.id == song.id,
-                    onClick = { ui.vm.play(all, all.indexOf(song)) },
-                )
+                if (read != null && all.isEmpty()) item("empty") { Text("Its items were moved or deleted.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
+                items(ordered, key = { "all-" + it.id }, contentType = { "item" }) { song ->
+                    val gone = song.id in removed
+                    if (chosen.style == ListStyle.Compact && !gone) CompactRow(song, ui, player.current?.id == song.id) { ui.vm.play(ordered, ordered.indexOf(song)) }
+                    else ItemRow(
+                        song, ui, if (gone) "Removed from the $kindWord · kept here" else subtitleOf(song),
+                        modifier = if (gone) Modifier.alpha(0.6f) else Modifier, playing = player.current?.id == song.id,
+                        onClick = { ui.vm.play(ordered, ordered.indexOf(song)) },
+                    )
+                }
             }
         }
     }
@@ -445,11 +456,11 @@ private fun FollowProgressStrip(jobs: androidx.compose.runtime.State<List<app.ke
     val progress = CollectionLogic.downloadProgress(jobs.value, collectionId) ?: return
     val shown by androidx.compose.animation.core.animateFloatAsState(progress.fraction, app.keepfin.ui.theme.Motion.truth.animationSpec(), label = "follow-progress")
     Surface(
-        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.FOLLOW_PROGRESS),
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(progress.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Text(progress.label, style = MaterialTheme.typography.note, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             androidx.compose.material3.LinearProgressIndicator(
                 progress = { shown.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().semantics { stateDescription = "${(progress.fraction * 100).toInt()} percent" },
                 color = if (Studio.colors.dark) MaterialTheme.colorScheme.primary else Studio.colors.action, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, drawStopIndicator = {},
@@ -487,7 +498,7 @@ private fun FollowCard(ui: LibraryUi, c: LibraryCollection, noun: String) {
     val follow = c.follow
     val pending = follow?.pending
     Surface(
-        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag(UiTags.FOLLOW_CARD),
     ) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 10.dp)) {
@@ -497,9 +508,9 @@ private fun FollowCard(ui: LibraryUi, c: LibraryCollection, noun: String) {
             ) {
                 Icon(Icons.Outlined.Sync, contentDescription = null, tint = if (follow?.mode == FollowMode.AUTO) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 Column(Modifier.weight(1f)) {
-                    Text(CollectionText.followLine(c) ?: "Not following", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(CollectionText.followLine(c) ?: "Not following", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        CollectionText.checkedLine(c, noun), fontSize = 12.sp, lineHeight = 16.sp,
+                        CollectionText.checkedLine(c, noun), style = MaterialTheme.typography.bodySmall,
                         color = if (follow?.lastError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
@@ -508,16 +519,16 @@ private fun FollowCard(ui: LibraryUi, c: LibraryCollection, noun: String) {
             }
             if (pending != null) Text(
                 "${pending.count} new ${if (pending.count == 1) noun else noun + "s"} found. That is more than you chose to download without asking.",
-                fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 36.dp, end = 8.dp, bottom = 6.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 36.dp, end = 8.dp, bottom = 6.dp),
             )
             Row(Modifier.fillMaxWidth().padding(start = 36.dp, end = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(
                     onClick = { ui.vm.libraryActions.checkCollection(c.id, c.name) }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.FOLLOW_CHECK),
-                ) { Text("Check now", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                ) { Text("Check now", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                 if (pending != null) Button(
                     onClick = { ui.vm.libraryActions.reviewCollection(c.id, pending.count) }, modifier = Modifier.heightIn(min = 48.dp).testTag(UiTags.FOLLOW_REVIEW),
                     colors = ButtonDefaults.buttonColors(containerColor = Studio.colors.action, contentColor = Studio.colors.onAction),
-                ) { Text("Review ${pending.count} new", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                ) { Text("Review ${pending.count} new", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1) }
             }
         }
     }
@@ -591,11 +602,11 @@ fun FollowSheet(ui: LibraryUi, collectionId: String, onDismiss: () -> Unit) {
                 }
                 Text(
                     "Automatic checks run in the background on a schedule. Android picks the exact moment to save battery. Manual only checks when you tap Check now.",
-                    fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                 )
                 Text(
                     "Items you delete are remembered and not downloaded again. Items removed from the ${if (c.kind == CollectionKind.ALBUM) "album" else if (c.kind == CollectionKind.CHANNEL) "channel" else "playlist"} stay on your phone.",
-                    fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp),
                 )
             }
         }
@@ -606,15 +617,15 @@ fun FollowSheet(ui: LibraryUi, collectionId: String, onDismiss: () -> Unit) {
 private fun ModeCard(title: String, body: String, selected: Boolean, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        shape = RoundedCornerShape(12.dp), color = if (selected) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        shape = MaterialTheme.shapes.medium, color = if (selected) colors.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
         border = androidx.compose.foundation.BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) colors.primary else colors.outlineVariant),
         modifier = Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick).testTag(tag),
     ) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             RadioButton(selected = selected, onClick = null)
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(body, fontSize = 12.sp, lineHeight = 16.sp, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
         }
     }

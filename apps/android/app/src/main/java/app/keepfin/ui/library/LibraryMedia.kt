@@ -59,6 +59,12 @@ import app.keepfin.ui.Format
 import app.keepfin.ui.UiTags
 import app.keepfin.ui.media.CardGap
 import app.keepfin.ui.media.ItemCard
+import app.keepfin.core.layout.ListStyle
+import app.keepfin.core.layout.Page
+import app.keepfin.ui.media.PageRef
+import app.keepfin.ui.media.LocalItemSize
+import app.keepfin.ui.media.state
+import androidx.compose.runtime.CompositionLocalProvider
 import app.keepfin.ui.components.EmptyArt
 import app.keepfin.ui.components.EmptyState
 import app.keepfin.ui.components.NavRow
@@ -84,8 +90,9 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
     val vm = ui.vm
     var query by rememberSaveable(space.id, path) { mutableStateOf("") }
     var filter by rememberSaveable(space.id) { mutableStateOf(ContentFilter.ALL) }
-    val sort = LibraryViews.Sort.of(vm.prefs.librarySort(space.id))
-    val grid = vm.prefs.libraryGrid(space.id, true)
+    val ref = PageRef(Page.Files, space.id)
+    val chosen = vm.prefs.pages.state(ref).list ?: return
+    val grid = chosen.style == ListStyle.Grid
     val playing = rememberPlayingId(ui)
 
     val snapshot by vm.lib.library.collectAsStateWithLifecycle()
@@ -106,8 +113,8 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
     val onPhone = chosenOnPhone && app.keepfin.ui.server.LocalServerMarks.current.connected
     val filteredBase = remember(base, effectiveFilter, tagFilter, onPhone) { base.withTags(tagFilter).copy(onThisPhone = onPhone).let { b -> effectiveFilter.kind()?.let { b.copy(kinds = setOf(it)) } ?: b } }
     // what is listed: with a search, every match in the page's scope; without one, the files directly in this folder
-    val listed = remember(filteredBase, path, searching, query, sort) {
-        if (searching) filteredBase.copy(text = query, order = sort.order()) else filteredBase.copy(subtree = null, folder = path, order = sort.order())
+    val listed = remember(filteredBase, path, searching, query, chosen.sort, chosen.reverse) {
+        (if (searching) filteredBase.copy(text = query) else filteredBase.copy(subtree = null, folder = path)).sortedBy(chosen)
     }
     val listedCount by rememberCount(ui.browse, listed)
     val folders by rememberBrowsed(ui.browse, filteredBase to path, emptyList<app.keepfin.FolderGroup>()) { if (searching) emptyList() else it.folders(space.id, path) }
@@ -119,7 +126,7 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
     Column(Modifier.fillMaxSize()) {
         SpaceToolbar(
             ui, space, if (showTitle) space.name else null, subtitle, query, { query = it },
-            sort = sort, onSort = { vm.prefs.chooseLibrarySort(space.id, it.name) }, grid = grid, onGrid = { vm.prefs.chooseLibraryGrid(space.id, it) },
+            view = ref,
             canSelect = listedCount > 0,
         )
         val known = head ?: return@Column
@@ -141,7 +148,7 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
             tagFilter.active && filteredEmpty && !searching -> EmptyState(art = EmptyArt.SEARCH, title = "Nothing has these tags", body = "Change the tag filter to see more of ${space.name}.", modifier = Modifier.weight(1f))
             searching && listedCount == 0 -> EmptyState(art = EmptyArt.SEARCH, title = "Nothing matches", body = "No item in ${space.name} matches “${query.trim()}”.", modifier = Modifier.weight(1f))
             filteredEmpty -> EmptyState(art = EmptyArt.LIBRARY, title = "Nothing here", body = "This folder is empty.", modifier = Modifier.weight(1f))
-            else -> {
+            else -> CompositionLocalProvider(LocalItemSize provides chosen.size) {
                 if (grid) PagedPosterGrid(ui, listed, padding, Modifier.weight(1f)) { _ ->
                     if (folders.isNotEmpty()) {
                         if (continueItems.isNotEmpty() && showContinue || listedCount > 0) item(span = { GridItemSpan(maxLineSpan) }, key = "folders-head") { Text("Folders", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }) }
@@ -154,7 +161,7 @@ fun MediaSpace(ui: LibraryUi, space: Space, path: String, base: ItemQuery, paddi
                         }
                     }
                     if (listedCount > 0 && folders.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }, key = "loose-head") { Text("Files", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 6.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }) }
-                } else PagedItemsColumn(ui, listed, padding, Modifier.weight(1f), publishSelection = false, header = { _ ->
+                } else PagedItemsColumn(ui, listed, padding, Modifier.weight(1f), publishSelection = false, lines = chosen.style == ListStyle.Compact, header = { _ ->
                     if (showContinue && continueItems.isNotEmpty()) {
                         item("continue-head") { Text("Continue watching", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() }) }
                         item("continue-row") {

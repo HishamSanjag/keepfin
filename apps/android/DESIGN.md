@@ -25,17 +25,15 @@ last check is older than six hours). It opens a bottom sheet with notes and Down
 or Check now when up to date. After an update, "What's new in vX" shows once from the bundled
 `release-notes.md`; a fresh install shows nothing. The sheet can reopen it.
 
-## Palette and hierarchy (Cobalt Atelier)
+## Palette and hierarchy
 
-Spec: `dev-docs/plans/MAIN-REDESIGN.md`. Tokens live in `ui/theme/Theme.kt` (colour schemes, `StudioColors`) and `ui/theme/Type.kt`.
-
-Dark: ink background #111318, slate surfaces #191D25, raised #1F2430 (highest #262C3A), hairline #2A3040, text #EEF0F5 and
-#A5ADBD. Light: porcelain background #F5F6F8, white surfaces, hairline #E1E4EA, text #151821 and #4A5263. Cobalt is the one
-accent: #2855CE in light, #6F8FF0 in dark, used for the primary action, selection and progress only. Where cobalt is text or a
-thin icon on the dark canvas the lighter `Studio.colors.accentText` (#8CA6FF) is used, because #6F8FF0 alone is about 4.2:1
-there. Artwork supplies the rest of the colour; green, amber and red appear only for state. Surfaces separate by tone, with
-hairlines only where rows need them; the player bar, menus and dialogs are the only elevated surfaces. Material You
-(dynamic colour) still replaces the brand palette when chosen in Settings > Appearance.
+The whole look comes from the shared core's theme package (`core/…/theme`), the same choices as on Windows: twelve sets
+(dark and light), an accent (the set's own, eight ready ones, the phone's on Android 12+, or any colour), corners, density,
+typeface, colour from artwork and more contrast, chosen in Settings > Appearance. `ui/theme/ThemeColors.kt` maps the core's
+tokens to Material 3 and `Studio.colors`; things drawn on top of a picture use `Studio.media` and stay light on dark in every
+theme. Screens write no colour or text size of their own (`NoLiteralStylesTest`); the steps the Material scale lacks are in
+`ui/theme/Type.kt`. Onyx lies on true black. Density changes row padding only: touch targets stay at least 48dp.
+Ink and Porcelain are the defaults. Surfaces separate by tone, with hairlines only where rows need them.
 
 Accent means pressable: links, buttons, selected states and switches. Section titles, eyebrows ("Settings ›"), list numbers,
 counters and captions use onSurface / onSurfaceVariant, with weight for emphasis.
@@ -47,12 +45,12 @@ tab and sharing a link to Keepfin are the ways in.
 
 ## Type
 
-Manrope (display, headline, title: 600 to 800) and Inter (body and labels: 400 to 600), both SIL OFL, bundled as variable
+By default Manrope (display, headline, title: 600 to 800) and Inter (body and labels: 400 to 600), both SIL OFL, bundled as variable
 fonts in `res/font` (`manrope_variable.ttf`, `inter_variable.ttf`; weights come from `FontVariation`, so one file per family
 serves minSdk 26). Licence texts are in `assets/third-party/NOTICES.txt`. Scale in sp: display 34/40 (page titles such as
 "Your library" and "Downloads"; 40/44 is the desktop size), title 22/28, subtitle 16/22, body 15/21, caption 12.5/16, labels
 11 to 14. Text follows Android font scaling. Sizes, speeds, times and counts use tabular figures (`TextStyle.tabular()`).
-Corners are 12dp on cards and artwork. Every actionable control has a 48dp minimum touch target.
+Corners follow the chosen roundness. Every actionable control has a 48dp minimum touch target.
 ## Composition
 
 One native app bar identifies Downloads, Library, or Settings. The capture
@@ -119,13 +117,18 @@ are shared with desktop: see "Motion system" in the root DESIGN.md (`ui/theme/Mo
 
 ## Atelier screens
 
-- **Home and Library.** One job each, the same split as Windows (dev-docs/plans/MEDIA-SURFACES.md): Home is what to play next,
-  Library is everything kept by kind (spaces as a wrapping row of 48dp chips, then playlists, albums, artists, videos, photos,
-  collections). Every card is `ui/media/MediaCard` (video 16:9, square, round artist, mix, photo, tile) at the core's compact size
-  times Card size, in a `section` frame: a snapping row or a grid of at most three rows. Edit Home and Edit Library (pencil in the
-  top bar) show, hide and reorder sections (⋮ › Move up / Move down) and switch Row or Grid, with a bar above the navigation for
-  Card size and Text. Items without artwork get a gradient cover with the title's initials or a type glyph (`ArtTile`).
-- **Library pages.** The header shows the count, a sort and view menu and a visible grid/list switch (`library-view-toggle`).
+- **Home and Library.** One job each, the same split as Windows: Home is what to play next, Library is everything kept by kind.
+  The Library tab has its places as one row of chips under the title: All (the sections), Songs, Albums, Artists, Videos,
+  Photos (by month), Playlists (All, Yours, Smart, Downloaded) and Spaces. Every See all leads to one of these or to a page
+  (`ui/library/SeeAll.kt`); a mix opens as a page. A list of 60 or more sorted by name or date has the jump strip at the right.
+- **Pages, lock and Customize.** Each page's sections, list and lock are one saved text of the shared core (`ui/media/PageStore.kt`).
+  A page is locked until Customize (the pencil) unlocks it: a handle (long press to drag; Move up and Move down for TalkBack), an
+  eye, shape (Shelf, Grid, List, Compact, Tiles) and size per section, Add a section, undo, redo, cards, Reset and Done. Leaving
+  ends it and locks. Every list has one **View** sheet: lock, sort and reverse (always work), Show as, Size, Top of the page, Reset.
+- **Moving around.** Back clears a selection, closes the page on top, returns to "All", then to the start page's tab, then leaves.
+  Tabs keep their scroll and their open page; a second tap on a tab goes to its top. Pages fade and slide in 200 ms (none with
+  animations off). Search keeps the last eight searches and leads with a top result. Settings > Appearance has the four looks,
+  every page with its lock, and the look code.
 - **Downloads.** Large title, the link field with Paste, the inspected card, then the sizes as one list under a Format row
   (see the preview section above; the preset cards and "All formats (n)" were replaced on 2026-11-02). The button reads "Download · {size}". Queue rows show at most two visible
   actions: Pause/Resume plus the menu while running, Play/Open plus the menu when finished. A list (playlist, album, channel) is one header row in the same layout (its 16:9 picture with the item count, title, "8 of 12 done", the menu and a chevron) and its items are the same row as a download on its own, with no card around them; it starts closed when everything is finished and open while anything is active or failed, and the chevron remembers the choice.

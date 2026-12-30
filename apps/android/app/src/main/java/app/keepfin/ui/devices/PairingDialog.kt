@@ -1,5 +1,7 @@
 package app.keepfin.ui.devices
 
+import app.keepfin.ui.theme.tabular
+import app.keepfin.ui.theme.note
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,7 +50,7 @@ fun PairingContent(p: PairingUi, decide: (String, Boolean) -> Unit, dismiss: () 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (p.stage) {
             "connecting" -> {
-                Text("Connecting to ${p.peerName}…", fontSize = 15.sp, modifier = Modifier.testTag(DevicesTags.PAIRING_CONNECTING))
+                Text("Connecting to ${p.peerName}…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(DevicesTags.PAIRING_CONNECTING))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             "comparing" -> {
@@ -57,9 +59,9 @@ fun PairingContent(p: PairingUi, decide: (String, Boolean) -> Unit, dismiss: () 
                 if (tapped) ConfirmedWaiting(p, decide) else {
                     Text(
                         "Check that both devices show this code, then tap Codes match on both.",
-                        fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("Fingerprint of ${p.peerName}: ${p.peerFingerprint}", fontSize = 12.sp, style = TabularDigits, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Fingerprint of ${p.peerName}: ${p.peerFingerprint}", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // stacked, full width: the primary on top, equal 48 dp targets
                     Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { tapped = true; decide(p.id, true) }, contentPadding = ButtonPadding, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(DevicesTags.SAS_MATCH)) { Text("Codes match") }
@@ -68,7 +70,7 @@ fun PairingContent(p: PairingUi, decide: (String, Boolean) -> Unit, dismiss: () 
                 }
             }
             "approving" -> {
-                Text("Fingerprint: ${p.peerFingerprint}", fontSize = 12.sp, style = TabularDigits, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Fingerprint: ${p.peerFingerprint}", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { decide(p.id, true) }, contentPadding = ButtonPadding, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(DevicesTags.APPROVE)) { Text("Connect") }
                     OutlinedButton(onClick = { decide(p.id, false) }, contentPadding = ButtonPadding, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(DevicesTags.DECLINE)) { Text("Decline") }
@@ -79,17 +81,17 @@ fun PairingContent(p: PairingUi, decide: (String, Boolean) -> Unit, dismiss: () 
                     SasText(p.sas)
                     ConfirmedWaiting(p, decide)
                 } else {
-                    Text("Waiting for ${p.peerName} to accept…", fontSize = 15.sp, modifier = Modifier.testTag(DevicesTags.PAIRING_WAITING))
+                    Text("Waiting for ${p.peerName} to accept…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(DevicesTags.PAIRING_WAITING))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (p.stage == "waitingForPeer") TextButton(onClick = cancel, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.PAIRING_CANCEL)) { Text("Cancel") }
                 }
             }
             "done" -> {
-                Text(if (p.autoApproved) "${p.peerName} connected" else "Connected to ${p.peerName}", fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.testTag(DevicesTags.PAIRING_DONE))
+                Text(if (p.autoApproved) "${p.peerName} connected" else "Connected to ${p.peerName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.testTag(DevicesTags.PAIRING_DONE))
                 if (showDismiss) TextButton(onClick = { dismiss() }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.PAIRING_RESULT_OK)) { Text("OK") }
             }
             else -> {
-                Text(p.error ?: "Connecting did not finish.", fontSize = 14.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(DevicesTags.PAIRING_ERROR))
+                Text(p.error ?: "Connecting did not finish.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag(DevicesTags.PAIRING_ERROR))
                 if (showDismiss) TextButton(onClick = { dismiss() }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.PAIRING_RESULT_OK)) { Text("OK") }
             }
         }
@@ -99,7 +101,7 @@ fun PairingContent(p: PairingUi, decide: (String, Boolean) -> Unit, dismiss: () 
 @Composable
 private fun SasText(sas: String) {
     Text(
-        groupSas(sas), fontSize = 36.sp, style = TabularDigits, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+        groupSas(sas), style = MaterialTheme.typography.displayMedium.tabular(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.testTag(DevicesTags.SAS).semantics { contentDescription = "Code to compare: ${sas.toCharArray().joinToString(" ")}" },
     )
 }
@@ -107,9 +109,9 @@ private fun SasText(sas: String) {
 /** This person already tapped Codes match; the other device still has to. Only Cancel (= decline) is left. */
 @Composable
 private fun ConfirmedWaiting(p: PairingUi, decide: (String, Boolean) -> Unit) {
-    Text("You confirmed the code on this phone.", fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
-    Text("On ${p.peerName}, tap Codes match to finish.", fontSize = 14.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text("Waiting for ${p.peerName}…", fontSize = 15.sp, modifier = Modifier.testTag(DevicesTags.PAIRING_WAITING))
+    Text("You confirmed the code on this phone.", style = MaterialTheme.typography.note, fontWeight = FontWeight.Medium)
+    Text("On ${p.peerName}, tap Codes match to finish.", style = MaterialTheme.typography.note, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Waiting for ${p.peerName}…", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag(DevicesTags.PAIRING_WAITING))
     LinearProgressIndicator(Modifier.fillMaxWidth())
     TextButton(onClick = { decide(p.id, false) }, modifier = Modifier.heightIn(min = 48.dp).testTag(DevicesTags.SAS_DIFFER)) { Text("Cancel") }
 }

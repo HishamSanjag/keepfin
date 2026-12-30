@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.keepfin.R
+import app.keepfin.core.theme.Typeface
 
 /*
  * Manrope (headings) and Inter (text): variable fonts bundled in res/font (SIL OFL, licence texts in
@@ -29,12 +30,14 @@ val InterFamily: FontFamily = variable(R.font.inter_variable, 400, 500, 600, 700
  * Scale from dev-docs/plans/MAIN-REDESIGN.md section 1 in sp: display (page titles; 34 on a phone), title 22/28,
  * subtitle 16/22, body 15/21, caption 12.5/16. Headings Manrope 600-800, text Inter 400-600.
  */
-internal fun studioTypography(): Typography {
+internal fun studioTypography(typeface: Typeface = Typeface.Keepfin): Typography {
     val base = Typography()
+    val headFamily = if (typeface == Typeface.System) FontFamily.Default else ManropeFamily
+    val textFamily = if (typeface == Typeface.System) FontFamily.Default else InterFamily
     fun head(size: Float, line: Float, weight: Int, tracking: Float = 0f) =
-        TextStyle(fontFamily = ManropeFamily, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.sp)
+        TextStyle(fontFamily = headFamily, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.sp)
     fun text(size: Float, line: Float, weight: Int, tracking: Float = 0f) =
-        TextStyle(fontFamily = InterFamily, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.sp)
+        TextStyle(fontFamily = textFamily, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight), letterSpacing = tracking.sp)
     return base.copy(
         displayLarge = head(40f, 44f, 800, -0.8f),
         displayMedium = head(36f, 42f, 800, -0.6f),
@@ -53,3 +56,20 @@ internal fun studioTypography(): Typography {
         labelSmall = text(11f, 14f, 600, 0.3f),
     )
 }
+
+// The few steps the Material scale lacks, derived from it so they follow the chosen typeface.
+
+/** A quiet second line: 13/18. */
+val Typography.caption: TextStyle get() = bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = 0.sp)
+
+/** Explanations and dense rows: 14/20. */
+val Typography.note: TextStyle get() = bodyMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)
+
+/** The title of a block inside a page: 18/24. */
+val Typography.heading: TextStyle get() = titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.sp)
+
+/** A small label in capitals above a title. */
+val Typography.overline: TextStyle get() = labelSmall.copy(letterSpacing = 0.8.sp)
+
+/** A code to read out or compare. */
+val Typography.code: TextStyle get() = headlineMedium.copy(letterSpacing = 2.sp, fontFeatureSettings = "tnum")

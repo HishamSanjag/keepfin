@@ -1,5 +1,7 @@
 package app.keepfin.ui.library
 
+import app.keepfin.ui.theme.overline
+import app.keepfin.ui.theme.heading
 import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -89,10 +91,11 @@ import kotlinx.coroutines.withContext
 fun rememberArtworkColor(model: Any?, fallback: Color): Color {
     val context = LocalContext.current
     val loader = studioImageLoader()
-    val sampled by produceState<Color?>(null, model) {
-        value = if (model == null) null else withContext(Dispatchers.IO) {
+    val source = model.takeIf { Studio.artworkColour }
+    val sampled by produceState<Color?>(null, source) {
+        value = if (source == null) null else withContext(Dispatchers.IO) {
             runCatching {
-                val request = ImageRequest.Builder(context).data(model).size(Size(24, 24)).allowHardware(false).videoFramePercent(0.1).build()
+                val request = ImageRequest.Builder(context).data(source).size(Size(24, 24)).allowHardware(false).videoFramePercent(0.1).build()
                 val image = loader.execute(request).image ?: return@runCatching null
                 ArtworkColors.average(image.toBitmap(24, 24))
             }.getOrNull()
@@ -127,8 +130,8 @@ object ArtworkColors {
 }
 
 /**
- * A header's colour band: a tint sampled from the cover (or [fallback], the space colour) fading into the page. The text on it keeps the
- * page's own contrast because the tint never goes above 45 % opacity over the page colour.
+ * A header's colour band: a tint sampled from the cover (or [fallback], the space colour) fading into the page. The core's wash keeps
+ * the page's text readable on it.
  */
 @Composable
 fun HeaderBand(cover: Any?, fallback: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -143,9 +146,12 @@ fun HeaderBand(cover: Any?, fallback: Color, modifier: Modifier = Modifier, cont
     }
 }
 
-/** The band colour at its top: the artwork colour at a soft opacity (never above 45 %, so the page text keeps its contrast). */
+/** The band colour at its top: the artwork's hue at a strength that keeps the page's text readable. */
 @Composable
-fun bandColor(tint: Color): Color = tint.copy(alpha = if (Studio.colors.dark) .42f else .32f)
+fun bandColor(tint: Color): Color {
+    val colors = Studio.colors
+    return remember(tint, colors) { colors.wash(tint) }
+}
 
 /** Height of the status bar plus the top bar that overlays a banded page; the header band adds it as top space. */
 val LocalBandTop = androidx.compose.runtime.compositionLocalOf { 0.dp }
@@ -185,7 +191,7 @@ fun BandedDetail(
         ) {
             BackButton(ui)
             Column(Modifier.weight(1f).graphicsLayer { alpha = fraction.value }) {
-                Text(title, fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                Text(title, style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             trailing()
@@ -248,8 +254,8 @@ fun CollectionHeaderBlock(
             CoverMosaic(songs, title, 132.dp, shape = if (circle) CircleShape else MaterialTheme.shapes.medium)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                if (kind != null) Text(kind.uppercase(), fontSize = 11.sp, letterSpacing = 0.8.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Text(title, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+                if (kind != null) Text(kind.uppercase(), style = MaterialTheme.typography.overline, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 Text(meta, style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

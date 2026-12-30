@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import app.keepfin.ui.theme.Studio
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -65,16 +66,16 @@ fun PhotoViewer(vm: StudioViewModel, request: ImageRequest) {
     val pager = rememberPagerState(initialPage = request.index.coerceIn(0, items.lastIndex)) { items.size }
     var zoomed by remember { mutableStateOf(false) }
     val shown = items[pager.currentPage.coerceIn(0, items.lastIndex)]
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag(UiTags.PHOTO_VIEWER)) {
+    Box(Modifier.fillMaxSize().background(Studio.media.shade).testTag(UiTags.PHOTO_VIEWER)) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed, key = { items[it.coerceIn(0, items.lastIndex)].id }, beyondViewportPageCount = 1) { page ->
             ZoomableImage(items[page], active = page == pager.currentPage) { zoomed = it }
         }
-        Row(Modifier.fillMaxWidth().statusBarsPadding().background(Color.Black.copy(alpha = .45f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = vm::closePhotos, modifier = Modifier.size(48.dp).testTag("photo-close")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close the photo", tint = Color.White) }
-            Text(shown.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            Text("${pager.currentPage + 1} of ${items.size}", color = Color.White, style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(end = 4.dp))
-            IconButton(onClick = { ExternalOpen.share(context, shown)?.let(vm::say) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Color.White) }
-            IconButton(onClick = { vm.openExternally(shown) }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open in another app", tint = Color.White) }
+        Row(Modifier.fillMaxWidth().statusBarsPadding().background(Studio.media.shade.copy(alpha = .45f)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = vm::closePhotos, modifier = Modifier.size(48.dp).testTag("photo-close")) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Close the photo", tint = Studio.media.text) }
+            Text(shown.title, color = Studio.media.text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text("${pager.currentPage + 1} of ${items.size}", color = Studio.media.text, style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(end = 4.dp))
+            IconButton(onClick = { ExternalOpen.share(context, shown)?.let(vm::say) }, modifier = Modifier.size(48.dp)) { Icon(Icons.Outlined.Share, contentDescription = "Share", tint = Studio.media.text) }
+            IconButton(onClick = { vm.openExternally(shown) }, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = "Open in another app", tint = Studio.media.text) }
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
     }
@@ -105,7 +106,7 @@ private fun ZoomableImage(item: LibraryItem, active: Boolean, onZoom: (Boolean) 
             modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y },
         )
         if (failed) Box(Modifier.semantics { contentDescription = "This photo can't be shown" }, contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.BrokenImage, contentDescription = null, tint = Color.White.copy(alpha = .6f), modifier = Modifier.size(48.dp))
+            Icon(Icons.Outlined.BrokenImage, contentDescription = null, tint = Studio.media.text.copy(alpha = .6f), modifier = Modifier.size(48.dp))
         }
     }
 }

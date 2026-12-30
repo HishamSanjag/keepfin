@@ -1,5 +1,6 @@
 package app.keepfin.ui.player
 
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,7 +33,7 @@ internal fun ColumnScope.CinemaBody(s: FullScope, side: Pane, setSide: (Pane) ->
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag(PlayerStyleTags.body(PlayerStyles.CINEMA))) {
         val short = maxHeight < 560.dp
         val panel: @Composable (Modifier) -> Unit = { mod ->
-            Surface(shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp, modifier = mod.fillMaxWidth().testTag("player-controls")) {
+            Surface(shape = MaterialTheme.shapes.large.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)), color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp, modifier = mod.fillMaxWidth().testTag("player-controls")) {
                 Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) { SidePick(side, setSide, Modifier.fillMaxWidth()) }
                     Box(Modifier.weight(1f).fillMaxWidth()) {

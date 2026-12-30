@@ -1,5 +1,9 @@
 package app.keepfin.ui.library
 
+import app.keepfin.core.layout.ItemSize
+import app.keepfin.ui.media.LocalItemSize
+import app.keepfin.ui.theme.rowPadding
+import app.keepfin.ui.theme.rowHeight
 import androidx.compose.material.icons.outlined.ContentCopy
 import android.content.Context
 import android.net.Uri
@@ -120,7 +124,7 @@ fun LibraryItemKind.icon(): ImageVector = when (this) {
     LibraryItemKind.OTHER -> Icons.Outlined.Folder
 }
 
-private val tints = listOf(0xFF456FEA, 0xFF7C5CFF, 0xFF1FA67A, 0xFFE08A2E, 0xFFD2557A, 0xFF2E9FC5).map(::Color)
+private val tints = app.keepfin.ui.theme.ArtTints
 
 /** Cover tile: a tinted placeholder (stable per title) with the artwork fading in over it once decoded. Never reloads on recomposition. */
 @Composable
@@ -173,7 +177,6 @@ fun ItemArt(item: LibraryItem, modifier: Modifier = Modifier, shape: Shape = Mat
 // ---- screen-wide handles --------------------------------------------------------------------------------
 
 /** Compact (the default) or Comfortable rows and grids for the page being drawn; chosen per space in its overflow menu. */
-val LocalCompact = compositionLocalOf { true }
 
 /**
  * False on surfaces that have no selection bar (Home, Search): there a long-press opens the item action sheet instead of
@@ -353,7 +356,8 @@ fun ItemRow(
 ) {
     val selection = ui.selection
     val picked = item.id in selection.ids
-    val compact = LocalCompact.current
+    val size = LocalItemSize.current
+    val compact = size != ItemSize.Large
     val selectable = LocalSelectable.current
     val from = LocalOwnCollection.current
     // a video kept in a music space looks and plays like a song, with a Video tag
@@ -375,7 +379,7 @@ fun ItemRow(
         val place = app.keepfin.ui.server.rememberItemPlace(item, ui.vm.whereSource)
         // a file that cannot be reached now is dimmed, its picture is not: it plays when its place is back
         val unreachable = place?.kind == app.keepfin.core.places.PlaceKind.Unreachable
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 56.dp else 64.dp).padding(start = 16.dp, end = 0.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = rowHeight(if (compact) 56.dp else 64.dp)).padding(start = 16.dp, end = 0.dp, top = rowPadding(6.dp), bottom = rowPadding(6.dp)), verticalAlignment = Alignment.CenterVertically) {
             if (selection.mode) { SelectBox(picked, Modifier.padding(end = 12.dp)) }
             if (leadingNumber != null) {
                 Text(leadingNumber, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(28.dp))
@@ -385,8 +389,8 @@ fun ItemRow(
                     if (playing) {
                         // Only the current song subscribes to the player; the bars move while it plays and settle to dots when paused.
                         val audible = ui.vm.player.ui.collectAsStateWithLifecycle().value.playing
-                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)), contentAlignment = Alignment.Center) {
-                            NowPlayingBars(audible, Color.White, Modifier.semantics { contentDescription = "Now playing" }, size = 24.dp)
+                        Box(Modifier.fillMaxSize().background(Studio.media.shade.copy(alpha = .45f)), contentAlignment = Alignment.Center) {
+                            NowPlayingBars(audible, Studio.media.text, Modifier.semantics { contentDescription = "Now playing" }, size = 24.dp)
                         }
                     }
                 }
@@ -394,7 +398,7 @@ fun ItemRow(
             }
             Column(Modifier.weight(1f).alpha(if (unreachable) .55f else 1f)) {
                 Text(
-                    item.title, style = MaterialTheme.typography.bodyLarge.let { if (compact) it.copy(fontSize = 15.sp, lineHeight = 20.sp) else it },
+                    item.title, style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                     maxLines = if (video) 2 else 1, overflow = TextOverflow.Ellipsis,
                     color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
@@ -443,8 +447,8 @@ fun FolderCardView(card: app.keepfin.FolderGroup, modifier: Modifier = Modifier,
             val cover = card.cover
             if (cover != null) ItemArt(cover, Modifier.fillMaxSize(), MaterialTheme.shapes.medium, iconSize = 32.dp)
             else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.medium))
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f), MaterialTheme.shapes.medium))
-            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(22.dp))
+            Box(Modifier.fillMaxSize().background(Studio.media.shade.copy(alpha = .28f), MaterialTheme.shapes.medium))
+            Icon(Icons.Outlined.Folder, contentDescription = null, tint = Studio.media.text, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).size(22.dp))
             app.keepfin.ui.components.ArtworkBadge("${card.count}", Modifier.align(Alignment.BottomEnd).padding(8.dp))
         }
         Text(card.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

@@ -2,6 +2,9 @@
 
 package app.keepfin.ui.copies
 
+import app.keepfin.ui.theme.caption
+import app.keepfin.ui.theme.note
+import app.keepfin.ui.theme.heading
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -109,7 +112,7 @@ internal fun CloudAccountsSection(cloud: CloudActions, onError: (String?) -> Uni
     if (ui.accounts.isEmpty()) return
     RowSeparator()
     Column(Modifier.fillMaxWidth().padding(16.dp).testTag(CloudTags.SECTION), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Cloud accounts", fontSize = 17.sp, style = MaterialTheme.typography.titleMedium)
+        Text("Cloud accounts", style = MaterialTheme.typography.heading)
         for (a in ui.accounts) AccountCard(a, cloud, scope, onError)
     }
 }
@@ -122,16 +125,16 @@ private fun AccountCard(a: CloudAccountUi, cloud: CloudActions, scope: Coroutine
     val signIn = rememberCloudSignIn(cloud, scope) { step -> if (step is SignInStep.Failed) onError(step.message) else onError(null) }
     fun io(block: () -> Unit) = scope.launch { withContext(Dispatchers.IO) { runCatching(block).onFailure { onError(it.message) } } }
     Column(Modifier.fillMaxWidth().testTag(CloudTags.ACCOUNT).semantics(mergeDescendants = true) { contentDescription = "${a.providerName}. ${a.label}" }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(a.label.ifEmpty { a.providerName }, fontSize = 16.sp, style = MaterialTheme.typography.titleSmall)
-        Text(if (a.needsSignIn) "${a.providerName} · signed out" else "${a.providerName} · signed in", fontSize = 13.sp, color = if (a.needsSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(a.label.ifEmpty { a.providerName }, style = MaterialTheme.typography.bodyLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        Text(if (a.needsSignIn) "${a.providerName} · signed out" else "${a.providerName} · signed in", style = MaterialTheme.typography.caption, color = if (a.needsSignIn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         val space = when {
             a.freeBytes != null && a.totalBytes != null -> "${Format.bytes(a.freeBytes)} free of ${Format.bytes(a.totalBytes)}"
             a.freeBytes != null -> "${Format.bytes(a.freeBytes)} free"
             else -> null
         }
         val line = listOfNotNull(if (a.copies == 1) "1 copy" else if (a.copies > 1) "${a.copies} copies" else "No copies yet", space).joinToString(" · ")
-        Text(line, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        for (s in a.support) Text(s, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(line, style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        for (s in a.support) Text(s, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         SwitchRow("Use mobile data", a.mobileData, { v -> io { cloud.setMobileData(a.id, v) } }, subtitle = "Off: copies on this account only sync on Wi-Fi", tag = CloudTags.MOBILE_DATA)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (a.needsSignIn && a.provider != "webdav") Button(onClick = { signIn(a.provider, a.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag(CloudTags.SIGN_IN_AGAIN)) { Text("Sign in again") }
@@ -214,14 +217,14 @@ internal fun CloudPlaceChooser(cloud: CloudActions, onAddress: (String?, String)
         if (makingNew) { makingNew = false; onNoCopyFound() }
     }
     Column(Modifier.fillMaxWidth().testTag(CloudTags.CHOICE), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Choose a service", fontSize = 15.sp)
+        Text("Choose a service", style = MaterialTheme.typography.bodyMedium)
         for (p in ui.providers) ProviderRow(p, provider == p.id) { if (p.available) { provider = p.id; accountId = null; message = null } }
         val pr = provider
         if (pr != null) {
             if (pr == "webdav") {
                 for (a in accountsHere) AccountRow(a, accountId == a.id) { accountId = a.id }
                 if (accountId == null) {
-                    Text("Connect a server with its address and an app password. Keepfin stores the password encrypted on this phone only.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Connect a server with its address and an app password. Keepfin stores the password encrypted on this phone only.", style = MaterialTheme.typography.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedTextField(url, { url = it }, label = { Text("Server address (https://…)") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri), modifier = Modifier.fillMaxWidth().testTag(CloudTags.WEBDAV_URL))
                     OutlinedTextField(user, { user = it }, label = { Text("User name") }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag(CloudTags.WEBDAV_USER))
                     OutlinedTextField(password, { password = it }, label = { Text("App password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth().testTag(CloudTags.WEBDAV_PASSWORD))
@@ -249,16 +252,16 @@ internal fun CloudPlaceChooser(cloud: CloudActions, onAddress: (String?, String)
                 ) { Text(if (accountsHere.isEmpty()) "Sign in with ${ui.providers.first { it.id == pr }.name}" else "Sign in with another account") }
             }
         }
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp) }
+        message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note) }
         if (account != null) {
             if (account.needsSignIn) {
-                Text("This account needs you to sign in again.", color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
+                Text("This account needs you to sign in again.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.note)
                 if (account.provider != "webdav") Button(onClick = { busy = true; signIn(account.provider, account.id) }, modifier = Modifier.heightIn(min = 48.dp).testTag(CloudTags.SIGN_IN_AGAIN)) { Text("Sign in again") }
             } else {
                 if (found.isNotEmpty()) {
-                    Text("A Keepfin copy is already on this account", fontSize = 15.sp)
+                    Text("A Keepfin copy is already on this account", style = MaterialTheme.typography.bodyMedium)
                     for (f in found) Row(Modifier.fillMaxWidth().testTag(CloudTags.FOUND), verticalAlignment = Alignment.CenterVertically) {
-                        Text(f.name, Modifier.weight(1f), fontSize = 14.sp)
+                        Text(f.name, Modifier.weight(1f), style = MaterialTheme.typography.note)
                         TextButton(
                             onClick = { scope.launch { val a = withContext(Dispatchers.IO) { runCatching { cloud.addressFor(account.id, f.name) }.getOrNull() }; if (a != null) { folder = f.name; if (f.knownPlaceId != null) onAttach(f.knownPlaceId, a) } } },
                             modifier = Modifier.heightIn(min = 48.dp),
@@ -292,8 +295,8 @@ private fun ProviderRow(p: CloudProviderUi, selected: Boolean, onPick: () -> Uni
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(CloudTags.PROVIDER + p.id).clickable(enabled = p.available, onClick = onPick), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, onPick, enabled = p.available)
         Column(Modifier.weight(1f)) {
-            Text(p.name, fontSize = 15.sp, color = if (p.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(p.about, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(p.name, style = MaterialTheme.typography.bodyMedium, color = if (p.available) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(p.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -303,9 +306,9 @@ private fun AccountRow(a: CloudAccountUi, selected: Boolean, onPick: () -> Unit)
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(CloudTags.USE_ACCOUNT), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, onPick)
         Column(Modifier.weight(1f)) {
-            Text(a.label.ifEmpty { a.providerName }, fontSize = 15.sp)
-            if (a.needsSignIn) Text("Signed out", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-            else a.freeBytes?.let { Text("${Format.bytes(it)} free", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(a.label.ifEmpty { a.providerName }, style = MaterialTheme.typography.bodyMedium)
+            if (a.needsSignIn) Text("Signed out", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            else a.freeBytes?.let { Text("${Format.bytes(it)} free", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

@@ -125,7 +125,8 @@ class SettingsCategoriesUiTest {
         assertNull(h.vm.settingsPage)
         assertEquals(Destination.SETTINGS, h.vm.destination)
         rule.runOnIdle { assertTrue(h.vm.back()) }
-        assertEquals(Destination.DOWNLOADS, h.vm.destination)
+        // no start page was chosen, so Back goes Home
+        assertEquals(Destination.HOME, h.vm.destination)
     }
 
     @Test fun everyExistingSettingStillLivesOnItsCategoryPage() {
@@ -280,7 +281,7 @@ class SettingsCategoriesUiTest {
     }
 
     @Test fun searchMatchesKeywordsNotOnlyTitles() {
-        assertTrue(SettingsIndex.search("oled").any { it.title == "Pure black" })
+        assertTrue(SettingsIndex.search("oled").any { it.title == "Theme" })
         assertTrue(SettingsIndex.search("cellular").any { it.title == "Download on Wi-Fi only" })
         assertTrue(SettingsIndex.search("sponsorblock").any { it.title == "Default download options" })
         assertEquals(emptyList<SettingsEntry>(), SettingsIndex.search("   "))

@@ -1,5 +1,6 @@
 package app.keepfin.ui.settings
 
+import app.keepfin.ui.theme.heading
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -77,7 +78,7 @@ fun GuideScreen(vm: StudioViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(loaded.getOrNull()?.title ?: "Features & how-to", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) },
+                title = { Text(loaded.getOrNull()?.title ?: "Features & how-to", style = MaterialTheme.typography.heading, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() }) },
                 navigationIcon = { IconButton(onClick = onBack, modifier = Modifier.testTag(UiTags.SETTINGS_PAGE_BACK)) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") } },
             )
         },
@@ -121,7 +122,7 @@ fun GuideScreen(vm: StudioViewModel, onBack: () -> Unit) {
 @Composable
 private fun FeatureCard(feature: GuideFeature, open: Boolean, onToggle: () -> Unit, onTry: (String) -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp), color = Studio.colors.raised,
+        shape = MaterialTheme.shapes.large, color = Studio.colors.raised,
         border = if (Studio.colors.dark) null else BorderStroke(1.dp, Studio.colors.separator),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(UiTags.guideCard(feature.id)),
     ) {
@@ -134,7 +135,7 @@ private fun FeatureCard(feature: GuideFeature, open: Boolean, onToggle: () -> Un
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(feature.title, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text(feature.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                     if (!open) Text(feature.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp).size(24.dp))

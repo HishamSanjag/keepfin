@@ -351,12 +351,41 @@ class StudioViewModel(
     /** A song's music video from its row: alone on the video screen from its start (no queue, no resume, no play counted). */
     fun playMusicVideo(id: String) { video = VideoRequest(id, 0L, false, musicVideo = true); player.playMusicVideo(id) }
 
+    /** The parts of the Library tab, and taps on the open tab. */
+    val places = app.keepfin.ui.model.PlacesState(saved)
+
+    /** The tab Back returns to before it leaves the app: the start page the person chose. */
+    val startTab: Destination get() {
+        val choice = if (prefs.startPage == StartPage.LAST) StartPage.HOME else prefs.startPage
+        return Destination.valueOf(choice.resolve(null, libraryEnabled).uppercase())
+    }
+
+    /** A part of the Library from anywhere; from another tab, Back returns there. */
+    fun openPlace(place: app.keepfin.ui.library.LibraryPlace, playlists: app.keepfin.ui.library.PlaylistKinds = app.keepfin.ui.library.PlaylistKinds.All) {
+        if (!libraryEnabled) return
+        if (destination != Destination.LIBRARY) {
+            val from = destination
+            navigate(Destination.LIBRARY)
+            libraryReturn = from.takeIf { it == Destination.HOME || it == Destination.SEARCH }
+        }
+        libraryStack = listOf(LibraryRoute.Home)
+        places.choose(place); places.choose(playlists)
+    }
+
+    /** Follows a section's See all. */
+    fun goTo(to: app.keepfin.ui.library.SeeAll) = when (to) {
+        is app.keepfin.ui.library.SeeAll.Place -> openPlace(to.place, to.playlists)
+        is app.keepfin.ui.library.SeeAll.Route -> openLibraryDeep(to.route)
+        app.keepfin.ui.library.SeeAll.Downloads -> navigate(Destination.DOWNLOADS)
+    }
+
     fun navigate(target: Destination) {
         libraryReturn = null
         val to = if (target.needsLibrary && !libraryEnabled) Destination.DOWNLOADS else target
-        // Tapping the tab you are on goes back to its start page: Library Home, the Settings overview.
+        // Tapping the tab you are on goes back to its start page and its top: the Library's "All", the Settings overview.
         if (to == destination && subPage == null) {
-            if (to == Destination.LIBRARY) libraryStack = listOf(LibraryRoute.Home)
+            places.goToTop(to)
+            if (to == Destination.LIBRARY) { libraryStack = listOf(LibraryRoute.Home); places.choose(app.keepfin.ui.library.LibraryPlace.All) }
             if (to == Destination.SETTINGS) chooseSettingsPage(null)
         }
         destination = to; saved["destination"] = to.name; prefs.lastDestination = to.name.lowercase()
@@ -432,12 +461,10 @@ class StudioViewModel(
         navigate(Destination.LIBRARY)
         openLibraryRoot(if (space == null) LibraryRoute.Home else LibraryRoute.Space(space))
     }
-    private fun libraryBack(): Boolean {
-        if (libraryStack.size <= 1) return false
+    private fun libraryBack() {
         libraryStack = libraryStack.dropLast(1)
         // A page that Home or Search opened hands Back to where it came from.
         if (libraryStack.size == 1) libraryReturn?.let { target -> navigate(target) }
-        return true
     }
     /** Opens Settings › Library. */
     fun openLibrarySettings() { openSettings(SettingsTarget(SettingsCategory.LIBRARY)) }
@@ -779,17 +806,32 @@ class StudioViewModel(
     fun open(page: SubPage) { subPage = page; saved["subPage"] = page.name }
     fun closeSubPage() { subPage = null; saved["subPage"] = null; signInRequest = null }
 
-    /** System Back: sub-page → its parent; secondary destination → Downloads; otherwise the system. */
+    /** System Back: sub-page → its parent; another tab → the start page's tab; otherwise the system. */
     fun back(): Boolean {
-        if (photos != null) { photos = null; return true }
-        if (videoFull != null) { leaveVideo(); return true }
-        if (fullPlayer) { fullPlayer = false; return true }
-        if (subPage != null) { closeSubPage(); return true }
-        if (destination == Destination.LIBRARY && libraryEnabled && libraryBack()) return true
-        if (destination == Destination.SETTINGS && settingsSearching) { settingsSearching = false; return true }
-        if (destination == Destination.SETTINGS && settingsPage != null) { chooseSettingsPage(null); return true }
-        if (destination != Destination.DOWNLOADS) { navigate(Destination.DOWNLOADS); return true }
-        return false
+        val step = backStep() ?: return false
+        step()
+        return true
+    }
+
+    val canGoBack: Boolean get() = backStep() != null
+
+    private fun backStep(): (() -> Unit)? = when {
+        photos != null -> ({ photos = null })
+        videoFull != null -> ({ leaveVideo() })
+        fullPlayer -> ({ fullPlayer = false })
+        subPage != null -> ({ closeSubPage() })
+        destination == Destination.LIBRARY && libraryEnabled && libraryStack.size > 1 -> ({ libraryBack() })
+        destination == Destination.SETTINGS && settingsSearching -> ({ searchSettings(false) })
+        destination == Destination.SETTINGS && settingsPage != null -> ({ chooseSettingsPage(null) })
+        destination == Destination.LIBRARY && libraryEnabled && places.place != app.keepfin.ui.library.LibraryPlace.All -> ({ leavePlace() })
+        destination != startTab -> ({ navigate(startTab) })
+        else -> null
+    }
+
+    private fun leavePlace() {
+        val from = libraryReturn
+        places.choose(app.keepfin.ui.library.LibraryPlace.All)
+        if (from != null) navigate(from)
     }
 
     /**
