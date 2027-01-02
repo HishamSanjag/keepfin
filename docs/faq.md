@@ -36,8 +36,11 @@ No. There's no analytics or tracking.
 **Is my sign-in safe?**
 Your sign-in is used only for downloads and never leaves your device. If you use a Keepfin Server, downloads that run on it use only the cookies file you give it yourself, kept for you alone. Keepfin can't open anything your account can't.
 
-**What happens if Keepfin crashes?**
-It offers you the details to copy the next time it opens. They stay on your device unless you send them yourself.
+**What happens if the Android app stops by itself?**
+It offers you the details to copy the next time it opens. They stay on your phone unless you send them yourself.
+
+**Where is the privacy policy?**
+[On the website](https://keepfin.hishamsanjag.com/privacy). It lists what Keepfin and Keepfin Server keep, for how long, who they connect to and how to delete it.
 
 ## Files
 
